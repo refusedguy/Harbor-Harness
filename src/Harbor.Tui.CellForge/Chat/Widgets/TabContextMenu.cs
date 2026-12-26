@@ -109,62 +109,58 @@ public sealed class TabContextMenu
         }
     }
 
-    /// <summary>Routes one key while the menu owns focus.</summary>
-    public bool HandleKey(in KeyEvent key, out TabContextAction? action)
+    /// <summary>Routes one key while the menu owns focus; returns a chosen action or null.</summary>
+    public TabContextAction? HandleKey(in KeyEvent key)
     {
-        action = null;
         if (!Visible || key.EventType == KeyEventType.Release)
         {
-            return false;
+            return null;
         }
 
         switch (key.Key)
         {
             case KeyCode.Escape:
                 Hide();
-                return true;
+                return null;
             case KeyCode.Up:
                 SelectedIndex = (SelectedIndex + Labels.Length - 1) % Labels.Length;
-                return true;
+                return null;
             case KeyCode.Down:
                 SelectedIndex = (SelectedIndex + 1) % Labels.Length;
-                return true;
+                return null;
             case KeyCode.Enter:
-                action = (TabContextAction)SelectedIndex;
+                var action = (TabContextAction)SelectedIndex;
                 Hide();
-                return true;
+                return action;
             default:
-                return true;
+                return null;
         }
     }
 
     /// <summary>
-    /// Handles a mouse press while the menu is open. Returns true when the press
-    /// was consumed (menu item, border, or click outside to dismiss).
+    /// Handles a mouse press while the menu is open and dismisses it. A press on
+    /// an action row returns that action; a border or outside press returns null.
     /// </summary>
-    public bool TryHandleMouse(int column, int row, Rect viewport, out TabContextAction? action)
+    public TabContextAction? HandleMousePress(int column, int row, Rect viewport)
     {
-        action = null;
         if (!Visible)
         {
-            return false;
+            return null;
         }
 
         Rect box = ComputeBox(viewport);
-        if (box.Width <= 0 || box.Height <= 0 || !box.Contains(column, row))
+        TabContextAction? action = null;
+        if (box.Width > 0 && box.Height > 0 && box.Contains(column, row))
         {
-            Hide();
-            return true;
-        }
-
-        int index = row - (box.Y + 1);
-        if (index >= 0 && index < Labels.Length)
-        {
-            action = (TabContextAction)index;
+            int index = row - (box.Y + 1);
+            if (index >= 0 && index < Labels.Length)
+            {
+                action = (TabContextAction)index;
+            }
         }
 
         Hide();
-        return true;
+        return action;
     }
 }
 

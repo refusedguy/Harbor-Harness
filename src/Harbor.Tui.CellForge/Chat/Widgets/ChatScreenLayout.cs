@@ -2004,7 +2004,7 @@ public sealed record ChatScreen(
             if (showSidebar)
             {
                 int width = config.ResolveSidebarColumns(cols, ShellCollapsed);
-                if (!ShellCollapsed && TryFindShellDock(out _))
+                if (!ShellCollapsed && FindShellDock() is not null)
                 {
                     int dockWidth = config.ResolvePanelDockColumns(cols, ShellCollapsed);
                     int maxSide = cols - dockWidth - ShellChromeConfig.MinChatColumns;
@@ -2028,7 +2028,7 @@ public sealed record ChatScreen(
             }
         }
 
-        if (TryFindShellDock(out CellForgeDockPanel? dock) && dock is not null)
+        if (FindShellDock() is { } dock)
         {
             int dockWidth = config.ResolvePanelDockColumns(cols, ShellCollapsed);
             Tree.SetFixedSize(dock.Id, dockWidth, SplitDir.Horizontal);
@@ -2038,7 +2038,7 @@ public sealed record ChatScreen(
     }
 
     /// <summary>Finds the visible shell dock leaf (left or right placement), if any.</summary>
-    public bool TryFindShellDock(out CellForgeDockPanel? dock)
+    public CellForgeDockPanel? FindShellDock()
     {
         foreach (Panel panel in Tree.Panels)
         {
@@ -2047,18 +2047,15 @@ public sealed record ChatScreen(
                 && candidate.IsVisible
                 && candidate.Placement is TuiPanelPlacement.Left or TuiPanelPlacement.Right)
             {
-                dock = candidate;
-                return true;
+                return candidate;
             }
         }
 
-        dock = null;
-        return false;
+        return null;
     }
 
     /// <summary>Rectangle of the visible shell panel dock, or empty when closed.</summary>
-    public Rect ShellPanelDockRect =>
-        TryFindShellDock(out CellForgeDockPanel? dock) && dock is not null ? dock.Rect : default;
+    public Rect ShellPanelDockRect => FindShellDock() is { } dock ? dock.Rect : default;
 
     /// <summary>Applies Workspace/Welcome/page visibility for the W16 shell panels.</summary>
     public void ApplyShellVisibility()

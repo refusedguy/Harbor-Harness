@@ -182,8 +182,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 return true;
             }
 
-            if (host.Screen.TryFindShellDock(out CellForgeDockPanel? dock)
-                && dock is not null
+            if (host.Screen.FindShellDock() is { } dock
                 && dock.Rect.Width > 0
                 && IsOnResizeBorder(
                     dock.Rect,
@@ -338,8 +337,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
             int width = ShellChromeConfig.ClampWidth(raw);
             if (!host.Screen.ShellCollapsed
-                && host.Screen.TryFindShellDock(out CellForgeDockPanel? dock)
-                && dock is not null
+                && host.Screen.FindShellDock() is { } dock
                 && dock.Rect.Width > 0)
             {
                 int maxForChat = host.ScreenSession.CurrentCols - dock.Rect.Width - ShellChromeConfig.MinChatColumns;
@@ -934,20 +932,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             case InputEventKind.Mouse when evt.Mouse.Type == MouseEventType.Press:
                 if (host.TabContextMenu.Visible)
                 {
-                    if (host.TabContextMenu.TryHandleMouse(
-                            evt.Mouse.Column,
-                            evt.Mouse.Row,
-                            FullViewport(),
-                            out TabContextAction? tabAction))
+                    TabContextAction? tabAction = host.TabContextMenu.HandleMousePress(
+                        evt.Mouse.Column,
+                        evt.Mouse.Row,
+                        FullViewport());
+                    if (tabAction is { } chosen)
                     {
-                        if (tabAction is { } chosen)
-                        {
-                            host.ExecuteTabContextAction(chosen);
-                        }
-                        else
-                        {
-                            host._wake.Writer.TryWrite(null);
-                        }
+                        host.ExecuteTabContextAction(chosen);
+                    }
+                    else
+                    {
+                        host._wake.Writer.TryWrite(null);
                     }
 
                     break;
@@ -1365,16 +1360,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (host.TabContextMenu.Visible)
         {
-            if (host.TabContextMenu.HandleKey(key, out TabContextAction? tabAction))
+            TabContextAction? tabAction = host.TabContextMenu.HandleKey(key);
+            if (tabAction is { } chosen)
             {
-                if (tabAction is { } chosen)
-                {
-                    host.ExecuteTabContextAction(chosen);
-                }
-                else
-                {
-                    host._wake.Writer.TryWrite(null);
-                }
+                host.ExecuteTabContextAction(chosen);
+            }
+            else
+            {
+                host._wake.Writer.TryWrite(null);
             }
 
             return;

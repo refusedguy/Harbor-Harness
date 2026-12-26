@@ -258,6 +258,7 @@ public sealed class ShellMouseInteractionTests
     {
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        rig.Screen.Timeline.Welcome.Enabled = true;
         Sync(rig, cols, rows);
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
