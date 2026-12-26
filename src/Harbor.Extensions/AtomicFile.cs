@@ -1,7 +1,7 @@
 namespace Harbor.Abstractions.Extensions;
 
 /// <summary>
-///     Temp-write-then-rename helpers shared by file stores (ci audit). Callers keep their
+///     Temp-write-then-rename helpers shared by file stores. Callers keep their
 ///     own failure wording and overwrite policy; this type owns temp naming,
 ///     move and best-effort cleanup of an uncommitted temp.
 /// </summary>
