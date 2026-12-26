@@ -17,14 +17,22 @@ public class MouseGrabLifecycleTests
     public async Task Enter_Enables_Full_Grab_In_Order()
     {
         await Assert.That(CellForgeReplRunner.SeqEnterAltScreen)
-            .IsEqualTo("\x1B[?1049h\x1B[?25l\x1B[?2004h\x1B[?1000h\x1B[?1002h\x1B[?1006h");
+            .IsEqualTo("\x1B[?1049h\x1B[?25l\x1B[?2004h\x1B[?1000h\x1B[?1002h\x1B[?1006h\x1B[>1u");
     }
 
     [Test]
     public async Task Leave_Disables_Everything_In_Reverse_Order()
     {
         await Assert.That(CellForgeReplRunner.SeqLeaveAltScreen)
-            .IsEqualTo("\x1B[?2004l\x1B[?25h\x1B[?1049l\x1B[?1006l\x1B[?1002l\x1B[?1000l");
+            .IsEqualTo("\x1B[<u\x1B[?2004l\x1B[?25h\x1B[?1049l\x1B[?1006l\x1B[?1002l\x1B[?1000l");
+    }
+
+    [Test]
+    public async Task KittyDisambiguate_PushedOnEnter_AndPoppedOnLeave()
+    {
+        await Assert.That(CellForgeReplRunner.SeqEnterAltScreen).Contains(TerminalQueries.KittyDisambiguateEnable);
+        await Assert.That(CellForgeReplRunner.SeqLeaveAltScreen).Contains(TerminalQueries.KittyPop);
+        await Assert.That(TerminalQueries.KittyDisambiguateEnable).IsEqualTo("\u001B[>1u");
     }
 
     [Test]

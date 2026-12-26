@@ -39,14 +39,14 @@ namespace Harbor.Tui.CellForge.Tests;
 /// reason is upstream of the method: the app never asks the terminal for
 /// event types at all.
 ///
-///   * <c>TerminalQueries.KittyPush</c> (CSI <c>&gt; flags u</c>) is defined
-///     and referenced only from tests. The enter-alt-screen sequence
-///     (CellForgeReplRunner.cs::SeqEnterAltScreen) is alt-screen + hide-cursor + paste +
-///     mouse, and no kitty push. The prober QUERIES the current flags
-///     (CapabilityProber.cs::ProbeAsync) and records them, then pushes nothing.
-///   * Without the push there is no report-event-types flag, so a conforming
-///     terminal never sends the `;3` event-type sub-parameter, so
-///     <c>KeyEventType.Release</c> is never produced by the input stream.
+///   * <c>CellForgeReplRunner.SeqEnterAltScreen</c> pushes only the kitty
+///     disambiguate-escape-codes flag (<c>CSI &gt; 1 u</c>), not the
+///     report-event-types flag. The prober QUERIES the current flags
+///     (CapabilityProber.cs::ProbeAsync) and records them; the runner's push
+///     buys unambiguous modifiers for Ctrl+Shift chords, not key releases.
+///   * Without the report-event-types flag a conforming terminal never sends
+///     the `;3` event-type sub-parameter, so <c>KeyEventType.Release</c> is
+///     never produced by the input stream.
 ///   * Independently, this overload has no product caller either. There is no
 ///     route into <c>DialogOverlay</c>'s kitty overload at all:
 ///     <c>DialogOverlayLayer</c> now forwards <c>OnKey</c> to this overload, but

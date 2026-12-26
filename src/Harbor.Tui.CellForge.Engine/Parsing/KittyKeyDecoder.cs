@@ -7,8 +7,10 @@ namespace Harbor.Tui.CellForge.Parsing;
 /// Kitty keyboard protocol key decoder (design §2.3), extracted from
 /// <see cref="EscapeSequenceParser"/> (#95, one extract per PR):
 /// CSI unicode-key-code : shifted : base-layout ; modifiers : event-type u.
-/// Modifier bits follow the CellForge design contract: shift=1, ctrl=2,
-/// alt=4 (super/hyper/meta collapse to the Meta bit); modifier value is 1-based.
+/// Wire modifier bits follow the kitty keyboard protocol (shift=1, alt=2,
+/// ctrl=4, super/hyper/meta collapse to Meta); the modifier value is 1-based.
+/// The decoded event uses Harbor's internal <see cref="KeyModifiers" /> flag
+/// values, mapped explicitly below.
 /// Pure and allocation-free: the only shared dependency is the CSI scalar
 /// scanner (<see cref="EscapeSequenceParser.IntParamAt"/>); the ':' matrix
 /// scanner below is kitty-exclusive and lives here.
@@ -39,11 +41,11 @@ public static class KittyKeyDecoder
         }
         if ((bits & 0x02) != 0)
         {
-            mods |= KeyModifiers.Ctrl;
+            mods |= KeyModifiers.Alt;
         }
         if ((bits & 0x04) != 0)
         {
-            mods |= KeyModifiers.Alt;
+            mods |= KeyModifiers.Ctrl;
         }
         if ((bits & 0x08) != 0 || (bits & 0x10) != 0 || (bits & 0x20) != 0)
         {

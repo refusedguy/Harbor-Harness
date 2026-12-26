@@ -7,9 +7,10 @@ namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
 /// Golden-byte vectors for the kitty keyboard protocol (design §2.3).
-/// Modifier contract per CellForge design doc: value = 1 + (shift=1, ctrl=2,
-/// alt=4, super/hyper/meta collapse to Meta). The critical composer cases —
-/// Enter vs Shift+Enter vs Ctrl+Enter — are pinned here.
+/// Kitty wire modifier contract: value = 1 + (shift=1, alt=2, ctrl=4,
+/// super/hyper/meta collapse to Meta), mapped to Harbor's internal
+/// KeyModifiers flags. The critical composer cases — Enter vs Shift+Enter vs
+/// Ctrl+Enter — are pinned here.
 /// </summary>
 // #58: serialized vs theme tests — rendering reads global TerminalColorPalette.
 [NotInParallel("pty")]
@@ -32,12 +33,12 @@ public class GoldenKittyKeyTests
 
     [Test]
     [Arguments("\u001B[13;2u")]   // 1 + shift
-    [Arguments("\u001B[13;4u")]   // 1 + shift|ctrl
+    [Arguments("\u001B[13;6u")]   // 1 + shift|ctrl
     public async Task Enter_Vs_ShiftEnter_Vs_CtrlEnter_Are_Distinguishable(string input)
     {
         var plain = T.Feed(new EscapeSequenceParser(), "\u001B[13u");
         var shifted = T.Feed(_parser, input);
-        var ctrl = T.Feed(new EscapeSequenceParser(), "\u001B[13;3u"); // 1 + ctrl
+        var ctrl = T.Feed(new EscapeSequenceParser(), "\u001B[13;5u"); // 1 + ctrl
 
         await Assert.That(plain[0].Key.Modifiers).IsEqualTo(EngineInput.KeyModifiers.None);
         await Assert.That(shifted[0].Key.Modifiers & EngineInput.KeyModifiers.Shift).IsEqualTo(EngineInput.KeyModifiers.Shift);
@@ -51,8 +52,8 @@ public class GoldenKittyKeyTests
     [Test]
     [Arguments("\u001B[97u", EngineInput.KeyModifiers.None, 'a')]
     [Arguments("\u001B[97;2u", EngineInput.KeyModifiers.Shift, 'a')]
-    [Arguments("\u001B[97;3u", EngineInput.KeyModifiers.Ctrl, 'a')]      // 1 + ctrl
-    [Arguments("\u001B[97;5u", EngineInput.KeyModifiers.Alt, 'a')]       // 1 + alt
+    [Arguments("\u001B[97;3u", EngineInput.KeyModifiers.Alt, 'a')]       // 1 + alt
+    [Arguments("\u001B[97;5u", EngineInput.KeyModifiers.Ctrl, 'a')]      // 1 + ctrl
     [Arguments("\u001B[97;7u", EngineInput.KeyModifiers.Alt | EngineInput.KeyModifiers.Ctrl, 'a')]
     [Arguments("\u001B[97;9u", EngineInput.KeyModifiers.Meta, 'a')]      // 1 + super → Meta
     public async Task Modified_Chars_Decode_Kitty_Modifier_Bits(string input, EngineInput.KeyModifiers mods, char letter)

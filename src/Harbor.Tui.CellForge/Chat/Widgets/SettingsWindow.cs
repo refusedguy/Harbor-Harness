@@ -83,7 +83,7 @@ public sealed class SettingsWindow
         "panelsPlacement",
         "Placement",
         ControlKind.Choice,
-        "Where the single active panel opens: Auto follows the viewport, Right dock and Full page force a placement",
+        "Where the single active panel opens: Right dock or Full page · stable across resizes",
         PanelsPlacementChoices);
 
     private static readonly Category[] CategoryDefinitions =

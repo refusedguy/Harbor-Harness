@@ -50,7 +50,7 @@ public class HelpKeymapPinTests
     public async Task DisplayCriticalActions_AllHaveHelpRows()
     {
         // Reverse direction: these actions must stay visible in the help panel.
-        // Matched by substring so display phrasing ("Ctrl+↑/↓", "q / Esc",
+        // Matched by substring so display phrasing ("q / Esc",
         // "Alt+1..9") can evolve without breaking the pin — but a deleted row
         // fails here until the table is updated deliberately.
         string[] rows = [.. HelpKeymap.Rows.Select(r => r.Key)];

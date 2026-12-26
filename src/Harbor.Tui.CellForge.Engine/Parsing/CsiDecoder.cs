@@ -195,8 +195,9 @@ internal static class CsiDecoder
 
     /// <summary>
     /// Legacy CSI/SS3 modifier parameter (xterm encoding): SECOND parameter,
-    /// value−1 with shift=bit0, alt=bit1, ctrl=bit2, meta=bit3. NOTE the
-    /// different bit order versus kitty CSI-u (kitty: shift=1, ctrl=2, alt=4).
+    /// value−1 with shift=bit0, alt=bit1, ctrl=bit2, meta=bit3. Kitty CSI-u
+    /// uses the same wire order (shift=1, alt=2, ctrl=4, super/hyper/meta
+    /// above); both decoders map to the internal KeyModifiers flags.
     /// </summary>
     internal static KeyModifiers LegacyModifiers(ReadOnlySpan<byte> parameters)
     {

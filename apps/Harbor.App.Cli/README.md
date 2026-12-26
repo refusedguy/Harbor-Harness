@@ -155,8 +155,8 @@ slash line redirect to `Ctrl+P`. The legacy text dispatcher
 | Slash               | `/agent <name>` (alias `/mode`) | Switch the active agent/mode.                                     |
 | Slash               | `/new`, `/clear`, `/undo`, `/tree`, `/fork`, `/cd`, `/jump`, `/cost-alert`, `/editor`, `/auth`, `/attach`, `/queue`, `/context`, `/copy`, `/expand-all`, `/collapse-all`, `/skills`, `/boop`, `/close-other-tabs` | Session and prompt commands. |
 | Ctrl+P palette      | `Panels` section: enabled registry panels (one active; `● open` only for the painted panel, `○ closed` otherwise, plus the effective shortcut); `Workspace` section: Panels, Toggle sidebar (`Ctrl+B`), Diagnostics view, Plugins, Permissions; `App` section: Settings (`Ctrl+,`), Theme, Keybindings, Help, Config, Setup, Renderer, TUI, Storage, Vim, Quit | `Enter` opens/focuses, `Space` toggles without closing; `/panels` picker matches this. |
-| Settings → Panels   | Placement, enable toggles, shortcuts | Global `Auto` / `Right dock` / `Full page`; disable panels; capture/remap/reset shortcuts; inline layout preview, applied live. |
-| Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel, cycle composer → sidebar → active panel → composer, close the focused panel or top layer and return focus to the composer. |
+| Settings → Panels   | Placement, enable toggles, shortcuts | Global explicit `Right dock` / `Full page` (no resize jump); disable panels; capture/remap/reset shortcuts; inline layout preview, applied live. |
+| Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel (opens focused), cycle composer → sidebar → active panel → composer, close the focused panel or top layer and return focus to the composer. Panel headers carry a clickable `[x] close`; kitty-capable terminals receive keyboard disambiguation so `Ctrl+Shift+D`, `Alt+1..9`, Tools `Alt+T` and Terminal `Ctrl+backtick` work in Ghostty. |
 
 Panel shortcuts use stable per-panel defaults (`Alt+1..9`, Tools `Alt+T`,
 Terminal `Ctrl+backtick`) and can be remapped in Settings → Panels. Disabled panels

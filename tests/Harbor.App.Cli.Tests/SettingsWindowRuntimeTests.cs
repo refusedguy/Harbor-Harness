@@ -252,7 +252,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("always");
         await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("right");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("list");
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(rig.Runner.Settings.Controller.Current.ShellPreset).IsEqualTo("right");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Always);
         await Assert.That(rig.Screen.ShellConfig.Side).IsEqualTo(SidebarSide.Right);
@@ -264,8 +264,8 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // right -> top
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("top");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
-        // Presets keep the global panel placement; Auto resolves per layout.
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
+        // Presets keep the explicit global panel placement.
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Top);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
@@ -285,7 +285,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("hidden");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("overlay");
         await Assert.That(configStore.Current.Settings.ShowSidebar).IsFalse();
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Hidden);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
@@ -297,7 +297,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("left");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("list");
         await Assert.That(configStore.Current.Settings.ShowSidebar).IsTrue();
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Always);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
@@ -339,14 +339,14 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
         await Assert.That(window.CategoryTitle).IsEqualTo("Panels");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: placement
-        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 80]");
-
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Auto -> Right dock
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
-        await Assert.That(rig.Runner.Settings.Controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
-        await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
         await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][CHAT 44][DOCK 36]");
         await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][CHAT 72][DOCK 40]");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Right dock -> Full page
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("page");
+        await Assert.That(rig.Runner.Settings.Controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+        await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 80]");
 
         // Enable rows follow placement: help 1, todo 2, diff 3, file-tree 4,
         // token-breakdown 5, diagnostics 6, logs 7.
@@ -364,7 +364,7 @@ public class SettingsWindowRuntimeTests
         window.Paint(buffer, new Rect(0, 0, 100, 34));
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Preview (active panel)");
-        await Assert.That(art).Contains("108x34 [SID 28][CHAT 44][DOCK 36]");
+        await Assert.That(art).Contains("108x34 [SID 28][PAGE 80]");
     }
 
     private static KeyEvent Key(char c, KeyModifiers mods = KeyModifiers.None) =>
@@ -509,14 +509,17 @@ public class SettingsWindowRuntimeTests
         SettingsWindow window = OpenSettings(rig);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement Auto
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Auto -> Right dock
-        await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement Right dock
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Right dock -> Full page
         await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Page);
         await Assert.That(rig.Screen.ShellPageActive).IsTrue();
         dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Providers.Single().Id).IsEqualTo("diagnostics");
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("diagnostics");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Full page -> Right dock
+        await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId);
     }
 }
