@@ -48,7 +48,7 @@ internal sealed class AuthCommand : IReplCommand
 
         if (item.Id == "set")
         {
-            ShowSetList(host);
+            await ShowSetListAsync(host, ct).ConfigureAwait(false);
         }
     }
 
@@ -106,8 +106,16 @@ internal sealed class AuthCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static void ShowSetList(IReplHost host)
+    private static async Task ShowSetListAsync(IReplHost host, CancellationToken ct)
     {
+        if (host is IProviderAuthHost authHost)
+        {
+            host.Palette.Hide();
+            await authHost.OpenProviderAuthAsync(null, ct).ConfigureAwait(false);
+            host.WakeUp();
+            return;
+        }
+
         var providerItems = ProviderPresets.All
             .Select(p => new CommandItem(p.Id, p.DisplayName, p.Description, string.Empty, "Providers"))
             .ToList();

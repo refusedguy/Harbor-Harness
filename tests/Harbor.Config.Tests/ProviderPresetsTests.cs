@@ -234,6 +234,48 @@ public class ProviderPresetsTests
         await Assert.That(preset.RequiresApiKey).IsTrue();
         await Assert.That(preset.EnvVarName).IsEqualTo("MYLLM_API_KEY");
         await Assert.That(preset.SetupHint).IsEqualTo("Get a key at https://myllm.example/keys");
+        await Assert.That(preset.KeyPageUrl).IsNull();
+    }
+
+    [Test]
+    public async Task FromJson_KeyPageUrl_IsOptionalAndProjectedFromTheProviderConfig()
+    {
+        const string withPage = """
+            {
+              "id": "keyed",
+              "baseUrl": "https://keyed.example/v1",
+              "setupHint": "Get a key at https://keyed.example",
+              "keyPageUrl": "https://keyed.example/keys",
+              "defaultModel": "m"
+            }
+            """;
+        const string withoutPage = """
+            {
+              "id": "plain",
+              "baseUrl": "https://plain.example/v1",
+              "setupHint": "Get a key at https://plain.example",
+              "defaultModel": "m"
+            }
+            """;
+
+        var presets = ProviderPresetCatalog.FromJson(new[] { withPage, withoutPage });
+
+        await Assert.That(presets.Single(p => p.Id == "keyed").KeyPageUrl)
+            .IsEqualTo("https://keyed.example/keys");
+        await Assert.That(presets.Single(p => p.Id == "plain").KeyPageUrl).IsNull();
+    }
+
+    [Test]
+    public async Task BundledApiKeyProviders_DeclareKeyPageUrl()
+    {
+        foreach (var preset in ProviderPresets.All.Where(p => p.RequiresApiKey))
+        {
+            await Assert.That(preset.KeyPageUrl).IsNotNull()
+                .Because($"{preset.Id} should declare keyPageUrl for the auth modal");
+            await Assert.That(Uri.TryCreate(preset.KeyPageUrl, UriKind.Absolute, out Uri? uri)
+                               && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                .IsTrue();
+        }
     }
 
     [Test]

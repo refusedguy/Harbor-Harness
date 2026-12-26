@@ -30,6 +30,12 @@ internal sealed class ProvidersCommand : IReplCommand
         Ensure.NotNull(ctx);
         var host = ctx.Host;
 
+        if (host is IProviderAuthHost authHost)
+        {
+            await authHost.OpenProviderAuthAsync(ExtractProviderArgument(ctx.RawInput), ct).ConfigureAwait(false);
+            return;
+        }
+
         var seeds = new List<ProviderSeed>(ProviderPresets.All.Count);
         for (int i = 0; i < ProviderPresets.All.Count; i++)
         {
@@ -54,6 +60,17 @@ internal sealed class ProvidersCommand : IReplCommand
             "Providers", "providers", items,
             OnCommitAsync: (selected, frameCt) => HandleProviderAsync(host, selected, frameCt)));
         host.WakeUp();
+    }
+
+    private static string? ExtractProviderArgument(string? rawInput)
+    {
+        if (string.IsNullOrWhiteSpace(rawInput))
+        {
+            return null;
+        }
+
+        string[] parts = rawInput.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length > 1 ? parts[1] : null;
     }
 
     private static Task HandleProviderAsync(IReplHost host, CommandItem selected, CancellationToken ct)

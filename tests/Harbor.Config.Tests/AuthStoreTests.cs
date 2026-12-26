@@ -191,6 +191,38 @@ public class AuthStoreTests
     }
 
     [Test]
+    public async Task SetAndRemoveApiKey_RoundTripThroughApiKeysMapFormat()
+    {
+        (var auth, _, string path) = CreateAuthStore();
+        try
+        {
+            await auth.SetApiKeyAsync("openrouter", "sk-or-roundtrip");
+            string json = File.ReadAllText(path);
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            await Assert.That(doc.RootElement.GetProperty("apiKeys").GetProperty("openrouter").GetString())
+                .IsEqualTo("sk-or-roundtrip");
+
+            var reloaded = new AuthStore(new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance),
+                NullLogger<AuthStore>.Instance);
+            var getResult = await reloaded.GetApiKeyAsync("openrouter");
+            await Assert.That(getResult.IsSuccess).IsTrue();
+            await Assert.That(getResult.Value).IsEqualTo("sk-or-roundtrip");
+
+            var removed = await reloaded.RemoveApiKeyAsync("openrouter");
+            await Assert.That(removed.IsSuccess).IsTrue();
+            using var afterDoc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            await Assert.That(afterDoc.RootElement.TryGetProperty("apiKeys", out JsonElement keys)
+                               && keys.TryGetProperty("openrouter", out _)).IsFalse();
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            string? dir = Path.GetDirectoryName(path);
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
     public async Task RemoveApiKeyAsync_DeletesFromConfig()
     {
         (var auth, var store, string path) = CreateAuthStore();

@@ -46,6 +46,10 @@ public static class ProviderPresets
     ///     13-arm <c>switch</c> in the desktop wizard, which meant adding a provider
     ///     required editing existing C# and forgetting it failed silently.
     /// </param>
+    /// <param name="KeyPageUrl">
+    ///     Optional browser page where the provider issues API keys. The auth modal
+    ///     falls back to a URL found in <paramref name="SetupHint" /> when absent.
+    /// </param>
     public sealed record Preset(
         string Id,
         string DisplayName,
@@ -54,7 +58,8 @@ public static class ProviderPresets
         bool RequiresApiKey,
         string? EnvVarName,
         string? SetupHint,
-        string Icon = ProviderPresets.DefaultIcon);
+        string Icon = ProviderPresets.DefaultIcon,
+        string? KeyPageUrl = null);
 
     /// <summary>
     ///     Glyph used when a config declares no <c>icon</c> — a generic wrench rather

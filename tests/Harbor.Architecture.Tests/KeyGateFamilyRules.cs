@@ -365,6 +365,10 @@ public class KeyGateFamilyRules
         // rename draft (AcceptsTypedChar admits Shift, refuses Ctrl/Alt/Meta);
         // command chords are handled explicitly above the buffer gate.
         new("SessionPickerOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SessionPickerOverlay.cs"),
+        // ProviderAuthOverlay is a text buffer while the key/search field is
+        // focused (Shift types, Ctrl/Alt/Meta chords fall through) and treats
+        // runes as text in both states — never as bare o/c shortcuts.
+        new("ProviderAuthOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/ProviderAuthOverlay.cs"),
         // AnchoredMenu (#2377): arrows/vim keys navigate, Right/Left open and
         // close submenus, Enter activates, Alt+mnemonic fires a hotkey slot.
         // No text buffer, no fuzzy query, and Shift/chords are refused.

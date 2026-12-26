@@ -4,6 +4,7 @@
   "description": "Multi-provider router with 200+ models from Anthropic, OpenAI, Google, Meta, Mistral, and others.",
   "defaultModel": "anthropic/claude-3.5-sonnet",
   "setupHint": "Get a key at https://openrouter.ai",
+  "keyPageUrl": "https://openrouter.ai/keys",
   "baseUrl": "https://openrouter.ai/api/v1",
   "apiType": "openai-compatible",
   "authType": "bearer",

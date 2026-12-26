@@ -4,6 +4,7 @@
   "description": "DeepSeek models — V3, R1 (reasoning). OpenAI-compatible.",
   "defaultModel": "deepseek-chat",
   "setupHint": "Get a key at https://platform.deepseek.com",
+  "keyPageUrl": "https://platform.deepseek.com/api_keys",
   "baseUrl": "https://api.deepseek.com/v1",
   "apiType": "openai-compatible",
   "authType": "bearer",

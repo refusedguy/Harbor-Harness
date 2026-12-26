@@ -615,6 +615,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
             case InputEventKind.Paste:
             {
+                if (host.ProviderAuth.Visible)
+                {
+                    _ = host.ProviderAuth.HandlePaste(evt.Paste.Text);
+                    host._replStore.DamageAll();
+                    host._wake.Writer.TryWrite(null);
+                    break;
+                }
+
                 // Paste payload is verbatim by parser contract — sanitize it
                 // BEFORE it reaches the composer and, through submit, the agent
                 // (osc-sprint): escape sequences and control bytes stripped, a
@@ -669,6 +677,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 {
                     if (evt.Mouse.Button == MouseButton.Left
                         && host.ModelPicker.TryHandleMouse(evt.Mouse.Column, evt.Mouse.Row))
+                    {
+                        host._wake.Writer.TryWrite(null);
+                    }
+
+                    break;
+                }
+
+                if (host.ProviderAuth.Visible)
+                {
+                    if (evt.Mouse.Button == MouseButton.Left
+                        && await host.ProviderAuth.TryHandleMouseAsync(evt.Mouse.Column, evt.Mouse.Row, ct).ConfigureAwait(false))
                     {
                         host._wake.Writer.TryWrite(null);
                     }
@@ -998,6 +1017,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 host._wake.Writer.TryWrite(null);
             }
 
+            return;
+        }
+
+        if (host.ProviderAuth.Visible)
+        {
+            await host.ProviderAuth.HandleKeyAsync(key, ct).ConfigureAwait(false);
             return;
         }
 
@@ -1623,6 +1648,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         || host.Screen.Dialog.Visible
         || host.Settings.Visible
         || host.ModelPicker.Visible
+        || host.ProviderAuth.Visible
         || host.SessionPicker.Visible
         || host.IsQueuedDockOpen
         || host.ContextBreakdown.Visible

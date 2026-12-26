@@ -83,7 +83,7 @@ internal sealed class CellForgeReplRunner(
     CellForgeScreens screens,
     Session sessionModel,
     ITerminalModeController modeController)
-    : IReplHost, ISettingsOverlayHost, ISessionPickerHost, IModelPickerHost
+    : IReplHost, ISettingsOverlayHost, ISessionPickerHost, IModelPickerHost, IProviderAuthHost
 {
     /// <summary>
     /// Interactive enter/leave sequences (issue #36, decision: full grab).
@@ -499,6 +499,16 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal CellForgeOnboardingController Onboarding => _onboarding ??= new CellForgeOnboardingController(this);
 
+    private CellForgeProviderAuthController? _providerAuth;
+
+    /// <summary>Provider auth modal controller (<c>/providers</c>, <c>/auth set</c>).</summary>
+    internal CellForgeProviderAuthController ProviderAuth => _providerAuth ??= new CellForgeProviderAuthController(this);
+
+    internal void DrainProviderAuthUpdates() => _providerAuth?.DrainPendingUpdates();
+
+    internal void LogProviderAuthBackgroundFailure(Exception ex) =>
+        CellForgeReplRunnerLog.ProviderAuthBackgroundFailed(core.Logger, ex);
+
     // ── Internal accessors for the collaborators (G2 split seam): captured
     // ctor parameters are invisible outside this class, so the input loop,
     // command host and lifecycle reach them through these. IReplHost stays
@@ -519,6 +529,8 @@ internal sealed class CellForgeReplRunner(
     internal IAgent Agent => core.Agent;
     internal Session SessionModel => sessionModel;
     internal IConfigStore ConfigStore => core.ConfigStore;
+    internal AuthStore AuthStore => core.AuthStore;
+    internal IProviderHealthCheck? HealthCheck => optional.HealthCheck;
     internal IProviderRegistry ProviderRegistry => core.ProviderRegistry;
     ImageAttachmentStash? IReplHost.Attachments => _attachments;
 
@@ -1575,6 +1587,7 @@ internal sealed class CellForgeReplRunner(
             SessionPicker.Hide();
         }
 
+        _providerAuth?.CloseIfVisible();
         Settings.Open();
         RequestSettingsModelChoices();
         _replStore.DamageAll();
@@ -2207,6 +2220,9 @@ internal sealed class CellForgeReplRunner(
         _wake.Writer.TryWrite(null);
     }
 
+    Task IProviderAuthHost.OpenProviderAuthAsync(string? providerId, CancellationToken ct) =>
+        ProviderAuth.OpenAsync(providerId, ct);
+
     internal void ShowSessionPicker(IReadOnlyList<SessionPickerEntry> entries)
     {
         _palette.Hide();
@@ -2776,4 +2792,7 @@ internal static partial class CellForgeReplRunnerLog
 
     [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "Model picker catalogue load failed")]
     public static partial void ModelPickerLoadFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 9, Level = LogLevel.Warning, Message = "Provider auth background task failed")]
+    public static partial void ProviderAuthBackgroundFailed(ILogger logger, Exception ex);
 }
