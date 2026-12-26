@@ -38,10 +38,10 @@ public enum ChatAction
     /// <summary>Esc or 'q' while a panel is focused — return focus to chat.</summary>
     ClosePanel,
 
-    /// <summary>Ctrl+Up / Ctrl+Right — grow the focused panel.</summary>
+    /// <summary>Legacy reducer resize action (no default key binding; W16 shell width is policy-driven).</summary>
     ResizePanelGrow,
 
-    /// <summary>Ctrl+Down / Ctrl+Left — shrink the focused panel.</summary>
+    /// <summary>Legacy reducer resize action (no default key binding).</summary>
     ResizePanelShrink,
 
     /// <summary>'?' — toggle the help / keymap panel.</summary>

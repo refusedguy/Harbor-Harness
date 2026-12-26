@@ -151,7 +151,7 @@ internal sealed class CellForgeReplRunner(
     internal bool HasActivePanel => PanelArbiter.ResolveActive(Panels.Registry, _replStore.State) is not null;
 
     /// <summary>Current persisted UI preferences; creates the settings controller lazily.</summary>
-    internal UiSettings CurrentUiSettings => Settings.Controller.Current;
+    internal UiSettings CurrentUiSettings => SettingsControllerInstance.Current;
 
     /// <summary>True when the panel id is enabled in persisted preferences.</summary>
     internal bool IsPanelEnabled(string panelId) => CurrentUiSettings.IsPanelEnabled(panelId);
@@ -778,6 +778,7 @@ internal sealed class CellForgeReplRunner(
     internal ImageViewerOverlay Images => Screen.ImageViewer;
 
     private SettingsWindow? _settingsWindow;
+    private SettingsController? _settingsController;
     private SettingsWindowLayer? _settingsLayer;
     private bool _settingsModelsRequested;
     private volatile IReadOnlyList<string> _settingsModelChoices = Array.Empty<string>();
@@ -979,14 +980,21 @@ internal sealed class CellForgeReplRunner(
     internal SessionPickerOverlayLayer SessionPickerLayer =>
         _sessionPickerLayer ??= new SessionPickerOverlayLayer(SessionPicker);
 
-    private SettingsWindow CreateSettingsWindow()
+    private SettingsController SettingsControllerInstance =>
+        _settingsController ??= CreateSettingsController();
+
+    private SettingsController CreateSettingsController()
     {
         var controller = new SettingsController(new ConfigSettingsStore(core.ConfigStore));
+        controller.Changed += ApplySettingsChanged;
+        return controller;
+    }
+
+    private SettingsWindow CreateSettingsWindow()
+    {
         MascotPackCatalog catalog = LoadMascotCatalog();
         SettingsContext context = BuildMascotSettingsContext(catalog);
-        var window = new SettingsWindow(controller, context);
-        controller.Changed += ApplySettingsChanged;
-        return window;
+        return new SettingsWindow(SettingsControllerInstance, context);
     }
 
     private IReadOnlyList<SettingsPanelOption> BuildSettingsPanelOptions()
@@ -1949,7 +1957,8 @@ internal sealed class CellForgeReplRunner(
             key,
             _panelServices,
             ScreenSession.CurrentCols,
-            ScreenSession.CurrentRows);
+            ScreenSession.CurrentRows,
+            Screen.SupportsShell ? Screen.ShellConfig : null);
     }
 
     internal void ToggleSidebar()

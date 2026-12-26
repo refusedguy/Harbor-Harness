@@ -325,6 +325,15 @@ public sealed record UserSettings
         return true;
     }
 
+    private static readonly Dictionary<string, string> PanelChordModifiers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ctrl"] = "Ctrl",
+        ["control"] = "Ctrl",
+        ["alt"] = "Alt",
+        ["option"] = "Alt",
+        ["shift"] = "Shift",
+    };
+
     /// <summary>Validates and normalizes a panel shortcut chord (Ctrl/Alt + optional Shift + key).</summary>
     public static bool TryNormalizePanelChord(string? raw, out string normalized)
     {
@@ -334,26 +343,24 @@ public sealed record UserSettings
         string[] parts = raw.Trim().Split('+');
         if (parts.Length < 2)
             return false;
-        bool ctrl = false, alt = false, shift = false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < parts.Length - 1; i++)
         {
-            switch (parts[i].Trim().ToLowerInvariant())
+            if (!PanelChordModifiers.TryGetValue(parts[i].Trim(), out string? modifier)
+                || !seen.Add(modifier))
             {
-                case "ctrl" or "control" when !ctrl: ctrl = true; break;
-                case "alt" or "option" when !alt: alt = true; break;
-                case "shift" when !shift: shift = true; break;
-                default: return false;
+                return false;
             }
         }
-        if (!ctrl && !alt)
+        if (!seen.Contains("Ctrl") && !seen.Contains("Alt"))
             return false;
         string keyToken = parts[^1].Trim();
         if (!TryCanonicalPanelKeyToken(keyToken, out string canonicalKey))
             return false;
-        var mods = new List<string>(3);
-        if (ctrl) mods.Add("Ctrl");
-        if (alt) mods.Add("Alt");
-        if (shift) mods.Add("Shift");
+        var mods = new List<string>(4);
+        if (seen.Contains("Ctrl")) mods.Add("Ctrl");
+        if (seen.Contains("Alt")) mods.Add("Alt");
+        if (seen.Contains("Shift")) mods.Add("Shift");
         mods.Add(canonicalKey);
         normalized = string.Join("+", mods);
         return true;

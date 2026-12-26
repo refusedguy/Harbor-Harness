@@ -2252,6 +2252,12 @@ public sealed class SettingsWindow
             errorWidth = width - hintsWidth - 2;
         }
 
+        if (UnicodeWidth.Width(error) > errorWidth)
+        {
+            buffer.SetText(x, y, PanelChrome.FitOverlayText(error, width), new CellStyle(ChatPalette.Error));
+            return;
+        }
+
         buffer.SetText(x, y, PanelChrome.FitOverlayText(error, errorWidth), new CellStyle(ChatPalette.Error));
         if (errorWidth + 2 + hintsWidth <= width)
         {

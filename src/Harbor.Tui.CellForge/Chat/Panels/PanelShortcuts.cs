@@ -53,6 +53,45 @@ public static class PanelShortcuts
             ["terminal"] = "Ctrl+`",
         };
 
+    private readonly record struct NamedKey(UiKeyCode Code, char Character, string Canonical);
+
+    private static readonly IReadOnlyDictionary<string, NamedKey> NamedKeys =
+        new Dictionary<string, NamedKey>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["up"] = new(UiKeyCode.Up, '\0', "Up"),
+            ["down"] = new(UiKeyCode.Down, '\0', "Down"),
+            ["left"] = new(UiKeyCode.Left, '\0', "Left"),
+            ["right"] = new(UiKeyCode.Right, '\0', "Right"),
+            ["pageup"] = new(UiKeyCode.PageUp, '\0', "PageUp"),
+            ["pgup"] = new(UiKeyCode.PageUp, '\0', "PageUp"),
+            ["pagedown"] = new(UiKeyCode.PageDown, '\0', "PageDown"),
+            ["pgdn"] = new(UiKeyCode.PageDown, '\0', "PageDown"),
+            ["home"] = new(UiKeyCode.Home, '\0', "Home"),
+            ["end"] = new(UiKeyCode.End, '\0', "End"),
+            ["enter"] = new(UiKeyCode.Enter, '\0', "Enter"),
+            ["return"] = new(UiKeyCode.Enter, '\0', "Enter"),
+            ["esc"] = new(UiKeyCode.Escape, '\0', "Esc"),
+            ["escape"] = new(UiKeyCode.Escape, '\0', "Esc"),
+            ["tab"] = new(UiKeyCode.Tab, '\0', "Tab"),
+            ["backspace"] = new(UiKeyCode.Backspace, '\0', "Backspace"),
+            ["bs"] = new(UiKeyCode.Backspace, '\0', "Backspace"),
+            ["space"] = new(UiKeyCode.Char, ' ', "Space"),
+            ["backtick"] = new(UiKeyCode.Char, '`', "`"),
+            ["grave"] = new(UiKeyCode.Char, '`', "`"),
+            ["f1"] = new(UiKeyCode.F1, '\0', "F1"),
+            ["f2"] = new(UiKeyCode.F2, '\0', "F2"),
+            ["f3"] = new(UiKeyCode.F3, '\0', "F3"),
+            ["f4"] = new(UiKeyCode.F4, '\0', "F4"),
+            ["f5"] = new(UiKeyCode.F5, '\0', "F5"),
+            ["f6"] = new(UiKeyCode.F6, '\0', "F6"),
+            ["f7"] = new(UiKeyCode.F7, '\0', "F7"),
+            ["f8"] = new(UiKeyCode.F8, '\0', "F8"),
+            ["f9"] = new(UiKeyCode.F9, '\0', "F9"),
+            ["f10"] = new(UiKeyCode.F10, '\0', "F10"),
+            ["f11"] = new(UiKeyCode.F11, '\0', "F11"),
+            ["f12"] = new(UiKeyCode.F12, '\0', "F12"),
+        };
+
     private static readonly IReadOnlyDictionary<string, string> ReservedByChord = BuildReserved();
 
     private static Dictionary<string, string> BuildReserved()
@@ -273,68 +312,17 @@ public static class PanelShortcuts
         out char character,
         out string canonical)
     {
-        code = UiKeyCode.None;
-        character = '\0';
-        canonical = string.Empty;
-        switch (token.ToLowerInvariant())
+        if (!NamedKeys.TryGetValue(token.Trim(), out NamedKey key))
         {
-            case "up": code = UiKeyCode.Up; break;
-            case "down": code = UiKeyCode.Down; break;
-            case "left": code = UiKeyCode.Left; break;
-            case "right": code = UiKeyCode.Right; break;
-            case "pageup": case "pgup": code = UiKeyCode.PageUp; break;
-            case "pagedown": case "pgdn": code = UiKeyCode.PageDown; break;
-            case "home": code = UiKeyCode.Home; break;
-            case "end": code = UiKeyCode.End; break;
-            case "enter": case "return": code = UiKeyCode.Enter; break;
-            case "esc": case "escape": code = UiKeyCode.Escape; break;
-            case "tab": code = UiKeyCode.Tab; break;
-            case "backspace": case "bs": code = UiKeyCode.Backspace; break;
-            case "space": code = UiKeyCode.Char; character = ' '; break;
-            case "backtick": case "grave": code = UiKeyCode.Char; character = '`'; break;
-            case "f1": code = UiKeyCode.F1; break;
-            case "f2": code = UiKeyCode.F2; break;
-            case "f3": code = UiKeyCode.F3; break;
-            case "f4": code = UiKeyCode.F4; break;
-            case "f5": code = UiKeyCode.F5; break;
-            case "f6": code = UiKeyCode.F6; break;
-            case "f7": code = UiKeyCode.F7; break;
-            case "f8": code = UiKeyCode.F8; break;
-            case "f9": code = UiKeyCode.F9; break;
-            case "f10": code = UiKeyCode.F10; break;
-            case "f11": code = UiKeyCode.F11; break;
-            case "f12": code = UiKeyCode.F12; break;
-            default: return false;
+            code = UiKeyCode.None;
+            character = '\0';
+            canonical = string.Empty;
+            return false;
         }
 
-        canonical = code switch
-        {
-            UiKeyCode.Up => "Up",
-            UiKeyCode.Down => "Down",
-            UiKeyCode.Left => "Left",
-            UiKeyCode.Right => "Right",
-            UiKeyCode.PageUp => "PageUp",
-            UiKeyCode.PageDown => "PageDown",
-            UiKeyCode.Home => "Home",
-            UiKeyCode.End => "End",
-            UiKeyCode.Enter => "Enter",
-            UiKeyCode.Escape => "Esc",
-            UiKeyCode.Tab => "Tab",
-            UiKeyCode.Backspace => "Backspace",
-            UiKeyCode.F1 => "F1",
-            UiKeyCode.F2 => "F2",
-            UiKeyCode.F3 => "F3",
-            UiKeyCode.F4 => "F4",
-            UiKeyCode.F5 => "F5",
-            UiKeyCode.F6 => "F6",
-            UiKeyCode.F7 => "F7",
-            UiKeyCode.F8 => "F8",
-            UiKeyCode.F9 => "F9",
-            UiKeyCode.F10 => "F10",
-            UiKeyCode.F11 => "F11",
-            UiKeyCode.F12 => "F12",
-            _ => character == ' ' ? "Space" : "`",
-        };
+        code = key.Code;
+        character = key.Character;
+        canonical = key.Canonical;
         return true;
     }
 

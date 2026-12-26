@@ -67,6 +67,22 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         WelcomeEffects: UiSettings.ParseWelcomeEffects(stored.WelcomeEffects),
         WelcomeTransition: UiSettings.ParseWelcomeTransition(stored.WelcomeTransition));
 
+    private static Dictionary<string, string>? ToDictionary(IReadOnlyDictionary<string, string> shortcuts)
+    {
+        if (shortcuts.Count == 0)
+        {
+            return null;
+        }
+
+        var copy = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string key, string value) in shortcuts)
+        {
+            copy[key] = value;
+        }
+
+        return copy;
+    }
+
     private static IReadOnlyDictionary<string, string>? ToPanelShortcuts(Dictionary<string, string>? stored)
     {
         if (stored is null || stored.Count == 0)
@@ -110,9 +126,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 DisabledPanels = settings.EffectiveDisabledPanels.Count > 0
                     ? [.. settings.EffectiveDisabledPanels]
                     : null,
-                PanelShortcuts = settings.EffectivePanelShortcuts.Count > 0
-                    ? new Dictionary<string, string>(settings.EffectivePanelShortcuts, StringComparer.Ordinal)
-                    : null,
+                PanelShortcuts = ToDictionary(settings.EffectivePanelShortcuts),
                 Mascot = settings.Mascot switch
                 {
                     MascotMode.Auto => MascotDisplay.Auto,

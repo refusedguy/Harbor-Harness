@@ -1544,9 +1544,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
+        // Esc closes the active panel only while the panel owns key focus.
+        // With focus in the composer or a modal, the normal cancel/quit
+        // priority stays in charge and the unfocused dock keeps its panel.
         if (host.Screen.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Escape
+            && host.ShellPanelFocused
             && host.TryCloseShellPanel())
         {
             return;

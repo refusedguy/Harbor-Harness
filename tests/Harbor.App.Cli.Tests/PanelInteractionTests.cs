@@ -112,7 +112,7 @@ public class PanelInteractionTests
     }
 
     [Test]
-    public async Task CtrlShiftD_TogglesActivePanel_AndEscClosesReturningFocusToComposer()
+    public async Task CtrlShiftD_TogglesActivePanel_AndEscClosesOnlyFocusedPanel()
     {
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
@@ -124,6 +124,13 @@ public class PanelInteractionTests
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.ShellPageActive).IsTrue();
 
+        // Focus is in the composer: Esc does not close the unfocused panel.
+        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("diagnostics");
+
+        // Ctrl+Shift+D closes the active panel from any focus owner.
         await rig.Runner.Input.HandleKeyAsync(toggle, CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
@@ -134,12 +141,15 @@ public class PanelInteractionTests
         await rig.Runner.Input.HandleKeyAsync(Key('x'), CancellationToken.None);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("x");
 
-        // Open again and close with Esc; the same focus contract holds.
+        // Open again; Esc closes the panel when the panel owns key focus and
+        // returns focus to the composer.
         await rig.Runner.Input.HandleKeyAsync(Key('d', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
+        await Assert.That(rig.Runner.TryFocusShellPanel()).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
+        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
         await rig.Runner.Input.HandleKeyAsync(Key('y'), CancellationToken.None);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("xy");
     }

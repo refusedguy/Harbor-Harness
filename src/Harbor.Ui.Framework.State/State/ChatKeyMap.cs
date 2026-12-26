@@ -96,8 +96,8 @@ public sealed class ChatKeyMap
         // closed tabs, so one open tab with a deep stack still reopens.
         new(ChatAction.ReopenTab, "reopen tab", new Binding(UiKeyCode.Char, KeyModifierSet.Ctrl, 't')) { Guard = ReopenShifted },
         // Alt+Left / Alt+Right — move the focused tab (#390, slice 3/3). The
-        // Left/Right codes are unclaimed (resize owns Ctrl+Up/Down/Left/Right,
-        // panel slots own Alt+char), so no ordering hazard. Guarded on a live
+        // Left/Right codes are unclaimed (panel slots own Alt+char), so no
+        // ordering hazard. Guarded on a live
         // multi-tab strip like Next/PreviousTab: with fewer than two tabs the
         // chord falls through to None instead of no-op dispatching.
         new(ChatAction.MoveTabLeft, "move tab left",
@@ -114,14 +114,12 @@ public sealed class ChatKeyMap
             new Binding(UiKeyCode.Char, KeyModifierSet.Ctrl | KeyModifierSet.Alt, 'k')),
 
         // ── panel hotkeys ────────────────────────────────────────────────
-        // Alt+1..Alt+9 — toggle the Nth registered panel. Slot comes from the key's Character.
+        // Alt+1..Alt+9 — legacy slot fallback for hosts without the runner's
+        // stable per-panel shortcut table; the runner intercepts Alt+digits and
+        // remapped chords before this table resolves.
         new(ChatAction.TogglePanelSlot, "panel 1", new Binding(UiKeyCode.Char, KeyModifierSet.Alt)),
-        // Ctrl+Tab — cycle focus between visible panels and chat.
+        // Ctrl+Tab — cycle focus between the active panel and chat.
         new(ChatAction.CyclePanelFocus, "cycle panel", new Binding(UiKeyCode.Tab, KeyModifierSet.Ctrl)),
-        // Ctrl+Up / Ctrl+Right — grow focused panel.
-        new(ChatAction.ResizePanelGrow, "grow panel", new Binding(UiKeyCode.Up, KeyModifierSet.Ctrl)),
-        // Ctrl+Down / Ctrl+Left — shrink focused panel.
-        new(ChatAction.ResizePanelShrink, "shrink panel", new Binding(UiKeyCode.Down, KeyModifierSet.Ctrl)),
         // F12 — toggle the in-TUI diagnostics / logs panel.
         new(ChatAction.ToggleLogsPanel, "logs", new Binding(UiKeyCode.F12)),
         // Ctrl+J — open the worktree jump palette. Most frameworks report it as

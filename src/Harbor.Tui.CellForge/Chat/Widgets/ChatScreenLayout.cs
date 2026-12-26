@@ -2648,7 +2648,8 @@ public static class ChatScreenPanelDock
         UiKey key,
         PanelServices? services,
         int width = 80,
-        int height = 24)
+        int height = 24,
+        ShellChromeConfig? shell = null)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(registry);
         Harbor.Abstractions.Extensions.Ensure.NotNull(state);
@@ -2680,14 +2681,37 @@ public static class ChatScreenPanelDock
             return false;
         }
 
-        // Geometry mirrors the dock layout: side panels are width-bound, stacked
-        // panels height-bound; the other axis gets the caller's fallback.
-        int w = provider.DefaultPlacement is TuiPanelPlacement.Left or TuiPanelPlacement.Right
-            ? SizeOf(view, provider)
-            : Math.Max(1, width);
-        int h = provider.DefaultPlacement is TuiPanelPlacement.Left or TuiPanelPlacement.Right
-            ? Math.Max(1, height)
-            : SizeOf(view, provider);
+        // Geometry mirrors the actual dock layout. In the W16 shell the right
+        // dock width and full-page area come from the shell policy, not from
+        // the provider's DefaultPlacement/DefaultSize.
+        int w;
+        int h;
+        if (shell is not null && shell.UsesShellChrome)
+        {
+            ShellPanelsPlacement effective = shell.ResolvePanelsPlacement(Math.Max(1, width));
+            if (effective == ShellPanelsPlacement.Dock)
+            {
+                w = ShellChromeConfig.ResolveDockWidth(Math.Max(1, width));
+                h = Math.Max(1, height);
+            }
+            else
+            {
+                w = Math.Max(1, width);
+                h = Math.Max(1, height);
+            }
+        }
+        else
+        {
+            // Legacy renderers: side panels are width-bound, stacked panels
+            // height-bound; the other axis gets the caller's fallback.
+            w = provider.DefaultPlacement is TuiPanelPlacement.Left or TuiPanelPlacement.Right
+                ? SizeOf(view, provider)
+                : Math.Max(1, width);
+            h = provider.DefaultPlacement is TuiPanelPlacement.Left or TuiPanelPlacement.Right
+                ? Math.Max(1, height)
+                : SizeOf(view, provider);
+        }
+
         return CellForgePanelAdapter.RouteKey(provider, key, new PanelContext(state, w, h, services));
     }
 

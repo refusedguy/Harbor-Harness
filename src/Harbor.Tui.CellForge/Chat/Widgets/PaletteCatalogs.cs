@@ -184,8 +184,8 @@ public static class CommandPaletteCatalog
         "sessionsFlyout" => "Ctrl+T",
         "settings" => "Ctrl+,",
         "quit" => "Ctrl+C ×2",
-        "diff" => "Alt+6",
-        "tokenUsage" => "Alt+7",
+        "diff" => "Alt+3",
+        "tokenUsage" => "Alt+5",
         _ => string.Empty,
     };
 

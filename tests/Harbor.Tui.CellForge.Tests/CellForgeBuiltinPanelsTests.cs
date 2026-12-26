@@ -404,9 +404,9 @@ public class CellForgeBuiltinPanelsTests
     }
 
     [Test]
-    public async Task HelpKeymap_HasTwelveUniqueKeys()
+    public async Task HelpKeymap_HasElevenUniqueKeys()
     {
-        await Assert.That(HelpKeymap.Rows.Count).IsEqualTo(12);
+        await Assert.That(HelpKeymap.Rows.Count).IsEqualTo(11);
         var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (HelpKeymap.Entry hotkey in HelpKeymap.Rows)
         {

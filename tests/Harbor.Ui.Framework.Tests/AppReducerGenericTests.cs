@@ -77,20 +77,77 @@ public class AppReducerGenericTests
     }
 
     [Test]
-    public async Task CyclePanelFocus_WalksVisiblePanelsThenReturnsToChat()
+    public async Task TogglePanel_OpeningSecondPanel_ClosesThePreviousOne()
+    {
+        var state = WithPanels("a", "b");
+        state = AppReducer.Update(state, new AppMsg.TogglePanel("a")).State;
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Visible);
+
+        state = AppReducer.Update(state, new AppMsg.TogglePanel("b")).State;
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.FocusedPanelId).IsNull();
+
+        // Closing the only active panel leaves nothing open.
+        state = AppReducer.Update(state, new AppMsg.TogglePanel("b")).State;
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Hidden);
+    }
+
+    [Test]
+    public async Task FocusPanel_ClosesBackgroundVisiblePanels()
+    {
+        var state = WithPanels("a", "b");
+        state = state with
+        {
+            Ui = state.Ui with
+            {
+                PanelStates = state.Ui.PanelStates
+                    .SetItem("a", TuiPanelState.Visible)
+                    .SetItem("b", TuiPanelState.Visible),
+            }
+        };
+
+        state = AppReducer.Update(state, new AppMsg.FocusPanel("b")).State;
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(state.Ui.FocusedPanelId).IsEqualTo("b");
+
+        // Releasing focus keeps the active panel painted, not background.
+        state = AppReducer.Update(state, new AppMsg.FocusPanel(null)).State;
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.FocusedPanelId).IsNull();
+    }
+
+    [Test]
+    public async Task CyclePanelFocus_SingleActivePanel_ThenReturnsToChat()
     {
         var state = WithPanels("a", "b");
         state = AppReducer.Update(state, new AppMsg.TogglePanel("a")).State;
         state = AppReducer.Update(state, new AppMsg.TogglePanel("b")).State;
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
 
         var first = AppReducer.Update(state, new AppMsg.CyclePanelFocus());
-        await Assert.That(first.State.Ui.FocusedPanelId).IsEqualTo("a");
+        await Assert.That(first.State.Ui.FocusedPanelId).IsEqualTo("b");
 
         var second = AppReducer.Update(first.State, new AppMsg.CyclePanelFocus());
-        await Assert.That(second.State.Ui.FocusedPanelId).IsEqualTo("b");
+        await Assert.That(second.State.Ui.FocusedPanelId).IsNull();
+        await Assert.That(second.State.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
+    }
 
-        var third = AppReducer.Update(second.State, new AppMsg.CyclePanelFocus());
-        await Assert.That(third.State.Ui.FocusedPanelId).IsNull();
+    [Test]
+    public async Task SeedPanels_DropsStaleFocusedIdWhenFocusedPanelIsOmitted()
+    {
+        var state = WithPanels("a", "b");
+        state = AppReducer.Update(state, new AppMsg.FocusPanel("a")).State;
+        await Assert.That(state.Ui.FocusedPanelId).IsEqualTo("a");
+
+        state = AppReducer.Update(state, new AppMsg.SeedPanels(
+            ImmutableArray.Create("b"),
+            ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("b", TuiPanelState.Hidden),
+            ImmutableDictionary<string, int>.Empty.SetItem("b", 10))).State;
+        await Assert.That(state.Ui.FocusedPanelId).IsNull();
+        await Assert.That(state.Ui.PanelStates.ContainsKey("a")).IsFalse();
     }
 
     [Test]

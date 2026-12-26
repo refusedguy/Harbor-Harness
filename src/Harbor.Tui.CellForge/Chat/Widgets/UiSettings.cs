@@ -178,7 +178,12 @@ public sealed record UiSettings(
             return this;
         }
 
-        var shortcuts = new Dictionary<string, string>(EffectivePanelShortcuts, StringComparer.Ordinal);
+        var shortcuts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string key, string value) in EffectivePanelShortcuts)
+        {
+            shortcuts[key] = value;
+        }
+
         string trimmed = chord?.Trim() ?? string.Empty;
         if (trimmed.Length == 0
             || !PanelShortcuts.TryNormalize(trimmed, out string normalized)

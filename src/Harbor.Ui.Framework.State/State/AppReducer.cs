@@ -139,15 +139,7 @@ public static class AppReducer
         AppMsg.ResizePanel rp => ReduceResult.NoOp(ResizePanel(state, rp.Id, rp.Delta)),
         AppMsg.ScrollResetToTail st => ReduceResult.NoOp(state with { Ui = state.Ui.ResetScrollToTail(st.ViewportName) }),
         AppMsg.ScrollClamp sc => ReduceResult.NoOp(state with { Ui = state.Ui.ClampScroll(sc.ViewportName, sc.MaxScroll) }),
-        AppMsg.SeedPanels sp => ReduceResult.NoOp(state with
-        {
-            Ui = state.Ui with
-            {
-                RegisteredPanelIds = sp.Ids,
-                PanelStates = sp.States,
-                PanelSizes = sp.Sizes
-            }
-        }),
+        AppMsg.SeedPanels sp => ReduceResult.NoOp(SeedPanels(state, sp)),
         AppMsg.SetPanelCursor pc => ReduceResult.NoOp(SetPanelCursor(state, pc.Id, pc.Cursor)),
         AppMsg.SetPanelDirectory pd => ReduceResult.NoOp(SetPanelDirectory(state, pd.Id, pd.Directory)),
         AppMsg.SetPrComments pc => ReduceResult.NoOp(state with
@@ -169,7 +161,38 @@ public static class AppReducer
 
     // ── panel transitions (pure; no IPanelRegistry dependency) ────────────
 
-    /// <summary>Toggle a panel between Hidden ↔ Visible (Focused → Hidden also clears focus).</summary>
+    /// <summary>
+    ///     Seed the enabled panel snapshot, keeping focus only when the focused
+    ///     panel is still seeded and still <see cref="TuiPanelState.Focused" />.
+    /// </summary>
+    public static UiState SeedPanels(UiState state, AppMsg.SeedPanels msg)
+    {
+        string? focused = state.Ui.FocusedPanelId;
+        if (focused is { Length: > 0 }
+            && (!msg.States.TryGetValue(focused, out TuiPanelState focusedState)
+                || focusedState != TuiPanelState.Focused))
+        {
+            focused = null;
+        }
+
+        return state with
+        {
+            Ui = state.Ui with
+            {
+                RegisteredPanelIds = msg.Ids,
+                PanelStates = msg.States,
+                PanelSizes = msg.Sizes,
+                FocusedPanelId = focused,
+            }
+        };
+    }
+
+    /// <summary>
+    ///     Single-active-panel toggle. A non-hidden panel closes (clearing focus
+    ///     when it owned it). A hidden panel opens as the sole active panel:
+    ///     every other non-hidden panel is closed, and the new panel takes focus
+    ///     when a panel previously owned it.
+    /// </summary>
     public static UiState TogglePanel(UiState state, string id)
     {
         var panels = state.Ui.PanelStates;
@@ -177,17 +200,42 @@ public static class AppReducer
             return state;
 
         var current = panels[id];
-        var next = current == TuiPanelState.Hidden ? TuiPanelState.Visible : TuiPanelState.Hidden;
-        var states = panels.SetItem(id, next);
+        if (current != TuiPanelState.Hidden)
+        {
+            var closed = panels.SetItem(id, TuiPanelState.Hidden);
+            string? focused = state.Ui.FocusedPanelId;
+            if (focused == id)
+                focused = null;
+            return state with { Ui = state.Ui with { PanelStates = closed, FocusedPanelId = focused } };
+        }
 
-        string? focused = state.Ui.FocusedPanelId;
-        if (next == TuiPanelState.Hidden && focused == id)
-            focused = null;
+        bool hadFocusedPanel = state.Ui.FocusedPanelId is { Length: > 0 } focusedId
+            && panels.TryGetValue(focusedId, out TuiPanelState focusedState)
+            && focusedState == TuiPanelState.Focused;
+        var opened = panels;
+        foreach (var (panelId, panelState) in panels)
+        {
+            if (panelId != id && panelState != TuiPanelState.Hidden)
+                opened = opened.SetItem(panelId, TuiPanelState.Hidden);
+        }
 
-        return state with { Ui = state.Ui with { PanelStates = states, FocusedPanelId = focused } };
+        opened = opened.SetItem(id, hadFocusedPanel ? TuiPanelState.Focused : TuiPanelState.Visible);
+        return state with
+        {
+            Ui = state.Ui with
+            {
+                PanelStates = opened,
+                FocusedPanelId = hadFocusedPanel ? id : null,
+            }
+        };
     }
 
-    /// <summary>Focus a specific panel (or chat when <paramref name="id" /> is null).</summary>
+    /// <summary>
+    ///     Focus a specific panel (or chat when <paramref name="id" /> is null).
+    ///     Focusing a panel closes every other non-hidden panel so only the
+    ///     painted winner reports open; focusing chat keeps the active panel
+    ///     visible and only releases keyboard focus.
+    /// </summary>
     public static UiState FocusPanel(UiState state, string? id)
     {
         var panels = state.Ui.PanelStates;
@@ -204,19 +252,20 @@ public static class AppReducer
             return state;
 
         var next = panels;
-        if (state.Ui.FocusedPanelId is { } prevFocused && next.ContainsKey(prevFocused) && prevFocused != id)
-            next = next.SetItem(prevFocused, TuiPanelState.Visible);
-        // Make sure the target is at least Visible before focusing.
-        if (next[id] == TuiPanelState.Hidden)
-            next = next.SetItem(id, TuiPanelState.Visible);
-        next = next.SetItem(id, TuiPanelState.Focused);
+        foreach (var (panelId, panelState) in panels)
+        {
+            if (panelId != id && panelState != TuiPanelState.Hidden)
+                next = next.SetItem(panelId, TuiPanelState.Hidden);
+        }
 
+        next = next.SetItem(id, TuiPanelState.Focused);
         return state with { Ui = state.Ui with { PanelStates = next, FocusedPanelId = id } };
     }
 
     /// <summary>
-    ///     Cycle focus to the next visible panel in registration order. If the last
-    ///     visible panel is already focused, returns focus to chat (null).
+    ///     Cycle focus among the painted panel candidates (non-hidden states) in
+    ///     registration order. With the single-active model there is at most one
+    ///     candidate: cycling focuses it, then returns focus to chat.
     /// </summary>
     public static UiState CycleFocus(UiState state)
     {

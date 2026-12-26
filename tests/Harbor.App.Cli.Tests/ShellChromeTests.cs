@@ -155,7 +155,10 @@ public class ShellChromeTests
             await Assert.That(reloaded.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
 
             // Resetting to default removes the persisted overrides.
-            await Assert.That(store.Save(reloaded.WithPanelEnabled("logs", true).WithPanelShortcut("diff-preview", null)).IsSuccess).IsTrue();
+            await Assert.That(store.Save(reloaded
+                .WithPanelEnabled("logs", true)
+                .WithPanelEnabled("tools", true)
+                .WithPanelShortcut("diff-preview", null)).IsSuccess).IsTrue();
             UiSettings defaults = store.Load().Value;
             await Assert.That(defaults.DisabledPanels).IsNull();
             await Assert.That(defaults.PanelShortcuts).IsNull();
