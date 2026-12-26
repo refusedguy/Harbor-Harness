@@ -154,10 +154,14 @@ slash line redirect to `Ctrl+P`. The legacy text dispatcher
 | Slash               | `/sessions` (`Ctrl+S`)          | Open the sessions picker (search, scope, groups, preview, rename, delete ×2, busy guard). |
 | Slash               | `/agent <name>` (alias `/mode`) | Switch the active agent/mode.                                     |
 | Slash               | `/new`, `/clear`, `/undo`, `/tree`, `/fork`, `/cd`, `/jump`, `/cost-alert`, `/editor`, `/auth`, `/attach`, `/queue`, `/context`, `/copy`, `/expand-all`, `/collapse-all`, `/skills`, `/boop`, `/close-other-tabs` | Session and prompt commands. |
-| Ctrl+P palette      | `Panels` section: Diagnostics / Tools / Terminal rows | Open or toggle registry panels; `Space` toggles open/closed. |
-| Ctrl+P palette      | `Workspace` section: Panels, Toggle sidebar (`Ctrl+B`), Diagnostics view, Plugins, Permissions | Collapse/expand the sidebar, toggle the legacy sidebar, and open workspace panels. |
-| Ctrl+P palette      | `App` section: Settings (`Ctrl+,`), Theme, Keybindings, Help, Config, Setup, Renderer, TUI, Storage, Vim, Quit | App settings and lifecycle actions. |
-| Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel, cycle composer → sidebar → panel → composer, close top layer / return to composer. |
+| Ctrl+P palette      | `Panels` section: enabled registry panels (one active; `● open` only for the painted panel, `○ closed` otherwise, plus the effective shortcut); `Workspace` section: Panels, Toggle sidebar (`Ctrl+B`), Diagnostics view, Plugins, Permissions; `App` section: Settings (`Ctrl+,`), Theme, Keybindings, Help, Config, Setup, Renderer, TUI, Storage, Vim, Quit | `Enter` opens/focuses, `Space` toggles without closing; `/panels` picker matches this. |
+| Settings → Panels   | Placement, enable toggles, shortcuts | Global `Auto` / `Right dock` / `Full page`; disable panels; capture/remap/reset shortcuts; inline layout preview, applied live. |
+| Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel, cycle composer → sidebar → active panel → composer, close the focused panel or top layer and return focus to the composer. |
+
+Panel shortcuts use stable per-panel defaults (`Alt+1..9`, Tools `Alt+T`,
+Terminal `Ctrl+backtick`) and can be remapped in Settings → Panels. Disabled panels
+are removed from `Ctrl+P`, `/panels`, and hotkeys. All panels start closed on
+launch; no shell resize key is bound.
 
 The `Ctrl+P` palette shows one section header per category (`Panels`,
 `Workspace`, `App`) with compact title, detail, and right-aligned shortcut

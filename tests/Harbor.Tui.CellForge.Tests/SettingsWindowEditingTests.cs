@@ -760,8 +760,6 @@ public class SettingsWindowEditingTests
         await Assert.That(autoArt).Contains("Placement");
         await Assert.That(autoArt).Contains("‹ Auto ›");
         await Assert.That(autoArt).Contains("Enable Help");
-        await Assert.That(autoArt).Contains("Alt+1");
-        await Assert.That(autoArt).Contains("Alt+3");
         await Assert.That(autoArt).Contains("Preview (active panel)");
         await Assert.That(autoArt).Contains("80x24 [HDR][PAGE 80]");
         await Assert.That(autoArt).Contains("108x34 [SID 28][PAGE 80]");
@@ -823,6 +821,8 @@ public class SettingsWindowEditingTests
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // shortcut Tools
         }
 
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Alt+T");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(window.IsCapturingShortcut).IsTrue();
         window.Paint(buffer, viewport);

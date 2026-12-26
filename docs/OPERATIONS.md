@@ -146,16 +146,26 @@ Set `Sidebar position` under Settings (`Ctrl+,` then Appearance) or the
 
 | Preset | Layout |
 |---|---|
-| `Left` (default) | 28-column left sidebar with `+ New session`, session search, compact session rows, and the panel list. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
+| `Left` (default) | 28-column left sidebar with `+ New session`, session search, and compact session rows (sessions only; panels are not listed here). Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
 | `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels open in the right dock when there is room. |
 | `Rail` | 5-column icon rail with centered single-cell glyphs (`⌂ ≣ + ⌕ ⊞ ⚙`). `≣` opens the sessions picker, `+` starts a session, `⌕` searches, `⊞` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
 | `Off` | No permanent sidebar. Header buttons (`☰ Sessions`, `+ New`, `⌕`) and the sessions picker replace it. |
 
-The responsive rules: below 100 columns the sidebar folds into the header and
-modals promote to full-page; at 108×34 the left sidebar stays beside chat and
-a panel opens as a main-area page; at 140×40 chat keeps room for a right panel
-dock (40 columns). Long session lists stay scrollable; the panel list never
-crowds every session row off a short sidebar.
+The responsive rules: below 100 columns there is no right dock, so every panel
+placement setting falls back to a full main-area page and the sidebar folds
+into the header; at 108×34 the left sidebar stays beside chat and the default
+`Auto` placement opens a panel as a page on Left, while Rail/Top/Off dock it
+right (36 columns); at 140×40 `Auto` docks right (40 columns) beside the
+28-column sidebar and chat. The single active panel is a page on the Left
+preset below 140 columns, and docks right otherwise. Long session lists stay
+scrollable; the sidebar reserves no rows for panels.
+
+Panel placement is one global setting under Settings → Panels: `Auto`,
+`Right dock`, or `Full page`. `Right dock` docks when the viewport has at
+least 100 columns and falls back to page below 100; `Full page` always
+replaces the main area. The wire values are `auto`, `dock`, and `page`; the
+legacy `sidebar` value still reads as `auto`. Shell presets no longer
+overwrite the global placement choice.
 
 ### Right context sidebar
 
@@ -194,7 +204,9 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
     "contextSidebarWidth": 36,
     "contextSidebarCollapsed": false,
     "sessionsStyle": "list",
-    "panelsPlacement": "sidebar",
+    "panelsPlacement": "auto",
+    "disabledPanels": [],
+    "panelShortcuts": {},
     "mascot": "auto",
     "hints": true
   }
@@ -205,11 +217,16 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
 `sidebarSide: "right"` stay readable); `sidebarWidth` clamps to 22..40;
 `contextSidebarWidth` clamps to 22..40; `contextSidebarCollapsed` folds the
 right context sidebar to its rail; `sessionsStyle` is `list`, `strip`, or
-`overlay`; `panelsPlacement` is `sidebar`, `dock`, or `page`. Set `mascot` to
-`off` to hide the mascot and `hints` to `false` to hide keyboard hints in the
-shell, pickers, and overlays. The expanded left sidebar has no permanent
-footer strip; its focus hint appears only while the sidebar has keyboard
-focus. Keybinding help lives in `Ctrl+P` then `Keybindings`.
+`overlay`; `panelsPlacement` is `auto`, `dock`, or `page` (legacy `sidebar`
+maps to `auto`). `disabledPanels` lists panel ids hidden from `Ctrl+P`, the
+`/panels` picker, components, and hotkeys; unknown well-formed ids are
+ignored. `panelShortcuts` maps panel ids to chord overrides such as `Alt+3`
+or `Ctrl+Shift+P` (defaults are stable per panel; malformed chords and
+duplicate chords fail validation). Set `mascot` to `off` to hide the mascot
+and `hints` to `false` to hide keyboard hints in the shell, pickers, and
+overlays. The expanded left sidebar has no permanent footer strip; its focus
+hint appears only while the sidebar has keyboard focus. Keybinding help lives
+in `Ctrl+P` then `Keybindings`.
 
 ### Slash commands and the Ctrl+P palette
 
@@ -224,20 +241,20 @@ The two surfaces are strict and disjoint:
   exact match or the selected row, and `Esc` closes the popup with the draft
   intact.
 - **Ctrl+P** opens the centered grouped palette. An empty query shows one
-  section per category: `Panels` (Diagnostics, Tools, Terminal with placement
-  and live open/closed status), `Workspace` (`Panels`, `Toggle sidebar`
-  (`Ctrl+B`), `Diagnostics view`, `Plugins`, `Permissions`), and `App`
-  (`Settings` (`Ctrl+,`), `Theme`, `Keybindings`, `Help`, `Config`, `Setup`,
-  `Renderer`, `TUI`, `Storage`, `Vim`, `Quit` (`Ctrl+C` twice)). Rows are
-  compact title, detail, and right-aligned shortcut columns; the category is
-  shown only as the section header. Typing fuzzy-filters the rows and keeps
-  matching sections in the same order, with one header per matching category
-  and no per-row category prefix. `Space` toggles a selected panel row;
-  `Enter` opens and focuses it. Typing a palette-only command as an explicit
-  slash redirects to `Ctrl+P`. `Ctrl+P` then `Keybindings` opens a grouped
-  key/action reference by task (`Navigation`, `Panels`, `Sessions`,
-  `Models & Auth`, `Settings & App`); `Ctrl+P` then `Help` opens the
-  slash-command reference.
+  section per category: `Panels` (enabled registry panels with `● open` only
+  for the painted active panel and `○ closed` otherwise, plus the effective
+  shortcut), `Workspace` (`Panels`, `Toggle sidebar` (`Ctrl+B`),
+  `Diagnostics view`, `Plugins`, `Permissions`), and `App` (`Settings`
+  (`Ctrl+,`), `Theme`, `Keybindings`, `Help`, `Config`, `Setup`, `Renderer`,
+  `TUI`, `Storage`, `Vim`, `Quit` (`Ctrl+C` twice)). Rows are compact title,
+  detail, and right-aligned shortcut columns; the category is shown only as
+  the section header. Typing fuzzy-filters rows and keeps matching sections
+  with one header per category and no per-row category prefix. `Space`
+  toggles a selected panel row without closing the palette; `Enter` opens and
+  focuses it. Typing a palette-only command as an explicit slash redirects to
+  `Ctrl+P`. `Ctrl+P` then `Keybindings` opens a grouped key/action reference
+  by task (`Navigation`, `Panels`, `Sessions`, `Models & Auth`, `Settings &
+  App`); `Ctrl+P` then `Help` opens the slash-command reference.
 
 ### Pickers, auth, and panels
 
@@ -266,19 +283,33 @@ The two surfaces are strict and disjoint:
   `Ctrl+R` inline rename, `Del` twice to delete, `Ctrl+P` pin, `Ctrl+N` new
   session, and busy-session guards. It has loading, empty, no-match, and error
   states with retry.
-- **Panels** come from the live `IPanelRegistry`: Diagnostics, Tools, and
-  Terminal. Open from the sidebar/palette row, click, `Enter`, or
-  `Ctrl+Shift+D`; `Space` toggles open/closed from the sidebar or palette.
-  At 140+ the panel docks right; in L1 at 108 it replaces the main area as a
-  page; below 100 it fills the screen. `Tab` cycles composer → sidebar → open
-  panel → composer, and `Esc` closes the panel or palette and returns focus to
-  the composer.
+- **Panels** come from the live `IPanelRegistry`: the 11 builtins (Help, Todo
+  List, Diff Preview, File Tree, Token Breakdown, Diagnostics, Logs, Sessions,
+  Subagents, Tools, Terminal), the opt-in skill freshness panel, and plugin
+  panels. One panel is active at a time: opening or focusing another panel
+  closes the previous one, and only the painted panel reports `open`. Panels
+  open from `Ctrl+P`, the `/panels` picker (`Enter` opens/focuses, `Space`
+  toggles without closing), `Ctrl+Shift+D`, the Rail `▣` button, or their
+  stable default shortcuts (`Alt+1..9` by panel id, Tools `Alt+T`, Terminal
+  `Ctrl+backtick`). Shortcuts are remappable in Settings → Panels; a disabled panel
+  has no active shortcut and is absent from `Ctrl+P` and `/panels`. All
+  panels start closed on every launch. Placement follows the global
+  `Auto`/`Right dock`/`Full page` setting. `Tab` cycles composer → sidebar →
+  active panel → composer; `Esc` closes the active panel only while the panel
+  owns key focus (or the palette/modal handler closes) and returns focus to
+  the composer, while an unfocused dock stays open under composer cancel
+  priority. There is no shell resize key; dock width is policy-driven.
 - **Settings (`Ctrl+,` or palette `Settings`)** uses the shared modal frame
-  with categories General, Appearance, Models, Providers, Keys, and Advanced,
-  header search (`/`), inline controls, immediate autosave, `*` on modified
-  rows, `r` reset with confirmation, and `Esc` to close while keeping changes.
-  Theme arrows preview and `Enter` commits; model and provider rows open the
-  shared pickers and return to the same row; sidebar changes apply live.
+  with categories General, Appearance, Panels, Models, Providers, Keys, and
+  Advanced, header search (`/`), inline controls, immediate autosave, `*` on
+  modified rows, `r` reset with confirmation, and `Esc` to close while keeping
+  changes. Theme arrows preview and `Enter` commits; model and provider rows
+  open the shared pickers and return to the same row; sidebar and Panels
+  changes apply live behind the modal. Settings → Panels holds the global
+  placement choice, per-panel enable toggles, shortcut rows (Enter captures a
+  chord, conflicts and reserved shell chords are refused with the reason, `r`
+  resets the default), and an inline ASCII layout preview for 80×24, 108×34,
+  and 140×40 that updates on every edit.
 
 Other useful shortcuts: `Ctrl+N` new session, `Ctrl+B` toggle left sidebar/rail,
 `Ctrl+Shift+B` toggle right context sidebar/rail, `Ctrl+M` model picker,
