@@ -119,12 +119,19 @@ public sealed class SettingsWelcomeSceneTests
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Sidebar position");
+        await Assert.That(art).Contains("Sidebar side");
         await Assert.That(art).Contains("Sidebar width");
-        await Assert.That(art).Contains("Sessions style");
+        await Assert.That(art).DoesNotContain("Sessions style");
 
         int rightX = box.X + 2 + 19 + 2;
         int rightW = box.Right - 2 - rightX;
-        // Appearance groups: Sidebar header 4, sidebarPreset 5, width 6.
+        // Appearance groups: Sidebar header 4, sidebarPreset 5, sidebarSide 6,
+        // sidebarWidth 7.
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 5)).IsTrue();
+        await Assert.That(controller.Current.ShellPreset).IsEqualTo("right");
+        await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Right);
+        await Assert.That(controller.Current.Sessions).IsEqualTo(ShellSessionsStyle.List);
+        await Assert.That(store.Value.ShellPreset).IsEqualTo("right");
         await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 5)).IsTrue();
         await Assert.That(controller.Current.ShellPreset).IsEqualTo("top");
         await Assert.That(controller.Current.Sessions).IsEqualTo(ShellSessionsStyle.Strip);
@@ -135,11 +142,11 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(controller.Current.ShellPreset).IsEqualTo("off");
         await Assert.That(controller.Current.Sessions).IsEqualTo(ShellSessionsStyle.Overlay);
 
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 6)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 7)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth + SideBarLayout.ResizeStep);
         await Assert.That(store.Value.SidebarWidth).IsEqualTo(controller.Current.SidebarWidth);
 
-        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 6)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 7)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
         // Context sidebar width (row 8) and collapsed toggle (row 9).

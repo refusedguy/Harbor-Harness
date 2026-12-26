@@ -248,7 +248,20 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarPreset
 
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> top
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> right
+        await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("always");
+        await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("right");
+        await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("list");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(rig.Runner.Settings.Controller.Current.ShellPreset).IsEqualTo("right");
+        await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Always);
+        await Assert.That(rig.Screen.ShellConfig.Side).IsEqualTo(SidebarSide.Right);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+        await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsTrue();
+        await Assert.That(rig.Screen.ShellSidebar.Rect.X).IsEqualTo(108 - ShellChromeConfig.DefaultWidth);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // right -> top
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("top");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
         // Presets keep the global panel placement; Auto resolves per layout.
@@ -271,6 +284,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // rail -> off
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("hidden");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("overlay");
+        await Assert.That(configStore.Current.Settings.ShowSidebar).IsFalse();
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Hidden);
         rig.Runner.SyncShellChrome(108, 34);
@@ -280,7 +294,9 @@ public class SettingsWindowRuntimeTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // off -> left
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("always");
+        await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("left");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("list");
+        await Assert.That(configStore.Current.Settings.ShowSidebar).IsTrue();
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Always);
         rig.Runner.SyncShellChrome(108, 34);
@@ -289,10 +305,21 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
         await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
 
+        // Sidebar side is an explicit choice row right below the preset.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarSide
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> right
+        await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("right");
+        await Assert.That(rig.Runner.Settings.Controller.Current.ShellPreset).IsEqualTo("right");
+        await Assert.That(rig.Screen.ShellConfig.Side).IsEqualTo(SidebarSide.Right);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.X).IsEqualTo(108 - 28);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // right -> left
+        await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("left");
+
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarWidth
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sessionsStyle
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // list -> strip
-        await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        await Assert.That(configStore.Current.Settings.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth + SideBarLayout.ResizeStep);
     }
 
     [Test]
@@ -319,6 +346,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Runner.Settings.Controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
         await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
         await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][CHAT 44][DOCK 36]");
+        await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][CHAT 72][DOCK 40]");
 
         // Enable rows follow placement: help 1, todo 2, diff 3, file-tree 4,
         // token-breakdown 5, diagnostics 6, logs 7.

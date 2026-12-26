@@ -117,11 +117,20 @@ internal static class CellForgeModule
                 var loaded = configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult();
                 if (loaded.IsSuccess && loaded.Value.Settings is { } stored)
                 {
+                    SidebarMode sidebar = UiSettings.ParseSidebar(stored.SidebarMode);
+                    if (!stored.ShowSidebar)
+                    {
+                        sidebar = SidebarMode.Hidden;
+                    }
+
+                    ShellSessionsStyle sessions = UiSettings.ShellSessionsStyleFor(
+                        sidebar,
+                        UiSettings.ParseSessionsStyle(stored.SessionsStyle));
                     ShellChromeConfig candidate = new(
-                        UiSettings.ParseSidebar(stored.SidebarMode),
+                        sidebar,
                         UiSettings.ParseSidebarSide(stored.SidebarSide),
                         ShellChromeConfig.ClampWidth(stored.SidebarWidth),
-                        UiSettings.ParseSessionsStyle(stored.SessionsStyle),
+                        sessions,
                         UiSettings.ParsePanelsPlacement(stored.PanelsPlacement))
                     {
                         ContextWidth = ShellChromeConfig.ClampWidth(stored.ContextSidebarWidth),

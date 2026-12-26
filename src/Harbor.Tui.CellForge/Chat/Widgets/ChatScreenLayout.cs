@@ -1355,7 +1355,8 @@ public sealed record ChatScreen(
     private ShellChromeConfig _shell = ShellChromeConfig.None;
     private int _shellCols;
     private int _shellRows;
-    private int _shellLeftWidth;
+    private int _shellSidebarWidth;
+    private SidebarSide _shellAppliedSide = SidebarSide.Left;
 
     /// <summary>Active W16 shell config (<see cref="ShellChromeConfig.None"/> for the legacy layout).</summary>
     public ShellChromeConfig ShellConfig => _shell;
@@ -1567,6 +1568,10 @@ public sealed record ChatScreen(
                 SidebarId,
                 ShellChromeConfig.ClampWidth(shell!.ContextWidth),
                 SplitDir.Horizontal);
+            if (shell.Side == SidebarSide.Right)
+            {
+                tree.SwapChildren(ShellSidebarId);
+            }
         }
         else if (sidebar is not null)
         {
@@ -1683,6 +1688,7 @@ public sealed record ChatScreen(
         if (shellMode)
         {
             screen._shell = shell!;
+            screen._shellAppliedSide = shell!.Side;
             screen.ShellCollapsed = shell!.Mode == SidebarMode.Rail;
             screen.ApplyShellLayout(120, 30);
         }
@@ -1777,7 +1783,26 @@ public sealed record ChatScreen(
     /// </summary>
     public void SetSidebarSide(SidebarSide side)
     {
-        if (SupportsShell || Sidebar is null || SidebarSide == side)
+        if (SupportsShell)
+        {
+            if (SidebarSide == side && _shell.Side == side)
+            {
+                return;
+            }
+
+            _shell = _shell with { Side = side };
+            if (ShellSidebar is not null)
+            {
+                ShellSidebar.Shell = _shell;
+            }
+
+            SyncShellSideOrder(side);
+            SidebarSide = side;
+            ApplyShellLayout(_shellCols, _shellRows);
+            return;
+        }
+
+        if (Sidebar is null || SidebarSide == side)
         {
             return;
         }
@@ -1785,6 +1810,19 @@ public sealed record ChatScreen(
         if (Tree.SwapRootChildren())
         {
             SidebarSide = side;
+        }
+    }
+
+    private void SyncShellSideOrder(SidebarSide side)
+    {
+        if (_shellAppliedSide == side)
+        {
+            return;
+        }
+
+        if (ShellSidebar is not null && Tree.SwapChildren(ShellSidebarId))
+        {
+            _shellAppliedSide = side;
         }
     }
 
@@ -1870,6 +1908,12 @@ public sealed record ChatScreen(
         ArgumentNullException.ThrowIfNull(config);
         if (_shell == config)
         {
+            if (SupportsShell)
+            {
+                SyncShellSideOrder(config.Side);
+                SidebarSide = config.Side;
+            }
+
             return;
         }
 
@@ -1883,6 +1927,12 @@ public sealed record ChatScreen(
         if (Header is { } header && SupportsShell)
         {
             header.Shell = config;
+        }
+
+        if (SupportsShell)
+        {
+            SyncShellSideOrder(config.Side);
+            SidebarSide = config.Side;
         }
 
         if (SupportsShell && !wasShell && ShellCollapsed == false && config.Mode == SidebarMode.Rail)
@@ -1947,7 +1997,7 @@ public sealed record ChatScreen(
 
         bool sidebarMode = config.Mode is SidebarMode.Always or SidebarMode.Rail;
         bool showSidebar = sidebarMode && !narrow && ShellSidebar is not null;
-        _shellLeftWidth = 0;
+        _shellSidebarWidth = 0;
         if (ShellSidebar is { } sidebar)
         {
             sidebar.Shell = config;
@@ -1956,7 +2006,7 @@ public sealed record ChatScreen(
                 int width = ShellCollapsed
                     ? ShellChromeConfig.RailWidth
                     : ShellChromeConfig.ClampWidth(config.Width);
-                _shellLeftWidth = width;
+                _shellSidebarWidth = width;
                 sidebar.DisplayMode = ShellCollapsed
                     ? ShellSidebarDisplayMode.Rail
                     : ShellSidebarDisplayMode.Expanded;
@@ -2000,21 +2050,19 @@ public sealed record ChatScreen(
         // panel page) column. It hides on Welcome, while a right panel dock is
         // open, and whenever the viewport cannot keep the 60-column chat floor.
         bool rightDock = HasShellRightDock();
-        bool contextCollapsed = _shell.ContextCollapsed;
-        int contextWidth = contextCollapsed
-            ? ShellChromeConfig.ContextRailWidth
-            : ShellChromeConfig.ClampWidth(_shell.ContextWidth);
-        bool contextVisible = !welcome
-            && !rightDock
-            && ShellChromeConfig.ShouldShowContextSidebar(
-                _shellCols, _shellRows, _shellLeftWidth, contextWidth, contextCollapsed);
+        ShellContextSidebarLayout context = welcome || rightDock
+            ? ShellContextSidebarLayout.Hidden
+            : _shell.ResolveContextSidebar(_shellCols, _shellRows, _shellSidebarWidth);
+        bool contextVisible = context.Visible;
+        bool contextCollapsed = context.Collapsed;
+        int contextWidth = context.Width;
         if (Sidebar is not null)
         {
             Sidebar.DisplayMode = contextCollapsed
                 ? ShellSidebarDisplayMode.ContextRail
                 : ShellSidebarDisplayMode.Context;
-            Sidebar.SetMinWidth(contextWidth);
-            Tree.SetFixedSize(SidebarId, contextWidth, SplitDir.Horizontal);
+            Sidebar.SetMinWidth(Math.Max(ShellChromeConfig.ContextRailWidth, contextWidth));
+            Tree.SetFixedSize(SidebarId, contextVisible ? contextWidth : 0, SplitDir.Horizontal);
             Tree.SetVisible(SidebarId, contextVisible);
         }
 

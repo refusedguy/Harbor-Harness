@@ -141,24 +141,27 @@ into a consistent chrome with one focus model.
 
 ### Layout presets
 
-Set `Sidebar position` under Settings (`Ctrl+,` then Appearance) or the
-`settings` keys in `~/.harbor/config.json`. Changes redraw the shell live.
+Set `Sidebar position` and `Sidebar side` under Settings (`Ctrl+,` then
+Appearance) or the `settings` keys in `~/.harbor/config.json`. Changes redraw
+the shell live.
 
 | Preset | Layout |
 |---|---|
-| `Left` (default) | 28-column left sidebar with `+ New session`, session search, and compact session rows (sessions only; panels are not listed here). Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
+| `Left` (default) | 28-column left sidebar with `+ New session`, session search, and compact session rows (sessions only; panels are not listed here). It uses the same panel surface, title rule, and dot section headings as the context sidebar. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
+| `Right` | The same 28-column session sidebar docked on the right edge; `Sidebar side` switches between `Left` and `Right` without changing the other settings. Drag its chat-facing border to resize; `Ctrl+B` folds it to the right icon rail and back. |
 | `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels open in the right dock when there is room. |
 | `Rail` | 5-column icon rail with centered single-cell glyphs (`⌂ ≣ + ⌕ ⊞ ⚙`). `≣` opens the sessions picker, `+` starts a session, `⌕` searches, `⊞` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
-| `Off` | No permanent sidebar. Header buttons (`☰ Sessions`, `+ New`, `⌕`) and the sessions picker replace it. |
+| `Off` | No permanent sidebar. Header buttons (`☰ Sessions`, `+ New`, `⌕`) and the sessions picker replace it. `Off` is an explicit preset; loading a hidden `showSidebar` config surfaces as `Off` instead of a silent state. |
 
 The responsive rules: below 100 columns there is no right dock, so every panel
 placement setting falls back to a full main-area page and the sidebar folds
-into the header; at 108×34 the left sidebar stays beside chat and the default
-`Auto` placement opens a panel as a page on Left, while Rail/Top/Off dock it
-right (36 columns); at 140×40 `Auto` docks right (40 columns) beside the
-28-column sidebar and chat. The single active panel is a page on the Left
-preset below 140 columns, and docks right otherwise. Long session lists stay
-scrollable; the sidebar reserves no rows for panels.
+into the header; at 108×34 an expanded Left/Right sidebar stays beside chat
+and the default `Auto` placement opens a panel as a page on Left (or Right),
+while Rail/Top/Off dock it right (36 columns); at 140×40 `Auto` docks right
+(40 columns) beside the 28-column sidebar and chat. The single active panel is
+a page while an expanded sidebar is docked below 140 columns, and docks right
+otherwise. Long session lists stay scrollable; the sidebar reserves no rows
+for panels.
 
 Panel placement is one global setting under Settings → Panels: `Auto`,
 `Right dock`, or `Full page`. `Right dock` docks when the viewport has at
@@ -185,12 +188,14 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
 - **Breakpoints**: the expanded sidebar stays visible only when the main
   column keeps at least 60 columns and the viewport is at least 30 rows high.
   With the default 36-column width: at 140×40 Left expanded shows it
-  (28 + 76 chat + 36), at 108×34 Left expanded hides it, while 108×34 with
-  the Left icon rail, Top, or Off shows it (5 + 67 + 36 or 72 + 36), and
-  80×24 hides it while expanded. The collapsed 5-column rail fits at 108 and
-  even at 80×24 (80 - 5 = 75 chat). The sidebar hides while a right panel
-  dock is open and returns when the dock closes; a main-area panel page keeps
-  it when the remaining page column still fits (for example 108×34 Rail).
+  (28 + 76 chat + 36), and 140×40 Right shows 76 chat + 36 context + 28 right
+  sidebar. At 108×34 Left or Right expanded hides it (28 + 36 leaves 44 chat),
+  while 108×34 with the icon rail, Top, or Off shows it (5 + 67 + 36 or
+  72 + 36), and 80×24 hides it while expanded. The collapsed 5-column rail
+  fits at 108 and even at 80×24 (80 - 5 = 75 chat). The sidebar hides while a
+  right panel dock is open and returns when the dock closes; a main-area
+  panel page keeps it when the remaining page column still fits (for example
+  108×34 Rail).
 - **Mascot fallback**: the docked mascot hides with the sidebar (including the
   collapsed rail) and the status footer takes over; `mascot: off` still
   removes both. `hints: false` hides shell hints as before.
@@ -213,12 +218,14 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
 }
 ```
 
-`sidebarMode` accepts `always`, `top`, `rail`, or `hidden` (legacy `auto` and
-`sidebarSide: "right"` stay readable); `sidebarWidth` clamps to 22..40;
-`contextSidebarWidth` clamps to 22..40; `contextSidebarCollapsed` folds the
-right context sidebar to its rail; `sessionsStyle` is `list`, `strip`, or
-`overlay`; `panelsPlacement` is `auto`, `dock`, or `page` (legacy `sidebar`
-maps to `auto`). `disabledPanels` lists panel ids hidden from `Ctrl+P`, the
+`sidebarMode` accepts `always`, `top`, `rail`, or `hidden` (legacy `auto`
+keeps the pre-W16 layout); `sidebarSide` is `left` or `right` and applies to
+the shell sidebar; `sidebarWidth` clamps to 22..40; `contextSidebarWidth`
+clamps to 22..40; `contextSidebarCollapsed` folds the right context sidebar
+to its rail. `sessionsStyle` is derived from `sidebarMode` (`list` for
+`always`/`rail`, `strip` for `top`, `overlay` for `hidden`) so stale values
+cannot silently switch layouts; `panelsPlacement` is `auto`, `dock`, or
+`page` (legacy `sidebar` maps to `auto`). `disabledPanels` lists panel ids hidden from `Ctrl+P`, the
 `/panels` picker, components, and hotkeys; unknown well-formed ids are
 ignored. `panelShortcuts` maps panel ids to chord overrides such as `Alt+3`
 or `Ctrl+Shift+P` (defaults are stable per panel; malformed chords and

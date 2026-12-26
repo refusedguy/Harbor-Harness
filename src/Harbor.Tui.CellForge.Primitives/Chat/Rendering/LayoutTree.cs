@@ -541,6 +541,26 @@ public sealed class LayoutTree
     }
 
     /// <summary>
+    /// Swaps the two children of the binary split that directly owns
+    /// <paramref name="panelId"/> and mirrors its ratio. Moves a nested shell
+    /// sidebar between edges without rebuilding panels; returns false when the
+    /// panel is not a direct child of a binary split.
+    /// </summary>
+    public bool SwapChildren(string panelId)
+    {
+        SplitNode? node = FindOwningSplit(_root, panelId);
+        if (node is not { Leaf: null, Children: null, A: not null, B: not null })
+        {
+            return false;
+        }
+
+        (node.A, node.B) = (node.B, node.A);
+        node.Ratio = 1f - node.Ratio;
+        _capsVer++;
+        return true;
+    }
+
+    /// <summary>
     /// N-ary Row (#1211): wraps the leaf <paramref name="panelId"/> into a
     /// horizontal stack with the anchor kept as the first child and
     /// <paramref name="panels"/> appended. Each child defaults to an equal

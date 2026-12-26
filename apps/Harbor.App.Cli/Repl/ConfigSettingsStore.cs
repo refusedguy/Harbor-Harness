@@ -18,18 +18,31 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult()
             .Map(config => ToUiSettings(config.Settings ?? UserSettings.Default));
 
-    private static UiSettings ToUiSettings(UserSettings stored) => new(
+    private static UiSettings ToUiSettings(UserSettings stored)
+    {
+        SidebarMode sidebar = UiSettings.ParseSidebar(stored.SidebarMode);
+        if (!stored.ShowSidebar)
+        {
+            // A persisted hidden flag must surface as the explicit Off preset,
+            // never silently keep a sidebar state the user cannot see.
+            sidebar = SidebarMode.Hidden;
+        }
+
+        ShellSessionsStyle sessions = UiSettings.ShellSessionsStyleFor(
+            sidebar,
+            UiSettings.ParseSessionsStyle(stored.SessionsStyle));
+        UiSettings settings = new(
         Theme: string.IsNullOrWhiteSpace(stored.Theme) ? UiSettings.Default.Theme : stored.Theme,
         TokenMode: stored.TokenDisplay == TokenDisplayMode.Detailed
             ? TokenDetailMode.Detailed
             : TokenDetailMode.Compact,
         Hints: stored.Hints,
-        Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
+        Sidebar: sidebar,
         SidebarSide: UiSettings.ParseSidebarSide(stored.SidebarSide),
         SidebarWidth: Math.Clamp(stored.SidebarWidth, ShellChromeConfig.MinWidth, SideBarLayout.MaxWidth),
         ContextSidebarWidth: Math.Clamp(stored.ContextSidebarWidth, ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth),
         ContextSidebarCollapsed: stored.ContextSidebarCollapsed,
-        Sessions: UiSettings.ParseSessionsStyle(stored.SessionsStyle),
+        Sessions: sessions,
         Panels: UiSettings.ParsePanelsPlacement(stored.PanelsPlacement),
         DisabledPanels: stored.DisabledPanels is { Count: > 0 } disabled
             ? [.. disabled]
@@ -66,6 +79,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         LastWelcomeScene: UiSettings.ParseLastWelcomeScene(stored.LastWelcomeScene),
         WelcomeEffects: UiSettings.ParseWelcomeEffects(stored.WelcomeEffects),
         WelcomeTransition: UiSettings.ParseWelcomeTransition(stored.WelcomeTransition));
+        return settings.NormalizeShell();
+    }
 
     private static Dictionary<string, string>? ToDictionary(IReadOnlyDictionary<string, string> shortcuts)
     {
@@ -105,6 +120,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
 
     public Result Save(UiSettings settings)
     {
+        settings = settings.NormalizeShell();
         Result updated = configStore.UpdateAsync(config =>
         {
             UserSettings current = config.Settings ?? UserSettings.Default;
