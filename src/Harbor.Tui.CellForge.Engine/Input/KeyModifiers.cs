@@ -4,9 +4,9 @@
 namespace Harbor.Tui.CellForge.Input;
 
 /// <summary>
-/// Keyboard modifiers, bits 1–4 of the kitty modifier encoding
-/// (shift=1, ctrl=2, alt=4, meta=8). Kitty super/hyper/meta all collapse
-/// into <see cref="Meta"/>; caps-lock and num-lock are ignored.
+/// Internal keyboard-modifier flags (shift=1, ctrl=2, alt=4, meta=8).
+/// Terminal wire encodings map into these flags at their decoder boundary;
+/// terminal super/hyper/meta all collapse into <see cref="Meta"/>.
 /// </summary>
 [Flags]
 public enum KeyModifiers : byte

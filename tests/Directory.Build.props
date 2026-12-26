@@ -5,13 +5,15 @@
     root file evaluates every analyzer PackageReference's Condition while it
     is read, so a property set after the import would come too late.
 
-    Only Sonar is turned ON here, and the reason is the measurement, not a
-    preference: SonarAnalyzer.CSharp produced 324 findings on this tree and
-    EVERY ONE of them is under tests/. The product tree produces none of
-    them. So this is where the family runs, and the product tree is left
-    without it — which is a change to the build contract and is written
-    down as one, in docs/ANALYZERS.md §Analyzer scope and in the scope
-    table (one row).
+    No family is turned ON here. SonarAnalyzer.CSharp used to be the one
+    exception, because its measured 324 findings were all under tests/.
+    It is now a nightly advisory analyzer, not a pull-request build cost:
+    the root default is `off`, no tree overrides either copy, and the
+    `sonar-advisory` job in .github/workflows/nightly.yml turns it on for
+    that job with `-p:HarborAnalyzerSonar=on` on schedule and
+    workflow_dispatch only. The scope table in tools/analyzer-scope.json
+    records the empty scope, and docs/ANALYZERS.md §Analyzer scope
+    describes the lane.
 
     The families the root switches OFF stay off here, because in this tree
     they produce nothing at all: RS0030 and CFE0001 are NoWarn'd by the
@@ -19,9 +21,6 @@
     lifetime rules have their input in the composition roots, not in a test
     project.
   -->
-  <PropertyGroup>
-    <HarborAnalyzerSonar>on</HarborAnalyzerSonar>
-  </PropertyGroup>
 
   <!--
     The solution-wide Directory.Build.props is imported by RELATIVE path, not by

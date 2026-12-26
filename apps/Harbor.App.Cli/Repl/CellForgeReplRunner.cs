@@ -91,11 +91,15 @@ internal sealed class CellForgeReplRunner(
     /// Composed from <see cref="TerminalQueries"/> single-source-of-truth
     /// constants so the byte order can never drift from the PTY contract:
     /// enter = alt-screen + hide-cursor + paste + full mouse grab, leave =
-    /// paste-off + show-cursor + alt-screen-off + mouse-off in reverse order.
+    /// paste-off + show-cursor + alt-screen-off + mouse-off in reverse order,
+    /// with the kitty disambiguate flag pushed on entry and popped on leave so
+    /// Ctrl+Shift+D / Alt+digit / Ctrl+backtick arrive unambiguously in Ghostty.
     /// Internal for the grab-lifecycle unit tests (InternalsVisibleTo).
     /// </summary>
-    internal const string SeqEnterAltScreen = "\x1B[?1049h\x1B[?25l\x1B[?2004h" + TerminalQueries.MouseFullEnable;
-    internal const string SeqLeaveAltScreen = "\x1B[?2004l\x1B[?25h\x1B[?1049l" + TerminalQueries.MouseDisable;
+    internal const string SeqEnterAltScreen = "\x1B[?1049h\x1B[?25l\x1B[?2004h"
+        + TerminalQueries.MouseFullEnable + TerminalQueries.KittyDisambiguateEnable;
+    internal const string SeqLeaveAltScreen = TerminalQueries.KittyPop
+        + "\x1B[?2004l\x1B[?25h\x1B[?1049l" + TerminalQueries.MouseDisable;
 
     internal readonly Channel<object?> _wake = Channel.CreateUnbounded<object?>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
@@ -1892,6 +1896,9 @@ internal sealed class CellForgeReplRunner(
         && _panels is not null
         && _replStore.State.Ui.FocusedPanelId is { Length: > 0 };
 
+    private static string PanelFocusedHint(string title) =>
+        $"Panel focused: {title} · Esc close · Tab back";
+
     private string? _lastShellPanelId;
 
     /// <summary>Clears keyboard focus from the sidebar and panel back to the composer.</summary>
@@ -1933,8 +1940,9 @@ internal sealed class CellForgeReplRunner(
         _shellSidebarFocused = false;
         _shellSearchFocused = false;
         _shellPanelKeyFocus = true;
+        _lastShellPanelId = active.Id;
         _shellActiveIcon = "panels";
-        _shellHint = $"Panel: {active.Title} · Esc close · Tab back";
+        _shellHint = PanelFocusedHint(active.Title);
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
         return true;
@@ -1962,7 +1970,7 @@ internal sealed class CellForgeReplRunner(
             return false;
         }
 
-        return ChatScreenPanelDock.RoutePanelKey(
+        bool consumed = ChatScreenPanelDock.RoutePanelKey(
             _panels.Registry,
             _replStore.State,
             key,
@@ -1970,6 +1978,37 @@ internal sealed class CellForgeReplRunner(
             ScreenSession.CurrentCols,
             ScreenSession.CurrentRows,
             Screen.SupportsShell ? Screen.ShellConfig : null);
+        if (consumed)
+        {
+            SyncFocusedPanelHint();
+        }
+
+        return consumed;
+    }
+
+    /// <summary>
+    ///     Re-derives the panel hint after a panel or global action changed the
+    ///     active winner (F12/? from panel focus, provider-side close).
+    /// </summary>
+    internal void SyncFocusedPanelHint()
+    {
+        if (_panels is null)
+        {
+            return;
+        }
+
+        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
+        if (active is null)
+        {
+            _shellPanelKeyFocus = false;
+            _shellHint = string.Empty;
+            return;
+        }
+
+        if (ShellPanelFocused)
+        {
+            _shellHint = PanelFocusedHint(active.Title);
+        }
     }
 
     internal void ToggleSidebar()
@@ -2117,6 +2156,11 @@ internal sealed class CellForgeReplRunner(
 
     internal void FocusShellSidebar()
     {
+        if (_shellPanelKeyFocus)
+        {
+            ExitShellPanelFocus();
+        }
+
         _shellSidebarFocused = true;
         _shellSearchFocused = false;
         _shellHint = "Sidebar: ↑↓ move · Enter open · / search · Esc back";
@@ -2124,6 +2168,11 @@ internal sealed class CellForgeReplRunner(
 
     internal void BeginShellSearch()
     {
+        if (_shellPanelKeyFocus)
+        {
+            ExitShellPanelFocus();
+        }
+
         _shellSidebarFocused = true;
         _shellSearchFocused = true;
         _shellActiveIcon = "search";
@@ -2239,12 +2288,12 @@ internal sealed class CellForgeReplRunner(
 
         bool wasHidden = !_replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState panelState)
             || panelState == TuiPanelState.Hidden;
-        _shellPanelKeyFocus = false;
         if (toggle && !wasHidden)
         {
+            _shellPanelKeyFocus = false;
             _replStore.Dispatch(new AppMsg.TogglePanel(panelId));
             _replStore.Dispatch(new AppMsg.FocusPanel(null));
-            _shellHint = $"Panel closed: {provider.Title}";
+            _shellHint = $"Panel closed: {provider.Title} · back to chat";
             _shellSidebarFocused = false;
             _shellSearchFocused = false;
         }
@@ -2256,10 +2305,11 @@ internal sealed class CellForgeReplRunner(
             }
 
             _replStore.Dispatch(new AppMsg.FocusPanel(panelId));
+            _shellPanelKeyFocus = true;
             _shellSidebarFocused = false;
             _shellSearchFocused = false;
             _lastShellPanelId = panelId;
-            _shellHint = $"Panel focused: {provider.Title} · Esc close · Tab back";
+            _shellHint = PanelFocusedHint(provider.Title);
         }
 
         _shellActiveIcon = "panels";
@@ -2319,7 +2369,6 @@ internal sealed class CellForgeReplRunner(
             }
 
             OpenShellPanel(target.Id, toggle: false);
-            _shellHint = $"Panel opened: {target.Title} · Ctrl+Shift+D closes";
         }
 
         _shellActiveIcon = "panels";
@@ -2388,7 +2437,8 @@ internal sealed class CellForgeReplRunner(
                 _shellSidebarFocused = false;
                 _shellSearchFocused = false;
                 _shellPanelKeyFocus = true;
-                _shellHint = $"Panel: {dock.Providers[0].Title} · Esc close · Tab back";
+                _lastShellPanelId = dock.Providers[0].Id;
+                _shellHint = PanelFocusedHint(dock.Providers[0].Title);
                 _replStore.DamageAll();
                 _wake.Writer.TryWrite(null);
             }

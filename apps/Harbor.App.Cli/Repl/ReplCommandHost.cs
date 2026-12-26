@@ -158,16 +158,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             return;
         }
 
-        bool wasHidden = !host._replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState state)
-            || state == TuiPanelState.Hidden;
-        if (wasHidden)
-        {
-            host._replStore.Dispatch(new AppMsg.TogglePanel(panelId));
-        }
-
-        host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
-        _ = host.TryFocusShellPanel();
-        host._wake.Writer.TryWrite(null);
+        host.OpenShellPanel(panelId, toggle: false);
     }
 
     private void TogglePanelRow(string panelId)
@@ -179,15 +170,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             return;
         }
 
-        bool wasHidden = !host._replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState state)
-            || state == TuiPanelState.Hidden;
-        host._replStore.Dispatch(new AppMsg.TogglePanel(panelId));
-        if (wasHidden)
-        {
-            host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
-        }
-
-        host._wake.Writer.TryWrite(null);
+        host.OpenShellPanel(panelId, toggle: true);
     }
 
     /// <summary>

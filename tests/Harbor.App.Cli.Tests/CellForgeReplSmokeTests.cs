@@ -115,7 +115,7 @@ public class CellForgeReplSmokeTests
 
     /// <summary>
     /// #857: Ctrl+J through the real input path. The keystroke is fed as
-    /// bytes on a scripted stdin — kitty CSI-u <c>106;3u</c>, which is what a
+    /// bytes on a scripted stdin — kitty CSI-u <c>106;5u</c>, which is what a
     /// terminal sends for Ctrl+J — and parsed by the production
     /// <c>EscapeSequenceParser</c>, so the assertion is on the painted frame,
     /// not on a hand-built <c>KeyEvent</c>.
@@ -155,7 +155,7 @@ public class CellForgeReplSmokeTests
         // One stored session, so the frame has a row to paint. No git query on
         // this host, which is the documented degradation: sessions only.
         var store = new FakeSessionStore(sessionModel);
-        var stdin = new MemoryStream(Encoding.UTF8.GetBytes("\x1b[106;3u"));
+        var stdin = new MemoryStream(Encoding.UTF8.GetBytes("\x1b[106;5u"));
         using var input = new TerminalInputSource(stdin, new TerminalInputSourceOptions
         {
             SizeProvider = () => (Cols, Rows),

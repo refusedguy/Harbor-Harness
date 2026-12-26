@@ -68,7 +68,9 @@
 #              or the measurement is empty (#1753).
 #
 #   The nightly lane (.github/workflows/nightly.yml) also carries the
-#   analyzer inventory of the test projects and the build measurement (an
+#   non-Sonar analyzer inventory of the test projects, the report-only
+#   nightly `sonar-advisory` job (Sonar off in every ci.yml lane, on only in
+#   that job on schedule/workflow_dispatch) and the build measurement (an
 #   MSBuild binary log -> job summary, with the CPU-utilisation and
 #   parallel-efficiency probes that answer #1929).
 #
@@ -205,6 +207,13 @@ env:
   NUGET_CERT_REVOCATION_MODE: offline
   MSBuildEnableWorkloadResolver: false
   DOTNET_gcServer: 1
+  # Sonar is a nightly advisory analyzer, not a PR-path cost. The package
+  # default is off in Directory.Build.props and the tests scope no longer
+  # turns it on; setting the MSBuild property here keeps every ci.yml compile
+  # lane (restore, Fallout compile, sample build) explicitly off without
+  # touching any other analyzer or test compilation. The nightly
+  # `sonar-advisory` job passes -p:HarborAnalyzerSonar=on instead.
+  HarborAnalyzerSonar: 'off'
   # The NuGet global-packages folder is pinned (#1927): restored obj files
   # carry absolute paths into it, so the build-output cache key names it.
   # The full-solution NuGet cache is owned by the build job: access goes

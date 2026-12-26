@@ -94,6 +94,7 @@ on:
       - 'tools/check-demo-screens.py'
       - 'tools/ci-selftests.py'
       - 'tools/ci-shard-slices.py'
+      - 'tools/sonar-advisory/**'
       - 'tools/gates/check-abstractions-contract/**'
       # #1728. The arch-anchor gate reads the architecture rule tree and its own
       # exceptions file, so a PR that edits the gate itself has to run it.
@@ -559,6 +560,12 @@ jobs:
       # plant one offending shape per rule and their clean near-misses.
       - name: Architecture-rules gate fails on planted shadow controls
         run: tools/bin/harbor-gates-linux-x64 check-arch-rules --self-test
+
+      # The nightly Sonar advisory summary parser checks deduplication,
+      # grouping, caps, the missing-log non-blocking path and the workflow
+      # properties that keep Sonar out of the PR build lane.
+      - name: Sonar advisory parser fails on malformed input and drifted wiring
+        run: python3 tools/sonar-advisory/sonar_advisory.py --self-test
       # END GENERATED SELFTEST STEPS
 
       # #2509. The screen-coverage gate compares each recorded GIF with the

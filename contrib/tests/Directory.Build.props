@@ -7,16 +7,17 @@
     keep applying.
   -->
   <!--
-    THE ANALYZER SCOPE OF THIS TREE (issue #1801) — the same as tests/: only
-    Sonar is turned on here. contrib/ mirrors the product, and the gate over
-    the scope (tools/check-analyzer-scope.py) holds the copies of a tree to
-    the same value. BEFORE the import: the root file evaluates every analyzer
-    PackageReference's Condition while it is read, so a property set after
-    the import would come too late.
+    THE ANALYZER SCOPE OF THIS TREE (issue #1801) — the same as tests/: no
+    family is turned on here. contrib/ mirrors the product, and the gate
+    over the scope (tools/check-analyzer-scope) holds the copies of a tree
+    to the same value. BEFORE the import: the root file evaluates every
+    analyzer PackageReference's Condition while it is read, so a property
+    set after the import would come too late.
+
+    SonarAnalyzer.CSharp is off by default in every tree. The nightly
+    `sonar-advisory` job enables it for that advisory compile only; see
+    docs/ANALYZERS.md §Analyzer scope.
   -->
-  <PropertyGroup>
-    <HarborAnalyzerSonar>on</HarborAnalyzerSonar>
-  </PropertyGroup>
 
   <!--
     The solution-wide Directory.Build.props is imported by RELATIVE path, not by

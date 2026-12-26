@@ -22,13 +22,13 @@ public static class HelpKeymap
         new("Alt+1..9", "toggle the matching panel (remap in Settings → Panels)"),
         new("Ctrl+Shift+B", "collapse / expand right context sidebar"),
         new("Ctrl+Tab", "cycle panel focus"),
-        new("q / Esc", "return focus to chat"),
+        new("q / Esc", "close focused panel and return focus to chat"),
         new("?", "toggle this help panel"),
         new("Ctrl+Alt+K", "toggle which-key bindings"),
         new("F2", "toggle input/chat focus"),
         new("F12", "toggle logs panel (live ILogger output)"),
         new("Ctrl+L", "clear transcript"),
         new("Ctrl+C", "abort running agent"),
-        new("Esc", "quit"),
+        new("Esc", "quit when no panel or modal owns the key"),
     ];
 }

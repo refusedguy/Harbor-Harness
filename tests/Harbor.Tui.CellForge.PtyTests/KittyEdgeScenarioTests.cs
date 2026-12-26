@@ -3,12 +3,11 @@ using TUnit.Assertions;
 namespace Harbor.Tui.CellForge.PtyTests;
 
 /// <summary>
-///     Sprint Testing-Strategy З.1 — kitty CSI-u edge cases: модификаторные
-///     биты CellForge-контракта — shift=1, ctrl=2, alt=4 (§2.3, НЕ
-///     kitty-стандарт): (a) Alt+Enter (13;5u) вставляет newline (как
-///     Shift+Enter), Ctrl+Enter (13;3u) игнорируется целиком (ни submit, ни
-///     newline); (b) неизвестный CSI-u (999u) и мусорные последовательности
-///     глотаются парсером без влияния на композер и без падения.
+///     Sprint Testing-Strategy З.1 — kitty CSI-u edge cases: standard kitty
+///     wire modifier bits (shift=1, alt=2, ctrl=4): (a) Alt+Enter (13;3u)
+///     inserts a newline like Shift+Enter, Ctrl+Enter (13;5u) is ignored (no
+///     submit, no newline); (b) unknown CSI-u (999u) and malformed sequences
+///     are swallowed without affecting the composer or crashing.
 /// </summary>
 public sealed class KittyEdgeScenarioTests : CellForgePtyScenarioBase
 {
@@ -22,7 +21,7 @@ public sealed class KittyEdgeScenarioTests : CellForgePtyScenarioBase
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
 
         Session.SendKey("AA");
-        Session.SendKey("\x1b[13;5u"); // Alt+Enter (alt bit = 4) → newline
+        Session.SendKey("\x1b[13;3u"); // Alt+Enter (alt bit = 2) → newline
         Session.SendKey("BB");
 
         _ = await WaitForScreenAsync(
@@ -36,13 +35,13 @@ public sealed class KittyEdgeScenarioTests : CellForgePtyScenarioBase
         await Assert.That(aa).IsGreaterThanOrEqualTo(0);
         await Assert.That(bb).IsGreaterThan(aa);
 
-        // Ctrl+Enter (ctrl bit = 2): neither submit nor newline — the buffer
+        // Ctrl+Enter (ctrl bit = 4): neither submit nor newline — the buffer
         // keeps both lines. Signal on recorded chat-completions, not
         // RequestCount: the registry's lazy /models fetch bumps the total
         // request count without adding to ReceivedRequests, which races the
         // [^1] index below (ArgumentOutOfRangeException on an empty snapshot).
         int before = Server.ReceivedRequests.Count;
-        Session.SendKey("\x1b[13;3u");
+        Session.SendKey("\x1b[13;5u");
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("AA", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(5)).ConfigureAwait(false);

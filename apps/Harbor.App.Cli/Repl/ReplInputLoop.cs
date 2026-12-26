@@ -924,6 +924,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                if (host.Screen.SupportsShell
+                    && (host.ShellPanelFocused || host.ShellSidebarFocused || host.ShellSearchFocused))
+                {
+                    host.ReturnFocusToComposer();
+                }
+
                 if (evt.Mouse.Button == MouseButton.Left
                     && await TryHandleFileLinkClickAsync(evt.Mouse, ct).ConfigureAwait(false))
                 {
@@ -1572,13 +1578,31 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Screen.SupportsShell
-            && host.ShellPanelFocused
-            && KeyEventMapper.TryMap(key, out var panelDto)
-            && host.RouteFocusedPanelKey(KeyEventAdapter.ToUiKey(panelDto)))
+        if (host.Screen.SupportsShell && host.ShellPanelFocused)
         {
-            host._wake.Writer.TryWrite(null);
-            return;
+            if (KeyEventMapper.TryMap(key, out var panelShortcutDto)
+                && host.TryTogglePanelShortcut(KeyEventAdapter.ToUiKey(panelShortcutDto)))
+            {
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
+
+            if (key.EventType == KeyEventType.Press
+                && key.Key == KeyCode.Char
+                && key.Character.Value is 'q' or 'Q'
+                && !key.Modifiers.IsCommandModifier())
+            {
+                _ = host.TryCloseShellPanel();
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
+
+            if (KeyEventMapper.TryMap(key, out var panelDto)
+                && host.RouteFocusedPanelKey(KeyEventAdapter.ToUiKey(panelDto)))
+            {
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
         }
 
         // Image zoom viewer OPEN gesture (issue #387): a plain Enter on an empty
@@ -1756,6 +1780,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 {
                     int tabsBefore = host._replStore.State.Chat.TabStrip.Tabs.Length;
                     var effect = host._replStore.Dispatch(new AppMsg.KeyInput(resolved, uiKey));
+                    if (host.Screen.SupportsShell && host.ShellPanelFocused)
+                    {
+                        host.SyncFocusedPanelHint();
+                    }
+
                     // The one exception to the sink-the-effect rule above: the strip
                     // actions are effect-driven, because the reducer resolves the
                     // target session and the host performs the switch. Dropping the
@@ -1766,6 +1795,15 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                         host.HandleTabStripAfterMutation(tabsBefore);
                 }
             }
+        }
+
+        // A focused panel owns text input: global chords, approvals, cards and
+        // the keymap above ran first, but plain text must never edit the
+        // composer underneath.
+        if (host.Screen.SupportsShell && host.ShellPanelFocused)
+        {
+            host._wake.Writer.TryWrite(null);
+            return;
         }
 
         // Esc cancels a live dictation session and restores the exact draft that

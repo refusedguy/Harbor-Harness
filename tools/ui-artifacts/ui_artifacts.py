@@ -369,7 +369,7 @@ class AppSession:
             "contextSidebarWidth": 36,
             "contextSidebarCollapsed": False,
             "sessionsStyle": "list",
-            "panelsPlacement": "auto",
+            "panelsPlacement": "dock",
             "mascot": "off",
             "hints": True,
             "quips": "off",
@@ -1050,18 +1050,12 @@ def _scenario_keybindings_grouped(app: AppSession) -> None:
 def _scenario_alt_shortcuts(app: AppSession) -> None:
     app.key("alt+1")
     app.expect_text(
-        "Alt+1 opens the Help panel",
+        "Alt+1 opens the Help panel focused with its focus hint",
         "keymap & panels",
         "Hotkeys",
+        "Panel focused: Help",
     )
-    app.capture("alt1-help-open-108x34", "Alt+1 opens Help panel at 108x34")
-    app.key("Tab")
-    app.key("Tab")
-    app.expect_text(
-        "Tab reaches the active panel and paints its focus hint",
-        "Panel: Help",
-    )
-    app.capture("alt1-help-tab-focus-hint-108x34", "Tab focuses the open Help panel and paints the focus hint")
+    app.capture("alt1-help-open-108x34", "Alt+1 opens Help panel focused at 108x34")
     app.key("Escape")
     app.expect_not_text(
         "Esc closes the focused Help panel opened by Alt+1",
@@ -1075,18 +1069,12 @@ def _scenario_alt_shortcuts(app: AppSession) -> None:
     app.expect_not_text("composer cleared before next shortcut", "focus-ok")
     app.key("alt+2")
     app.expect_text(
-        "Alt+2 opens the Todo List panel",
+        "Alt+2 opens the Todo List panel focused with its focus hint",
         "Todo List",
         "No todos yet.",
+        "Panel focused: Todo List",
     )
-    app.capture("alt2-todo-open-108x34", "Alt+2 opens Todo List panel at 108x34")
-    app.key("Tab")
-    app.key("Tab")
-    app.expect_text(
-        "Tab reaches the Todo List panel and paints its focus hint",
-        "Panel: Todo List",
-    )
-    app.capture("alt2-todo-tab-focus-hint-108x34", "Tab focuses the Todo List panel and paints the focus hint")
+    app.capture("alt2-todo-open-108x34", "Alt+2 opens Todo List panel focused at 108x34")
     app.key("Escape")
     app.expect_not_text("Esc closes the focused Todo List panel", "No todos yet.")
     app.expect_alive("app stays alive after closing Alt+2 Todo List")
@@ -1137,27 +1125,28 @@ def _scenario_settings_panels(app: AppSession) -> None:
     app.key("Down")
     app.key("Down")
     app.expect_text(
-        "Settings Panels category shows placement, toggles and preview",
+        "Settings Panels category shows explicit placement, toggles and preview",
         "Placement",
-        "‹ Auto ›",
-        "Preview (active panel)",
-    )
-    app.capture("settings-panels-auto-140x40", "Settings to Panels category with Auto placement preview")
-    app.key("Right")
-    app.key("Right")
-    app.expect_text(
-        "Right arrow cycles panel placement to Right dock and preview updates",
         "‹ Right dock ›",
+        "Preview (active panel)",
         "DOCK 36",
     )
-    app.capture("settings-panels-right-dock-140x40", "Settings Panels placement cycled to Right dock with live preview")
+    app.capture("settings-panels-dock-140x40", "Settings to Panels category with explicit Right dock placement preview")
+    app.key("Right")
+    app.key("Right")
+    app.expect_text(
+        "Right arrow cycles panel placement to Full page and preview updates",
+        "‹ Full page ›",
+        "PAGE 80",
+    )
+    app.capture("settings-panels-page-140x40", "Settings Panels placement cycled to Full page with live preview")
     app.key("Left")
     app.expect_text(
-        "Left arrow cycles panel placement back to Auto",
-        "‹ Auto ›",
+        "Left arrow cycles panel placement back to Right dock",
+        "‹ Right dock ›",
     )
-    app.expect_not_text("Right dock label is replaced after Left arrow", "‹ Right dock ›")
-    app.capture("settings-panels-auto-restored-140x40", "Left arrow restores Auto placement in Settings Panels")
+    app.expect_not_text("Full page label is replaced after Left arrow", "‹ Full page ›")
+    app.capture("settings-panels-dock-restored-140x40", "Left arrow restores Right dock placement in Settings Panels")
     app.key("Escape")
     app.expect_not_text("Esc closes the Settings modal", "SETTINGS")
     app.expect_alive("app stays alive after closing Settings")
