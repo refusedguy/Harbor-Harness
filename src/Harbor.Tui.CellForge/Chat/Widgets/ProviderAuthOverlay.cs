@@ -990,7 +990,7 @@ public sealed class ProviderAuthOverlay
         buffer.SetText(x, y, PanelChrome.FitOverlayText("✓ Key saved", width), SuccessStyle);
         int bullets = selected.Fingerprint?.Length ?? 24;
         string masked = new string('•', Math.Min(Math.Max(0, bullets), Math.Max(0, width - 4)));
-        buffer.SetText(x + 2, y + 1, PanelChrome.FitOverlayText(masked, Math.Max(0, width - 2)), ChatPalette.Text);
+        buffer.SetText(x + 2, y + 1, PanelChrome.FitOverlayText(masked, Math.Max(0, width - 2)), TextStyle);
 
         int row = y + 2;
         if (selected.Fingerprint is { } fingerprint)
