@@ -123,6 +123,12 @@ jobs:
       - uses: dorny/paths-filter@v4
         id: filter
         with:
+          # On a push, compare the pushed commit against the branch tip
+          # before the push instead of walking the merge-base with `master`
+          # (same fix as ci.yml's `changes` job). On pull_request the action
+          # ignores `base`; on workflow_dispatch an empty `base` keeps the
+          # default-branch comparison as before.
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
           filters: |
             dotnet:
               - 'src/**'
