@@ -643,41 +643,6 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         return Math.Min(max, MaxTitleColumn);
     }
 
-    private static List<CommandItem> GroupInCatalogOrder(
-        IReadOnlyList<CommandItem> items,
-        IReadOnlyDictionary<string, int> groupRank)
-    {
-        var buckets = new Dictionary<string, List<CommandItem>>(StringComparer.Ordinal);
-        var groups = new List<string>();
-        foreach (CommandItem item in items)
-        {
-            if (!buckets.TryGetValue(item.Group, out var bucket))
-            {
-                bucket = new List<CommandItem>();
-                buckets.Add(item.Group, bucket);
-                groups.Add(item.Group);
-            }
-
-            bucket.Add(item);
-        }
-
-        groups.Sort((a, b) =>
-        {
-            int rankA = groupRank.TryGetValue(a, out int va) ? va : int.MaxValue;
-            int rankB = groupRank.TryGetValue(b, out int vb) ? vb : int.MaxValue;
-            int rank = rankA.CompareTo(rankB);
-            return rank != 0 ? rank : string.CompareOrdinal(a, b);
-        });
-
-        var ordered = new List<CommandItem>(items.Count);
-        foreach (string group in groups)
-        {
-            ordered.AddRange(buckets[group]);
-        }
-
-        return ordered;
-    }
-
     private void Refilter()
     {
         // Filter returns a thread-local reusable buffer; copy it before the
@@ -710,23 +675,15 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 ranked.Add((item, score, i));
             }
 
-            var groupRank = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (CommandItem command in _commands)
-            {
-                if (!groupRank.ContainsKey(command.Group))
-                {
-                    groupRank.Add(command.Group, groupRank.Count);
-                }
-            }
-
-            List<CommandItem> ordered = ranked
+            // Keep sections but order them by their best-ranked match: an
+            // exact title hit must stay selectable above rows that only match
+            // through a group name.
+            _results = ranked
                 .OrderByDescending(e => _policies.InvocationCount(e.Item.Group, e.Item.Title))
                 .ThenByDescending(e => e.Score)
                 .ThenBy(e => e.Index)
                 .Select(e => e.Item)
                 .ToList();
-
-            _results = GroupInCatalogOrder(ordered, groupRank);
         }
         else
         {

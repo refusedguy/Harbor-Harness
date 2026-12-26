@@ -125,6 +125,31 @@ public class CommandPaletteFilteringTests
     }
 
     [Test]
+    public async Task FilteredQuery_RanksMatchingGroupsByBestHit_NotCatalogOrder()
+    {
+        CommandItem[] mixed =
+        [
+            new("help", "Help", "panel", "Space", "Panels"),
+            new("panels", "Panels", "list panels, toggle visible/hidden", "Space", "Workspace"),
+            new("settings", "Settings", "preferences", "Ctrl+,", "App"),
+        ];
+        var palette = Open(mixed);
+        Type(palette, "panels");
+
+        await Assert.That(palette.Results.Count).IsGreaterThan(1);
+        await Assert.That(palette.Results[0].Id).IsEqualTo("panels");
+
+        var buffer = TestRender.Buffer(80, 12);
+        palette.Paint(buffer, new Rect(0, 0, 80, 10));
+        string[] rows = TestRender.Art(buffer).Split('\n');
+        int workspaceHeader = Array.FindIndex(rows, r => r.Contains("Workspace", StringComparison.Ordinal));
+        int panelsHeader = Array.FindIndex(rows, r => r.Contains("Panels", StringComparison.Ordinal));
+        await Assert.That(workspaceHeader).IsGreaterThan(0);
+        await Assert.That(panelsHeader).IsGreaterThan(workspaceHeader);
+        await Assert.That(rows[workspaceHeader + 1]).Contains("Panels");
+    }
+
+    [Test]
     public async Task FilteredQuery_KeepsShortcutColumnAligned_AndNoPerRowCategoryTag()
     {
         CommandItem[] scoped =
