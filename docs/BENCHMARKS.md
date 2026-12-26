@@ -3773,39 +3773,57 @@ that report, summed over the 117 compilations of the build; the reader is
 the compiled `aggregate-analyzer-cost` gate, and its table is the artifact
 `analyzer-cost-table`.
 
-**The two runs.** The before/after pair of issue #2109, on the same day,
-on the same runner image (`ubuntu-24.04`, 4 vCPU, .NET SDK 10.0.402):
+**Current profile and pins (2026-12-26).** CI run 51985060832 on
+`ubuntu-latest` with SDK 11.0.101: the build and AOT jobs passed
+`-p:ReportAnalyzer=true` and uploaded `analyzer-report-build` (116
+compilations) and `analyzer-report-aot` (57 compilations). Numbers below
+are the compiler's analyzer rows summed over the product compilations (63
+ordinary `src/` + `apps/`, 57 AOT); the full ordinary build after this
+change is 409.37 analyzer-seconds over 116 compilations, 76.18 of them in
+tests, 1.03 in samples and 13.31 in tools. The before column is the
+accepted baseline tree `0e3e04fe` (PR #4375, run 51974421523). Current
+analyzer pins in `Directory.Packages.props`: NetAnalyzers 11.0.101,
+Roslynator 5.1.0, SonarAnalyzer.CSharp 10.38.0.16364 (nightly advisory,
+off by default), AsyncFixer 2.1.0 (off everywhere), ReflectionAnalyzers
+0.3.1, BannedApiAnalyzers 5.6.0, Meziantou.Analyzer 3.0.359,
+DependencyInjection.Lifetime.Analyzers 3.10.1 (14-project allowlist),
+CSharpFunctionalExtensions.Analyzers 1.3.0, DotNetProjectFile.Analyzers
+1.20.0, Excubo.Analyzers.DependencyInjectionValidation 1.0.33,
+PublicApiAnalyzers 5.6.0 and ReferenceTrimmer 3.5.14.
 
-| run | branch | tree | `narrowed-report` arm |
-|-----|--------|------|----------------------|
-| [39633281684](https://github.com/refusedguy/Harbor-Harness/actions/runs/39633281684) | `ci/2109-baseline` | `dev` as it was | 117 compilations, 841.6 analyzer-seconds |
-| [39633295157](https://github.com/refusedguy/Harbor-Harness/actions/runs/39633295157) | `ci/2109-profile` | with the ILLink analyzer and the vs-threading family removed | 117 compilations, 518.3 analyzer-seconds |
+| family | product ordinary before | product ordinary after | product AOT before | product AOT after | decision |
+|--------|------------------------:|-----------------------:|-------------------:|------------------:|----------|
+| `ILLink.RoslynAnalyzer` (the SDK's own) | 87.07 | 127.46 | 130.38 | 143.66 | KEPT — 10 ordinary compilations and all 57 AOT compilations |
+| `DependencyInjection.Lifetime.Analyzers` | 68.38 | 19.43 | 60.07 | 11.40 | NARROWED — 14 product project allowlist; gate scans excluded projects for DI surface |
+| `ReferenceTrimmer.Analyzer` | 49.15 | 67.95 | not run | not run | KEPT — required build-job gate |
+| `Meziantou.Analyzer` | 19.78 | 31.13 | 16.34 | 23.19 | KEPT |
+| `Roslynator.Analyzers` | 18.49 | 25.94 | 13.72 | 21.05 | KEPT |
+| `Microsoft.CodeAnalysis.NetAnalyzers` | 9.43 | 13.59 | 7.19 | 9.68 | KEPT — base layer |
+| `AsyncFixer` | 7.11 | 0.00 | 7.37 | 0.00 | OFF everywhere — all five rules are suggestions and cannot fail a build |
+| `Harbor.Arch.Analyzers` (the repository's own) | 6.07 | 10.77 | 5.43 | 7.70 | KEPT — HARCH001/HARCH002; #4375 optimized symbol comparison |
+| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.70 | 9.13 | 4.06 | 4.68 | KEPT — RS0030 build error |
+| `ReflectionAnalyzers` | 2.53 | 3.27 | 2.00 | 2.17 | KEPT |
+| `Microsoft.CodeAnalysis.PublicApiAnalyzers` | 2.46 | 2.76 | 2.26 | 2.26 | KEPT — two frozen assemblies |
+| `DotNetProjectFile.Analyzers` | 1.61 | 1.18 | 0.85 | 0.88 | KEPT |
+| `CSharpFunctionalExtensions.Analyzers` | 0.32 | 0.51 | 0.23 | 0.43 | KEPT |
+| **product total, analyzer rows** | **282.45** | **318.99** | **252.08** | **230.27** | raw after / normalized after: ordinary **220.10** (−62.35, −22.1 %); AOT **194.92** (−57.16, −22.7 %) |
 
-#### The profile, family by family
+The ordinary before and after runs used different runner instances; the
+unchanged families came out 1.42x slower in the ordinary job and 1.15x in
+the AOT job (medians; sum ratios 1.449 and 1.181). The normalized after
+totals divide by the sum ratio. Raw numbers stay beside them because the
+analyzer report is CPU time. Product generator rows were 13.08 ordinary and
+10.15 AOT before, 18.5 and 11.30 after.
 
-| family | analyzer seconds | share | on by default? | decision |
-|--------|------------------|-------|----------------|----------|
-| `SonarAnalyzer.CSharp` | 249.5 | 48.1 % | `tests/` only | KEPT — the only family whose 324 findings the repository reads, and all of them are in the test tree |
-| `DependencyInjection.Lifetime.Analyzers` | 67.8 | 13.1 % | `src/` + `apps/` | KEPT — DI003/DI015/DI017/DI019 are errors on the composition root's registrations |
-| `ILLink.RoslynAnalyzer` (the SDK's own) | 48.2 | 9.3 % | 7 projects | NARROWED — 302.2 s in 105 projects before |
-| `Meziantou.Analyzer` | 48.0 | 9.3 % | solution-wide | KEPT |
-| `Microsoft.CodeAnalysis.NetAnalyzers` | 17.0 | 3.3 % | solution-wide | KEPT — the base layer |
-| `Roslynator.Analyzers` | 13.0 | 2.5 % | solution-wide | KEPT |
-| `AsyncFixer` | 11.7 | 2.3 % | `src/` + `apps/` | KEPT — all five rules are `suggestion`, so it cannot fail a build |
-| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 10.7 | 2.1 % | solution-wide | KEPT — RS0030 is a build error over `BannedSymbols.txt` |
-| `Harbor.Arch.Analyzers` (the repository's own) | 8.8 | 1.7 % | `src/` + `apps/` | KEPT — HARCH001/HARCH002, in the build, over every product project |
-| `ReflectionAnalyzers` | 5.9 | 1.1 % | solution-wide | KEPT |
-| `Microsoft.CodeAnalysis.PublicApiAnalyzers` | 2.7 | 0.5 % | two frozen assemblies | KEPT |
-| `DotNetProjectFile.Analyzers` | 2.1 | 0.4 % | solution-wide | KEPT |
-| `Microsoft.VisualStudio.Threading.Analyzers` | **0** | **0 %** | **REMOVED** | REMOVED — 114.4 s, of which 93.6 s was VSTHRD010, a rule at `severity = none` |
-| **everything together** | **518.3** | | | **−323.3 s against 841.6 s** |
+The #2109 before/after pair (2026-10-21, runs
+[39633281684](https://github.com/refusedguy/Harbor-Harness/actions/runs/39633281684)
+and
+[39633295157](https://github.com/refusedguy/Harbor-Harness/actions/runs/39633295157),
+117 compilations, `ubuntu-24.04`, SDK 10.0.402) moved the full tree from
+841.6 to 518.3 analyzer-seconds; its old profile table is kept as history
+in the paragraphs below.
 
-The source generators and the SDK's own analyzer assemblies make up the
-rest of the 518.3 s (`TUnit.Core.SourceGenerator` 6.3,
-`CommunityToolkit.Mvvm.SourceGenerators` 4.1, `Harbor.CodeGen` 1.4, and
-the `Microsoft.Interop.*` generators 3.3 among them).
-
-#### The before/after, and the two things that make it hard to read
+#### Historical #2109 before/after, and why wall time is hard to read
 
 **The runner is not the same machine twice.** The analyzer report is CPU
 time, and the second run's runner was the slower one: the 22 families

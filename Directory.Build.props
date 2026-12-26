@@ -546,6 +546,12 @@
     and no other — samples/, tools/ and contrib/. A family whose default is
     `off` runs only where a scope file turns it on.
 
+    ONE FAMILY IS SCOPED BY PROJECT NAME, NOT BY TREE: DI Lifetime runs only
+    in the 14 product projects that declare or consume DI APIs. The allowlist
+    lives in HarborAnalyzerDiLifetimeProjects below, and check-analyzer-scope
+    fails when it disagrees with tools/analyzer-scope.json or when an excluded
+    product project starts using a DI API symbol.
+
     WHY THE SCOPE IS A DECISION AND NOT A DETAIL. The nine analyzer
     packages used to be referenced by every project in the tree. The cost
     of that was measured rather than guessed (issue #1801; the numbers are
@@ -566,6 +572,23 @@
     this file is declared for EVERY tree. The gate is what keeps that from
     happening again.
   -->
+  <!--
+    Project-level analyzer allowlists.
+
+    DependencyInjection.Lifetime.Analyzers is the one family whose scope is a
+    set of product projects rather than a set of trees. The allowlist is the
+    semicolon-delimited property below; the leading and trailing semicolons
+    make the Contains test exact, so Harbor.Ipc.Client cannot match a longer
+    name by prefix. The property is read by the default switch in the group
+    below and checked against tools/analyzer-scope.json by
+    check-analyzer-scope. A project outside the list gets the analyzer only
+    when a command-line -p:HarborAnalyzerDiLifetime=on explicitly turns it on
+    for a measurement.
+  -->
+  <PropertyGroup>
+    <HarborAnalyzerDiLifetimeProjects Condition="'$(HarborAnalyzerDiLifetimeProjects)' == ''">;Harbor.Abstractions;Harbor.App.Cli;Harbor.Hosting;Harbor.Ipc.Client;Harbor.Ipc.InProcess;Harbor.Ipc.Server;Harbor.Plugins.Abstractions;Harbor.Plugins.Host;Harbor.Plugins.Hosting;Harbor.Plugins.Registration;Harbor.Terminal.Abstractions;Harbor.Transport.Remote;Harbor.Ui.Framework.Services;Harbor.Ui.Framework.State;</HarborAnalyzerDiLifetimeProjects>
+  </PropertyGroup>
+
   <PropertyGroup>
     <HarborAnalyzerRoslynator Condition="'$(HarborAnalyzerRoslynator)' == ''">on</HarborAnalyzerRoslynator>
     <HarborAnalyzerSonar Condition="'$(HarborAnalyzerSonar)' == ''">off</HarborAnalyzerSonar>
@@ -574,6 +597,7 @@
     <HarborAnalyzerReflection Condition="'$(HarborAnalyzerReflection)' == ''">on</HarborAnalyzerReflection>
     <HarborAnalyzerBannedApi Condition="'$(HarborAnalyzerBannedApi)' == ''">on</HarborAnalyzerBannedApi>
     <HarborAnalyzerMeziantou Condition="'$(HarborAnalyzerMeziantou)' == ''">on</HarborAnalyzerMeziantou>
+    <HarborAnalyzerDiLifetime Condition="'$(HarborAnalyzerDiLifetime)' == '' AND $(HarborAnalyzerDiLifetimeProjects.Contains(';$(MSBuildProjectName);'))">on</HarborAnalyzerDiLifetime>
     <HarborAnalyzerDiLifetime Condition="'$(HarborAnalyzerDiLifetime)' == ''">off</HarborAnalyzerDiLifetime>
     <HarborAnalyzerCfe Condition="'$(HarborAnalyzerCfe)' == ''">on</HarborAnalyzerCfe>
     <HarborAnalyzerProjectFile Condition="'$(HarborAnalyzerProjectFile)' == ''">on</HarborAnalyzerProjectFile>

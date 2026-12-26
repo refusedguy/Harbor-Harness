@@ -178,7 +178,10 @@ jobs:
       HarborArchGate: 'false'
       # The switch that turns every family on. A command-line -p: wins over
       # every props assignment, so this is what makes the baseline the tree
-      # as it was, whatever the branch declares.
+      # as it was, whatever the branch declares. It also bypasses the product
+      # project allowlist for DependencyInjection.Lifetime.Analyzers and turns
+      # AsyncFixer back on, so every no-<family> arm still measures the family
+      # across the whole build rather than only the narrowed tree.
       ALL_ON: >-
         -p:HarborAnalyzerRoslynator=on
         -p:HarborAnalyzerSonar=on
