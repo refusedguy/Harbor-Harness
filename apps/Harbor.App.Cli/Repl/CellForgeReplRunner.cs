@@ -466,123 +466,6 @@ internal sealed class CellForgeReplRunner(
         }
     }
 
-    /// <summary>
-    ///     Runs the tab-strip effects the REPL does not handle inline (#389).
-    ///     The REPL executes submit / abort / quit as gestures rather than from
-    ///     store effects (see <c>ReplInputLoop</c>), so the generic effect host
-    ///     would double-fire them; this narrow runner is scoped to the session
-    ///     effects only, which have no gesture equivalent.
-    /// </summary>
-    private ReplTabEffectRunner? _effectsRunner;
-    internal ReplTabEffectRunner Effects => _effectsRunner ??= new ReplTabEffectRunner(
-        // Issue #389: the activate effect lands on the very coordinator the
-        // sessions palette and the quick-switch chords already use, so a
-        // keyboard switch and a palette switch cannot drift apart.
-        id => Sessions.SwitchToSessionAsync(id, CancellationToken.None),
-        () => Sessions.OpenSessionsPalette(),
-        ex => CellForgeReplRunnerLog.TabStripEffectFailed(core.Logger, ex));
-
-    /// <summary>Wire the tab strip's click sink; idempotent per runner.</summary>
-    internal void WireScreenActions()
-    {
-        SessionTabStripPanel? tabs = screens.Screen.Tabs;
-        if (tabs is not null)
-        {
-            tabs.Dispatch = DispatchTabMessage;
-        }
-    }
-
-    /// <summary>Dispatch a tab/session message and run any session-switch effect it emits.</summary>
-    internal void DispatchTabMessage(AppMsg msg)
-    {
-        int tabsBefore = _replStore.State.Chat.TabStrip.Tabs.Length;
-        TuiEffect effect = _replStore.Dispatch(msg);
-        RunTabEffect(effect);
-        HandleTabStripAfterMutation(tabsBefore);
-        _wake.Writer.TryWrite(null);
-    }
-
-    /// <summary>Keep a closed last tab from leaving an empty workspace behind.</summary>
-    internal void HandleTabStripAfterMutation(int tabsBefore)
-    {
-        if (tabsBefore > 0 && _replStore.State.Chat.TabStrip.Tabs.Length == 0)
-        {
-            RecoverFromLastTabClosed();
-        }
-    }
-
-    private void RecoverFromLastTabClosed()
-    {
-        if (core.Agent.IsRunning())
-        {
-            RestoreCurrentSessionTab();
-            Bridge.AppendSystemLine("⚠ Cannot close the last session while running");
-            _wake.Writer.TryWrite(null);
-            return;
-        }
-
-        if (optional.SessionStore is null)
-        {
-            RestoreCurrentSessionTab();
-            Bridge.AppendSystemLine("⇄ session storage unavailable — keeping the current session");
-            _wake.Writer.TryWrite(null);
-            return;
-        }
-
-        TaskFireAndForget.Forget(
-            RecoverToFreshSessionAsync(),
-            ex => CellForgeReplRunnerLog.TabStripEffectFailed(core.Logger, ex));
-    }
-
-    private async Task RecoverToFreshSessionAsync()
-    {
-        await new NewSessionCommand()
-            .ExecuteAsync(new ReplCommandContext(this, "new"), CancellationToken.None)
-            .ConfigureAwait(false);
-        if (_replStore.State.Chat.TabStrip.Tabs.Length == 0)
-        {
-            RestoreCurrentSessionTab();
-            _wake.Writer.TryWrite(null);
-        }
-    }
-
-    private void RestoreCurrentSessionTab()
-    {
-        // Ignore OpenTab's ActivateSession effect: this session is already
-        // bound, so switching would only announce a no-op.
-        _ = _replStore.Dispatch(new ChatAppMsg.OpenTab(
-            new SessionTab(
-                SessionId.Create(SessionModel.Id),
-                SessionTabLabel.Format(SessionModel.Id, SessionModel.Directory),
-                WorkingDirectory: SessionModel.Directory)));
-    }
-
-    internal void RunTabEffect(TuiEffect effect)
-    {
-        if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
-        {
-            Effects.Run(effect);
-        }
-    }
-
-    /// <summary>Close the focused tab (leader chord / command path).</summary>
-    internal void CloseFocusedTab()
-    {
-        if (_replStore.State.Chat.TabStrip.ActiveTabId is { } active)
-        {
-            DispatchTabMessage(new ChatAppMsg.CloseTab(active));
-        }
-    }
-
-    /// <summary>Close every tab except the focused one (leader chord path).</summary>
-    internal void CloseOtherTabs()
-    {
-        if (_replStore.State.Chat.TabStrip.ActiveTabId is { } active)
-        {
-            DispatchTabMessage(new ChatAppMsg.CloseOtherTabs(active));
-        }
-    }
-
     // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
     IAgent IReplHost.Agent => core.Agent;
 
@@ -698,6 +581,8 @@ internal sealed class CellForgeReplRunner(
     internal ReplAnnotateController Annotate => _annotate ??= new ReplAnnotateController(this);
     private ShellResizeController? _resize;
     internal ShellResizeController Resize => _resize ??= new ShellResizeController(this);
+    private ReplTabCoordinator? _tabs;
+    internal ReplTabCoordinator Tabs => _tabs ??= new ReplTabCoordinator(this, optional.SessionStore);
     private ReplCommandHost? _commands;
     internal ReplCommandHost Commands => _commands ??= new ReplCommandHost(this);
     private ReplLifecycle? _lifecycle;
@@ -903,124 +788,6 @@ internal sealed class CellForgeReplRunner(
 
     private ContextBreakdownOverlay? _contextBreakdown;
     private ContextBreakdownLayer? _contextBreakdownLayer;
-
-    private TabContextMenu? _tabContextMenu;
-    private TabContextMenuLayer? _tabContextMenuLayer;
-
-    /// <summary>Right-click menu for a session tab (Close / Close others / Close all).</summary>
-    internal TabContextMenu TabContextMenu => _tabContextMenu ??= new TabContextMenu();
-
-    /// <summary>Overlay layer that paints the tab context menu.</summary>
-    internal TabContextMenuLayer TabContextMenuLayer =>
-        _tabContextMenuLayer ??= new TabContextMenuLayer(TabContextMenu);
-
-    /// <summary>
-    ///     Opens the session-tab context menu when the pointer is over a tab in
-    ///     the top strip, expanded sidebar row, or legacy tab strip.
-    /// </summary>
-    internal bool TryOpenTabContextMenu(in MouseEvent mouse)
-    {
-        if (!Screen.Shell.SupportsShell && Screen.Tabs is { } legacyTabs)
-        {
-            UIR.Rect legacyRect = legacyTabs.Rect;
-            if (legacyRect.Width > 0
-                && legacyRect.Height > 0
-                && legacyRect.Contains(mouse.Column, mouse.Row)
-                && legacyTabs.HitTest(mouse.Column - legacyRect.X) is var tabIndex
-                && tabIndex >= 0
-                && tabIndex < legacyTabs.Strip.Tabs.Length)
-            {
-                TabContextMenu.Show(
-                    legacyTabs.Strip.Tabs[tabIndex].SessionId.Value,
-                    mouse.Column,
-                    mouse.Row);
-                return true;
-            }
-        }
-
-        if (!Screen.Shell.SupportsShell)
-        {
-            return false;
-        }
-
-        if (Screen.Header is { IsVisible: true } header
-            && header.Rect.Width > 0
-            && header.Rect.Contains(mouse.Column, mouse.Row))
-        {
-            ShellSidebarHit hit = ShellSidebarView.HitTestHeader(
-                header.Rect, header.HeaderState, mouse.Column, mouse.Row);
-            if ((hit.Zone is ShellSidebarZone.Session or ShellSidebarZone.SessionClose)
-                && hit.Id.Length > 0)
-            {
-                TabContextMenu.Show(hit.Id, mouse.Column, mouse.Row);
-                return true;
-            }
-        }
-
-        if (Screen.ShellSidebar is { IsVisible: true } sidebar
-            && sidebar.Rect.Width > 0
-            && sidebar.Rect.Contains(mouse.Column, mouse.Row))
-        {
-            ShellSidebarHit hit = ShellSidebarView.HitTest(
-                sidebar.Rect,
-                sidebar.DisplayMode,
-                sidebar.ShellState,
-                mouse.Column,
-                mouse.Row,
-                Screen.Shell.Config.ShowHints,
-                Screen.Shell.Config.Side);
-            if ((hit.Zone is ShellSidebarZone.Session or ShellSidebarZone.SessionClose)
-                && hit.Id.Length > 0
-                && IsOpenTab(hit.Id))
-            {
-                TabContextMenu.Show(hit.Id, mouse.Column, mouse.Row);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private bool IsOpenTab(string sessionId)
-    {
-        ImmutableArray<SessionTab> tabs = _replStore.State.Chat.TabStrip.Tabs;
-        for (int i = 0; i < tabs.Length; i++)
-        {
-            if (string.Equals(tabs[i].SessionId.Value, sessionId, StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Runs a chosen tab context-menu action against the tab strip.</summary>
-    internal void ExecuteTabContextAction(TabContextAction action)
-    {
-        string sessionId = TabContextMenu.TargetSessionId;
-        TabContextMenu.Hide();
-        if (sessionId.Length == 0)
-        {
-            return;
-        }
-
-        switch (action)
-        {
-            case TabContextAction.Close:
-                DispatchTabMessage(new ChatAppMsg.CloseTab(SessionId.Create(sessionId)));
-                break;
-            case TabContextAction.CloseOthers:
-                DispatchTabMessage(new ChatAppMsg.CloseOtherTabs(SessionId.Create(sessionId)));
-                break;
-            case TabContextAction.CloseAll:
-                DispatchTabMessage(new ChatAppMsg.CloseAllTabs());
-                break;
-        }
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
 
     /// <summary>Context-window breakdown modal (/context or click on ctx %).</summary>
     internal ContextBreakdownOverlay ContextBreakdown => _contextBreakdown ??= new ContextBreakdownOverlay();
@@ -2771,7 +2538,7 @@ internal sealed class CellForgeReplRunner(
                 _shellActiveIcon = "sessions";
                 if (hit.Id.Length > 0)
                 {
-                    DispatchTabMessage(new ChatAppMsg.CloseTab(SessionId.Create(hit.Id)));
+                    Tabs.Dispatch(new ChatAppMsg.CloseTab(SessionId.Create(hit.Id)));
                 }
 
                 return true;
@@ -2938,7 +2705,7 @@ internal sealed class CellForgeReplRunner(
                 string.Empty,
                 IsActive: true,
                 StatusKind: activeStatus,
-                IsOpenTab: IsOpenTab(activeId)));
+                IsOpenTab: Tabs.IsOpenTab(activeId)));
         }
 
         if (sessions.Count > 1)
@@ -3545,7 +3312,7 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     public Task<int> RunAsync(CancellationToken ct = default)
     {
-        WireScreenActions();
+        Tabs.WireScreenActions();
         _ = Panels;
         _timeline.NearTopReached = () => TaskFireAndForget.Forget(
             Sessions.LoadEarlierHistoryAsync(CancellationToken.None),

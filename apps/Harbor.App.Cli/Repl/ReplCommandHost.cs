@@ -264,8 +264,8 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         host._leader.Bind('a', () => host._leaderSlash = "agent");
         host._leader.Bind('n', () => host._leaderSlash = "new");
         host._leader.Bind('q', () => { host.OpenQueuedDock(); });
-        host._leader.Bind('w', () => { host.CloseFocusedTab(); host._wake.Writer.TryWrite(null); });
-        host._leader.Bind('o', () => { host.CloseOtherTabs(); host._wake.Writer.TryWrite(null); });
+        host._leader.Bind('w', () => { host.Tabs.CloseFocusedTab(); host._wake.Writer.TryWrite(null); });
+        host._leader.Bind('o', () => { host.Tabs.CloseOtherTabs(); host._wake.Writer.TryWrite(null); });
         foreach (char d in "123456789")
         {
             host._leader.Bind(d, () => host._quickSwitchChord = d);

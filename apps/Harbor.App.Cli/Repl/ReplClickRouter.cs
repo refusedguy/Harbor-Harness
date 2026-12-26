@@ -59,15 +59,15 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
 
     private async Task HandlePressAsync(MouseEvent mouse, CancellationToken ct)
     {
-        if (host.TabContextMenu.Visible)
+        if (host.Tabs.ContextMenu.Visible)
         {
-            TabContextAction? tabAction = host.TabContextMenu.HandleMousePress(
+            TabContextAction? tabAction = host.Tabs.ContextMenu.HandleMousePress(
                 mouse.Column,
                 mouse.Row,
                 FullViewport());
             if (tabAction is { } chosen)
             {
-                host.ExecuteTabContextAction(chosen);
+                host.Tabs.ExecuteContextAction(chosen);
             }
             else
             {
@@ -144,7 +144,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         }
 
         if (mouse.Button == MouseButton.Right
-            && host.TryOpenTabContextMenu(mouse))
+            && host.Tabs.TryOpenContextMenu(mouse))
         {
             host._selection.Clear();
             host._wake.Writer.TryWrite(null);
@@ -723,5 +723,5 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         || host.IsQueuedDockOpen
         || host.ContextBreakdown.Visible
         || host.FilePicker.Visible
-        || host.TabContextMenu.Visible;
+        || host.Tabs.ContextMenu.Visible;
 }
