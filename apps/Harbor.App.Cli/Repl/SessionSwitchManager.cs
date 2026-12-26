@@ -49,12 +49,31 @@ internal interface ISessionSwitchTarget
 internal sealed class SessionSwitchManager(
     IReplHost host,
     Action onSwitched,
-    Func<string, int>? recallScroll = null,
-    Action<string, int>? rememberScroll = null,
     Action? onSessionApplied = null)
 {
     private readonly QuickSwitchSlots _quickSwitch = new();
     private IReadOnlyList<Session> _lastListedSessions = Array.Empty<Session>();
+    // In-memory per-session scroll offsets only: rows are terminal-geometry
+    // dependent and meaningless across a fresh terminal/reattach, so persistence
+    // across process restarts is intentionally out of scope (decision for #37).
+    private readonly Dictionary<string, int> _sessionScrollOffsets = new(StringComparer.Ordinal);
+    private readonly Lock _sessionScrollLock = new();
+
+    internal void RememberScroll(string sessionId, int offset)
+    {
+        lock (_sessionScrollLock)
+        {
+            _sessionScrollOffsets[sessionId] = Math.Max(0, offset);
+        }
+    }
+
+    internal int RecallScroll(string sessionId)
+    {
+        lock (_sessionScrollLock)
+        {
+            return _sessionScrollOffsets.TryGetValue(sessionId, out int offset) ? offset : 0;
+        }
+    }
 
     /// <summary>Most recent store session snapshot shared by picker and shell rows.</summary>
     public IReadOnlyList<Session> LastListedSessions => _lastListedSessions;
@@ -196,7 +215,7 @@ internal sealed class SessionSwitchManager(
         }
 
         string previousSessionId = host.SessionModel.Id;
-        rememberScroll?.Invoke(previousSessionId, host.Store.State.Ui.ScrollOffset);
+        RememberScroll(previousSessionId, host.Store.State.Ui.ScrollOffset);
         host.Selection.Clear();
         _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
         _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(loaded.Id)));
@@ -205,7 +224,7 @@ internal sealed class SessionSwitchManager(
         _quickSwitch.Push(loaded.Id);
         onSessionApplied?.Invoke();
 
-        var history = await target.ReplayHistoryAsync(loaded, recallScroll?.Invoke(loaded.Id) ?? 0, ct).ConfigureAwait(false);
+        var history = await target.ReplayHistoryAsync(loaded, RecallScroll(loaded.Id), ct).ConfigureAwait(false);
         await target.RefreshSidebarAsync(loaded, history, ct).ConfigureAwait(false);
 
         await SyncSessionsToStoreAsync(ct).ConfigureAwait(false);

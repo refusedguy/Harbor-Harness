@@ -149,9 +149,9 @@ public class AttachUxTests
             session: session,
             eventBus: eventBus,
             agent: remoteAgent);
-        rig.Runner.ApplyConnectionStatus(reconnecting.Status);
+        rig.Runner.Connection.Apply(reconnecting.Status);
         EventHandler<ReconnectStatusEventArgs> connectionHandler =
-            (_, args) => rig.Runner.ApplyConnectionStatus(args.Status);
+            (_, args) => rig.Runner.Connection.Apply(args.Status);
         reconnecting.StatusChanged += connectionHandler;
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -177,7 +177,7 @@ public class AttachUxTests
         client.SimulateDrop();
         await AsyncWaits.WaitForAsync(
             () => reconnecting.Status.IsReconnecting
-                  && rig.Runner.ConnectionBannerText is { } banner
+                  && rig.Runner.Connection.BannerText is { } banner
                   && banner.Contains("reconnecting", StringComparison.Ordinal)
                   && ReplTestRig.Art(rig.ScreenSession.Back).Contains("connection lost", StringComparison.Ordinal)
                   && !rig.Runner._replStore.State.Chat.IsAgentRunning,
@@ -188,15 +188,15 @@ public class AttachUxTests
         string duringDrop = ReplTestRig.Art(rig.ScreenSession.Back);
         await Assert.That(duringDrop).Contains("TRANSCRIPT-PRESERVED-MARKER");
         await Assert.That(duringDrop).Contains("connection lost");
-        await Assert.That(rig.Runner.ConnectionBannerText).Contains("reconnecting");
-        await Assert.That(rig.Runner.ConnectionBannerText).Contains("attempt 1");
+        await Assert.That(rig.Runner.Connection.BannerText).Contains("reconnecting");
+        await Assert.That(rig.Runner.Connection.BannerText).Contains("attempt 1");
         await Assert.That(rig.Runner._replStore.State.Chat.Status).IsEqualTo("idle");
         await Assert.That(observed.Any(s => s.IsReconnecting && s.Attempt >= 1)).IsTrue();
         client.AllowConnect();
 
         await AsyncWaits.WaitForAsync(
             () => !reconnecting.Status.IsReconnecting
-                  && rig.Runner.ConnectionBannerText is null
+                  && rig.Runner.Connection.BannerText is null
                   && ReplTestRig.Art(rig.ScreenSession.Back).Contains("connection restored", StringComparison.Ordinal),
             "reconnect cleared the banner and preserved the transcript",
             timeout: TimeSpan.FromSeconds(10),
@@ -209,7 +209,7 @@ public class AttachUxTests
         await Assert.That(afterReconnect).Contains("connection restored");
         await Assert.That(afterReconnect.Split("connection lost").Length - 1).IsEqualTo(1);
         await Assert.That(afterReconnect.Split("connection restored").Length - 1).IsEqualTo(1);
-        await Assert.That(rig.Runner.ConnectionBannerText).IsNull();
+        await Assert.That(rig.Runner.Connection.BannerText).IsNull();
         await Assert.That(rig.Runner._replStore.State.Chat.Status).IsEqualTo("idle");
         await Assert.That(client.ConnectCalls).IsEqualTo(connectsAfterReconnect);
         await Assert.That(connectsAfterReconnect).IsLessThanOrEqualTo(2);

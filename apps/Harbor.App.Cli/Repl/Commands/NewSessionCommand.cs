@@ -91,7 +91,7 @@ internal sealed class NewSessionCommand : IReplCommand
         string previousSessionId = host.SessionModel.Id;
         if (host is CellForgeReplRunner runner)
         {
-            runner.RememberSessionScroll(previousSessionId, host.Store.State.Ui.ScrollOffset);
+            runner.Sessions.RememberScroll(previousSessionId, host.Store.State.Ui.ScrollOffset);
         }
 
         host.Agent.Initialize(newSession.Value, agentDef.Value);

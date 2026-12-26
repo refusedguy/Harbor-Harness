@@ -566,7 +566,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         host._vim.Enabled = current.VimEnabled;
         ApplyHintsSetting(current.Hints);
         UpdateSidebarTokenMode(current.TokenMode);
-        host.ApplyShellSettings(current, startup: true);
+        host.Shell.ApplySettings(current, startup: true);
         ResolveAndPersistWelcomeScene(current);
         ApplyMascotSettings(current);
         ArmMascotWatcher();
@@ -612,7 +612,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         }
 
         ApplyMascotSettings(next);
-        host.ApplyShellSettings(next, startup: false);
+        host.Shell.ApplySettings(next, startup: false);
         host.Panels.SyncPanelsSettings(e.Previous, next);
 
         host._replStore.DamageAll();

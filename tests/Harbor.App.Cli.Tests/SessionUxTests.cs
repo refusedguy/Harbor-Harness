@@ -73,7 +73,7 @@ public class SessionUxTests
         await Assert.That(rig.Runner._replStore.State.Ui.ScrollOffset).IsEqualTo(0);
         await Assert.That(rig.Runner._selection.IsActive).IsFalse();
         await Assert.That(rig.Composer.QueuedCount).IsEqualTo(0);
-        await Assert.That(rig.Runner.RecallSessionScroll(b.Id)).IsEqualTo(6);
+        await Assert.That(rig.Runner.Sessions.RecallScroll(b.Id)).IsEqualTo(6);
 
         rig.Backend.Reset();
         rig.ScreenSession.BeginFrame();
@@ -91,7 +91,7 @@ public class SessionUxTests
         await rig.Runner.Sessions.SwitchToSessionAsync(b.Id, CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.ScrollOffset).IsEqualTo(6);
         await Assert.That(rig.Runner._selection.IsActive).IsFalse();
-        await Assert.That(rig.Runner.RecallSessionScroll(a.Id)).IsEqualTo(4);
+        await Assert.That(rig.Runner.Sessions.RecallScroll(a.Id)).IsEqualTo(4);
 
         await rig.Runner.Sessions.SwitchToSessionAsync(a.Id, CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.ScrollOffset).IsEqualTo(4);
@@ -123,7 +123,7 @@ public class SessionUxTests
         string newId = rig.Runner.SessionModel.Id;
         await Assert.That(newId).IsNotEqualTo(old.Id);
         await Assert.That(rig.Runner._replStore.State.Ui.ScrollOffset).IsEqualTo(0);
-        await Assert.That(rig.Runner.RecallSessionScroll(old.Id)).IsEqualTo(3);
+        await Assert.That(rig.Runner.Sessions.RecallScroll(old.Id)).IsEqualTo(3);
         await Assert.That(rig.Runner._selection.IsActive).IsFalse();
         await Assert.That(rig.Composer.QueuedCount).IsEqualTo(0);
         await Assert.That(rig.Runner._replStore.State.Chat.Lines.Length).IsEqualTo(0);

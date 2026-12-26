@@ -151,8 +151,8 @@ internal static class AttachRunner
                 modeController);
 
             runtime.Reconnecting.BeginConnecting();
-            runner.ApplyConnectionStatus(runtime.Reconnecting.Status);
-            statusHandler = (_, args) => runner.ApplyConnectionStatus(args.Status);
+            runner.Connection.Apply(runtime.Reconnecting.Status);
+            statusHandler = (_, args) => runner.Connection.Apply(args.Status);
             runtime.Reconnecting.StatusChanged += statusHandler;
 
             Task<int> activeRunTask = runner.RunAsync(linkedCts.Token);

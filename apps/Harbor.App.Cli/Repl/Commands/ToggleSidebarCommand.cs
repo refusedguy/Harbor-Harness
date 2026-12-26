@@ -17,7 +17,7 @@ internal sealed class ToggleSidebarCommand : IReplCommand
         Ensure.NotNull(ctx);
         if (ctx.Host is CellForgeReplRunner runner)
         {
-            runner.ToggleSidebar();
+            runner.Shell.ToggleSidebar();
         }
         else
         {

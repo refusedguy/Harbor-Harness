@@ -74,7 +74,7 @@ public class AboutAndIndicatorTests
 
     private static void Sync(ReplTestRig rig, int cols, int rows)
     {
-        rig.Runner.SyncShellChrome(cols, rows);
+        rig.Runner.Shell.Sync(cols, rows);
         rig.Screen.Tree.Solve(cols, rows);
     }
 
@@ -378,10 +378,10 @@ public class AboutAndIndicatorTests
 
         _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("left"));
         Sync(rig, cols, rows);
-        ShellSidebarState state = rig.Runner.BuildShellSidebarState();
+        ShellSidebarState state = rig.Runner.Shell.BuildSidebarState();
         int updateIndex = 2 + state.SessionRows.Count;
-        rig.Runner.SetShellSidebarSelection(updateIndex);
-        bool activated = await rig.Runner.ActivateShellSidebarSelectionAsync(CancellationToken.None);
+        rig.Runner.Shell.SetSelection(updateIndex);
+        bool activated = await rig.Runner.Shell.ActivateSelectionAsync(CancellationToken.None);
         await Assert.That(activated).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
         await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("about");

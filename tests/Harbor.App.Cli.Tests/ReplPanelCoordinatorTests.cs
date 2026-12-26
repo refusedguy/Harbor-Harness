@@ -101,7 +101,7 @@ public class ReplPanelCoordinatorTests
     public async Task DisablingActivePanel_ClosesItClearsFocusAndHint_AndReenablingReseeds()
     {
         using var rig = ReplTestRig.Create(cols: 140, rows: 40, shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(140, 40);
+        rig.Runner.Shell.Sync(140, 40);
         rig.Screen.Tree.Solve(140, 40);
         ReplPanelCoordinator coordinator = rig.Runner.Panels;
         _ = coordinator.Registry;
@@ -121,7 +121,7 @@ public class ReplPanelCoordinatorTests
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(coordinator.ShellPanelFocused).IsFalse();
         await Assert.That(coordinator.HasActivePanel).IsFalse();
-        await Assert.That(rig.Runner._shellHint).Contains("Panel disabled: Diagnostics");
+        await Assert.That(rig.Runner.Shell.Hint).Contains("Panel disabled: Diagnostics");
         rig.Screen.Tree.Solve(140, 40);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
@@ -140,7 +140,7 @@ public class ReplPanelCoordinatorTests
     public async Task ShortcutToggle_OpensAndClosesFocusedPanel_AndSwallowsUnboundAltDigits()
     {
         using var rig = ReplTestRig.Create(cols: 140, rows: 40, shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(140, 40);
+        rig.Runner.Shell.Sync(140, 40);
         rig.Screen.Tree.Solve(140, 40);
         ReplPanelCoordinator coordinator = rig.Runner.Panels;
         _ = coordinator.Registry;
@@ -166,7 +166,7 @@ public class ReplPanelCoordinatorTests
     {
         const int cols = 140, rows = 40;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(cols, rows);
+        rig.Runner.Shell.Sync(cols, rows);
         rig.Screen.Tree.Solve(cols, rows);
         ReplPanelCoordinator coordinator = rig.Runner.Panels;
         _ = coordinator.Registry;

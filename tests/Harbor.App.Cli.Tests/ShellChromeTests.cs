@@ -38,7 +38,7 @@ public class ShellChromeTests
 
     private static void Sync(ReplTestRig rig, int cols, int rows)
     {
-        rig.Runner.SyncShellChrome(cols, rows);
+        rig.Runner.Shell.Sync(cols, rows);
         rig.Screen.Tree.Solve(cols, rows);
     }
 
@@ -375,7 +375,7 @@ public class ShellChromeTests
         _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("left"));
         Sync(rig, cols, rows);
         await Assert.That(FindPanelRow(rig.Screen, "diagnostics")).IsEqualTo(-1);
-        ShellSidebarState sidebarState = rig.Runner.BuildShellSidebarState();
+        ShellSidebarState sidebarState = rig.Runner.Shell.BuildSidebarState();
         await Assert.That(sidebarState.PanelRows.Count).IsEqualTo(0);
 
         await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
@@ -401,7 +401,7 @@ public class ShellChromeTests
         rig.Runner.Panels.ExitShellPanelFocus();
         Sync(rig, cols, rows);
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
-        await Assert.That(rig.Runner.ShellSidebarFocused).IsTrue();
+        await Assert.That(rig.Runner.Shell.SidebarFocused).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
     }
@@ -517,9 +517,9 @@ public class ShellChromeTests
             sessionStore: store, session: first, cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         await rig.Runner.Sessions.SyncSessionsToStoreAsync(CancellationToken.None);
         Sync(rig, cols, rows);
-        rig.Runner.FocusShellSidebar();
+        rig.Runner.Shell.FocusSidebar();
 
-        ShellSidebarState initial = rig.Runner.BuildShellSidebarState();
+        ShellSidebarState initial = rig.Runner.Shell.BuildSidebarState();
         int targetIndex = -1;
         for (int i = 0; i < initial.SessionRows.Count; i++)
         {
@@ -530,22 +530,22 @@ public class ShellChromeTests
         }
 
         await Assert.That(targetIndex).IsGreaterThanOrEqualTo(0);
-        rig.Runner.SetShellSidebarSelection(2 + targetIndex);
+        rig.Runner.Shell.SetSelection(2 + targetIndex);
 
         // p pins the selected row and floats it to the top of the session list.
         await rig.Runner.Input.HandleKeyAsync(Key('p'), CancellationToken.None);
         Sync(rig, cols, rows);
-        ShellSidebarState pinned = rig.Runner.BuildShellSidebarState();
+        ShellSidebarState pinned = rig.Runner.Shell.BuildSidebarState();
         await Assert.That(pinned.SessionRows[0].Id).IsEqualTo(second.Id);
         await Assert.That(pinned.SessionRows[0].IsPinned).IsTrue();
 
         await rig.Runner.Input.HandleKeyAsync(Key('p'), CancellationToken.None);
-        await Assert.That(rig.Runner.BuildShellSidebarState().SessionRows.Any(r => r.Id == second.Id && r.IsPinned)).IsFalse();
+        await Assert.That(rig.Runner.Shell.BuildSidebarState().SessionRows.Any(r => r.Id == second.Id && r.IsPinned)).IsFalse();
 
         // r opens an inline rename seeded with the current title; typing edits it
         // and Enter persists through the session store.
         await rig.Runner.Input.HandleKeyAsync(Key('r'), CancellationToken.None);
-        await Assert.That(rig.Runner.IsShellSessionRenaming).IsTrue();
+        await Assert.That(rig.Runner.Shell.IsSessionRenaming).IsTrue();
         for (int i = 0; i < "Panel layout".Length; i++)
         {
             await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Backspace), CancellationToken.None);
@@ -556,26 +556,26 @@ public class ShellChromeTests
             await rig.Runner.Input.HandleKeyAsync(Key(c), CancellationToken.None);
         }
 
-        await Assert.That(rig.Runner.BuildShellSidebarState().RenameDraft).IsEqualTo("Renamed");
+        await Assert.That(rig.Runner.Shell.BuildSidebarState().RenameDraft).IsEqualTo("Renamed");
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Enter), CancellationToken.None);
-        await Assert.That(rig.Runner.IsShellSessionRenaming).IsFalse();
+        await Assert.That(rig.Runner.Shell.IsSessionRenaming).IsFalse();
         await Assert.That((await store.GetAsync(second.Id)).Value.Title).IsEqualTo("Renamed");
 
         // d arms and a second d deletes the non-active session.
         await rig.Runner.Input.HandleKeyAsync(Key('d'), CancellationToken.None);
-        await Assert.That(rig.Runner.HasArmedShellSessionDelete).IsTrue();
-        await Assert.That(rig.Runner.BuildShellSidebarState().DeleteArmedSessionId).IsEqualTo(second.Id);
+        await Assert.That(rig.Runner.Shell.HasArmedSessionDelete).IsTrue();
+        await Assert.That(rig.Runner.Shell.BuildSidebarState().DeleteArmedSessionId).IsEqualTo(second.Id);
         await rig.Runner.Input.HandleKeyAsync(Key('d'), CancellationToken.None);
         await Assert.That(rig.Runner.Sessions.LastListedSessions.Any(s => s.Id == second.Id)).IsFalse();
-        await Assert.That(rig.Runner.HasArmedShellSessionDelete).IsFalse();
+        await Assert.That(rig.Runner.Shell.HasArmedSessionDelete).IsFalse();
 
         // The active session stays guarded even after the delete confirm is armed.
-        rig.Runner.SetShellSidebarSelection(2);
-        await Assert.That(rig.Runner.BuildShellSidebarState().SessionRows[0].Id).IsEqualTo(first.Id);
+        rig.Runner.Shell.SetSelection(2);
+        await Assert.That(rig.Runner.Shell.BuildSidebarState().SessionRows[0].Id).IsEqualTo(first.Id);
         await rig.Runner.Input.HandleKeyAsync(Key('d'), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Key('d'), CancellationToken.None);
         await Assert.That(rig.Runner.Sessions.LastListedSessions.Any(s => s.Id == first.Id)).IsTrue();
-        await Assert.That(rig.Runner.BuildShellSidebarState().Hint).Contains("Cannot delete the current session");
+        await Assert.That(rig.Runner.Shell.BuildSidebarState().Hint).Contains("Cannot delete the current session");
     }
 
     [Test]

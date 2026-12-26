@@ -65,7 +65,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return false;
         }
 
-        bool sidebarFocused = host.ShellSidebarFocused || host.ShellSearchFocused;
+        bool sidebarFocused = host.Shell.SidebarFocused || host.Shell.SearchFocused;
         if (!sidebarFocused)
         {
             if (key.Key == KeyCode.Tab
@@ -75,7 +75,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             {
                 if (host.Screen.ShellSidebar is { IsVisible: true } side && side.Rect.Width > 0)
                 {
-                    host.FocusShellSidebar();
+                    host.Shell.FocusSidebar();
                     return true;
                 }
 
@@ -88,48 +88,48 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return false;
         }
 
-        if (host.ShellSearchFocused)
+        if (host.Shell.SearchFocused)
         {
             switch (key.Key)
             {
                 case KeyCode.Escape:
-                    host.ExitShellSidebarFocus();
+                    host.Shell.ExitFocus();
                     return true;
                 case KeyCode.Backspace:
-                    host.ShellSearchBackspace();
+                    host.Shell.SearchBackspace();
                     return true;
                 case KeyCode.Enter:
-                    _ = await host.ActivateShellSidebarSelectionAsync(ct).ConfigureAwait(false);
+                    _ = await host.Shell.ActivateSelectionAsync(ct).ConfigureAwait(false);
                     return true;
                 case KeyCode.Up:
-                    host.MoveShellSidebarSelection(-1);
+                    host.Shell.MoveSelection(-1);
                     return true;
                 case KeyCode.Down:
-                    host.MoveShellSidebarSelection(1);
+                    host.Shell.MoveSelection(1);
                     return true;
                 case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
-                    host.ShellSearchAppend((char)key.Character.Value);
+                    host.Shell.SearchAppend((char)key.Character.Value);
                     return true;
                 default:
                     return !key.Modifiers.IsCommandModifier();
             }
         }
 
-        if (host.IsShellSessionRenaming)
+        if (host.Shell.IsSessionRenaming)
         {
             switch (key.Key)
             {
                 case KeyCode.Escape:
-                    host.CancelShellSessionInteraction();
+                    host.Shell.CancelSessionInteraction();
                     return true;
                 case KeyCode.Enter:
-                    await host.CommitShellSessionRenameAsync(ct).ConfigureAwait(false);
+                    await host.Shell.CommitSessionRenameAsync(ct).ConfigureAwait(false);
                     return true;
                 case KeyCode.Backspace:
-                    host.ShellRenameBackspace();
+                    host.Shell.RenameBackspace();
                     return true;
                 case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
-                    host.ShellRenameAppend((char)key.Character.Value);
+                    host.Shell.RenameAppend((char)key.Character.Value);
                     return true;
                 default:
                     return !key.Modifiers.IsCommandModifier();
@@ -139,24 +139,24 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         switch (key.Key)
         {
             case KeyCode.Escape:
-                if (host.HasArmedShellSessionDelete)
+                if (host.Shell.HasArmedSessionDelete)
                 {
-                    host.CancelShellSessionInteraction();
+                    host.Shell.CancelSessionInteraction();
                 }
                 else
                 {
-                    host.ExitShellSidebarFocus();
+                    host.Shell.ExitFocus();
                 }
 
                 return true;
             case KeyCode.Up:
-                host.MoveShellSidebarSelection(-1);
+                host.Shell.MoveSelection(-1);
                 return true;
             case KeyCode.Down:
-                host.MoveShellSidebarSelection(1);
+                host.Shell.MoveSelection(1);
                 return true;
             case KeyCode.Enter:
-                _ = await host.ActivateShellSidebarSelectionAsync(ct).ConfigureAwait(false);
+                _ = await host.Shell.ActivateSelectionAsync(ct).ConfigureAwait(false);
                 return true;
             case KeyCode.Tab:
                 if (host.Panels.TryFocusShellPanel())
@@ -164,30 +164,30 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     return true;
                 }
 
-                host.ExitShellSidebarFocus();
+                host.Shell.ExitFocus();
                 return true;
             case KeyCode.Backspace:
                 return false;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == ' ':
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == '/':
-                host.BeginShellSearch();
+                host.Shell.BeginSearch();
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar()
-                && (key.Character.Value is 'p' or 'P') && host.HasShellSessionSelection:
-                host.ToggleShellSessionPin();
+                && (key.Character.Value is 'p' or 'P') && host.Shell.HasSessionSelection:
+                host.Shell.ToggleSessionPin();
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar()
-                && (key.Character.Value is 'r' or 'R') && host.HasShellSessionSelection:
-                host.BeginShellSessionRename();
+                && (key.Character.Value is 'r' or 'R') && host.Shell.HasSessionSelection:
+                host.Shell.BeginSessionRename();
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar()
-                && (key.Character.Value is 'd' or 'D') && host.HasShellSessionSelection:
-                await host.HandleShellSessionDeleteAsync(ct).ConfigureAwait(false);
+                && (key.Character.Value is 'd' or 'D') && host.Shell.HasSessionSelection:
+                await host.Shell.HandleSessionDeleteAsync(ct).ConfigureAwait(false);
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
-                host.BeginShellSearch();
-                host.ShellSearchAppend((char)key.Character.Value);
+                host.Shell.BeginSearch();
+                host.Shell.SearchAppend((char)key.Character.Value);
                 return true;
             default:
                 return !key.Modifiers.IsCommandModifier();
@@ -669,7 +669,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && key.Character.Value == 'b'
             && key.Modifiers == KeyModifiers.Ctrl)
         {
-            host.ToggleSidebar();
+            host.Shell.ToggleSidebar();
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -682,7 +682,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && (key.Modifiers & KeyModifiers.Shift) != 0
             && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
         {
-            host.ToggleContextSidebar();
+            host.Shell.ToggleContextSidebar();
             host._wake.Writer.TryWrite(null);
             return;
         }

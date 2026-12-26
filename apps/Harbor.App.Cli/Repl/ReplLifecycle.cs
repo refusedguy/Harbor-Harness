@@ -498,16 +498,16 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 // First paint is the connecting banner itself; the initial
                 // Reconnecting -> Connected transition is not a lost/restored
                 // session, so keep it out of the transcript.
-                _ = host.TakeConnectionDisconnectNotice();
-                _ = host.TakeConnectionReconnectNotice();
-                if (!host.ConnectionStatus.IsReconnecting)
+                _ = host.Connection.TakeDisconnectNotice();
+                _ = host.Connection.TakeReconnectNotice();
+                if (!host.Connection.Status.IsReconnecting)
                 {
                     _attachConnectedOnce = true;
                 }
             }
             else
             {
-                if (host.TakeConnectionDisconnectNotice())
+                if (host.Connection.TakeDisconnectNotice())
                 {
                     bool interrupted = IsRunActive(host);
                     if (interrupted)
@@ -524,7 +524,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                     connectionChanged = true;
                 }
 
-                if (host.TakeConnectionReconnectNotice())
+                if (host.Connection.TakeReconnectNotice())
                 {
                     if (IsRunActive(host))
                     {
@@ -541,7 +541,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 }
             }
 
-            string? connectionBanner = host.ConnectionBannerText;
+            string? connectionBanner = host.Connection.BannerText;
             if (!string.Equals(_lastConnectionBanner, connectionBanner, StringComparison.Ordinal))
             {
                 _lastConnectionBanner = connectionBanner;
@@ -632,7 +632,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         SidebarSide side = current.SidebarSide;
         if (mode == SidebarMode.Rail || mode == SidebarMode.Top)
         {
-            // W16 presets are owned by the shell layout in SyncShellChrome.
+            // W16 presets are owned by the shell layout in ReplShellCoordinator.Sync.
             return;
         }
         if (cols == host._sidebarPolicyCols && mode == host._sidebarPolicyMode
@@ -710,7 +710,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             || !host.Screen.Toasts.IsEmpty;
         bool idleMicro = host.Screen.Status.WantsIdleMicroMotion;
         bool mascot = host.Bridge.IsMascotAnimating;
-        bool reconnecting = host.ConnectionStatus.IsReconnecting;
+        bool reconnecting = host.Connection.Status.IsReconnecting;
         bool keep = ShouldKeepHeartbeat(
             host._status.Mode,
             mascot || idleMicro,

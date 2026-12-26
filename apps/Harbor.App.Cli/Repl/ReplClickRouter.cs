@@ -199,9 +199,9 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         }
 
         if (host.Screen.Shell.SupportsShell
-            && (host.Panels.ShellPanelFocused || host.ShellSidebarFocused || host.ShellSearchFocused))
+            && (host.Panels.ShellPanelFocused || host.Shell.SidebarFocused || host.Shell.SearchFocused))
         {
-            host.ReturnFocusToComposer();
+            host.Shell.ReturnFocusToComposer();
         }
 
         if (mouse.Button == MouseButton.Left
@@ -421,7 +421,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             ShellSidebarHit hit = ShellSidebarView.HitTestHeader(header.Rect, header.HeaderState, mouse.Column, mouse.Row);
             if (hit.Zone != ShellSidebarZone.None)
             {
-                _ = await host.ActivateShellChromeHitAsync(hit, ct).ConfigureAwait(false);
+                _ = await host.Shell.ActivateChromeHitAsync(hit, ct).ConfigureAwait(false);
             }
 
             return true;
@@ -441,16 +441,16 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
                 host.Screen.Shell.Config.Side);
             if (hit.Zone != ShellSidebarZone.SessionClose)
             {
-                host.FocusShellSidebar();
+                host.Shell.FocusSidebar();
                 if (hit.NavIndex >= 0)
                 {
-                    host.SetShellSidebarSelection(hit.NavIndex);
+                    host.Shell.SetSelection(hit.NavIndex);
                 }
             }
 
             if (hit.Zone != ShellSidebarZone.None)
             {
-                _ = await host.ActivateShellChromeHitAsync(hit, ct).ConfigureAwait(false);
+                _ = await host.Shell.ActivateChromeHitAsync(hit, ct).ConfigureAwait(false);
             }
 
             return true;
@@ -482,7 +482,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         {
             if (SideBarPanel.TryHitContextRailExpandHandle(rect, mouse.Column, mouse.Row))
             {
-                host.ToggleContextSidebar();
+                host.Shell.ToggleContextSidebar();
                 return true;
             }
 
@@ -491,7 +491,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
 
         if (SideBarPanel.TryHitContextCollapseHandle(rect, mouse.Column, mouse.Row))
         {
-            host.ToggleContextSidebar();
+            host.Shell.ToggleContextSidebar();
             return true;
         }
 
