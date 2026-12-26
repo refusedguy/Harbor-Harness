@@ -187,7 +187,7 @@ public class SessionDirectoryAndTabsTests
                 EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, sidebar.Rect.X + 6, modelRow, EngineInput.KeyModifiers.None)),
             CancellationToken.None);
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsTrue();
-        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.State.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
         rig.Runner.Overlays.ModelPicker.Overlay.Hide();
 

@@ -34,11 +34,11 @@ public class ModelPickerCommandTests
 
         ModelPickerOverlay picker = rig.Runner.Overlays.ModelPicker.Overlay;
         await Assert.That(picker.Visible).IsTrue();
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
-        await Assert.That(picker.ActiveProviderId).IsEmpty();
-        await Assert.That(picker.FreeOnly).IsFalse();
-        await Assert.That(picker.VisibleCount).IsEqualTo(3);
-        await Assert.That(picker.ScopeFreeCount).IsEqualTo(2);
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(picker.State.ActiveProviderId).IsEmpty();
+        await Assert.That(picker.State.FreeOnly).IsFalse();
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(3);
+        await Assert.That(picker.State.ScopeFreeCount).IsEqualTo(2);
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
 
         var renderer = new ReplFrameRenderer(rig.Runner);
@@ -61,23 +61,23 @@ public class ModelPickerCommandTests
 
         ModelPickerOverlay picker = rig.Runner.Overlays.ModelPicker.Overlay;
         await Assert.That(picker.Visible).IsTrue();
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEmpty();
 
         await rig.Runner.Input.HandleKeyAsync(Key('c'), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Key('l'), CancellationToken.None);
-        await Assert.That(picker.Query).IsEqualTo("cl");
+        await Assert.That(picker.State.Query).IsEqualTo("cl");
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEmpty();
 
         await rig.Runner.Input.HandleKeyAsync(Key('F', KeyModifiers.Shift), CancellationToken.None);
-        await Assert.That(picker.FreeOnly).IsTrue();
+        await Assert.That(picker.State.FreeOnly).IsTrue();
 
         await rig.Runner.Input.HandleKeyAsync(KeyEvent.Simple(KeyCode.Escape), CancellationToken.None);
-        await Assert.That(picker.Query).IsEmpty();
-        await Assert.That(picker.FreeOnly).IsTrue();
+        await Assert.That(picker.State.Query).IsEmpty();
+        await Assert.That(picker.State.FreeOnly).IsTrue();
 
         await rig.Runner.Input.HandleKeyAsync(KeyEvent.Simple(KeyCode.Escape), CancellationToken.None);
-        await Assert.That(picker.FreeOnly).IsFalse();
+        await Assert.That(picker.State.FreeOnly).IsFalse();
 
         await rig.Runner.Input.HandleKeyAsync(KeyEvent.Simple(KeyCode.Escape), CancellationToken.None);
         await Assert.That(picker.Visible).IsFalse();
