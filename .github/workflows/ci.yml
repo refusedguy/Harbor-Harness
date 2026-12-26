@@ -3125,11 +3125,10 @@ jobs:
             # shards drift apart again.
             projects: >-
               Harbor.Architecture.Tests
-            # The suite is parallel-limit bound at the default 2 x CPU cap
-            # (947 tests, 568 s of per-test wall in one 8-slot run). Let TUnit
-            # raise the limit when throughput improves and lower it on CPU or
-            # memory pressure; every test still runs.
-            extra_args: --adaptive-parallelism --adaptive-max-parallel-tests 32
+            # The suite is CPU-bound (95% busy on 4 vCPUs). The default
+            # 2 x CPU cap of 8 oversubscribes the worker and doubles the wall;
+            # four concurrent tests per runner is the measured sweet spot.
+            extra_args: --maximum-parallel-tests 4
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
