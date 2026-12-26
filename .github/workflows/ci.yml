@@ -533,6 +533,11 @@ jobs:
           job-name: changes
   public-api:
     name: public-api freeze
+    # Required context, but unnecessary on documentation-only pull requests.
+    # A skipped required job reports success, the same way build/pack/test-packages
+    # are skipped through `changes`, so code PRs still run the full freeze.
+    needs: changes
+    if: (needs.changes.outputs.dotnet == 'true' || github.event_name == 'workflow_dispatch') && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1019,13 +1024,11 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
         with:
-          # The FULL history, not the default depth-1 (#1927). The cache
-          # entry is keyed by the commit its outputs were built from, and
-          # the mtime normalisation below needs that commit's TREE to know
-          # which files differ from the cached base — a depth-1 clone does
-          # not have it. This repository's whole history is 25 MiB, and the
-          # cost is paid by ONE job (this one), not by the shards.
-          fetch-depth: 0
+          # Shallow checkout: the cached base commit is fetched on demand by
+          # normalize-mtimes, and the comparison base by the compiled-base
+          # step below. Full history cost 38-57 s here and nothing else in
+          # this job reads it.
+          fetch-depth: 1
 
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
@@ -1683,14 +1686,27 @@ jobs:
           fi
           if [ -z "$base" ]; then
             if [ "${{ github.event_name }}" = "pull_request" ]; then
-              base="$(git merge-base HEAD "origin/${{ github.base_ref }}" || true)"
+              base="${{ github.event.pull_request.base.sha }}"
+            elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+              base="${{ github.event.before }}"
             fi
           fi
           if [ -z "$base" ]; then
             base="$(git rev-parse HEAD^ 2>/dev/null || true)"
           fi
           if [ -z "$base" ]; then
+            git fetch --no-tags --depth=2 origin "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
+            base="$(git rev-parse HEAD^ 2>/dev/null || true)"
+          fi
+          if [ -z "$base" ]; then
             echo "::error::the tree cannot be compared against any commit, so the changed set is unknown" >&2
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+            git fetch --no-tags --depth=1 origin "$base" >/dev/null 2>&1 || true
+          fi
+          if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+            echo "::error::the comparison base ${base} is not in this clone" >&2
             exit 1
           fi
           echo "base=$base" >> "$GITHUB_OUTPUT"
