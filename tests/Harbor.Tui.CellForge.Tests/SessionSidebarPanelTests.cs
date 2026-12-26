@@ -20,7 +20,7 @@ public class SessionSidebarPanelTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static SessionInfo Session(string id, string title) =>
+    private static SessionInfo SessionRow(string id, string title) =>
         new(SessionId.Create(id), title, T0, T0, "active");
 
     private static PanelContext Ctx() => new(
@@ -30,8 +30,8 @@ public class SessionSidebarPanelTests
             {
                 Sessions =
                 [
-                    Session("aaa11111", "Beta"),
-                    Session("bbb22222", "Alpha"),
+                    SessionRow("aaa11111", "Beta"),
+                    SessionRow("bbb22222", "Alpha"),
                 ],
             },
         },
@@ -93,7 +93,7 @@ public class SessionSidebarPanelTests
             {
                 Chat = ChatDomainState.Empty with
                 {
-                    Sessions = [Session("aaa11111", "Beta"), Session("bbb22222", "Alpha")],
+                    Sessions = [SessionRow("aaa11111", "Beta"), SessionRow("bbb22222", "Alpha")],
                 },
             },
             60,
@@ -110,7 +110,7 @@ public class SessionSidebarPanelTests
     [Test]
     public async Task Rename_PersistsUpdatedTitleToSessionStore()
     {
-        Session session = MakeSession("aaa11111", "Beta");
+        Session session = MakeSessionRow("aaa11111", "Beta");
         var store = new SessionStoreFake(session);
         var panel = new CellForgeSessionSidebarPanel();
         var baseCtx = new PanelContext(
@@ -138,8 +138,8 @@ public class SessionSidebarPanelTests
     [Test]
     public async Task Delete_ConfirmsAndDeletesThroughSessionStore()
     {
-        Session first = MakeSession("aaa11111", "Beta");
-        Session second = MakeSession("bbb22222", "Alpha");
+        Session first = MakeSessionRow("aaa11111", "Beta");
+        Session second = MakeSessionRow("bbb22222", "Alpha");
         var store = new SessionStoreFake(first, second);
         var panel = new CellForgeSessionSidebarPanel();
         var baseCtx = new PanelContext(
