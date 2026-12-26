@@ -313,19 +313,20 @@ internal static class MascotScenes
     {
         public readonly Vector3 Radii;
         public readonly Vector3 RadiiSq;
+        public readonly Vector3 InvR2;
+        public readonly Vector3 InvR4;
         public readonly float MinRadius;
-        public readonly float MaxRadius;
-        public readonly float MaxRadiusSq;
-        public readonly float InvMinFactor;
 
         public EllipsoidRadii(float rx, float ry, float rz)
         {
             Radii = new Vector3(rx, ry, rz);
             RadiiSq = new Vector3(rx * rx, ry * ry, rz * rz);
+            float invX2 = 1f / (rx * rx);
+            float invY2 = 1f / (ry * ry);
+            float invZ2 = 1f / (rz * rz);
+            InvR2 = new Vector3(invX2, invY2, invZ2);
+            InvR4 = new Vector3(invX2 * invX2, invY2 * invY2, invZ2 * invZ2);
             MinRadius = MathF.Min(rx, MathF.Min(ry, rz));
-            MaxRadius = MathF.Max(rx, MathF.Max(ry, rz));
-            MaxRadiusSq = MaxRadius * MaxRadius;
-            InvMinFactor = MaxRadius / MinRadius;
         }
     }
 
@@ -545,16 +546,29 @@ internal static class MascotScenes
         float dx = p.X - center.X;
         float dy = p.Y - center.Y;
         float dz = p.Z - center.Z;
-        float distSq = (dx * dx) + (dy * dy) + (dz * dz);
+        float qx2 = dx * dx;
+        float qy2 = dy * dy;
+        float qz2 = dz * dz;
+        float r2 = (qx2 * radii.InvR2.X) + (qy2 * radii.InvR2.Y) + (qz2 * radii.InvR2.Z);
         if (distance <= 0f)
         {
-            return distSq <= radii.MaxRadiusSq;
+            return r2 <= 1.01f;
         }
 
-        // The ellipsoid formula scales the radial distance by at least
-        // minRadius / maxRadius, so this radius is a safe lower bound.
-        float rhs = radii.MaxRadius + ((distance + 0.002f) * radii.InvMinFactor);
-        return distSq < (rhs * rhs);
+        if (r2 <= 1f)
+        {
+            return true;
+        }
+
+        // Compare the squared ellipsoid distance against the current step
+        // without the second sqrt; the 0.004 margin and 0.2% slack absorb
+        // reciprocal rounding so a skipped ellipsoid is always farther.
+        float s2 = (qx2 * radii.InvR4.X) + (qy2 * radii.InvR4.Y) + (qz2 * radii.InvR4.Z);
+        float k0 = MathF.Sqrt(r2);
+        float delta = k0 - 1f;
+        float lhs = r2 * delta * delta;
+        float rhs = (distance + 0.004f) * (distance + 0.004f) * s2;
+        return lhs < rhs * 1.002f;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
