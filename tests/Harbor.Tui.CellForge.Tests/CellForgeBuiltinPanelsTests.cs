@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.IO;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Panels;
+using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Diagnostics;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
@@ -319,17 +320,17 @@ public class CellForgeBuiltinPanelsTests
         var ctx = Ctx(state);
 
         IReadOnlyList<string> initial = WidgetFixtures.Rows(panel.Build(ctx));
-        await Assert.That(initial[2]).StartsWith(">");
+        await Assert.That(initial[2]).StartsWith("▌");
 
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
         IReadOnlyList<string> moved = WidgetFixtures.Rows(panel.Build(ctx));
         await Assert.That(moved[2]).StartsWith(" ");
-        await Assert.That(moved[3]).StartsWith(">");
+        await Assert.That(moved[3]).StartsWith("▌");
         await Assert.That(moved[3]).Contains("second broke");
 
         await Assert.That(panel.OnKey(UiKey.ForChar('k'), ctx)).IsTrue();
         IReadOnlyList<string> back = WidgetFixtures.Rows(panel.Build(ctx));
-        await Assert.That(back[2]).StartsWith(">");
+        await Assert.That(back[2]).StartsWith("▌");
     }
 
     [Test]
@@ -345,8 +346,28 @@ public class CellForgeBuiltinPanelsTests
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
         await Assert.That(panel.OnKey(UiKey.ForChar('J'), ctx)).IsTrue();
         IReadOnlyList<string> rows = WidgetFixtures.Rows(panel.Build(ctx));
-        await Assert.That(rows[2]).StartsWith(">");
+        await Assert.That(rows[2]).StartsWith("▌");
         await Assert.That(rows[2]).Contains("only");
+    }
+
+    [Test]
+    public async Task Diagnostics_OnKey_FiltersErrorsAndExpandsDetails()
+    {
+        var state = WidgetFixtures.StateWithDiagnostics(
+            Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Warning, "node", "src/b.cs", 2, "warning text"),
+            Issue(DiagnosticIssueSource.ToolOutput, DiagnosticIssueSeverity.Error, "csharp", "src/a.cs", 7, "error text"));
+        var panel = new CellForgeDiagnosticsPanel();
+        var ctx = Ctx(state, height: 24);
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('f'), ctx)).IsTrue();
+        string filtered = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(filtered).Contains("error text");
+        await Assert.That(filtered).DoesNotContain("warning text");
+
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
+        string details = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(details).Contains("tool output");
+        await Assert.That(details).Contains("csharp");
     }
 
     [Test]
@@ -354,7 +375,6 @@ public class CellForgeBuiltinPanelsTests
     {
         var panel = new CellForgeDiagnosticsPanel();
         await Assert.That(panel.OnKey(UiKey.ForChar('z'), Ctx(new UiState()))).IsFalse();
-        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), Ctx(new UiState()))).IsFalse();
     }
 
     [Test]
@@ -496,19 +516,190 @@ public class CellForgeBuiltinPanelsTests
     }
 
     [Test]
-    public async Task PurePanels_OnKey_NeverConsumes()
+    public async Task TokenBreakdown_OnKey_NeverConsumes()
     {
-        IPanelProvider[] pure =
-        [
-            new CellForgeTodoListPanel(),
-            new CellForgeDiffPreviewPanel(),
-            new CellForgeTokenBreakdownPanel(),
-        ];
-        foreach (var panel in pure)
+        var panel = new CellForgeTokenBreakdownPanel();
+        await Assert.That(panel.OnKey(UiKey.ForChar('j'), Ctx(new UiState()))).IsFalse();
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), Ctx(new UiState()))).IsFalse();
+    }
+
+    [Test]
+    public async Task Todo_OnKey_MovesCursorAndFilters()
+    {
+        var state = WidgetFixtures.StateWithLines(new ChatLine(
+            ChatRole.ToolResult, "[ ] Write code\n[x] Done thing\n[~] Doing other"));
+        var panel = new CellForgeTodoListPanel();
+        var ctx = Ctx(state, height: 24);
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
+        string moved = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(moved).Contains("▌ ✓  Done thing");
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('f'), ctx)).IsTrue();
+        string filtered = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(filtered).Contains("Write code");
+        await Assert.That(filtered).DoesNotContain("Done thing");
+        await Assert.That(filtered).Contains("filter:pending");
+    }
+
+    [Test]
+    public async Task Diff_OnKey_EnterOpensScrollableDetailAndEscReturns()
+    {
+        string body = "✓ +line-1\n+line-2\n+line-3\n+line-4\n+line-5\n+line-6";
+        var state = WidgetFixtures.StateWithLines(
+            new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
+            new ChatLine(ChatRole.ToolResult, body, "tc1"));
+        var panel = new CellForgeDiffPreviewPanel();
+        var ctx = Ctx(state, width: 80, height: 12);
+
+        string list = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(list).DoesNotContain("line-6");
+
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
+        string detail = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(detail).Contains("change 1/1");
+        await Assert.That(detail).Contains("line-6");
+
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Escape), ctx)).IsTrue();
+        string back = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(back).Contains("Diff Preview (1 recent change(s)");
+    }
+
+    [Test]
+    public async Task Logs_OnKey_ScrollsFiltersClearsAndExpands()
+    {
+        var diagnostics = new InMemoryDiagnosticsPanel();
+        diagnostics.Log(LogLevel.Information, "Harbor.Core.First", "first message");
+        diagnostics.Log(LogLevel.Warning, "Harbor.Core.Second", "second message");
+        diagnostics.Log(LogLevel.Error, "Harbor.Core.Third", "third message");
+        var panel = new CellForgeLogsPanel();
+        var ctx = Ctx(new UiState(), services: new PanelServices { Diagnostics = diagnostics });
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('k'), ctx)).IsTrue();
+        string older = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(older).Contains("offset:1");
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('f'), ctx)).IsTrue();
+        await Assert.That(panel.OnKey(UiKey.ForChar('f'), ctx)).IsTrue();
+        string warnOnly = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(warnOnly).Contains("second message");
+        await Assert.That(warnOnly).Contains("third message");
+        await Assert.That(warnOnly).DoesNotContain("first message");
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('c'), ctx)).IsTrue();
+        string cleared = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(cleared).Contains("No log entries yet.");
+    }
+
+    [Test]
+    public async Task Tools_OnKey_SelectsFiltersAndShowsDetails()
+    {
+        var state = new UiState
         {
-            await Assert.That(panel.OnKey(UiKey.ForChar('j'), Ctx(new UiState()))).IsFalse();
-            await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), Ctx(new UiState()))).IsFalse();
+            Chat = ChatDomainState.Empty with
+            {
+                ToolCalls =
+                [
+                    new ToolCallSnapshot("c1", "read", "R", "{\"path\":\"a.cs\"}", ToolCallState.Success, "ok body", false),
+                    new ToolCallSnapshot("c2", "bash", "B", "{\"cmd\":\"ls\"}", ToolCallState.Error, "boom", false),
+                ],
+            },
+        };
+        var panel = new CellForgeToolsPanel();
+        var ctx = Ctx(state, width: 80, height: 20);
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
+        string selected = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(selected).Contains("▌ B bash  error");
+
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
+        string detail = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(detail).Contains("ARGS");
+        await Assert.That(detail).Contains("boom");
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('f'), ctx)).IsTrue();
+        await Assert.That(panel.OnKey(UiKey.ForChar('f'), ctx)).IsTrue();
+        string errorsOnly = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(errorsOnly).Contains("filter:errors");
+        await Assert.That(errorsOnly).DoesNotContain("read");
+    }
+
+    [Test]
+    public async Task Terminal_OnKey_ScrollsBackThroughScrollback()
+    {
+        var session = new Harbor.Tui.CellForge.Widgets.FloatingTerminalSession();
+        for (int i = 1; i <= 30; i++)
+        {
+            session.AppendOutput("output-" + i);
         }
+
+        var panel = new CellForgeTerminalPanel(() => session);
+        var ctx = Ctx(new UiState(), width: 80, height: 8);
+
+        string tail = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(tail).Contains("output-30");
+
+        await Assert.That(panel.OnKey(UiKey.ForChar('k'), ctx)).IsTrue();
+        string older = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(older).Contains("line(s) below");
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.End), ctx)).IsTrue();
+        string back = WidgetFixtures.Joined(panel.Build(ctx));
+        await Assert.That(back).DoesNotContain("line(s) below");
+    }
+
+    [Test]
+    public async Task FileTree_OnKey_EnterOnFile_AttachesPathInsteadOfSubmitting()
+    {
+        const string dir = "/workspace";
+        var snapshot = FileTreeSnapshot.Completed(
+            dir,
+            [new FileTreeEntry("alpha.txt", dir + "/alpha.txt", false, false)]);
+        var store = new UiStore(new UiState
+        {
+            Ui = new TerminalUiState
+            {
+                PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", dir),
+                FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot),
+            },
+        });
+        var panel = new CellForgeFileTreePanel();
+        var ctx = Ctx(store.State, services: new PanelServices { Store = store });
+
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
+        await Assert.That(store.State.Ui.Input.Text).Contains("@/workspace/alpha.txt");
+        await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Help_OnKey_EnterOpensSelectedPanelAndPrefillsSlash()
+    {
+        var registry = new PanelRegistry();
+        _ = registry.Register(new TestPanelProvider("stub-a", "Stub A", "stub"));
+        var store = new UiStore();
+        store.Dispatch(new AppMsg.SeedPanels(
+            ImmutableArray.Create("stub-a", "help"),
+            ImmutableDictionary<string, TuiPanelState>.Empty
+                .Add("stub-a", TuiPanelState.Hidden)
+                .Add("help", TuiPanelState.Focused),
+            ImmutableDictionary<string, int>.Empty
+                .Add("stub-a", 32)
+                .Add("help", 48)));
+        var services = new PanelServices { Store = store, PanelRegistry = registry };
+        var panel = new CellForgeHelpPanel();
+        var ctx = Ctx(store.State, services: services);
+
+        // First selectable action is the one listed panel.
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
+        await Assert.That(store.State.Ui.PanelStates["stub-a"]).IsEqualTo(TuiPanelState.Focused);
+
+        // Walk to the end of the action list: the last slash command.
+        for (int i = 0; i < 60; i++)
+        {
+            _ = panel.OnKey(new UiKey(UiKeyCode.Down), ctx);
+        }
+
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
+        await Assert.That(store.State.Ui.Input.Text).StartsWith("/");
     }
 
     [Test]

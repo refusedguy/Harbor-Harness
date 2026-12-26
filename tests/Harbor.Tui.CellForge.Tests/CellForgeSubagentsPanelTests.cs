@@ -250,7 +250,7 @@ public class CellForgeSubagentsPanelTests
         string text = Joined(panel.Build(Ctx(WidgetFixtures.StateWithActive("parent"), services)));
 
         await Assert.That(text).Contains("Subagents (1)");
-        await Assert.That(text).Contains("▸ task(explore): dig  explore  working");
+        await Assert.That(text).Contains("▌ task(explore): dig  explore  working");
         await Assert.That(store.Appends).IsEqualTo(0);
         await Assert.That(store.Updates).IsEqualTo(0);
     }
@@ -296,11 +296,11 @@ public class CellForgeSubagentsPanelTests
         await Assert.That(transcript).Contains("(read-only)");
         await Assert.That(transcript).Contains("you: do the thing");
         await Assert.That(transcript).Contains("agent: did it");
-        await Assert.That(transcript).DoesNotContain("▸ task(explore): dig");
+        await Assert.That(transcript).DoesNotContain("▌ task(explore): dig");
 
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Escape), ctx)).IsTrue();
         string back = Joined(panel.Build(ctx));
-        await Assert.That(back).Contains("▸ task(explore): dig");
+        await Assert.That(back).Contains("▌ task(explore): dig");
     }
 
     [Test]

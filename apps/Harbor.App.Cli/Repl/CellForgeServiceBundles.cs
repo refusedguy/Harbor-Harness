@@ -60,4 +60,13 @@ internal sealed record CellForgeOptionalServices(
     ///     touches the network or the install directory.
     /// </summary>
     public Harbor.App.Cli.Update.UpdateService? UpdateService { get; init; }
+
+    /// <summary>Directory lister behind the file-tree panel; null shows the honest unavailable state.</summary>
+    public Harbor.Ui.Framework.Panels.IFileTreeLoader? FileTrees { get; init; }
+
+    /// <summary>Shared ILogger ring buffer behind the logs panel; null shows the honest unavailable state.</summary>
+    public Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? Diagnostics { get; init; }
+
+    /// <summary>Live session projection for panel rows / open action; null lets the runner adapt its switch manager.</summary>
+    public Harbor.Ui.Framework.Panels.IPanelSessionGateway? PanelSessions { get; init; }
 }

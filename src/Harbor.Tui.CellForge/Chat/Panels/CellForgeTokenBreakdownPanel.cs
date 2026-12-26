@@ -7,8 +7,7 @@ namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
 ///     Cell-native token-breakdown panel: cumulative <see cref="UiState.Chat.Cost"/>
-///     totals with <c>█</c> / <c>░</c> bars and K/M formatting.
-///     Non-interactive.
+///     totals with bars, cache hit rate, and the session cost cell.
 /// </summary>
 public sealed class CellForgeTokenBreakdownPanel : CellForgePanelBase
 {
@@ -24,18 +23,46 @@ public sealed class CellForgeTokenBreakdownPanel : CellForgePanelBase
     /// <inheritdoc />
     public override int DefaultSize => 10;
 
-    /// <inheritdoc />
-    public override object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Ensure.NotNull(ctx);
-        return PanelText.Clip(
-            PanelRows.TokenRows(
-                ctx.State.Chat.Cost.TokensIn,
-                ctx.State.Chat.Cost.TokensOut,
-                ctx.State.Chat.Cost.CostUsd,
-                ctx.Width,
-                ctx.State.Chat.Cost.IsCostUnpriced),
-            ctx.Width,
-            ctx.Height);
+        CostSnapshot cost = ctx.State.Chat.Cost;
+        long input = cost.TokensIn;
+        long output = cost.TokensOut;
+        long scale = Math.Max(input, Math.Max(output, 1));
+        int barWidth = Math.Max(0, ctx.Width - 24);
+
+        string money = cost.IsCostUnpriced
+            ? StatusBarText.UnknownCostCell
+            : StatusBarText.CostToUsd(cost.CostUsd);
+
+        var rows = new List<PanelLine>(9)
+        {
+            PanelView.Section("Token Breakdown"),
+            PanelView.Label("cumulative session totals"),
+            PanelView.Rule(ctx.Width),
+            PanelView.Value($"in    {PanelText.FormatCount(input).PadLeft(12)}  {PanelText.Bar(input, barWidth, scale)}".TrimEnd()),
+            PanelView.Value($"out   {PanelText.FormatCount(output).PadLeft(12)}  {PanelText.Bar(output, barWidth, scale)}".TrimEnd()),
+        };
+
+        long cacheRead = cost.TokensCacheRead;
+        long cacheWrite = cost.TokensCacheWrite;
+        int hitPercent = (int)Math.Round(cost.CacheHitRate * 100, MidpointRounding.AwayFromZero);
+        rows.Add(cacheRead + cacheWrite > 0
+            ? PanelView.Label($"cache read {PanelText.FormatCount(cacheRead)} · write {PanelText.FormatCount(cacheWrite)} · hit {hitPercent}%")
+            : PanelView.Label("cache none recorded this session"));
+
+        PanelLine total = cost.IsCostUnpriced
+            ? PanelView.Warning($"total {PanelText.FormatCount(input + output).PadLeft(12)}  {money}  (unpriced)")
+            : PanelView.Success($"total {PanelText.FormatCount(input + output).PadLeft(12)}  {money}");
+        rows.Add(PanelView.Rule(ctx.Width));
+        rows.Add(total);
+
+        if (cost.ContextTokens > 0)
+        {
+            rows.Add(PanelView.Value($"context {PanelText.FormatCount(cost.ContextTokens)} tokens"));
+        }
+
+        return rows;
     }
 }

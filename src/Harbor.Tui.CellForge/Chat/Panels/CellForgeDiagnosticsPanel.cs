@@ -6,24 +6,16 @@ namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
 ///     Cell-native diagnostics panel: transcript errors classified via
-///     <see cref="PanelExtractors.CollectDiagnostics(UiState)"/>, one row per issue
-///     (<c>✗ message</c> for errors, <c>▲ message</c> for warnings).
-///     <c>j</c> / <c>k</c> move the cursor, which lives in
-///     <see cref="UiState.Ui.PanelCursors"/> keyed by panel id (FP-005/TEA, #360);
-///     scroll-to-source stays host-side.
+///     <see cref="PanelExtractors.CollectDiagnostics(UiState)"/>. Rows are
+///     selectable with j/k/PgUp/PgDn, <c>f</c> limits the list to errors, and
+///     Enter expands the selected issue's origin, producer and full message.
 /// </summary>
-/// <remarks>
-///     <c>Build</c> reads the cursor from <c>ctx.State</c> (missing key = 0) and
-///     clamps it for display without persisting; <c>OnKey</c> folds the move
-///     through <c>ctx.Deps.Store</c> via <c>AppMsg.SetPanelCursor</c>. The
-///     provider-local fallback covers only the null-store degraded path
-///     (tests); the lock keeps <c>Build</c> (render thread) and <c>OnKey</c>
-///     (input thread) thread-safe.
-/// </remarks>
 public sealed class CellForgeDiagnosticsPanel : CellForgePanelBase
 {
     private readonly object _gate = new();
-    private int _fallbackCursor;
+    private readonly PanelCursorState _cursor = new("diagnostics");
+    private bool _errorsOnly;
+    private bool _details;
 
     /// <inheritdoc />
     public override string Id => "diagnostics";
@@ -37,91 +29,202 @@ public sealed class CellForgeDiagnosticsPanel : CellForgePanelBase
     /// <inheritdoc />
     public override int DefaultSize => 10;
 
-    /// <inheritdoc />
-    public override object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
-        var diagnostics = PanelExtractors.CollectDiagnostics(ctx.State);
-        int cursor = ResolveCursor(ctx);
-        cursor = diagnostics.Count == 0 ? 0 : Math.Clamp(cursor, 0, diagnostics.Count - 1);
+        IReadOnlyList<PanelDiagnostic> all = PanelExtractors.CollectDiagnostics(ctx.State);
+        bool errorsOnly;
+        bool details;
+        lock (_gate)
+        {
+            errorsOnly = _errorsOnly;
+            details = _details;
+        }
 
-        return PanelText.Clip(
-            PanelRows.DiagnosticsRows(diagnostics, cursor, ctx.Width, ctx.Height),
-            ctx.Width,
-            ctx.Height);
+        var visible = new List<PanelDiagnostic>(all.Count);
+        int errors = 0;
+        int warnings = 0;
+        for (int i = 0; i < all.Count; i++)
+        {
+            PanelDiagnostic diagnostic = all[i];
+            if (diagnostic.Severity == PanelDiagnosticSeverity.Error) errors++;
+            else warnings++;
+            if (!errorsOnly || diagnostic.Severity == PanelDiagnosticSeverity.Error)
+            {
+                visible.Add(diagnostic);
+            }
+        }
+
+        string header = all.Count == 0
+            ? "Diagnostics (0 issue(s))"
+            : $"Diagnostics ({all.Count} issue(s) · {errors} errors · {warnings} warnings{(errorsOnly ? " · errors only" : string.Empty)})";
+        var rows = new List<PanelLine>(visible.Count + 12)
+        {
+            PanelView.Section(header),
+            PanelView.Rule(ctx.Width),
+        };
+
+        if (all.Count == 0)
+        {
+            rows.Add(PanelView.Hint("No diagnostics reported."));
+            rows.Add(PanelView.Label("Language-server reports and detected tool output land here."));
+            return rows;
+        }
+
+        if (visible.Count == 0)
+        {
+            rows.Add(PanelView.Hint("No errors match this filter. Press f to show warnings."));
+            rows.Add(PanelView.Hint("j/k move · f filter · Enter details"));
+            return rows;
+        }
+
+        int cursor = _cursor.Clamped(ctx, visible.Count);
+        PanelDiagnostic selected = visible[cursor];
+        var detailRows = new List<PanelLine>();
+        if (details)
+        {
+            int detailBudget = Math.Max(1, ctx.Width - 2);
+            detailRows.Add(PanelView.Label(
+                $"origin: {OriginLabel(selected.Origin)} · producer: {selected.Source} · severity: {selected.Severity}"));
+            foreach (string line in Wrap(selected.Message, detailBudget))
+            {
+                detailRows.Add(PanelView.Value("  " + line));
+            }
+        }
+
+        int reserved = 3 + detailRows.Count;
+        int maxVisible = Math.Max(1, ctx.Height - reserved);
+        int start = Math.Max(0, Math.Min(cursor - maxVisible + 1, Math.Max(0, visible.Count - maxVisible)));
+        int end = Math.Min(visible.Count, start + maxVisible);
+        int messageBudget = Math.Max(1, ctx.Width - 5);
+        if (start > 0)
+        {
+            rows.Add(PanelView.Hint($"↑ {start} more above"));
+        }
+
+        for (int i = start; i < end; i++)
+        {
+            PanelDiagnostic diagnostic = visible[i];
+            string icon = diagnostic.Severity == PanelDiagnosticSeverity.Warning ? "▲" : "✗";
+            PanelLine line = PanelView.Row($"{icon} {PanelText.Truncate(diagnostic.Message, messageBudget)}", i == cursor);
+            if (i != cursor)
+            {
+                line = line with
+                {
+                    Kind = diagnostic.Severity == PanelDiagnosticSeverity.Warning
+                        ? PanelLineKind.Warning
+                        : PanelLineKind.Error,
+                };
+            }
+
+            rows.Add(line);
+        }
+
+        if (end < visible.Count)
+        {
+            rows.Add(PanelView.Hint($"↓ {visible.Count - end} more below"));
+        }
+
+        rows.AddRange(detailRows);
+        rows.Add(PanelView.Hint(
+            $"origin: {OriginLabel(selected.Origin)} · {selected.Source} · j/k move · f filter · Enter details"));
+        return rows;
     }
 
     /// <inheritdoc />
     public override bool OnKey(UiKey key, PanelContext ctx)
     {
-        if (key.Code != UiKeyCode.Char || key.Character is null)
-        {
-            return false;
-        }
-
-        // #833: a chord is not a cursor move. This panel holds no text, so it has
-        // no claim on a modified rune — Ctrl+j belongs to the host, which is
-        // also why it must not silently move the cursor and swallow it. Shift is
-        // admitted: the rows below bind 'J' and 'K' explicitly.
+        Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         if (key.Mods.IsCommandModifier())
         {
             return false;
         }
 
-        switch (key.Character)
-        {
-            case 'j':
-            case 'J':
-            {
-                int max = PanelExtractors.CollectDiagnostics(ctx.State).Count - 1;
-                int next;
-                lock (_gate)
-                {
-                    next = max < 0 ? 0 : Math.Min(max, ResolveCursor(ctx) + 1);
-                    _fallbackCursor = next;
-                }
-
-                if (ctx.Deps.Store is { } store)
-                {
-                    _ = store.Dispatch(new AppMsg.SetPanelCursor(Id, next));
-                }
-
-                return true;
-            }
-
-            case 'k':
-            case 'K':
-            {
-                int next;
-                lock (_gate)
-                {
-                    next = Math.Max(0, ResolveCursor(ctx) - 1);
-                    _fallbackCursor = next;
-                }
-
-                if (ctx.Deps.Store is { } store)
-                {
-                    _ = store.Dispatch(new AppMsg.SetPanelCursor(Id, next));
-                }
-
-                return true;
-            }
-
-            default:
-                return false;
-        }
-    }
-
-    private int ResolveCursor(PanelContext ctx)
-    {
-        if (ctx.State.Ui.PanelCursors.TryGetValue(Id, out int stored))
-        {
-            return Math.Max(0, stored);
-        }
-
+        IReadOnlyList<PanelDiagnostic> all = PanelExtractors.CollectDiagnostics(ctx.State);
+        bool errorsOnly;
         lock (_gate)
         {
-            return _fallbackCursor;
+            errorsOnly = _errorsOnly;
         }
+
+        var visible = new List<PanelDiagnostic>(all.Count);
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (!errorsOnly || all[i].Severity == PanelDiagnosticSeverity.Error)
+            {
+                visible.Add(all[i]);
+            }
+        }
+
+        if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
+        {
+            lock (_gate)
+            {
+                _errorsOnly = !_errorsOnly;
+            }
+
+            _cursor.Write(ctx, 0);
+            return true;
+        }
+
+        if (PanelKeys.IsEnter(key))
+        {
+            lock (_gate)
+            {
+                _details = !_details;
+            }
+
+            return true;
+        }
+
+        int page = Math.Max(1, ctx.Height - 5);
+        if (PanelKeys.TryMove(key, _cursor.Clamped(ctx, visible.Count), visible.Count, page, out int next))
+        {
+            _cursor.Write(ctx, next);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string OriginLabel(Harbor.Abstractions.Models.DiagnosticIssueSource origin) => origin switch
+    {
+        Harbor.Abstractions.Models.DiagnosticIssueSource.LanguageServer => "language server",
+        Harbor.Abstractions.Models.DiagnosticIssueSource.ToolOutput => "tool output",
+        _ => origin.ToString(),
+    };
+
+    private static List<string> Wrap(string text, int width)
+    {
+        var lines = new List<string>();
+        if (string.IsNullOrEmpty(text))
+        {
+            return lines;
+        }
+
+        string[] parts = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        foreach (string part in parts)
+        {
+            string remaining = part;
+            if (remaining.Length == 0)
+            {
+                lines.Add(string.Empty);
+                continue;
+            }
+
+            while (remaining.Length > 0)
+            {
+                if (remaining.Length <= width)
+                {
+                    lines.Add(remaining);
+                    break;
+                }
+
+                lines.Add(remaining[..width]);
+                remaining = remaining[width..];
+            }
+        }
+
+        return lines;
     }
 }

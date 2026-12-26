@@ -1,18 +1,26 @@
 using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
-///     Cell-native help panel: shared <see cref="HelpKeymap"/> hotkey rows plus one
-///     row per registered panel (from <see cref="IPanelRegistry"/> on
-///     <see cref="PanelServices"/>) plus the slash command list. <c>?</c> while
-///     focused
-///     dispatches <c>AppMsg.TogglePanel("help")</c>.
+///     Cell-native help panel: shared <see cref="HelpKeymap"/> hotkey rows, one
+///     action row per enabled registered panel, and the slash command list.
+///     Rows are selectable; Enter opens the selected panel or pre-fills the
+///     selected slash command in the composer, and <c>?</c> closes the panel.
 /// </summary>
 public sealed class CellForgeHelpPanel : CellForgePanelBase
 {
+    private enum HelpActionKind : byte
+    {
+        Panel = 0,
+        Slash = 1,
+    }
+
+    private readonly record struct HelpAction(HelpActionKind Kind, string Value);
+
+    private readonly PanelCursorState _cursor = new("help");
+
     /// <inheritdoc />
     public override string Id => "help";
 
@@ -25,80 +33,76 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
     /// <inheritdoc />
     public override int DefaultSize => 48;
 
-    /// <inheritdoc />
-    public override object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
-        var rows = new List<string>(32);
-        rows.Add("Harbor — keymap & panels");
-        rows.Add(PanelText.Separator);
-        rows.Add("Hotkeys");
+        var actions = BuildActions(ctx);
+        int cursor = _cursor.Clamped(ctx, actions.Count);
+        var actionLineIndex = new List<int>(actions.Count);
+        var lines = new List<PanelLine>(48)
+        {
+            PanelView.Section("Harbor — keymap & panels"),
+            PanelView.Section("Hotkeys"),
+        };
         foreach (HelpKeymap.Entry hotkey in HelpKeymap.Rows)
         {
-            rows.Add($"  {hotkey.Key,-12} {hotkey.Description}");
+            lines.Add(new PanelLine($"  {hotkey.Key,-12} {hotkey.Description}", PanelLineKind.Value));
         }
 
-        rows.Add(string.Empty);
-        rows.Add("Panels");
-        // #470: the registry is an explicitly typed field on PanelServices,
-        // filled by the composition root (UiStore travels as Deps.Store).
-        var registry = ctx.Deps.PanelRegistry;
-        if (registry is null || registry.All.Count == 0)
+        lines.Add(PanelView.Blank());
+        lines.Add(PanelView.Section("PANELS"));
+        int actionIndex = 0;
+        IReadOnlyList<IPanelProvider> panels = ctx.Deps.PanelRegistry?.All ?? Array.Empty<IPanelProvider>();
+        bool seeded = ctx.State.Ui.RegisteredPanelIds.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
+        int listed = 0;
+        for (int i = 0; i < panels.Count; i++)
         {
-            rows.Add("  (no panels)");
-        }
-        else
-        {
-            var all = registry.All;
-            bool seeded = ctx.State.Ui.RegisteredPanelIds.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
-            bool listed = false;
-            for (int i = 0; i < all.Count; i++)
+            IPanelProvider panel = panels[i];
+            if (seeded && !ctx.State.Ui.PanelStates.ContainsKey(panel.Id))
             {
-                var panel = all[i];
-                if (seeded && !ctx.State.Ui.PanelStates.TryGetValue(panel.Id, out var ps))
-                {
-                    continue;
-                }
-
-                var state = ctx.State.Ui.PanelStates.TryGetValue(panel.Id, out var known) ? known : TuiPanelState.Hidden;
-                listed = true;
-                bool isFocused = panel.Id == ctx.State.Ui.FocusedPanelId && state == TuiPanelState.Focused;
-                string stateText = isFocused ? "*focused*" : state == TuiPanelState.Hidden ? "closed" : "open";
-                string slot = PanelShortcuts.DefaultFor(panel.Id);
-                rows.Add($"  {slot,-8}  {panel.Id}  {panel.Title}  {stateText}");
+                continue;
             }
 
-            if (!listed)
-            {
-                rows.Add("  (no panels)");
-            }
+            var state = ctx.State.Ui.PanelStates.TryGetValue(panel.Id, out var known) ? known : TuiPanelState.Hidden;
+            bool isFocused = panel.Id == ctx.State.Ui.FocusedPanelId && state == TuiPanelState.Focused;
+            string stateText = isFocused ? "*focused*" : state == TuiPanelState.Hidden ? "closed" : "open";
+            string slot = PanelShortcuts.DefaultFor(panel.Id);
+            string body = $"{slot,-8}  {panel.Id}  {panel.Title}  {stateText}";
+            actionLineIndex.Add(lines.Count);
+            lines.Add(PanelView.Row(body, actionIndex == cursor && actions.Count > 0));
+            actionIndex++;
+            listed++;
         }
 
-        rows.Add(string.Empty);
-        int slashHeading = rows.Count;
-        rows.Add("Slash commands");
+        if (listed == 0)
+        {
+            lines.Add(PanelView.Hint("  (no panels)"));
+        }
+
+        lines.Add(PanelView.Blank());
+        lines.Add(PanelView.Section("SLASH COMMANDS"));
         foreach (string cmd in ChatCommands.Slash)
         {
-            rows.Add($"  {cmd}");
+            actionLineIndex.Add(lines.Count);
+            lines.Add(PanelView.Row(cmd, actionIndex == cursor && actions.Count > 0));
+            actionIndex++;
         }
 
-        // #3109: the slash catalog grows; the fixed closing tail must not
-        // fall off a clipped panel. Spend only the command list's slack, never
-        // the closing line or the hotkey rows above them, and always leave the
-        // first few commands visible on a short viewport.
-        const int TailRows = 2; // blank, closing line
-        const int MinVisibleCommands = 5;
-        int overflow = rows.Count + TailRows - ctx.Height;
-        if (overflow > 0)
+        int visible = Math.Max(1, ctx.Height - 1);
+        int selectedLine = actions.Count > 0 && cursor < actionLineIndex.Count ? actionLineIndex[cursor] : 0;
+        int start = selectedLine < visible
+            ? 0
+            : Math.Min(selectedLine - visible + 1, Math.Max(0, lines.Count - visible));
+        int end = Math.Min(lines.Count, start + visible);
+        var rows = new List<PanelLine>(end - start + 1);
+        for (int i = start; i < end; i++)
         {
-            int slashRows = rows.Count - slashHeading - 1;
-            int drop = Math.Min(Math.Min(slashRows, overflow), Math.Max(0, slashRows - MinVisibleCommands));
-            rows.RemoveRange(rows.Count - drop, drop);
+            rows.Add(lines[i]);
         }
 
-        rows.Add(string.Empty);
-        rows.Add("Press ? to close this panel.");
-        return PanelText.Clip(rows, ctx.Width, ctx.Height);
+        string range = lines.Count > end - start ? $" · {start + 1}-{end}/{lines.Count}" : string.Empty;
+        rows.Add(PanelView.Hint($"j/k select · Enter open · PgUp/PgDn page · ? close{range}"));
+        return rows;
     }
 
     /// <inheritdoc />
@@ -106,16 +110,11 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
     {
         if (key.Code == UiKeyCode.Char && key.Character == '?')
         {
-            // #833: a chord is not a toggle. The panel holds no text, so it has
-            // no claim on a modified rune — Ctrl+? belongs to the host. The gate
-            // admits Shift, because `?` IS a shifted rune and a strict
-            // "no modifiers" rule would refuse this panel's own key.
             if (key.Mods.IsCommandModifier())
             {
                 return false;
             }
 
-            // #470: the store is an explicit field on PanelServices — no lookup.
             if (ctx.Deps.Store is { } store)
             {
                 _ = store.Dispatch(new AppMsg.TogglePanel(Id));
@@ -124,6 +123,69 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
             return true;
         }
 
+        var actions = BuildActions(ctx);
+        if (key.Mods.IsCommandModifier())
+        {
+            return false;
+        }
+
+        if (PanelKeys.IsEnter(key))
+        {
+            if (actions.Count == 0)
+            {
+                return true;
+            }
+
+            int index = _cursor.Clamped(ctx, actions.Count);
+            HelpAction action = actions[index];
+            if (ctx.Deps.Store is { } store)
+            {
+                if (action.Kind == HelpActionKind.Panel)
+                {
+                    _ = store.Dispatch(new AppMsg.FocusPanel(action.Value));
+                }
+                else
+                {
+                    string existing = ctx.State.Ui.Input.Text;
+                    string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
+                    _ = store.Dispatch(new AppMsg.InputText(existing + separator + action.Value + " "));
+                }
+            }
+
+            return true;
+        }
+
+        int page = Math.Max(1, ctx.Height - 1);
+        if (PanelKeys.TryMove(key, _cursor.Clamped(ctx, actions.Count), actions.Count, page, out int next))
+        {
+            _cursor.Write(ctx, next);
+            return true;
+        }
+
         return false;
+    }
+
+    private static List<HelpAction> BuildActions(PanelContext ctx)
+    {
+        var actions = new List<HelpAction>(24);
+        IReadOnlyList<IPanelProvider> panels = ctx.Deps.PanelRegistry?.All ?? Array.Empty<IPanelProvider>();
+        bool seeded = ctx.State.Ui.RegisteredPanelIds.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
+        for (int i = 0; i < panels.Count; i++)
+        {
+            IPanelProvider panel = panels[i];
+            if (seeded && !ctx.State.Ui.PanelStates.ContainsKey(panel.Id))
+            {
+                continue;
+            }
+
+            actions.Add(new HelpAction(HelpActionKind.Panel, panel.Id));
+        }
+
+        foreach (string command in ChatCommands.Slash)
+        {
+            actions.Add(new HelpAction(HelpActionKind.Slash, command));
+        }
+
+        return actions;
     }
 }

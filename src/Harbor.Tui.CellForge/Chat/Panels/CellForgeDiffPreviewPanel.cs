@@ -9,29 +9,19 @@ namespace Harbor.Tui.CellForge.Panels;
 /// <summary>
 ///     Cell-native diff-preview panel: recent <c>edit</c> / <c>write</c> /
 ///     <c>read</c> / <c>patch</c> tool calls paired with their results via
-///     <see cref="PanelExtractors.ExtractRecentChanges(UiState, int)"/>. One header
-///     row per change (<c>tool-icon ok-icon path</c>) plus up to 4 diff body lines.
-///     Non-interactive.
+///     <see cref="PanelExtractors.ExtractRecentChanges(UiState, int)"/>.
+///     The list is selectable; Enter opens the selected change as a scrollable
+///     full-diff detail view and Esc returns to the list.
 /// </summary>
-/// <remarks>
-///     [steal/opencode] O5 hunk-virtualized diff (epic #1155, issue #1174 — port
-///     of <c>util/diff.ts splitPatchHunks</c> + <c>patch-diff.tsx</c>): each
-///     <c>DiffBody</c> runs through <see cref="HunkVirtualizer.SplitPatchHunks"/>.
-///     Added-only runs longer than <see cref="HunkVirtualizer.VirtualChunkLines"/>
-///     arrive pre-cut into 128-line chunks with their own <c>@@</c> headers;
-///     the gutter is sized from the full-file <c>MaxNewLine</c> so chunk gutters
-///     never jitter; bodies at or above
-///     <see cref="HunkVirtualizer.VirtualMinLines"/> render a head window plus a
-///     virtualization marker; split/unified is picked automatically by
-///     <see cref="HunkVirtualizer.PreferSplit"/> (width &gt; 120 → split).
-///     The text-row surface stays unified in both modes — the mode is exposed
-///     in the title for width-responsive consumers; a true side-by-side cell
-///     grid is future work.
-/// </remarks>
 public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
 {
     /// <summary>Body rows rendered per change before the virtualization marker.</summary>
     internal const int MaxBodyRows = 4;
+
+    private readonly object _gate = new();
+    private readonly PanelCursorState _cursor = new("diff-preview");
+    private bool _detailOpen;
+    private int _detailScroll;
 
     /// <inheritdoc />
     public override string Id => "diff-preview";
@@ -45,79 +35,231 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
     /// <inheritdoc />
     public override int DefaultSize => 12;
 
-    /// <inheritdoc />
-    public override object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Ensure.NotNull(ctx);
-        var changes = PanelExtractors.ExtractRecentChanges(ctx.State, 8);
+        IReadOnlyList<PanelFileChange> changes = PanelExtractors.ExtractRecentChanges(ctx.State, 50);
         bool split = HunkVirtualizer.PreferSplit(ctx.Width);
-        var rows = new List<string>(changes.Count * (MaxBodyRows + 2) + 4);
-        rows.Add($"Diff Preview ({changes.Count} recent change(s), {(split ? "split" : "unified")})");
-        rows.Add(PanelText.Separator);
+        int cursor = _cursor.Clamped(ctx, changes.Count);
+        bool detailOpen;
+        int detailScroll;
+        lock (_gate)
+        {
+            detailOpen = _detailOpen;
+            detailScroll = _detailScroll;
+        }
+
+        if (detailOpen && changes.Count > 0)
+        {
+            return RenderDetail(changes[cursor], cursor, changes.Count, split, detailScroll, ctx);
+        }
+
+        var rows = new List<PanelLine>(changes.Count * (MaxBodyRows + 2) + 4)
+        {
+            PanelView.Section($"Diff Preview ({changes.Count} recent change(s), {(split ? "split" : "unified")})"),
+            PanelView.Rule(ctx.Width),
+        };
         if (changes.Count == 0)
         {
-            rows.Add("No file edits yet.");
-            rows.Add("Edits made by the agent will appear here.");
+            rows.Add(PanelView.Hint("No file edits yet."));
+            rows.Add(PanelView.Label("Edits made by the agent will appear here."));
+            return rows;
+        }
+
+        for (int i = 0; i < changes.Count; i++)
+        {
+            AppendChange(rows, changes[i], ctx.Width, i == cursor);
+        }
+
+        rows.Add(PanelView.Hint("j/k select · Enter open diff · Esc close"));
+        return rows;
+    }
+
+    /// <inheritdoc />
+    public override bool OnKey(UiKey key, PanelContext ctx)
+    {
+        Ensure.NotNull(ctx);
+        if (key.Mods.IsCommandModifier())
+        {
+            return false;
+        }
+
+        IReadOnlyList<PanelFileChange> changes = PanelExtractors.ExtractRecentChanges(ctx.State, 50);
+        int cursor = _cursor.Clamped(ctx, changes.Count);
+        bool detailOpen;
+        lock (_gate)
+        {
+            detailOpen = _detailOpen;
+        }
+
+        if (detailOpen)
+        {
+            if (key.Code == UiKeyCode.Escape)
+            {
+                lock (_gate)
+                {
+                    _detailOpen = false;
+                    _detailScroll = 0;
+                }
+
+                return true;
+            }
+
+            if (changes.Count == 0)
+            {
+                return false;
+            }
+
+            List<PanelLine> body = BuildDetailLines(changes[cursor], ctx.Width);
+            int page = Math.Max(1, ctx.Height - 5);
+            int scroll;
+            lock (_gate)
+            {
+                scroll = _detailScroll;
+            }
+
+            if (!PanelKeys.TryMove(key, scroll, body.Count, page, out int next))
+            {
+                return false;
+            }
+
+            lock (_gate)
+            {
+                _detailScroll = next;
+            }
+
+            return true;
+        }
+
+        if (PanelKeys.IsEnter(key))
+        {
+            if (changes.Count == 0)
+            {
+                return true;
+            }
+
+            lock (_gate)
+            {
+                _detailOpen = true;
+                _detailScroll = 0;
+            }
+
+            return true;
+        }
+
+        int listPage = Math.Max(1, ctx.Height - 5);
+        if (PanelKeys.TryMove(key, cursor, changes.Count, listPage, out int moved))
+        {
+            _cursor.Write(ctx, moved);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static List<PanelLine> RenderDetail(
+        PanelFileChange change,
+        int index,
+        int count,
+        bool split,
+        int requestedScroll,
+        PanelContext ctx)
+    {
+        List<PanelLine> body = BuildDetailLines(change, ctx.Width);
+        int maxVisible = Math.Max(1, ctx.Height - 5);
+        int start = Math.Max(0, Math.Min(requestedScroll, Math.Max(0, body.Count - maxVisible)));
+        int end = Math.Min(body.Count, start + maxVisible);
+        string icon = change.Glyph.Length > 0 ? change.Glyph : "·";
+        string ok = change.IsError ? "✗" : "✓";
+        var rows = new List<PanelLine>(end - start + 8)
+        {
+            new PanelLine($"{icon} {ok} {ShortenPath(change.FilePath, Math.Max(4, ctx.Width - 8))}",
+                change.IsError ? PanelLineKind.Error : PanelLineKind.Section),
+            PanelView.Label($"{change.ToolName} · change {index + 1}/{count} · {(split ? "split" : "unified")}"),
+            PanelView.Rule(ctx.Width),
+        };
+
+        if (body.Count == 0)
+        {
+            rows.Add(PanelView.Hint("No diff body recorded for this change."));
         }
         else
         {
-            for (int i = 0; i < changes.Count; i++)
+            if (start > 0)
             {
-                AppendChange(rows, changes[i], ctx.Width);
+                rows.Add(PanelView.Hint("↑ more above"));
+            }
+
+            for (int i = start; i < end; i++)
+            {
+                rows.Add(new PanelLine(body[i].Text, ClassifyDiffLine(body[i].Text)));
+            }
+
+            if (end < body.Count)
+            {
+                rows.Add(PanelView.Hint("↓ more below"));
             }
         }
 
-        return PanelText.Clip(rows, ctx.Width, ctx.Height);
+        string range = body.Count == 0 ? "0 lines" : $"{start + 1}-{end} of {body.Count}";
+        rows.Add(PanelView.Hint($"j/k scroll · PgUp/PgDn page · Esc back · {range}"));
+        return rows;
     }
 
-    private static void AppendChange(List<string> rows, PanelFileChange change, int width)
+    private static void AppendChange(List<PanelLine> rows, PanelFileChange change, int width, bool selected)
     {
         string icon = change.Glyph.Length > 0 ? change.Glyph : "·";
         string ok = change.IsError ? "✗" : "✓";
         string path = ShortenPath(change.FilePath, Math.Max(4, width - 12));
-        rows.Add($"{icon} {ok} {path}");
+        rows.Add(PanelView.Row($"{icon} {ok} {path}", selected));
+
+        List<PanelLine> body = BuildDetailLines(change, width);
+        int shown = 0;
+        for (int i = 0; i < body.Count && shown < MaxBodyRows; i++)
+        {
+            rows.Add(new PanelLine("  " + body[i].Text,
+                shown == 0 && body[i].Kind == PanelLineKind.Error ? PanelLineKind.Error : PanelLineKind.Muted));
+            shown++;
+        }
+
+        int remaining = body.Count - shown;
+        if (remaining > 0)
+        {
+            rows.Add(PanelView.Hint($"  ⋯ {remaining} more line(s) · Enter opens the full diff"));
+        }
+    }
+
+    private static List<PanelLine> BuildDetailLines(PanelFileChange change, int width)
+    {
+        var body = new List<PanelLine>();
         if (string.IsNullOrEmpty(change.DiffBody))
         {
-            return;
+            return body;
         }
 
         VirtualPatch patch = HunkVirtualizer.SplitPatchHunks(change.DiffBody);
         int gutter = HunkVirtualizer.GutterWidth(patch.MaxNewLine);
-        int bodyBudget = Math.Max(1, width - 2);
-        int shown = 0;
-        int totalBodyRows = 0;
-        foreach (VirtualHunk hunk in patch.Hunks)
+        int budget = Math.Max(1, width - 2);
+        bool virtualized = HunkVirtualizer.NeedsVirtualization(patch.TotalLines);
+        if (virtualized)
         {
-            totalBodyRows += hunk.Lines.Count + (hunk.Header.Length > 0 ? 1 : 0);
+            body.Add(PanelView.Hint(
+                $"⋯ virtualized: {patch.TotalLines} lines ({(patch.WasChunked ? "chunked" : "head window")})"));
         }
 
         foreach (VirtualHunk hunk in patch.Hunks)
         {
-            if (shown >= MaxBodyRows)
-            {
-                break;
-            }
-
             if (hunk.Header.Length > 0)
             {
-                if (shown >= MaxBodyRows)
-                {
-                    break;
-                }
-
-                rows.Add("  " + UnicodeTruncation.Truncate(hunk.Header.TrimEnd('\r'), bodyBudget, UnicodeTruncation.Ellipsis));
-                shown++;
+                body.Add(new PanelLine(
+                    UnicodeTruncation.Truncate(hunk.Header.TrimEnd('\r'), budget, UnicodeTruncation.Ellipsis),
+                    PanelLineKind.Label));
             }
 
             int old = hunk.OldStart;
             int nw = hunk.NewStart;
             foreach (string raw in hunk.Lines)
             {
-                if (shown >= MaxBodyRows)
-                {
-                    break;
-                }
-
                 string gutterText;
                 if (raw.Length > 0 && raw[0] == '-')
                 {
@@ -134,21 +276,25 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
                     }
                 }
 
-                string line = gutterText + " " + raw.TrimEnd('\r');
-                rows.Add("  " + UnicodeTruncation.Truncate(line, bodyBudget, UnicodeTruncation.Ellipsis));
-                shown++;
+                string line = UnicodeTruncation.Truncate(
+                    gutterText + " " + raw.TrimEnd('\r'), budget, UnicodeTruncation.Ellipsis);
+                PanelLineKind kind = raw.StartsWith('+') ? PanelLineKind.Success
+                    : raw.StartsWith('-') ? PanelLineKind.Error
+                    : PanelLineKind.Value;
+                body.Add(new PanelLine(line, kind));
             }
         }
 
-        bool virtualized = HunkVirtualizer.NeedsVirtualization(patch.TotalLines);
-        int remaining = totalBodyRows - shown;
-        if (virtualized || remaining > 0)
-        {
-            string marker = virtualized
-                ? $"⋯ virtualized: {patch.TotalLines} lines, showing {shown} ({(patch.WasChunked ? "chunked" : "head window")})"
-                : $"⋯ {remaining} more line(s)";
-            rows.Add("  " + UnicodeTruncation.Truncate(marker, bodyBudget, UnicodeTruncation.Ellipsis));
-        }
+        return body;
+    }
+
+    private static PanelLineKind ClassifyDiffLine(string line)
+    {
+        string trimmed = line.TrimStart();
+        if (trimmed.StartsWith('+')) return PanelLineKind.Success;
+        if (trimmed.StartsWith('-')) return PanelLineKind.Error;
+        if (trimmed.StartsWith("@@")) return PanelLineKind.Label;
+        return PanelLineKind.Value;
     }
 
     private static string ShortenPath(string path, int max)

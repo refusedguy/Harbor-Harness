@@ -2209,8 +2209,9 @@ public sealed class CellForgeDockPanel : Panel
         }
 
         // Erase first: the back buffer persists across frames, so a shrinking
-        // panel (toggle-off, resize, shorter rows) must not leave ghosts.
-        buffer.Fill(Rect, ComposerPanel.CanvasCell());
+        // panel (toggle-off, resize, shorter rows) must not leave ghosts. The
+        // panel surface matches the mascot sidebar's Panel slot, not the feed.
+        buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
         if (Providers.Count == 0)
         {
             return;
@@ -2279,8 +2280,8 @@ public sealed class CellForgeDockPanel : Panel
             int left = providers.Count - i;
             int h = Math.Max(1, remaining / left);
             h = Math.Min(h, remaining);
-            var rows = CellForgePanelAdapter.RenderToRows(providers[i], State, content.Width, h, Services);
-            Blit(buffer, content.X, y, content.Width, rows, h);
+            var rows = CellForgePanelAdapter.RenderToStyledRows(providers[i], State, content.Width, h, Services);
+            BlitStyled(buffer, content.X, y, content.Width, rows, h);
             y += h;
             remaining -= h;
         }
@@ -2304,28 +2305,46 @@ public sealed class CellForgeDockPanel : Panel
             int h = Fill
                 ? remaining
                 : Math.Min(ChatScreenPanelDock.SizeOf(View, providers[i]), remaining);
-            var rows = CellForgePanelAdapter.RenderToRows(providers[i], State, content.Width, h, Services);
-            Blit(buffer, content.X, y, content.Width, rows, h);
+            var rows = CellForgePanelAdapter.RenderToStyledRows(providers[i], State, content.Width, h, Services);
+            BlitStyled(buffer, content.X, y, content.Width, rows, h);
             y += h;
             remaining -= h;
         }
     }
 
     /// <summary>
-    /// Blits at most <paramref name="h"/> rows at (<paramref name="x"/>, <paramref name="y"/>).
-    /// Rows are hard-sliced to <paramref name="w"/> columns as belt-and-braces:
-    /// builtins pre-clip to the passed geometry themselves, but a third-party
-    /// provider that ignores it must not overwrite the neighbouring rect.
+    /// Blits at most <paramref name="h"/> styled rows at (<paramref name="x"/>,
+    /// <paramref name="y"/>). Rows are hard-sliced to <paramref name="w"/> columns
+    /// as belt-and-braces: builtins pre-clip to the passed geometry themselves, but
+    /// a third-party provider that ignores it must not overwrite the neighbouring rect.
     /// </summary>
-    private static void Blit(ScreenBuffer buffer, int x, int y, int w, IReadOnlyList<string> rows, int h)
+    private static void BlitStyled(
+        ScreenBuffer buffer, int x, int y, int w, IReadOnlyList<PanelLine> rows, int h)
     {
         int n = Math.Min(rows.Count, h);
         for (int i = 0; i < n; i++)
         {
-            string row = rows[i] ?? string.Empty;
-            buffer.SetText(x, y + i, row.AsSpan(0, Math.Min(row.Length, w)), CellStyle.Plain);
+            PanelLine row = rows[i];
+            CellStyle style = DockStyle(row.Kind);
+            string text = row.Text ?? string.Empty;
+            buffer.SetText(x, y + i, text.AsSpan(0, Math.Min(text.Length, w)), style);
         }
     }
+
+    internal static CellStyle DockStyle(PanelLineKind kind) => kind switch
+    {
+        PanelLineKind.Section or PanelLineKind.Accent or PanelLineKind.Selected =>
+            new CellStyle(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold),
+        PanelLineKind.Label or PanelLineKind.Hint =>
+            new CellStyle(ChatPalette.Muted, ChatPalette.Panel),
+        PanelLineKind.Value => new CellStyle(ChatPalette.Text, ChatPalette.Panel),
+        PanelLineKind.Error => new CellStyle(ChatPalette.Error, ChatPalette.Panel),
+        PanelLineKind.Success => new CellStyle(ChatPalette.Success, ChatPalette.Panel),
+        PanelLineKind.Warning => new CellStyle(ChatPalette.Warning, ChatPalette.Panel),
+        PanelLineKind.Muted => new CellStyle(ChatPalette.Muted, ChatPalette.Panel),
+        PanelLineKind.Separator => new CellStyle(ChatPalette.Border, ChatPalette.Panel),
+        _ => new CellStyle(ChatPalette.Text, ChatPalette.Panel),
+    };
 }
 
 /// <summary>
@@ -2812,13 +2831,16 @@ public static class ChatScreenPanelDock
             return 0;
         }
 
-        buffer.Fill(new Rect(timelineRect.X, y, timelineRect.Width, h), ComposerPanel.CanvasCell());
-        var rows = CellForgePanelAdapter.RenderToRows(active, state, timelineRect.Width, h, services);
+        buffer.Fill(new Rect(timelineRect.X, y, timelineRect.Width, h),
+            Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
+        var rows = CellForgePanelAdapter.RenderToStyledRows(active, state, timelineRect.Width, h, services);
         int n = Math.Min(rows.Count, h);
         for (int r = 0; r < n; r++)
         {
-            string row = rows[r] ?? string.Empty;
-            buffer.SetText(timelineRect.X, y + r, row.AsSpan(0, Math.Min(row.Length, timelineRect.Width)), CellStyle.Plain);
+            PanelLine row = rows[r];
+            string text = row.Text ?? string.Empty;
+            buffer.SetText(timelineRect.X, y + r, text.AsSpan(0, Math.Min(text.Length, timelineRect.Width)),
+                CellForgeDockPanel.DockStyle(row.Kind));
         }
 
         return h;

@@ -7,50 +7,15 @@ using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Panels;
 
-// ── subagents (Right/48, Up/Down/Enter/Esc/r, read-only) ─────────────────────
-
 /// <summary>
 ///     Cell-native running-subagents panel (opencode Subagents-overlay
 ///     equivalent): lists the active session's children (by
 ///     <c>ParentSessionId</c>) plus every sub-agent-kind session with
 ///     agent/status/age columns, and opens a read-only transcript view on
-///     <c>Enter</c>.
+///     <c>Enter</c>. The list is windowed around the cursor; the transcript
+///     scrolls with j/k, PgUp/PgDn, Home/End and reloads on r.
 /// </summary>
-/// <remarks>
-///     <para>
-///         Rows come from an <see cref="ISessionStore" /> snapshot (carried on
-///         <see cref="PanelServices" />, built once by the composition root),
-///         refreshed on first paint, on the
-///         explicit <c>r</c> key, and whenever <see cref="UiState.Revision" />
-///         moves (every <c>AgentEvent</c> the host dispatches bumps it, so the
-///         list tracks live sub-agent activity; revision-triggered refreshes
-///         are throttled to one store listing per 1.5s). A live
-///         <see cref="IPanelSessionGateway" /> overrides the stored status with its
-///         real-time status text when the sub-session was opened in this app run.
-///         Built rows are cached by (revision, active session, width) so neither
-///         a repaint nor a cursor key rebuilds them; a new listing or a moved
-///         revision drops the cache.
-///         Both collaborators are optional and an absent one degrades the panel
-///         instead of throwing (#470 — the old <c>ctx.Services</c> service locator
-///         was never populated on the CellForge path).
-///     </para>
-///     <para>
-///         Read-only by construction: <see cref="OnKey" /> only moves the
-///         cursor, switches between list and transcript modes, and refreshes
-///         snapshots — it never dispatches <c>AppMsg.KeyInput</c> and never
-///         calls any mutating store method. The transcript has no composer and
-///         accepts no input at all.
-///     </para>
-///     <para>
-///         Async loads use the completed-task fast path (fake stores in tests
-///         apply synchronously) with a <c>ContinueWith</c> fallback that
-///         observes its exception (§FP-006). All provider-local mutable state
-///         is guarded by a small lock (same compromise as
-///         <see cref="CellForgeFileTreePanel" />) so <c>Build</c> (render
-///         thread) and <c>OnKey</c> (input thread) stay thread-safe.
-///     </para>
-/// </remarks>
-public sealed class CellForgeSubagentsPanel : IPanelProvider
+public sealed class CellForgeSubagentsPanel : CellForgePanelBase
 {
     /// <summary>Minimum interval between revision-triggered store re-listings.</summary>
     internal const long RefreshThrottleMs = 1500;
@@ -77,72 +42,86 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
     private List<AgentMessage> _transcriptMessages = new();
 
     /// <inheritdoc />
-    public string Id => OverlayIds.Subagents;
+    public override string Id => OverlayIds.Subagents;
 
     /// <inheritdoc />
-    public string Title => "Subagents";
+    public override string Title => "Subagents";
 
     /// <inheritdoc />
-    public TuiPanelPlacement DefaultPlacement => TuiPanelPlacement.Right;
+    public override TuiPanelPlacement DefaultPlacement => TuiPanelPlacement.Right;
 
     /// <inheritdoc />
-    public int DefaultSize => 48;
+    public override int DefaultSize => 48;
 
-    /// <inheritdoc />
-    public object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         lock (_gate)
         {
             if (_transcriptSessionId is not null)
-                return PanelText.Clip(TranscriptRowsLocked(ctx), ctx.Width, ctx.Height);
+            {
+                return TranscriptRowsLocked(ctx);
+            }
         }
 
         List<SubagentRow> rows = ListRows(ctx);
-        List<string> list = new(rows.Count + 4);
+        var lines = new List<PanelLine>(rows.Count + 6);
         lock (_gate)
         {
             _cursor = rows.Count == 0 ? 0 : Math.Clamp(_cursor, 0, rows.Count - 1);
             int cursor = _cursor;
-            list.Add($"Subagents ({rows.Count})");
-            list.Add(PanelText.Separator);
+            lines.Add(PanelView.Section($"Subagents ({rows.Count})"));
+            lines.Add(PanelView.Rule(ctx.Width));
             if (_loadError is not null)
             {
-                list.Add(_loadError);
+                lines.Add(PanelView.Error(_loadError));
             }
             else if (rows.Count == 0)
             {
-                list.Add(_loaded ? "(no subagents)" : "loading…");
+                lines.Add(PanelView.Hint(_loaded ? "(no subagents)" : "loading…"));
                 if (_loaded)
-                    list.Add("Sub-agents spawned by the task tool appear here.");
+                {
+                    lines.Add(PanelView.Label("Sub-agents spawned by the task tool appear here."));
+                }
             }
             else
             {
-                for (int i = 0; i < rows.Count; i++)
+                int maxVisible = Math.Max(1, ctx.Height - 5);
+                int start = Math.Max(0, Math.Min(cursor - maxVisible + 1, Math.Max(0, rows.Count - maxVisible)));
+                int end = Math.Min(rows.Count, start + maxVisible);
+                if (start > 0)
                 {
-                    string marker = i == cursor ? "▸" : " ";
-                    list.Add($"{marker} {rows[i].RowText}");
+                    lines.Add(PanelView.Hint($"↑ {start} more above"));
+                }
+
+                for (int i = start; i < end; i++)
+                {
+                    PanelLine line = PanelView.Row(rows[i].RowText, i == cursor);
+                    if (i != cursor)
+                    {
+                        line = line with { Kind = StatusKind(rows[i].Status) };
+                    }
+
+                    lines.Add(line);
+                }
+
+                if (end < rows.Count)
+                {
+                    lines.Add(PanelView.Hint($"↓ {rows.Count - end} more below"));
                 }
             }
 
-            list.Add(PanelText.Separator);
-            list.Add("↑↓ move · Enter view · r refresh · Esc close");
+            lines.Add(PanelView.Hint("↑↓ move · Enter view · r refresh · Esc close"));
         }
 
-        return PanelText.Clip(list, ctx.Width, ctx.Height);
+        return lines;
     }
 
     /// <inheritdoc />
-    public bool OnKey(UiKey key, PanelContext ctx)
+    public override bool OnKey(UiKey key, PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
 
-        // #833: a chord is not a refresh or a scroll. The panel is read-only and
-        // holds no text, so it has no claim on a modified rune — Ctrl+r belongs to
-        // the host, which is also why it must not silently kick a refresh and
-        // swallow it. Shift is admitted: the arms below bind 'R', 'J' and 'K'.
-        // One gate here covers both the list and the transcript view, since both
-        // are reached from this method.
         if (key.Code == UiKeyCode.Char && key.Mods.IsCommandModifier())
         {
             return false;
@@ -151,45 +130,45 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
         lock (_gate)
         {
             if (_transcriptSessionId is not null)
+            {
                 return OnTranscriptKeyLocked(key, ctx);
-        }
+            }
 
-        switch (key.Code)
-        {
-            case UiKeyCode.Up:
-                lock (_gate)
-                {
+            switch (key.Code)
+            {
+                case UiKeyCode.Up:
+                case UiKeyCode.Char when key.Character is 'k' or 'K':
                     _cursor = Math.Max(0, _cursor - 1);
-                }
-
-                return true;
-            case UiKeyCode.Down:
-                lock (_gate)
-                {
+                    return true;
+                case UiKeyCode.Down:
+                case UiKeyCode.Char when key.Character is 'j' or 'J':
                     _cursor = Math.Min(Math.Max(0, RowsCountLocked - 1), _cursor + 1);
-                }
-
-                return true;
-            case UiKeyCode.Enter:
-                lock (_gate)
-                {
+                    return true;
+                case UiKeyCode.PageUp:
+                    _cursor = Math.Max(0, _cursor - Math.Max(1, ctx.Height - 5));
+                    return true;
+                case UiKeyCode.PageDown:
+                    _cursor = Math.Min(Math.Max(0, RowsCountLocked - 1), _cursor + Math.Max(1, ctx.Height - 5));
+                    return true;
+                case UiKeyCode.Home:
+                    _cursor = 0;
+                    return true;
+                case UiKeyCode.End:
+                    _cursor = Math.Max(0, RowsCountLocked - 1);
+                    return true;
+                case UiKeyCode.Enter:
                     EnterTranscriptLocked(ctx);
-                }
-
-                return true;
-            case UiKeyCode.Escape:
-                HideViaStore(ctx);
-                return true;
-            case UiKeyCode.Char when key.Character is 'r' or 'R':
-                lock (_gate)
-                {
+                    return true;
+                case UiKeyCode.Escape:
+                    HideViaStore(ctx);
+                    return true;
+                case UiKeyCode.Char when key.Character is 'r' or 'R':
                     _refreshRequested = true;
                     KickRefreshLocked(ctx);
-                }
-
-                return true;
-            default:
-                return false;
+                    return true;
+                default:
+                    return false;
+            }
         }
     }
 
@@ -205,7 +184,7 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
     /// <summary>
     ///     Rows for the current key, built at most once per revision/active
     ///     session/width. Call only under <c>_gate</c>; a cached list is never
-    ///     mutated after construction, so <see cref="Build" /> can read it
+    ///     mutated after construction, so <see cref="Render" /> can read it
     ///     outside the lock.
     /// </summary>
     private List<SubagentRow> CachedRowsLocked(PanelContext ctx)
@@ -227,8 +206,6 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
         var rows = new List<SubagentRow>(SubagentsModel.BuildRows(
             _snapshot, ctx.State.Chat.ActiveSessionId?.Value, DateTimeOffset.UtcNow));
 
-        // Live override: a session opened in this app run reports its
-        // real-time status instead of the last persisted one.
         var sessions = ctx.Deps.Sessions;
         if (sessions is not null)
         {
@@ -236,7 +213,9 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
             {
                 string? live = sessions.GetStatusText(rows[i].SessionId);
                 if (live is not null)
+                {
                     rows[i] = rows[i] with { Status = live };
+                }
             }
         }
 
@@ -253,13 +232,20 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
         bool moved = revision != _lastRevision;
         _lastRevision = revision;
         if (moved)
+        {
             _rowsCache = null;
+        }
+
         if (store is null)
         {
             if (!_loaded)
+            {
                 _loadError = "session store unavailable";
+            }
+
             return;
         }
+
         if (!_loaded || _refreshRequested
             || (moved && Environment.TickCount64 - _lastRefreshTicks >= RefreshThrottleMs))
         {
@@ -272,7 +258,10 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
     {
         store ??= ctx.Deps.SessionStore;
         if (store is null)
+        {
             return;
+        }
+
         _refreshRequested = false;
         _lastRefreshTicks = Environment.TickCount64;
         var task = store.ListAsync();
@@ -288,7 +277,7 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
             {
                 if (t.IsFaulted || t.IsCanceled)
                 {
-                    _ = t.Exception; // observe (§FP-006)
+                    _ = t.Exception;
                     _loadError = "store listing failed";
                 }
                 else
@@ -319,7 +308,10 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
     {
         var rows = CachedRowsLocked(ctx);
         if (_cursor < 0 || _cursor >= rows.Count)
+        {
             return;
+        }
+
         var row = rows[_cursor];
         _transcriptSessionId = row.SessionId;
         _transcriptTitle = row.Title;
@@ -350,16 +342,18 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
             lock (_gate)
             {
                 if (_transcriptSessionId != sessionId)
-                    return; // user navigated away meanwhile
+                {
+                    return;
+                }
+
                 if (t.IsFaulted || t.IsCanceled)
                 {
-                    _ = t.Exception; // observe (§FP-006)
+                    _ = t.Exception;
                     _transcriptBody = new List<string> { "(transcript load failed)" };
                     _transcriptLoading = false;
                 }
                 else
                 {
-                    // Width unknown on the pool thread — rows rebuild on next Build.
                     _transcriptWidth = -1;
                     ApplyTranscriptResult(t.Result, -1);
                 }
@@ -387,21 +381,20 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
 
     private static List<string> BodyOf(List<string> rows)
     {
-        // TranscriptRows emits [title, separator, ...body] — the panel owns
-        // the title/separator chrome and the scroll window.
         return rows.Count > 2 ? rows.GetRange(2, rows.Count - 2) : new List<string>();
     }
 
     /// <summary>Transcript-mode rows with a scroll window. Call only under <c>_gate</c>.</summary>
-    private List<string> TranscriptRowsLocked(PanelContext ctx)
+    private List<PanelLine> TranscriptRowsLocked(PanelContext ctx)
     {
         if (_transcriptLoading)
         {
-            return new List<string>
+            return new List<PanelLine>
             {
-                $"{_transcriptTitle} (read-only)",
-                PanelText.Separator,
-                "loading transcript…",
+                PanelView.Section($"{_transcriptTitle} (read-only)"),
+                PanelView.Rule(ctx.Width),
+                PanelView.Hint("loading transcript…"),
+                PanelView.Hint("j/k scroll · r reload · Esc back"),
             };
         }
 
@@ -412,36 +405,47 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
         }
 
         var body = _transcriptBody;
-        int maxBody = Math.Max(1, ctx.Height - 5);
+        int maxBody = Math.Max(1, ctx.Height - 6);
         int start = body.Count == 0 ? 0 : Math.Clamp(_transcriptScroll, 0, Math.Max(0, body.Count - maxBody));
         _transcriptScroll = start;
         int end = Math.Min(body.Count, start + maxBody);
 
-        var rows = new List<string>(end - start + 5);
-        rows.Add($"{_transcriptTitle} (read-only)");
-        rows.Add(PanelText.Separator);
+        var rows = new List<PanelLine>(end - start + 7)
+        {
+            PanelView.Section($"{_transcriptTitle} (read-only)"),
+            PanelView.Rule(ctx.Width),
+        };
         if (body.Count == 0)
         {
-            rows.Add("(no messages yet)");
+            rows.Add(PanelView.Hint("(no messages yet)"));
         }
         else
         {
             if (start > 0)
-                rows.Add("  ↑ more above");
+            {
+                rows.Add(PanelView.Hint("↑ more above"));
+            }
+
             for (int i = start; i < end; i++)
-                rows.Add(body[i]);
+            {
+                rows.Add(new PanelLine(body[i], PanelLineKind.Value));
+            }
+
             if (end < body.Count)
-                rows.Add("  ↓ more below");
+            {
+                rows.Add(PanelView.Hint("↓ more below"));
+            }
         }
 
-        rows.Add(PanelText.Separator);
-        rows.Add("↑↓/j/k scroll · r reload · Esc back");
+        string range = body.Count == 0 ? "empty" : $"{start + 1}-{end} of {body.Count}";
+        rows.Add(PanelView.Hint($"↑↓/j/k scroll · PgUp/PgDn page · r reload · Esc back · {range}"));
         return rows;
     }
 
     /// <summary>Transcript-mode keys. Call only under <c>_gate</c>. Everything is consumed; nothing is dispatched.</summary>
     private bool OnTranscriptKeyLocked(UiKey key, PanelContext ctx)
     {
+        int page = Math.Max(1, ctx.Height - 6);
         switch (key.Code)
         {
             case UiKeyCode.Escape:
@@ -451,18 +455,26 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
                 _transcriptScroll = 0;
                 return true;
             case UiKeyCode.Up:
+            case UiKeyCode.Char when key.Character is 'k' or 'K':
                 _transcriptScroll = Math.Max(0, _transcriptScroll - 1);
                 return true;
             case UiKeyCode.Down:
-                _transcriptScroll = Math.Min(Math.Max(0, _transcriptBody.Count - 1), _transcriptScroll + 1);
-                return true;
-            case UiKeyCode.Enter:
-                return true; // consumed: read-only view never submits
             case UiKeyCode.Char when key.Character is 'j' or 'J':
                 _transcriptScroll = Math.Min(Math.Max(0, _transcriptBody.Count - 1), _transcriptScroll + 1);
                 return true;
-            case UiKeyCode.Char when key.Character is 'k' or 'K':
-                _transcriptScroll = Math.Max(0, _transcriptScroll - 1);
+            case UiKeyCode.PageUp:
+                _transcriptScroll = Math.Max(0, _transcriptScroll - page);
+                return true;
+            case UiKeyCode.PageDown:
+                _transcriptScroll = Math.Min(Math.Max(0, _transcriptBody.Count - 1), _transcriptScroll + page);
+                return true;
+            case UiKeyCode.Home:
+                _transcriptScroll = 0;
+                return true;
+            case UiKeyCode.End:
+                _transcriptScroll = Math.Max(0, _transcriptBody.Count - 1);
+                return true;
+            case UiKeyCode.Enter:
                 return true;
             case UiKeyCode.Char when key.Character is 'r' or 'R':
                 ReloadTranscriptLocked(ctx);
@@ -476,10 +488,16 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
     private void ReloadTranscriptLocked(PanelContext ctx)
     {
         if (_transcriptSessionId is not { } sessionId)
+        {
             return;
+        }
+
         var store = ctx.Deps.SessionStore;
         if (store is null)
+        {
             return;
+        }
+
         _transcriptLoading = true;
         var task = store.GetMessagesAsync(sessionId);
         if (task.IsCompletedSuccessfully)
@@ -493,10 +511,13 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
             lock (_gate)
             {
                 if (_transcriptSessionId != sessionId)
+                {
                     return;
+                }
+
                 if (t.IsFaulted || t.IsCanceled)
                 {
-                    _ = t.Exception; // observe (§FP-006)
+                    _ = t.Exception;
                     _transcriptBody = new List<string> { "(transcript load failed)" };
                     _transcriptLoading = false;
                 }
@@ -516,4 +537,12 @@ public sealed class CellForgeSubagentsPanel : IPanelProvider
             _ = store.Dispatch(new AppMsg.TogglePanel(OverlayIds.Subagents));
         }
     }
+
+    private static PanelLineKind StatusKind(string status) => status switch
+    {
+        "running" => PanelLineKind.Warning,
+        "done" => PanelLineKind.Success,
+        "error" => PanelLineKind.Error,
+        _ => PanelLineKind.Value,
+    };
 }

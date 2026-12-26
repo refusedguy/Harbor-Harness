@@ -417,6 +417,9 @@ internal sealed class ReplRunner
                 // would have missed that turn's changes.
                 TurnChanges = _rendererHost.GetService<TurnChangeOracle>(),
                 UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
+                FileTrees = _rendererHost.GetService<Harbor.Ui.Framework.Panels.IFileTreeLoader>(),
+                Diagnostics = _rendererHost.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
+                PanelSessions = _rendererHost.GetService<Harbor.Ui.Framework.Panels.IPanelSessionGateway>(),
             },
             screens,
             sessionResult.Value,
