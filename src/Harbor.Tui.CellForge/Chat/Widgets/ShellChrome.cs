@@ -130,7 +130,8 @@ public sealed record ShellSessionRow(
     string Status = "",
     bool IsActive = false,
     bool IsPinned = false,
-    bool IsDirty = false);
+    bool IsDirty = false,
+    SessionPickerStatus StatusKind = SessionPickerStatus.None);
 
 /// <summary>A panel row rendered by the shell sidebar.</summary>
 public sealed record ShellPanelRow(string Id, string Title, bool IsOpen);
@@ -438,15 +439,27 @@ public static class ShellSidebarView
         for (int i = 0; i < sessionCount && y < bottomLimit; i++)
         {
             ShellSessionRow session = state.SessionRows[i];
-            string marker = session.IsActive ? "▌ " : "  ";
-            string title = session.Title;
-            string status = session.Status.Length > 0 ? " " + session.Status : string.Empty;
-            string time = session.RelativeTime.Length > 0 ? " " + session.RelativeTime : string.Empty;
-            string text = marker + title + time + status;
             int navIndex = nav++;
+            bool selected = state.SelectedIndex == navIndex;
+            string markers = (session.IsActive ? "●" : " ")
+                + SessionRowProjection.StatusGlyphChar(session.StatusKind)
+                + (session.IsPinned ? "*" : " ")
+                + (session.IsDirty ? "~" : " ");
+            string tail = session.RelativeTime;
+            if (session.Status.Length > 0 && session.StatusKind == SessionPickerStatus.None)
+            {
+                tail = string.IsNullOrEmpty(tail) ? session.Status : tail + " " + session.Status;
+            }
+
+            int bodyWidth = Math.Max(1, rect.Width - (selected ? 3 : 2));
+            string prefix = " " + markers + " ";
+            int tailWidth = tail.Length > 0 ? UnicodeWidth.Width(tail) + 1 : 0;
+            int titleWidth = Math.Max(1, bodyWidth - prefix.Length - tailWidth);
+            string text = prefix + PanelChrome.FitOverlayText(session.Title, titleWidth)
+                + (tail.Length > 0 ? " " + tail : string.Empty);
             rows.Add(new Row(y, text, session.IsActive ? TextStyle : DimStyle,
                 new ShellSidebarHit(ShellSidebarZone.Session, i, session.Id, navIndex),
-                state.SelectedIndex == navIndex, false));
+                selected, false));
             y++;
         }
 
