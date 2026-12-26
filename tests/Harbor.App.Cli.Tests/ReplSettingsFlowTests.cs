@@ -96,8 +96,8 @@ public class ReplSettingsFlowTests
         await Assert.That(flow.Window.Controller).IsSameReferenceAs(flow.Controller);
         await Assert.That(flow.Layer).IsSameReferenceAs(flow.Layer);
 
-        rig.Runner.Commands.OpenCommandPalette();
         rig.Runner.ShowSessionPickerLoading();
+        rig.Runner.Commands.OpenCommandPalette();
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
         await Assert.That(rig.Runner.SessionPicker.Visible).IsTrue();
 
