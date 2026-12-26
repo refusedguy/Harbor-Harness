@@ -595,9 +595,21 @@ class AppSession:
             time.sleep(0.2)
         if not self.wid:
             raise ScenarioFailure(f"ghostty window did not appear within 25s; log:\n{_tail(self.ghostty_log)}")
+        # Wait for the tmux client to attach before sending keys; the first
+        # Ghostty start on a cold runner can map its window slightly before the
+        # terminal input path is ready.
+        attach_deadline = time.time() + 10
+        while time.time() < attach_deadline:
+            clients = _run(
+                [self.tmux, "-S", str(self.sock), "list-clients", "-F", "#{client_name}"],
+                timeout=5,
+            )
+            if clients.returncode == 0 and clients.stdout.strip():
+                break
+            time.sleep(0.2)
         _run(["xdotool", "windowfocus", self.wid], timeout=5)
         _run(["xdotool", "windowmove", self.wid, "0", "0"], timeout=5)
-        time.sleep(0.5)
+        time.sleep(0.8)
         _run(["xdotool", "windowfocus", self.wid], timeout=5)
 
     def stop(self) -> None:
@@ -802,9 +814,29 @@ class AppSession:
             time.sleep(0.04)
         time.sleep(0.15)
 
+    def _wait_text_quiet(self, needle: str, timeout: float) -> bool:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if needle in self.capture_pane():
+                return True
+            if not self.is_alive():
+                return False
+            time.sleep(0.15)
+        return False
+
     def dismiss_welcome(self) -> None:
         self.expect_text("welcome splash paints composer", "Ask anything")
-        self.type_text("hello harbor")
+        typed = False
+        for _ in range(3):
+            self.type_text("hello harbor")
+            if self._wait_text_quiet("hello harbor", timeout=3.0):
+                typed = True
+                break
+            self._focus()
+            time.sleep(0.4)
+        self.expect_text("composer shows the typed prompt", "hello harbor", timeout=2.0)
+        if not typed:
+            raise ScenarioFailure("could not type into the welcome composer")
         self.key("Return")
         self.expect_text(
             "offline mock provider answers the first turn",
@@ -976,14 +1008,13 @@ def _scenario_palette_help(app: AppSession) -> None:
     app.expect_text(
         "Help panel opens from the palette",
         "keymap & panels",
-        "Press ? to close this panel.",
+        "Hotkeys",
     )
     app.capture("palette-help-open-108x34", "Help panel opened from Ctrl+P at 108x34")
     app.key("Escape")
     app.expect_not_text(
         "Esc closes the focused Help panel",
         "keymap & panels",
-        "Press ? to close this panel.",
     )
     app.expect_alive("app stays alive after Esc closes Help")
     app.type_text("focus-ok")
@@ -1018,7 +1049,7 @@ def _scenario_alt_shortcuts(app: AppSession) -> None:
     app.expect_text(
         "Alt+1 opens the Help panel",
         "keymap & panels",
-        "Press ? to close this panel.",
+        "Hotkeys",
     )
     app.capture("alt1-help-open-108x34", "Alt+1 opens Help panel at 108x34")
     app.key("Tab")
@@ -1033,7 +1064,6 @@ def _scenario_alt_shortcuts(app: AppSession) -> None:
     app.expect_not_text(
         "Esc closes the focused Help panel opened by Alt+1",
         "keymap & panels",
-        "Press ? to close this panel.",
     )
     app.expect_alive("app stays alive after closing Alt+1 Help panel")
     app.type_text("focus-ok")
