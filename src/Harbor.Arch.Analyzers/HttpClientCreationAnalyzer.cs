@@ -134,15 +134,38 @@ public sealed class HttpClientCreationAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        // Both spellings of a construction: `new HttpClient(…)` and the
-        // target-typed `HttpClient client = new();`. The second one is a
-        // DIFFERENT syntax node, and it is the same defect wearing a different
-        // hat — the text rule needed a second regex for it, and this analyzer
-        // needs a second SyntaxKind.
-        context.RegisterSyntaxNodeAction(
-            AnalyzeCreation,
-            SyntaxKind.ObjectCreationExpression,
-            SyntaxKind.ImplicitObjectCreationExpression);
+        context.RegisterCompilationStartAction(static compilationContext =>
+        {
+            KnownSymbols symbols = KnownSymbols.Create(compilationContext.Compilation);
+
+            // Both spellings of a construction: `new HttpClient(…)` and the
+            // target-typed `HttpClient client = new();`. The second one is a
+            // DIFFERENT syntax node, and it is the same defect wearing a different
+            // hat — the text rule needed a second regex for it, and this analyzer
+            // needs a second SyntaxKind.
+            compilationContext.RegisterSyntaxNodeAction(
+                nodeContext => AnalyzeCreation(nodeContext, symbols),
+                SyntaxKind.ObjectCreationExpression,
+                SyntaxKind.ImplicitObjectCreationExpression);
+        });
+    }
+
+    /// <summary>
+    ///     The well-known symbols the rule asks about, resolved once per compilation.
+    ///     Comparing symbols avoids formatting a display string for every object
+    ///     creation on the hot path; a reported diagnostic formats its message.
+    /// </summary>
+    private readonly struct KnownSymbols
+    {
+        public INamedTypeSymbol? HttpClient { get; init; }
+
+        public INamedTypeSymbol? SocketsHttpHandler { get; init; }
+
+        public static KnownSymbols Create(Compilation compilation) => new()
+        {
+            HttpClient = compilation.GetTypeByMetadataName(HttpClientTypeName),
+            SocketsHttpHandler = compilation.GetTypeByMetadataName(SocketsHandlerTypeName),
+        };
     }
 
     /// <summary>
@@ -154,11 +177,11 @@ public sealed class HttpClientCreationAnalyzer : DiagnosticAnalyzer
     ///     <c>new()</c> has no type of its own: the model gives the type the
     ///     conversion targets, which is the client.
     /// </remarks>
-    private static void AnalyzeCreation(SyntaxNodeAnalysisContext context)
+    private static void AnalyzeCreation(SyntaxNodeAnalysisContext context, KnownSymbols symbols)
     {
         var expression = (ExpressionSyntax)context.Node;
 
-        string typeName = CreatedTypeName(context, expression);
+        string typeName = CreatedTypeName(context, expression, symbols);
         if (typeName != HttpClientTypeName && typeName != SocketsHandlerTypeName)
         {
             return;
@@ -194,11 +217,19 @@ public sealed class HttpClientCreationAnalyzer : DiagnosticAnalyzer
     ///         namespace is the fact.
     ///     </para>
     /// </remarks>
-    private static string CreatedTypeName(SyntaxNodeAnalysisContext context, ExpressionSyntax expression)
+    private static string CreatedTypeName(
+        SyntaxNodeAnalysisContext context, ExpressionSyntax expression, KnownSymbols symbols)
     {
         if (context.SemanticModel.GetTypeInfo(expression, context.CancellationToken).Type is INamedTypeSymbol named
             && named.TypeKind != TypeKind.Error)
         {
+            if (symbols.HttpClient is { } httpClient && symbols.SocketsHttpHandler is { } socketsHandler)
+            {
+                bool matches = SymbolEqualityComparer.Default.Equals(named, httpClient)
+                    || SymbolEqualityComparer.Default.Equals(named, socketsHandler);
+                return matches ? named.ToDisplayString() : string.Empty;
+            }
+
             return named.ToDisplayString();
         }
 

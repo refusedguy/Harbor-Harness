@@ -112,11 +112,95 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
-        context.RegisterSyntaxNodeAction(AnalyzeObjectCreation, SyntaxKind.ObjectCreationExpression);
-        context.RegisterSyntaxNodeAction(AnalyzeTypeOf, SyntaxKind.TypeOfExpression);
-        context.RegisterSyntaxNodeAction(AnalyzeBaseList, SyntaxKind.BaseList);
-        context.RegisterSyntaxNodeAction(AnalyzeTypeReference, SyntaxKind.IdentifierName, SyntaxKind.GenericName);
+        context.RegisterCompilationStartAction(static compilationContext =>
+        {
+            KnownSymbols symbols = KnownSymbols.Create(compilationContext.Compilation);
+
+            compilationContext.RegisterSyntaxNodeAction(
+                nodeContext => AnalyzeInvocation(nodeContext, symbols),
+                SyntaxKind.InvocationExpression);
+            compilationContext.RegisterSyntaxNodeAction(
+                nodeContext => AnalyzeObjectCreation(nodeContext, symbols),
+                SyntaxKind.ObjectCreationExpression);
+            compilationContext.RegisterSyntaxNodeAction(
+                nodeContext => AnalyzeTypeOf(nodeContext, symbols),
+                SyntaxKind.TypeOfExpression);
+            compilationContext.RegisterSyntaxNodeAction(
+                nodeContext => AnalyzeBaseList(nodeContext, symbols),
+                SyntaxKind.BaseList);
+            compilationContext.RegisterSyntaxNodeAction(
+                nodeContext => AnalyzeTypeReference(nodeContext, symbols),
+                SyntaxKind.IdentifierName,
+                SyntaxKind.GenericName);
+        });
+    }
+
+    /// <summary>
+    ///     The well-known symbols the rule asks about, resolved once per compilation.
+    ///     Comparing symbols avoids formatting a display string for every referenced
+    ///     type and method on the hot path; a reported diagnostic formats its message.
+    /// </summary>
+    private readonly struct KnownSymbols
+    {
+        private static readonly string[] ReflectionEmitProbeTypes =
+            ["AssemblyBuilder", "DynamicMethod", "TypeBuilder", "OpCode"];
+
+        public INamedTypeSymbol? Assembly { get; init; }
+
+        public INamedTypeSymbol? AppDomain { get; init; }
+
+        public INamedTypeSymbol? AssemblyLoadContext { get; init; }
+
+        public INamespaceSymbol? ReflectionEmitNamespace { get; init; }
+
+        public static KnownSymbols Create(Compilation compilation) => new()
+        {
+            Assembly = compilation.GetTypeByMetadataName(AssemblyTypeName),
+            AppDomain = compilation.GetTypeByMetadataName(AppDomainTypeName),
+            AssemblyLoadContext = compilation.GetTypeByMetadataName(AssemblyLoadContextTypeName),
+            ReflectionEmitNamespace = FindReflectionEmitNamespace(compilation),
+        };
+
+        private static INamespaceSymbol? FindReflectionEmitNamespace(Compilation compilation)
+        {
+            // Compilation.GlobalNamespace is the source assembly's namespace only.
+            // Probe referenced metadata types to resolve the emit namespace itself.
+            foreach (string typeName in ReflectionEmitProbeTypes)
+            {
+                if (compilation.GetTypeByMetadataName(ReflectionEmitNamespaceName + "." + typeName)?.ContainingNamespace is { } emitNamespace)
+                {
+                    return emitNamespace;
+                }
+            }
+
+            return FindNamespace(compilation.GlobalNamespace, ReflectionEmitNamespaceName);
+        }
+
+        private static INamespaceSymbol? FindNamespace(INamespaceSymbol root, string fullName)
+        {
+            INamespaceSymbol? current = root;
+            foreach (string part in fullName.Split('.'))
+            {
+                INamespaceSymbol? next = null;
+                foreach (INamespaceSymbol child in current.GetNamespaceMembers())
+                {
+                    if (child.Name == part)
+                    {
+                        next = child;
+                        break;
+                    }
+                }
+
+                if (next is null)
+                {
+                    return null;
+                }
+
+                current = next;
+            }
+
+            return current;
+        }
     }
 
     /// <summary>
@@ -125,7 +209,7 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
     ///     <c>AppDomain.DefineDynamicAssembly</c>, or any member of a type in
     ///     the emit namespace (<c>AssemblyBuilder.DefineDynamicAssembly</c>).
     /// </summary>
-    private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context)
+    private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, KnownSymbols symbols)
     {
         var invocation = (InvocationExpressionSyntax)context.Node;
 
@@ -140,16 +224,21 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        string ownerName = owner.ToDisplayString();
+        bool assembly = symbols.Assembly is { } assemblySymbol
+            ? SymbolEqualityComparer.Default.Equals(owner, assemblySymbol)
+            : owner.ToDisplayString() == AssemblyTypeName;
+        bool appDomain = symbols.AppDomain is { } appDomainSymbol
+            ? SymbolEqualityComparer.Default.Equals(owner, appDomainSymbol)
+            : owner.ToDisplayString() == AppDomainTypeName;
         bool banned =
-            (ownerName == AssemblyTypeName && Array.IndexOf(BannedAssemblyMethods, method.Name) >= 0)
-            || (ownerName == AppDomainTypeName && method.Name == "DefineDynamicAssembly")
-            || IsInEmitNamespace(owner);
+            (assembly && Array.IndexOf(BannedAssemblyMethods, method.Name) >= 0)
+            || (appDomain && method.Name == "DefineDynamicAssembly")
+            || IsInEmitNamespace(owner, symbols);
 
         if (banned)
         {
             context.ReportDiagnostic(
-                Diagnostic.Create(Rule, invocation.GetLocation(), ownerName + "." + method.Name));
+                Diagnostic.Create(Rule, invocation.GetLocation(), owner.ToDisplayString() + "." + method.Name));
         }
     }
 
@@ -165,18 +254,23 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
     ///     cannot appear in compiling code at all. The analyzer sees that by
     ///     resolving the symbol, which is the whole argument for resolving it.
     /// </remarks>
-    private static bool IsInEmitNamespace(INamedTypeSymbol type)
+    private static bool IsInEmitNamespace(INamedTypeSymbol type, KnownSymbols symbols)
     {
         if (type.IsValueType)
         {
             return false;
         }
 
+        if (symbols.ReflectionEmitNamespace is { } emitNamespace)
+        {
+            return SymbolEqualityComparer.Default.Equals(type.ContainingNamespace, emitNamespace);
+        }
+
         return type.ContainingNamespace?.ToDisplayString() == ReflectionEmitNamespaceName;
     }
 
     /// <summary>An object creation of a banned type: <c>new TypeBuilder(…)</c>.</summary>
-    private static void AnalyzeObjectCreation(SyntaxNodeAnalysisContext context)
+    private static void AnalyzeObjectCreation(SyntaxNodeAnalysisContext context, KnownSymbols symbols)
     {
         var creation = (ObjectCreationExpressionSyntax)context.Node;
 
@@ -185,19 +279,19 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (constructor.ContainingType is { } type && IsBannedType(type))
+        if (constructor.ContainingType is { } type && IsBannedType(type, symbols))
         {
             context.ReportDiagnostic(Diagnostic.Create(Rule, creation.GetLocation(), type.ToDisplayString()));
         }
     }
 
     /// <summary>A <c>typeof</c> of a banned type.</summary>
-    private static void AnalyzeTypeOf(SyntaxNodeAnalysisContext context)
+    private static void AnalyzeTypeOf(SyntaxNodeAnalysisContext context, KnownSymbols symbols)
     {
         var typeOf = (TypeOfExpressionSyntax)context.Node;
 
         if (context.SemanticModel.GetTypeInfo(typeOf.Type, context.CancellationToken).Type is INamedTypeSymbol type
-            && IsBannedType(type))
+            && IsBannedType(type, symbols))
         {
             context.ReportDiagnostic(Diagnostic.Create(Rule, typeOf.GetLocation(), type.ToDisplayString()));
         }
@@ -208,14 +302,14 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
     ///     shape, which is how the plugin family declares its load context and
     ///     the only shape in the live tree.
     /// </summary>
-    private static void AnalyzeBaseList(SyntaxNodeAnalysisContext context)
+    private static void AnalyzeBaseList(SyntaxNodeAnalysisContext context, KnownSymbols symbols)
     {
         var baseList = (BaseListSyntax)context.Node;
 
         foreach (BaseTypeSyntax baseType in baseList.Types)
         {
             if (context.SemanticModel.GetTypeInfo(baseType.Type, context.CancellationToken).Type is INamedTypeSymbol type
-                && IsBannedType(type))
+                && IsBannedType(type, symbols))
             {
                 context.ReportDiagnostic(Diagnostic.Create(Rule, baseType.GetLocation(), type.ToDisplayString()));
             }
@@ -236,7 +330,7 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
     ///     product, which is the difference between a rule that costs nothing
     ///     and a rule that costs the arch suite a minute.
     /// </remarks>
-    private static void AnalyzeTypeReference(SyntaxNodeAnalysisContext context)
+    private static void AnalyzeTypeReference(SyntaxNodeAnalysisContext context, KnownSymbols symbols)
     {
         SyntaxNode node = context.Node;
 
@@ -257,7 +351,7 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if (IsBannedType(type))
+        if (IsBannedType(type, symbols))
         {
             context.ReportDiagnostic(Diagnostic.Create(Rule, node.GetLocation(), type.ToDisplayString()));
         }
@@ -302,20 +396,36 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
     ///         knowingly narrower than the rule it replaces.
     ///     </para>
     /// </remarks>
-    private static bool IsBannedType(INamedTypeSymbol type)
+    private static bool IsBannedType(INamedTypeSymbol type, KnownSymbols symbols)
     {
-        string name = type.ToDisplayString();
-
-        if (name == AssemblyLoadContextTypeName)
+        if (symbols.AssemblyLoadContext is { } loadContext)
         {
-            return true;
-        }
-
-        for (INamedTypeSymbol? baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
-        {
-            if (baseType.ToDisplayString() == AssemblyLoadContextTypeName)
+            if (SymbolEqualityComparer.Default.Equals(type, loadContext))
             {
                 return true;
+            }
+
+            for (INamedTypeSymbol? baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
+            {
+                if (SymbolEqualityComparer.Default.Equals(baseType, loadContext))
+                {
+                    return true;
+                }
+            }
+        }
+        else
+        {
+            if (type.ToDisplayString() == AssemblyLoadContextTypeName)
+            {
+                return true;
+            }
+
+            for (INamedTypeSymbol? baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
+            {
+                if (baseType.ToDisplayString() == AssemblyLoadContextTypeName)
+                {
+                    return true;
+                }
             }
         }
 
@@ -324,6 +434,6 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
-        return IsInEmitNamespace(type);
+        return IsInEmitNamespace(type, symbols);
     }
 }
