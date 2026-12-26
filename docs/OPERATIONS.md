@@ -146,9 +146,9 @@ Set `Sidebar position` under Settings (`Ctrl+,` then Appearance) or the
 
 | Preset | Layout |
 |---|---|
-| `Left` (default) | 28-column left sidebar with `+ New session`, session search, compact session rows, and the panel list. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. |
+| `Left` (default) | 28-column left sidebar with `+ New session`, session search, compact session rows, and the panel list. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
 | `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels open in the right dock when there is room. |
-| `Rail` | 5-column icon rail (`◈ ▤ + ⌕ ▣ ⚙`). `▤` opens the sessions picker, `+` starts a session, `⌕` searches, `▣` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
+| `Rail` | 5-column icon rail with centered single-cell glyphs (`⌂ ≣ + ⌕ ⊞ ⚙`). `≣` opens the sessions picker, `+` starts a session, `⌕` searches, `⊞` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
 | `Off` | No permanent sidebar. Header buttons (`☰ Sessions`, `+ New`, `⌕`) and the sessions picker replace it. |
 
 The responsive rules: below 100 columns the sidebar folds into the header and
@@ -206,8 +206,10 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
 `contextSidebarWidth` clamps to 22..40; `contextSidebarCollapsed` folds the
 right context sidebar to its rail; `sessionsStyle` is `list`, `strip`, or
 `overlay`; `panelsPlacement` is `sidebar`, `dock`, or `page`. Set `mascot` to
-`off` to hide the mascot and `hints` to `false` to hide keyboard hint footers
-in the shell, pickers, and overlays.
+`off` to hide the mascot and `hints` to `false` to hide keyboard hints in the
+shell, pickers, and overlays. The expanded left sidebar has no permanent
+footer strip; its focus hint appears only while the sidebar has keyboard
+focus. Keybinding help lives in `Ctrl+P` then `Keybindings`.
 
 ### Slash commands and the Ctrl+P palette
 

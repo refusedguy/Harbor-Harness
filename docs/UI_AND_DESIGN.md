@@ -105,7 +105,10 @@ screen solver stays free of shell branches.
   Rail (5-column icon rail), and Off (header buttons only). The left sidebar
   drags between 22 and 40 columns; below 22 or on `Ctrl+B` it folds to the icon
   rail; double-click toggles it back. Settings edits apply live because the
-  preset maps onto persisted `settings` fields.
+  preset maps onto persisted `settings` fields. The 5-column rail paints one
+  centered, single-cell Unicode glyph per row (`⌂ ≣ + ⌕ ⊞ ⚙`) with no Nerd
+  Font or ambiguous-width glyphs, and the expanded sidebar has no permanent
+  footer hint strip; its focus hint appears only while focused.
 - **Right context sidebar**: a second right-side `SideBarPanel` in Context
   mode spans the main height below the header and paints the shared
   `SideBarView` state (session/project, directory, model/agent,
@@ -137,8 +140,8 @@ screen solver stays free of shell branches.
   `Ctrl+B` toggles the left sidebar/rail and `Ctrl+Shift+B` toggles the right
   context sidebar/rail; `Ctrl+P` then `Keybindings` lists the shell hotkeys.
   `mascot: off` removes the mascot panel and footer glyph, and `hints: false`
-  removes keyboard hint footers across the shell and overlays. Reduced motion
-  still freezes animations and welcome transitions.
+  removes keyboard hints across the shell and overlays. Reduced motion still
+  freezes animations and welcome transitions.
 
 ## Renderers
 

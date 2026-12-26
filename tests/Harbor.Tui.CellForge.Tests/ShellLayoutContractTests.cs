@@ -372,7 +372,8 @@ public class ShellLayoutContractTests
         await Assert.That(art).Contains("Diagnostics");
         await Assert.That(art).Contains("open");
         await Assert.That(art).Contains("closed");
-        await Assert.That(art).Contains("Ctrl+B");
+        await Assert.That(art).DoesNotContain("Drag border");
+        await Assert.That(art).DoesNotContain("Ctrl+B");
         await Assert.That(art).DoesNotContain("CONTEXT");
         await Assert.That(art).DoesNotContain("● SESSION");
 
@@ -399,28 +400,113 @@ public class ShellLayoutContractTests
     }
 
     [Test]
-    public async Task RailView_PaintsIcons_AndHitTestsEveryAction()
+    public async Task RailView_PaintsCenteredSingleCellIcons_AndHitTestsEveryAction()
     {
-        var state = new ShellSidebarState(ActiveIcon: "sessions")
+        string[] glyphs = ["⌂", "≣", "+", "⌕", "⊞", "⚙"];
+        ShellSidebarZone[] zones =
+        [
+            ShellSidebarZone.Brand,
+            ShellSidebarZone.SessionsPicker,
+            ShellSidebarZone.NewSession,
+            ShellSidebarZone.Search,
+            ShellSidebarZone.Panels,
+            ShellSidebarZone.Settings,
+        ];
+        string[] ids = ["brand", "sessions", "new", "search", "panels", "settings"];
+        var state = new ShellSidebarState(ActiveIcon: "panels")
         {
             Sessions = Array.Empty<ShellSessionRow>(),
             Panels = Array.Empty<ShellPanelRow>(),
         };
-        var rect = new Rect(0, 0, 5, 10);
-        var buffer = TestRender.Buffer(5, 10);
+        var rect = new Rect(0, 0, ShellChromeConfig.RailWidth, 10);
+        var buffer = TestRender.Buffer(rect.Width, rect.Height);
         ShellSidebarView.Paint(buffer, rect, ShellSidebarDisplayMode.Rail, state, ShellHeaderState.Empty, ShellChromeConfig.Default);
         string art = TestRender.Art(buffer);
-        foreach (string glyph in new[] { "◈", "▤", "+", "⌕", "▣", "⚙" })
+        int centerX = (rect.Width - 1) / 2;
+        for (int i = 0; i < glyphs.Length; i++)
         {
+            string glyph = glyphs[i];
+            int y = rect.Y + i;
             await Assert.That(art).Contains(glyph);
+            await Assert.That(glyph.Length).IsEqualTo(1);
+            await Assert.That(UnicodeWidth.Width(glyph)).IsEqualTo(1);
+
+            Cell cell = buffer.Get(centerX, y);
+            await Assert.That(cell.Rune).IsEqualTo(glyph[0]);
+            await Assert.That(cell.Width).IsEqualTo(Cell.Narrow);
+
+            for (int x = rect.X; x < rect.Right - 1; x++)
+            {
+                if (x != centerX)
+                {
+                    await Assert.That(buffer.Get(x, y).Rune).IsEqualTo((int)' ');
+                }
+            }
+
+            Cell border = buffer.Get(rect.Right - 1, y);
+            await Assert.That(border.Rune).IsEqualTo('│');
+            await Assert.That(border.Width).IsEqualTo(Cell.Narrow);
+
+            ShellSidebarHit hit = ShellSidebarView.HitTest(
+                rect, ShellSidebarDisplayMode.Rail, state, centerX, y);
+            await Assert.That(hit.Zone).IsEqualTo(zones[i]);
+            await Assert.That(hit.Index).IsEqualTo(i);
+            await Assert.That(hit.Id).IsEqualTo(ids[i]);
+            await Assert.That(hit.NavIndex).IsEqualTo(i);
+            ShellSidebarHit leftHit = ShellSidebarView.HitTest(
+                rect, ShellSidebarDisplayMode.Rail, state, rect.X, y);
+            await Assert.That(leftHit.Zone).IsEqualTo(zones[i]);
         }
 
-        ShellSidebarHit sessions = ShellSidebarView.HitTest(rect, ShellSidebarDisplayMode.Rail, state, 2, 1);
-        await Assert.That(sessions.Zone).IsEqualTo(ShellSidebarZone.SessionsPicker);
-        ShellSidebarHit panels = ShellSidebarView.HitTest(rect, ShellSidebarDisplayMode.Rail, state, 2, 4);
-        await Assert.That(panels.Zone).IsEqualTo(ShellSidebarZone.Panels);
-        ShellSidebarHit settings = ShellSidebarView.HitTest(rect, ShellSidebarDisplayMode.Rail, state, 2, 5);
-        await Assert.That(settings.Zone).IsEqualTo(ShellSidebarZone.Settings);
+        Cell active = buffer.Get(centerX, 4);
+        await Assert.That(active.Style.Fg).IsEqualTo(ChatPalette.Accent);
+        await Assert.That((active.Style.Attrs & StyleAttr.Bold) != 0).IsTrue();
+        Cell inactive = buffer.Get(centerX, 1);
+        await Assert.That(inactive.Style.Fg).IsEqualTo(ChatPalette.Text);
+        await Assert.That((inactive.Style.Attrs & StyleAttr.Bold) == 0).IsTrue();
+        await Assert.That(ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Rail, state, centerX, glyphs.Length).Zone)
+            .IsEqualTo(ShellSidebarZone.None);
+        await Assert.That(ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Rail, state, rect.Right - 1, 1).Zone)
+            .IsEqualTo(ShellSidebarZone.None);
+    }
+
+    [Test]
+    public async Task SidebarView_FooterHint_IsContextualAndHonorsHintsSetting()
+    {
+        var state = new ShellSidebarState(Hint: "Drag border · Ctrl+B")
+        {
+            Sessions = Array.Empty<ShellSessionRow>(),
+            Panels = Array.Empty<ShellPanelRow>(),
+        };
+        var rect = new Rect(0, 0, 46, 26);
+        async Task<string> PaintAsync(ShellSidebarState snapshot, ShellChromeConfig config)
+        {
+            var buffer = TestRender.Buffer(46, 26);
+            ShellSidebarView.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, snapshot, ShellHeaderState.Empty, config);
+            return TestRender.Art(buffer);
+        }
+
+        string idle = await PaintAsync(state, ShellChromeConfig.Default);
+        await Assert.That(idle).DoesNotContain("Drag border");
+        await Assert.That(idle).DoesNotContain("Ctrl+B");
+
+        string focused = await PaintAsync(
+            state with { IsFocused = true, Hint = "Sidebar: ↑↓ move · Enter open · Esc back" },
+            ShellChromeConfig.Default);
+        await Assert.That(focused).Contains("Sidebar: ↑↓ move");
+
+        string focusedHintsOff = await PaintAsync(
+            state with { IsFocused = true, Hint = "Sidebar: ↑↓ move · Enter open · Esc back" },
+            ShellChromeConfig.Default with { ShowHints = false });
+        await Assert.That(focusedHintsOff).DoesNotContain("Sidebar: ↑↓ move");
+        await Assert.That(focusedHintsOff).DoesNotContain("Ctrl+N");
+
+        string searchFocused = await PaintAsync(
+            state with { SearchFocused = true, Hint = "Search sessions: type to filter · Esc clear" },
+            ShellChromeConfig.Default);
+        await Assert.That(searchFocused).Contains("Search sessions: type to filter");
     }
 
     [Test]

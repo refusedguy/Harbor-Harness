@@ -144,6 +144,34 @@ public class ShellChromeTests
     }
 
     [Test]
+    public async Task ExpandedSidebar_HasNoPermanentFooterHint_AndFocusHintHonorsHintsSetting()
+    {
+        const int cols = 108, rows = 34;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+        var renderer = new ReplFrameRenderer(rig.Runner);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        string art = TestRender.Art(rig.ScreenSession.PaintBuffer);
+        await Assert.That(art).DoesNotContain("Drag border");
+        await Assert.That(art).DoesNotContain("Ctrl+B");
+
+        // Tab focuses the sidebar, which shows its contextual hint only while focused.
+        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
+        Sync(rig, cols, rows);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        art = TestRender.Art(rig.ScreenSession.PaintBuffer);
+        await Assert.That(art).Contains("↑↓ move");
+
+        _ = rig.Runner.Settings.Controller.Update(UiSettings.Default with { Hints = false });
+        Sync(rig, cols, rows);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        art = TestRender.Art(rig.ScreenSession.PaintBuffer);
+        await Assert.That(art).DoesNotContain("↑↓ move");
+        await Assert.That(art).DoesNotContain("Ctrl+N");
+        await Assert.That(art).DoesNotContain("Drag border");
+    }
+
+    [Test]
     public async Task DragBorder_ResizesWithin22To40_AndBelowThresholdCollapsesToRail()
     {
         const int cols = 108, rows = 34;
@@ -191,7 +219,7 @@ public class ShellChromeTests
         await Assert.That(sidebar.Width).IsEqualTo(5);
         await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
 
-        // ▣ Panels (row 4) opens Diagnostics in the right dock at 108 (L3).
+        // ⊞ Panels (row 4) opens Diagnostics in the right dock at 108 (L3).
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 4);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
@@ -202,7 +230,7 @@ public class ShellChromeTests
         await Assert.That(railDock.Width).IsEqualTo(36);
         await Assert.That(railDock.X).IsEqualTo(cols - 36);
 
-        // ▣ again toggles the panel closed.
+        // ⊞ again toggles the panel closed.
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 4);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
