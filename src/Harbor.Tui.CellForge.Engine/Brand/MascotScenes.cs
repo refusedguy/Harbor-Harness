@@ -144,10 +144,10 @@ internal sealed class BosunFrame
         EarOuterRightBa = earTipRight - earBaseRight;
         EarInnerLeftBa = EarInnerTipLeft - EarInnerBaseLeft;
         EarInnerRightBa = EarInnerTipRight - EarInnerBaseRight;
-        EarOuterLeftInvDen = InverseLengthSquared(EarOuterLeftBa);
-        EarOuterRightInvDen = InverseLengthSquared(EarOuterRightBa);
-        EarInnerLeftInvDen = InverseLengthSquared(EarInnerLeftBa);
-        EarInnerRightInvDen = InverseLengthSquared(EarInnerRightBa);
+        EarOuterLeftInvDen = MascotScenes.InverseLengthSquared(EarOuterLeftBa);
+        EarOuterRightInvDen = MascotScenes.InverseLengthSquared(EarOuterRightBa);
+        EarInnerLeftInvDen = MascotScenes.InverseLengthSquared(EarInnerLeftBa);
+        EarInnerRightInvDen = MascotScenes.InverseLengthSquared(EarInnerRightBa);
 
         float tailPhase = time * 2.7f;
         float tailSway = scene.ReducedMotion ? 0f : MathF.Sin(tailPhase) * 0.024f;
@@ -159,9 +159,9 @@ internal sealed class BosunFrame
         Tail1Ba = TailMid - TailBase;
         Tail2Ba = TailUp - TailMid;
         Tail3Ba = TailTip - TailUp;
-        Tail1InvDen = InverseLengthSquared(Tail1Ba);
-        Tail2InvDen = InverseLengthSquared(Tail2Ba);
-        Tail3InvDen = InverseLengthSquared(Tail3Ba);
+        Tail1InvDen = MascotScenes.InverseLengthSquared(Tail1Ba);
+        Tail2InvDen = MascotScenes.InverseLengthSquared(Tail2Ba);
+        Tail3InvDen = MascotScenes.InverseLengthSquared(Tail3Ba);
 
         bool gearAdjust = MascotBehavior.IsIdleMicro(scene, MascotBehavior.AdjustGearScene);
         float gear = MascotBehavior.GearAdjust(scene);
@@ -365,7 +365,7 @@ internal static class MascotScenes
         new(BosunAnchorOrigin + new Vector3(0f, -0.122f, 0f), BosunAnchorOrigin + new Vector3(0.078f, -0.066f, 0f), 0.016f);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float InverseLengthSquared(Vector3 v)
+    internal static float InverseLengthSquared(Vector3 v)
     {
         float denominator = Vector3.Dot(v, v);
         return denominator <= 1e-6f ? 0f : 1f / denominator;
