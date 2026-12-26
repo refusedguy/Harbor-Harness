@@ -3706,10 +3706,19 @@ jobs:
           # runner image that does not. `objcopy` is NOT a package: it lives in
           # binutils, and the first version of this step asked apt for
           # `objcopy` and died with "E: Unable to locate package objcopy"
-          # before `dotnet publish` ever ran.
-          sudo apt-get update -qq || { echo "::error::apt-get update failed"; exit 1; }
-          sudo apt-get install -y -qq clang lld binutils zlib1g-dev \
-            || { echo "::error::installing the AOT toolchain failed"; exit 1; }
+          # before `dotnet publish` ever ran. Only run apt when one of the
+          # required tools or the zlib headers is missing; the install costs
+          # about 14 s when it runs.
+          if ! command -v clang >/dev/null 2>&1 \
+             || ! command -v ld.lld >/dev/null 2>&1 \
+             || ! command -v objcopy >/dev/null 2>&1 \
+             || [ ! -e /usr/include/zlib.h ]; then
+            sudo apt-get update -qq || { echo "::error::apt-get update failed"; exit 1; }
+            sudo apt-get install -y -qq clang lld binutils zlib1g-dev \
+              || { echo "::error::installing the AOT toolchain failed"; exit 1; }
+          else
+            echo "AOT toolchain already present: $(clang --version | head -n 1)"
+          fi
           mkdir -p publish
           # --self-contained true is passed EXPLICITLY even though
           # Harbor.App.Cli.csproj now sets it in the AOT block, so this job does
@@ -4187,3 +4196,9 @@ jobs:
                 [ "$package_gate" = "success" ] || fail "the diff changes a package set but 'test/sample package set' finished as '$package_gate'."
               fi
               if [ "$ui" = "true" ]; then
+                [ "$perf" = "success" ] || fail "the diff touches the UI tree but 'perf-gate' finished as '$perf'."
+              fi
+            fi
+          fi
+
+          echo "gate: the lane outcomes agree with the path filter."
