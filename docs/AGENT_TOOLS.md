@@ -22,7 +22,7 @@ locally. Put scratch files, logs, and worktrees under
 | Read or write session notes, search past notes | MCP `session_notes` and `notes_search` | [Agent observability](./AGENT_OBSERVABILITY.md) |
 | Inspect subagent progress, cost, and traces | MCP `subagent_activity`, `sessions_stats`, `subagent_trace` | [Agent observability](./AGENT_OBSERVABILITY.md) |
 | Inspect worktrees and dirty state | MCP `worktree_status` | [Agent observability](./AGENT_OBSERVABILITY.md) |
-| Render UI screens and capture real-terminal artifacts | `harbor ui-debug`, `tools/ui-artifacts/capture.sh` | [UI artifacts](./UI_ARTIFACTS.md) |
+| Render UI screens and capture real-terminal artifacts | `harbor ui-debug --all --out DIR`, `tools/ui-artifacts/capture.sh` | [UI debug](./UI_DEBUG.md), [UI artifacts](./UI_ARTIFACTS.md) |
 | Run tree, docs, and repo gates | `tools/bin/harbor-gates-linux-x64 all` | [CI and gates](./CI_AND_GATES.md), [CI gates](./CI_GATES.md) |
 | Inspect a build log or cache | `tools/binlog-analyzer`, `build/verify-nuget-cache.py` | [binlog-analyzer](../tools/binlog-analyzer/README.md) |
 | Measure startup, memory, TUI TTFF, or load | `tools/startup-budget.sh`, `tools/acceptance/`, `tools/load/` | [Development](./DEVELOPMENT.md), [Benchmarks](./BENCHMARKS.md) |
@@ -143,15 +143,29 @@ not raw `gh run view --log-failed` dumps.
 
 ## UI inspection and visual QA
 
-`harbor ui-debug <scenario.json>` drives the headless CellForge UI debug
-session and prints one JSONL snapshot per rendered frame. Options are
-`--output <file>` to write snapshots to a file, `--present` to render live
-through the CellForge backend, and `--hold` / `--linger` to control presentation
-timing. See [docs/UI_ARTIFACTS.md](./UI_ARTIFACTS.md) for the real-terminal
-capture path triggered by the CI `ui-artifacts` job.
+For every UI change, render the deterministic headless gallery matrix before
+touching the interactive TUI by hand. `harbor ui-debug --all --out <dir>`
+(aliases `harbor ui` and `harbor ui debug`) renders every welcome, workspace,
+settings category, palette, registered builtin panel, overlay, layout, theme,
+size and interaction scenario without an LLM or display, then writes
+`manifest.json`, `index.html`, JSONL/text/ANSI frame dumps, per-frame PNG
+screenshots and grouped contact sheets. Use `--list` to discover scenarios,
+`--scenario ID|GLOB` or `--group NAME` for a subset, and `--validate` to fail
+on matrix gaps or render failures without writing artifacts. JSON scenario
+files still work (`harbor ui-debug <scenario.json> [--output FILE] [--present]
+[--hold MS] [--linger MS]`). See [docs/UI_DEBUG.md](./UI_DEBUG.md) for the
+full matrix, scenario fields and adding scenarios/tests, and
+[docs/UI_ARTIFACTS.md](./UI_ARTIFACTS.md) for real-terminal capture through the
+CI `ui-artifacts` job.
 
 ```bash
-# Headless scenario driver
+# Headless full matrix (screenshots, contact sheets, index.html, manifest.json)
+harbor ui-debug --all --out /home/nbook/Projects/tmp/harbor-ui-debug
+harbor ui-debug --list
+harbor ui-debug --validate
+
+# One group or scenario (JSON scenario file compatibility preserved)
+harbor ui-debug --group panels --out /home/nbook/Projects/tmp/ui-panels
 harbor ui-debug <scenario.json> --output /home/nbook/Projects/tmp/ui-frames.jsonl
 
 # Real-terminal capture with a built binary or DLL (Ghostty under Xvfb and tmux)
@@ -242,7 +256,8 @@ profiling; startup and memory findings are in [docs/BENCHMARKS.md](./BENCHMARKS.
 - [CLAUDE.md](../CLAUDE.md): code conventions.
 - [docs/AGENT_MAP.md](./AGENT_MAP.md) and [tools/agent-map/README.md](../tools/agent-map/README.md): project graph.
 - [docs/AGENT_OBSERVABILITY.md](./AGENT_OBSERVABILITY.md) and [tools/harbor-insights/README.md](../tools/harbor-insights/README.md): observability MCP and CLI.
-- [docs/UI_ARTIFACTS.md](./UI_ARTIFACTS.md) and [tools/ui-artifacts/README.md](../tools/ui-artifacts/README.md): real-terminal UI capture.
+- [docs/UI_DEBUG.md](./UI_DEBUG.md): headless `harbor ui-debug --all` screen/state matrix, screenshots, contact sheets and manifest.
+- [docs/UI_ARTIFACTS.md](./UI_ARTIFACTS.md) and [tools/ui-artifacts/README.md](../tools/ui-artifacts/README.md): real-terminal UI capture and the CI `ui-artifacts` job.
 - [docs/CI_AND_GATES.md](./CI_AND_GATES.md), [docs/CI_GATES.md](./CI_GATES.md), and [tools/gates/README.md](../tools/gates/README.md): gates.
 - [docs/DEVELOPMENT.md](./DEVELOPMENT.md), [docs/TESTING.md](./TESTING.md), and [docs/BENCHMARKS.md](./BENCHMARKS.md): development, tests, and measurements.
 - [tools/README.md](../tools/README.md): helper script map.

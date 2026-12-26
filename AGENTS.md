@@ -31,7 +31,7 @@ The map is a static Go parser over `Harbor.slnx`, `*.csproj` and `Directory.Buil
 ## Repo map
 
 ```
-docs/ — 34 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
+docs/ — 35 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
 tests/ — 47 test/bench projects, one directory each
