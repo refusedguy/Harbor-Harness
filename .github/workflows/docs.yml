@@ -400,6 +400,9 @@ jobs:
       - name: Mtime normaliser still tells a changed file from an unchanged one
         run: tools/bin/harbor-gates-linux-x64 normalize-mtimes --self-test
 
+      # The runtime relinker restores the native assets omitted from the
+      # build-output cache. Its self-test proves both RIDs are linked and a
+      # missing asset is reported.
       - name: Runtime relinker links the cached assets and reports a missing one
         run: tools/bin/harbor-gates-linux-x64 restore-runtimes --self-test
 
