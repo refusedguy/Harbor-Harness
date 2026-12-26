@@ -51,7 +51,7 @@ internal sealed class UpdateService
     public UpdateSnapshot Snapshot => Volatile.Read(ref _snapshot);
 
     /// <summary>Raised after every state transition (any thread).</summary>
-    public event Action? Changed;
+    public event EventHandler? Changed;
 
     /// <summary>Builds the production service from the environment and process path.</summary>
     public static UpdateService CreateDefault()
@@ -319,7 +319,7 @@ internal sealed class UpdateService
             _snapshot = next;
         }
 
-        Changed?.Invoke();
+        Changed?.Invoke(this, EventArgs.Empty);
         return next;
     }
 

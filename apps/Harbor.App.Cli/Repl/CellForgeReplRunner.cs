@@ -2058,7 +2058,7 @@ internal sealed class CellForgeReplRunner(
     }
 
     /// <summary>Wakes the frame loop when the background update state changes.</summary>
-    internal void OnUpdateChanged()
+    internal void OnUpdateChanged(object? sender, EventArgs e)
     {
         Interlocked.Exchange(ref _updateChangedFlag, 1);
         Interlocked.Increment(ref _frameDirtySeq);
