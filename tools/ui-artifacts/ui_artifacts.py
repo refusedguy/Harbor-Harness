@@ -1133,6 +1133,7 @@ def _scenario_settings_panels(app: AppSession) -> None:
     )
     app.capture("settings-panels-dock-140x40", "Settings to Panels category with explicit Right dock placement preview")
     app.key("Right")
+    app.key("Right")
     app.expect_text(
         "Right arrow cycles panel placement to Full page and preview updates",
         "‹ Full page ›",
