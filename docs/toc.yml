@@ -1,3 +1,5 @@
+- name: Agent observability
+  href: AGENT_OBSERVABILITY.md
 - name: Analyzers
   href: ANALYZERS.md
 - name: Architecture
