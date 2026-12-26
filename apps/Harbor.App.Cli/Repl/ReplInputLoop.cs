@@ -361,12 +361,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // the next frame takes the conservative full-scan path.
         host._replStore.DamageAll();
 
-        if (host.TabContextMenu.Visible)
+        if (host.Tabs.ContextMenu.Visible)
         {
-            TabContextAction? tabAction = host.TabContextMenu.HandleKey(key);
+            TabContextAction? tabAction = host.Tabs.ContextMenu.HandleKey(key);
             if (tabAction is { } chosen)
             {
-                host.ExecuteTabContextAction(chosen);
+                host.Tabs.ExecuteContextAction(chosen);
             }
             else
             {
@@ -826,7 +826,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (MapTabShortcut(key, host._replStore.State.Chat.TabStrip) is { } tabShortcutMsg)
         {
             TuiEffect tabShortcutEffect = host._replStore.Dispatch(tabShortcutMsg);
-            host.RunTabEffect(tabShortcutEffect);
+            host.Tabs.RunEffect(tabShortcutEffect);
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -939,9 +939,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     // target session and the host performs the switch. Dropping the
                     // effect here would make Ctrl+Tab and Ctrl+W look like no-ops.
                     if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
-                        host.RunTabEffect(effect);
+                        host.Tabs.RunEffect(effect);
                     if (resolved == ChatAction.CloseTab)
-                        host.HandleTabStripAfterMutation(tabsBefore);
+                        host.Tabs.HandleTabStripAfterMutation(tabsBefore);
                 }
             }
         }

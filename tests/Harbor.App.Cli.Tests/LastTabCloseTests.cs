@@ -33,7 +33,7 @@ public class LastTabCloseTests
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
             new SessionTab(SessionId.Create(old.Id), old.Title)));
 
-        rig.Runner.CloseFocusedTab();
+        rig.Runner.Tabs.CloseFocusedTab();
         await WaitUntilAsync(
             () => rig.Runner.SessionModel.Id != old.Id,
             "closing the last tab should create a fresh session");
@@ -64,7 +64,7 @@ public class LastTabCloseTests
             new SessionTab(SessionId.Create(old.Id), old.Title)));
         rig.TestAgent!.SetRunning(true);
 
-        rig.Runner.CloseFocusedTab();
+        rig.Runner.Tabs.CloseFocusedTab();
 
         await Assert.That(rig.Runner.SessionModel.Id).IsEqualTo(old.Id);
         await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.Tabs.Length).IsEqualTo(1);

@@ -174,12 +174,12 @@ public sealed class ShellMouseInteractionTests
         int labelCol = FindHeaderColumn(seed.Rect, seed.State, ShellSidebarZone.Session, "tab-b");
         await Assert.That(labelCol).IsGreaterThanOrEqualTo(0);
         await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Right, labelCol, seed.Rect.Y);
-        await Assert.That(rig.Runner.TabContextMenu.Visible).IsTrue();
-        await Assert.That(rig.Runner.TabContextMenu.TargetSessionId).IsEqualTo("tab-b");
+        await Assert.That(rig.Runner.Tabs.ContextMenu.Visible).IsTrue();
+        await Assert.That(rig.Runner.Tabs.ContextMenu.TargetSessionId).IsEqualTo("tab-b");
 
         // The release half of the right click must not dismiss or re-trigger the menu.
         await MouseAsync(rig, EngineInput.MouseEventType.Click, EngineInput.MouseButton.Right, labelCol, seed.Rect.Y);
-        await Assert.That(rig.Runner.TabContextMenu.Visible).IsTrue();
+        await Assert.That(rig.Runner.Tabs.ContextMenu.Visible).IsTrue();
 
         await rig.Runner.Input.HandleKeyAsync(
             new Harbor.Ui.Framework.Rendering.Input.KeyEvent(
@@ -201,7 +201,7 @@ public sealed class ShellMouseInteractionTests
         TabStripState strip = rig.Runner._replStore.State.Chat.TabStrip;
         await Assert.That(strip.Tabs.Select(t => t.SessionId.Value).ToArray()).IsEquivalentTo(new[] { "tab-b" });
         await Assert.That(strip.ActiveTabId!.Value).IsEqualTo("tab-b");
-        await Assert.That(rig.Runner.TabContextMenu.Visible).IsFalse();
+        await Assert.That(rig.Runner.Tabs.ContextMenu.Visible).IsFalse();
     }
 
     [Test]
@@ -314,7 +314,7 @@ public sealed class ShellMouseInteractionTests
         await Assert.That(art).Contains("Close others");
         await Assert.That(art).Contains("Close all");
 
-        rig.Runner.ExecuteTabContextAction(TabContextAction.CloseAll);
+        rig.Runner.Tabs.ExecuteContextAction(TabContextAction.CloseAll);
         await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.Tabs.Any(t => t.SessionId.Value is "tab-a" or "tab-b")).IsFalse();
     }
 
@@ -380,7 +380,7 @@ public sealed class ShellMouseInteractionTests
     public async Task ClickRouter_OwnsTabHoverAndPressOnlyActivation()
     {
         using var rig = ReplTestRig.Create();
-        rig.Runner.WireScreenActions();
+        rig.Runner.Tabs.WireScreenActions();
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
             new SessionTab(SessionId.Create("tab-a"), "Alpha")));
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
@@ -440,7 +440,7 @@ public sealed class ShellMouseInteractionTests
                 seed.Rect.Y,
                 EngineInput.KeyModifiers.None),
             CancellationToken.None);
-        await Assert.That(rig.Runner.TabContextMenu.Visible).IsFalse()
+        await Assert.That(rig.Runner.Tabs.ContextMenu.Visible).IsFalse()
             .Because("an open modal blocks click routing before the tab context menu");
     }
 }

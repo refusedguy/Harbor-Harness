@@ -137,7 +137,7 @@ public class SessionDirectoryAndTabsTests
     public async Task TabStripClick_LeftActivatesAndMiddleClosesTab()
     {
         using var rig = ReplTestRig.Create();
-        rig.Runner.WireScreenActions();
+        rig.Runner.Tabs.WireScreenActions();
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-a"), "Alpha")));
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-b"), "Beta")));
 
