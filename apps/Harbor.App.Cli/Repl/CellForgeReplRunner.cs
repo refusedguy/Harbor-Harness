@@ -82,7 +82,7 @@ internal sealed class CellForgeReplRunner(
     CellForgeScreens screens,
     Session sessionModel,
     ITerminalModeController modeController)
-    : IReplHost, ISettingsOverlayHost, ISessionPickerHost
+    : IReplHost, ISettingsOverlayHost, ISessionPickerHost, IModelPickerHost
 {
     /// <summary>
     /// Interactive enter/leave sequences (issue #36, decision: full grab).
@@ -574,6 +574,11 @@ internal sealed class CellForgeReplRunner(
     private SessionPickerOverlay? _sessionPicker;
     private SessionPickerOverlayLayer? _sessionPickerLayer;
     private readonly HashSet<string> _pinnedSessionIds = new(StringComparer.Ordinal);
+    private ModelPickerOverlay? _modelPicker;
+    private ModelPickerOverlayLayer? _modelPickerLayer;
+    private IReadOnlyList<ModelPickerProviderInfo> _modelPickerProviders = Array.Empty<ModelPickerProviderInfo>();
+    private HashSet<string> _modelPickerLocalProviders = new(StringComparer.OrdinalIgnoreCase);
+    private int _modelPickerGeneration;
 
     private FilePickerView? _filePicker;
     private FilePickerOverlayLayer? _filePickerLayer;
@@ -1368,6 +1373,180 @@ internal sealed class CellForgeReplRunner(
             _pinnedSessionIds.Add(sessionId);
         }
     }
+
+    /// <summary>Unified model picker (/model, Ctrl+M, later Settings Model row).</summary>
+    internal ModelPickerOverlay ModelPicker => _modelPicker ??= CreateModelPicker();
+
+    /// <summary>Overlay layer that paints and hit-tests the model picker.</summary>
+    internal ModelPickerOverlayLayer ModelPickerLayer =>
+        _modelPickerLayer ??= new ModelPickerOverlayLayer(ModelPicker);
+
+    private ModelPickerOverlay CreateModelPicker()
+    {
+        var picker = new ModelPickerOverlay();
+        picker.OnSelect = selected => TaskFireAndForget.Forget(
+            ApplyModelPickerSelectionAsync(selected),
+            ex => CellForgeReplRunnerLog.ModelPickerSwitchFailed(core.Logger, ex));
+        picker.OnRetry = () => TaskFireAndForget.Forget(
+            LoadModelPickerAsync(CancellationToken.None),
+            ex => CellForgeReplRunnerLog.ModelPickerLoadFailed(core.Logger, ex));
+        return picker;
+    }
+
+    internal async Task OpenModelPickerAsync(CancellationToken ct)
+    {
+        if (core.Agent.IsRunning())
+        {
+            Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
+        _palette.Hide();
+        if (SessionPicker.Visible)
+        {
+            SessionPicker.Hide();
+        }
+
+        _modelPickerProviders = await BuildModelPickerProvidersAsync(ct).ConfigureAwait(false);
+        var local = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < _modelPickerProviders.Count; i++)
+        {
+            if (_modelPickerProviders[i].IsLocal)
+            {
+                local.Add(_modelPickerProviders[i].Id);
+            }
+        }
+
+        _modelPickerLocalProviders = local;
+        _modelPickerGeneration++;
+        ModelPicker.ShowLoading(_modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+        await LoadModelPickerAsync(ct).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<ModelPickerProviderInfo>> BuildModelPickerProvidersAsync(CancellationToken ct)
+    {
+        IReadOnlyDictionary<string, bool> keys = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        Result<IReadOnlyDictionary<string, bool>> listed = await core.AuthStore.ListApiKeysAsync(ct).ConfigureAwait(false);
+        if (listed.IsSuccess)
+        {
+            keys = listed.Value;
+        }
+
+        var providers = new List<ModelPickerProviderInfo>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (ProviderPresets.Preset preset in ProviderPresets.All)
+        {
+            if (!seen.Add(preset.Id))
+            {
+                continue;
+            }
+
+            bool local = !preset.RequiresApiKey;
+            bool hasKey = local || (keys.TryGetValue(preset.Id, out bool present) && present);
+            providers.Add(new ModelPickerProviderInfo(preset.Id, preset.DisplayName, preset.RequiresApiKey, hasKey, local));
+        }
+
+        foreach (ProviderId pid in core.ProviderRegistry.GetRegisteredProviderIds())
+        {
+            if (string.IsNullOrWhiteSpace(pid.Value) || !seen.Add(pid.Value))
+            {
+                continue;
+            }
+
+            providers.Add(new ModelPickerProviderInfo(pid.Value, pid.Value, false, true, false));
+        }
+
+        return providers;
+    }
+
+    private async Task LoadModelPickerAsync(CancellationToken ct)
+    {
+        int generation = _modelPickerGeneration;
+        ModelPicker.ShowLoading(_modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+
+        Result<IReadOnlyList<ModelInfo>> loaded =
+            await core.ProviderRegistry.GetAllModelsAsync(ct).ConfigureAwait(false);
+        if (generation != _modelPickerGeneration || !ModelPicker.Visible)
+        {
+            return;
+        }
+
+        if (loaded.IsFailure)
+        {
+            ModelPicker.ShowError(loaded.Error, _modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
+            _replStore.DamageAll();
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
+        var models = new List<ModelPickerModel>(loaded.Value.Count);
+        foreach (ModelInfo model in loaded.Value)
+        {
+            bool local = _modelPickerLocalProviders.Contains(model.ProviderId);
+            models.Add(new ModelPickerModel(
+                model.Id,
+                model.ProviderId,
+                model.DisplayName,
+                model.ContextWindow,
+                model.Pricing,
+                local));
+        }
+
+        ModelPicker.Show(models, _modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    private async Task ApplyModelPickerSelectionAsync(ModelPickerModel picked)
+    {
+        string providerId = picked.ProviderId;
+        string modelId = picked.ModelId;
+        string canonicalModel = picked.CanonicalId;
+
+        Result result = await core.ConfigStore.UpdateAsync(c =>
+        {
+            c.Provider = providerId;
+            c.Model = canonicalModel;
+            return c;
+        }, CancellationToken.None).ConfigureAwait(false);
+
+        if (result.IsSuccess)
+        {
+            Bridge.AppendSystemLine($"✓ Model switched to {canonicalModel}");
+            _status.Model = modelId;
+            if (Screen.Sidebar is { } sb)
+            {
+                sb.State = sb.State with
+                {
+                    Model = canonicalModel,
+                    ContextWindow = await Lifecycle.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None).ConfigureAwait(false),
+                };
+            }
+
+            _selection.Clear();
+            var agentDef = core.AgentRegistry.GetAgent(AgentName.Create(sessionModel.Agent));
+            if (agentDef.IsSuccess)
+            {
+                sessionModel = sessionModel with { ProviderId = providerId, Model = modelId };
+                core.Agent.Initialize(sessionModel, agentDef.Value.WithModel(modelId, providerId));
+                _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(modelId, providerId, sessionModel.Agent));
+            }
+        }
+        else
+        {
+            Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
+        }
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    Task IModelPickerHost.OpenModelPickerAsync(CancellationToken ct) => OpenModelPickerAsync(ct);
 
     internal void OpenSettings()
     {
@@ -2572,4 +2751,10 @@ internal static partial class CellForgeReplRunnerLog
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Loading settings model choices failed")]
     public static partial void SettingsModelChoicesFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Error, Message = "Model picker selection failed")]
+    public static partial void ModelPickerSwitchFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "Model picker catalogue load failed")]
+    public static partial void ModelPickerLoadFailed(ILogger logger, Exception ex);
 }
