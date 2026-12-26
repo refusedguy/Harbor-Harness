@@ -3760,9 +3760,9 @@ jobs:
       # build; the arch shard is the one execution.
       HarborArchGate: 'false'
       NUGET_PACKAGES: /home/runner/.nuget/packages
-      # Managed build outputs for the AOT recipe. The ILC native intermediate
-      # and native output directories are excluded so every run recompiles
-      # from IL and re-emits the ILC warnings the baseline gate compares.
+      # Managed build outputs for the AOT recipe. The step after restore
+      # removes the ILC native directories so every run recompiles from IL
+      # and re-emits the ILC warnings the baseline gate compares.
       HARBOR_AOT_CACHE_PATHS: |
         **/obj
         **/bin
@@ -3877,6 +3877,18 @@ jobs:
       # pass them. No publish, no network, ~1s.
       - name: Self-test the gate tool (synthetic, guaranteed-hit fixtures)
         run: tools/bin/harbor-gates-linux-x64 aot-publish-gate --selftest
+
+      - name: Drop cached native ILC outputs so ILC recompiles the IL
+        shell: bash
+        run: |
+          set -uo pipefail
+          dirs="$(find . \( -path ./.git -o -path ./tools/bin \) -prune -o -type d -name native \( -path '*/obj/*' -o -path '*/bin/*' \) -not -path '*/runtimes/*' -prune -print)"
+          if [ -n "$dirs" ]; then
+            printf '%s\n' "$dirs"
+            while IFS= read -r d; do
+              [ -n "$d" ] && rm -rf "$d"
+            done <<< "$dirs"
+          fi
 
       - name: Mark the start of the AOT compile
         shell: bash
