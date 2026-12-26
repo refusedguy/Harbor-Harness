@@ -63,7 +63,7 @@ internal static class CliVerbCatalog
         new("ipc-smoke", []),
 #endif
         new("headless", ["--headless"]),
-        new("ui-debug", []),
+        new("ui-debug", ["ui"]),
         new("plugin", []),
         new("skill", []),
         new("help", ["--help", "-h"]),

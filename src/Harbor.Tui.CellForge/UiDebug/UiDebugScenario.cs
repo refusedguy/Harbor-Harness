@@ -8,6 +8,14 @@ namespace Harbor.Tui.CellForge.UiDebug;
 /// <summary>One message supplied to a history-replay or reconnect step.</summary>
 public sealed record UiDebugMessage(string Role, string Text, string? Id = null);
 
+/// <summary>One palette row supplied by a scripted scenario.</summary>
+public sealed record UiDebugPaletteItem(
+    string Title,
+    string? Detail = null,
+    string? Shortcut = null,
+    string? Group = null,
+    string? Id = null);
+
 /// <summary>One scripted input/event for the headless UI debug session.</summary>
 public sealed record UiDebugStep(
     string Op,
@@ -47,7 +55,8 @@ public sealed record UiDebugStep(
     bool? Active = null,
     bool? Pinned = null,
     bool? Dirty = null,
-    int? Ms = null);
+    int? Ms = null,
+    IReadOnlyList<UiDebugPaletteItem>? PaletteItems = null);
 
 /// <summary>Declarative headless UI scenario: initial viewport/flags plus an ordered step list.</summary>
 public sealed record UiDebugScenario(
@@ -83,7 +92,15 @@ public sealed record UiDebugScenario(
     string WelcomeScene = "auto",
     string WelcomeEffects = "full",
     string LastWelcomeScene = "",
-    long? WelcomeTimeMs = null)
+    long? WelcomeTimeMs = null,
+    string ShellPreset = "",
+    int SidebarWidth = 0,
+    int ContextWidth = 0,
+    bool? ContextCollapsed = null,
+    string PanelsPlacement = "",
+    string Panel = "",
+    string Overlay = "",
+    bool WelcomeStage = false)
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
 }
@@ -168,6 +185,14 @@ public static class UiDebugScenarioParser
         string welcomeEffects = "full";
         string lastWelcomeScene = string.Empty;
         long? welcomeTimeMs = null;
+        string shellPreset = string.Empty;
+        int sidebarWidth = 0;
+        int contextWidth = 0;
+        bool? contextCollapsed = null;
+        string panelsPlacement = string.Empty;
+        string panel = string.Empty;
+        string overlay = string.Empty;
+        bool welcomeStage = false;
         var steps = new List<UiDebugStep>();
 
         while (reader.Read())
@@ -184,7 +209,9 @@ public static class UiDebugScenarioParser
                     model, provider, agent, sessionId, sessionTitle, contextWindow, steps,
                     welcome, quips, quipLocale, mascotPackFile, mascotCandidate, mascotState,
                     mascotColor, mascotTick, mascotPack, mascotStyle, welcomeBackdrop,
-                    welcomeScene, welcomeEffects, lastWelcomeScene, welcomeTimeMs));
+                    welcomeScene, welcomeEffects, lastWelcomeScene, welcomeTimeMs,
+                    shellPreset, sidebarWidth, contextWidth, contextCollapsed,
+                    panelsPlacement, panel, overlay, welcomeStage));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -457,6 +484,70 @@ public static class UiDebugScenarioParser
 
                     welcomeTimeMs = welcomeTimeValue;
                     break;
+                case "shellPreset":
+                    if (!TryString(ref reader, out string? shellPresetValue, out string? shellPresetError))
+                    {
+                        return Result.Failure<UiDebugScenario>(shellPresetError!);
+                    }
+
+                    shellPreset = shellPresetValue ?? string.Empty;
+                    break;
+                case "sidebarWidth":
+                    if (!TryInt(ref reader, out int sidebarWidthValue, out string? sidebarWidthError))
+                    {
+                        return Result.Failure<UiDebugScenario>(sidebarWidthError!);
+                    }
+
+                    sidebarWidth = sidebarWidthValue;
+                    break;
+                case "contextWidth":
+                    if (!TryInt(ref reader, out int contextWidthValue, out string? contextWidthError))
+                    {
+                        return Result.Failure<UiDebugScenario>(contextWidthError!);
+                    }
+
+                    contextWidth = contextWidthValue;
+                    break;
+                case "contextCollapsed":
+                    if (!TryBool(ref reader, out bool contextCollapsedValue, out string? contextCollapsedError))
+                    {
+                        return Result.Failure<UiDebugScenario>(contextCollapsedError!);
+                    }
+
+                    contextCollapsed = contextCollapsedValue;
+                    break;
+                case "panelsPlacement":
+                    if (!TryString(ref reader, out string? panelsPlacementValue, out string? panelsPlacementError))
+                    {
+                        return Result.Failure<UiDebugScenario>(panelsPlacementError!);
+                    }
+
+                    panelsPlacement = panelsPlacementValue ?? string.Empty;
+                    break;
+                case "panel":
+                    if (!TryString(ref reader, out string? panelValue, out string? panelError))
+                    {
+                        return Result.Failure<UiDebugScenario>(panelError!);
+                    }
+
+                    panel = panelValue ?? string.Empty;
+                    break;
+                case "overlay":
+                    if (!TryString(ref reader, out string? overlayValue, out string? overlayError))
+                    {
+                        return Result.Failure<UiDebugScenario>(overlayError!);
+                    }
+
+                    overlay = overlayValue ?? string.Empty;
+                    break;
+                case "welcomeStage":
+                    if (!TryBool(ref reader, out bool welcomeStageValue, out string? welcomeStageError))
+                    {
+                        return Result.Failure<UiDebugScenario>(welcomeStageError!);
+                    }
+
+                    welcomeStage = welcomeStageValue;
+                    break;
                 case "steps":
                     if (reader.TokenType != JsonTokenType.StartArray)
                     {
@@ -533,6 +624,7 @@ public static class UiDebugScenarioParser
         bool? pinned = null;
         bool? dirty = null;
         int? ms = null;
+        List<UiDebugPaletteItem>? paletteItems = null;
 
         while (reader.Read())
         {
@@ -544,7 +636,8 @@ public static class UiDebugScenarioParser
                         op!, key, text, name, title, message, detail, id, tool, args, output, kind,
                         sessionId, theme, button, type, x, y, cols, rows, count, delta, inputTokens,
                         outputTokens, cacheRead, cacheWrite, costUsd, contextTokens, contextWindow,
-                        value, isError, cancelled, messages, options, active, pinned, dirty, ms));
+                        value, isError, cancelled, messages, options, active, pinned, dirty, ms,
+                        paletteItems));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -867,6 +960,98 @@ public static class UiDebugScenarioParser
                     if (!TryNullableInt(ref reader, out ms, out string? msError))
                     {
                         return Result.Failure<UiDebugStep>(msError!);
+                    }
+
+                    break;
+                case "paletteItems":
+                    if (reader.TokenType != JsonTokenType.StartArray)
+                    {
+                        return Result.Failure<UiDebugStep>("'paletteItems' must be an array");
+                    }
+
+                    paletteItems = [];
+                    while (reader.Read())
+                    {
+                        if (reader.TokenType == JsonTokenType.EndArray)
+                        {
+                            break;
+                        }
+
+                        if (reader.TokenType != JsonTokenType.StartObject)
+                        {
+                            return Result.Failure<UiDebugStep>("each palette item must be an object");
+                        }
+
+                        string? itemTitle = null;
+                        string? itemDetail = null;
+                        string? itemShortcut = null;
+                        string? itemGroup = null;
+                        string? itemId = null;
+                        while (reader.Read())
+                        {
+                            if (reader.TokenType == JsonTokenType.EndObject)
+                            {
+                                break;
+                            }
+
+                            if (reader.TokenType != JsonTokenType.PropertyName)
+                            {
+                                return Result.Failure<UiDebugStep>("expected a palette item property name");
+                            }
+
+                            string itemProperty = reader.GetString() ?? string.Empty;
+                            if (!reader.Read())
+                            {
+                                return Result.Failure<UiDebugStep>($"missing value after '{itemProperty}'");
+                            }
+
+                            if (string.Equals(itemProperty, "title", StringComparison.Ordinal))
+                            {
+                                if (!TryString(ref reader, out itemTitle, out string? itemTitleError))
+                                {
+                                    return Result.Failure<UiDebugStep>(itemTitleError!);
+                                }
+                            }
+                            else if (string.Equals(itemProperty, "detail", StringComparison.Ordinal))
+                            {
+                                if (!TryString(ref reader, out itemDetail, out string? itemDetailError))
+                                {
+                                    return Result.Failure<UiDebugStep>(itemDetailError!);
+                                }
+                            }
+                            else if (string.Equals(itemProperty, "shortcut", StringComparison.Ordinal))
+                            {
+                                if (!TryString(ref reader, out itemShortcut, out string? itemShortcutError))
+                                {
+                                    return Result.Failure<UiDebugStep>(itemShortcutError!);
+                                }
+                            }
+                            else if (string.Equals(itemProperty, "group", StringComparison.Ordinal))
+                            {
+                                if (!TryString(ref reader, out itemGroup, out string? itemGroupError))
+                                {
+                                    return Result.Failure<UiDebugStep>(itemGroupError!);
+                                }
+                            }
+                            else if (string.Equals(itemProperty, "id", StringComparison.Ordinal))
+                            {
+                                if (!TryString(ref reader, out itemId, out string? itemIdError))
+                                {
+                                    return Result.Failure<UiDebugStep>(itemIdError!);
+                                }
+                            }
+                            else
+                            {
+                                return Result.Failure<UiDebugStep>($"unknown palette item property '{itemProperty}'");
+                            }
+                        }
+
+                        if (string.IsNullOrWhiteSpace(itemTitle))
+                        {
+                            return Result.Failure<UiDebugStep>("palette item is missing 'title'");
+                        }
+
+                        paletteItems.Add(new UiDebugPaletteItem(itemTitle!, itemDetail, itemShortcut, itemGroup, itemId));
                     }
 
                     break;
