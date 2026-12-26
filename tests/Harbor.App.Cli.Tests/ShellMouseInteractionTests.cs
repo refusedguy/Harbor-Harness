@@ -317,4 +317,62 @@ public sealed class ShellMouseInteractionTests
         rig.Runner.ExecuteTabContextAction(TabContextAction.CloseAll);
         await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.Tabs.Any(t => t.SessionId.Value is "tab-a" or "tab-b")).IsFalse();
     }
+
+    [Test]
+    public async Task BorderResize_PressOwnsGesture_PreviewOnDrag_PersistsOnRelease()
+    {
+        const int cols = 108, rows = 34;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+
+        await Assert.That(rig.Runner.Resize.IsResizing).IsFalse();
+        Rect sidebar = rig.Screen.ShellSidebar!.Rect;
+        int border = sidebar.Right - 1;
+
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, border, 5);
+        await Assert.That(rig.Runner.Resize.IsResizing).IsTrue();
+        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
+
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, EngineInput.MouseButton.Left, border + 8, 5);
+        await Assert.That(rig.Runner.Resize.ShellWidthPreview).IsEqualTo(36);
+        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth)
+            .IsEqualTo(ShellChromeConfig.DefaultWidth)
+            .Because("drag shows a preview; the width is persisted only on release");
+
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, EngineInput.MouseButton.Left, border + 8, 5);
+        await Assert.That(rig.Runner.Resize.IsResizing).IsFalse();
+        await Assert.That(rig.Runner.Resize.ShellWidthPreview).IsEqualTo(0);
+        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth).IsEqualTo(36);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
+    }
+
+    [Test]
+    public async Task BorderResize_RightPressModalBarrierAndBareDrag_DoNotBeginGesture()
+    {
+        const int cols = 108, rows = 34;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+        Rect sidebar = rig.Screen.ShellSidebar!.Rect;
+        int border = sidebar.Right - 1;
+
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, EngineInput.MouseButton.Left, border + 8, 5);
+        await Assert.That(rig.Runner.Resize.IsResizing).IsFalse()
+            .Because("drag only updates an already-started press gesture");
+
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Right, border, 5);
+        await Assert.That(rig.Runner.Resize.IsResizing).IsFalse()
+            .Because("border resize claims the left button only");
+
+        await PhysicalClickAsync(rig, border, 5);
+        await Assert.That(rig.Runner.Resize.IsResizing).IsFalse();
+        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth)
+            .IsEqualTo(ShellChromeConfig.DefaultWidth);
+
+        rig.Runner.OpenSettings();
+        Sync(rig, cols, rows);
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, border, 5);
+        await Assert.That(rig.Runner.Resize.IsResizing).IsFalse()
+            .Because("a modal overlay is a mouse barrier above sidebar borders");
+    }
 }
