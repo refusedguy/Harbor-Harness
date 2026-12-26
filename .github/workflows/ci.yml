@@ -1380,6 +1380,55 @@ jobs:
           fi
           echo "the gate binary is the one the commit carries (${expected})"
 
+      # Restore only moves when a restore input changes: a project file,
+      # props/targets, the solution, the SDK pin, a NuGet config or a lock
+      # file. When none of those differs from the cached base, the restored
+      # obj/ tree already carries the assets the base restored with and the
+      # Restore target is an ~8 s up-to-date check. The NuGet package cache
+      # must have restored too: without it Restore is what downloads the
+      # packages (skip it and the compile fails NETSDK1064).
+      #
+      # The decision is made BEFORE the mtime normalisation. When a restore
+      # is due it runs here, and the normaliser then stamps everything the
+      # restore rewrote under obj/ together with the restored outputs.
+      # Running Restore after the normalisation (the old Compile dependency)
+      # wrote restore outputs newer than the normalised outputs and woke
+      # targets and CoreCompile in projects whose sources did not change
+      # (measured in run 51966025125: 168 non-compile target reruns and the
+      # extra Harbor.Benchmarks CoreCompile).
+      - name: Check whether restore inputs changed from the cached base
+        id: restore-inputs
+        shell: bash
+        run: |
+          set -uo pipefail
+          skip_restore=false
+          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          base="${key##*-}"
+          if [ -n "$key" ] && [ "${{ steps.setup-dotnet.outputs.cache-hit }}" = "true" ]; then
+            # The checkout is shallow: fetch the cached base commit so the
+            # diff below can resolve it. normalize-mtimes later resolves the
+            # same commit for the stamping.
+            if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+              git fetch --no-tags --depth=1 origin "$base" >/dev/null 2>&1 || true
+            fi
+            if changed="$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null)"; then
+              if ! printf '%s\n' "$changed" | grep -Eiq '(\.csproj|\.props|\.targets|\.slnx|\.sln)$|(^|/)(global\.json|nuget\.config|packages\.lock\.json)$'; then
+                skip_restore=true
+              fi
+            fi
+          fi
+          echo "skip_restore=${skip_restore}"
+          echo "skip_restore=${skip_restore}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the solution when restore inputs changed
+        id: restore
+        if: steps.restore-inputs.outputs.skip_restore != 'true'
+        env:
+          HarborReferenceTrimmer: 'true'
+          ContinuousIntegrationBuild: 'true'
+        shell: bash
+        run: bash build/build.sh Restore --configuration Release
+
       # The checkout gave every source file the CURRENT clock, so every
       # restored output looks stale and MSBuild would rebuild the whole
       # solution — the trap #1927 names. This step puts the mtimes back
@@ -1410,20 +1459,29 @@ jobs:
           # every file the tool stamped carries that second PLUS a fractional
           # part, so comparing against the truncated value counts the stamp
           # itself as "newer" and the diagnostic prints 118 of 118 for every
-          # generated input even when the compile's restore rewrote nothing.
-          # A marker touched here, after the tool returned, has the opposite
-          # property: a stamped file is OLDER than it, and a file a LATER step
-          # wrote (the compile's restore) is NEWER. That is the question the
-          # diagnostic actually asks.
+          # generated input even when a step after the restore rewrote
+          # nothing. A marker touched here, after the tool returned, has the
+          # opposite property: a stamped file is OLDER than it, and a file a
+          # LATER step wrote (the sample restore or the compile) is NEWER.
+          # That is the question the diagnostic actually asks.
           touch "$RUNNER_TEMP/harbor-mtimes-stamp"
           epoch="$(find "$RUNNER_TEMP/harbor-mtimes-stamp" -printf '%T@\n' | sed -n '1p')"
           echo "epoch=${epoch}" >> "$GITHUB_OUTPUT"
           if [ "$rc" -eq 3 ]; then
+            echo "discarded=true" >> "$GITHUB_OUTPUT"
             echo "::error::the cached base ${base} could not be resolved, so the changed set is unknown: the restored outputs cannot be told apart from stale ones. They are discarded and the tree is rebuilt from scratch."
             find . -type d \( -name obj -o -name bin \) -prune -exec rm -rf {} +
             exit 0
           fi
           exit "$rc"
+
+      - name: Restore the solution after the untrusted cache outputs were discarded
+        if: steps.mtimes.outputs.discarded == 'true'
+        env:
+          HarborReferenceTrimmer: 'true'
+          ContinuousIntegrationBuild: 'true'
+        shell: bash
+        run: bash build/build.sh Restore --configuration Release
 
       # The instant the compile begins, on the file system.
       #
@@ -1594,11 +1652,12 @@ jobs:
       # warning log. The job is gone; the gate is not.
       #
       # `HarborReferenceTrimmer` is an ENVIRONMENT variable, and MSBuild reads
-      # an environment variable as a property, so it reaches BOTH the restore
-      # orchestrator runs first and the build itself. The restore matters: the
-      # analyzer package has to be in the assets file before the compiler can
-      # load it, and a restore without the property would write an assets
-      # file the build does not agree with.
+      # an environment variable as a property, so it reaches the build. The
+      # Restore step above sets the same variable (and
+      # ContinuousIntegrationBuild=true) so the assets it writes include the
+      # analyzer package before the compiler loads it and match the graph
+      # this compile expects; a restore without the property would write an
+      # assets file the build does not agree with.
       #
       # `HARBOR_WARNING_LOG` names the file MSBuild's file logger writes the
       # compiler's warnings to (see build/_build.fallout/Targets/CompileTarget.cs).
@@ -1649,32 +1708,6 @@ jobs:
           echo "run=${run}" >> "$GITHUB_OUTPUT"
           echo "compile input changed: ${run}"
 
-      # Restore only moves when a restore input changes: a project file,
-      # props/targets, the solution, the SDK pin, a NuGet config or a lock
-      # file. When none of those differs from the cached base, the restored
-      # obj/ tree already carries the assets the base restored with and the
-      # Restore target is an ~8 s up-to-date check. The NuGet package cache
-      # must have restored too: without it Restore is what downloads the
-      # packages (skip it and the compile fails NETSDK1064). Kept in its own
-      # step so the normalize-mtimes invocation keeps only its own flags.
-      - name: Check whether restore inputs changed from the cached base
-        id: restore-inputs
-        shell: bash
-        run: |
-          set -uo pipefail
-          skip_restore=false
-          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
-          base="${key##*-}"
-          if [ -n "$key" ] && [ "${{ steps.setup-dotnet.outputs.cache-hit }}" = "true" ]; then
-            if changed="$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null)"; then
-              if ! printf '%s\n' "$changed" | grep -Eiq '(\.csproj|\.props|\.targets|\.slnx|\.sln)$|(^|/)(global\.json|nuget\.config|packages\.lock\.json)$'; then
-                skip_restore=true
-              fi
-            fi
-          fi
-          echo "skip_restore=${skip_restore}"
-          echo "skip_restore=${skip_restore}" >> "$GITHUB_OUTPUT"
-
       - name: Restore the sample project outside Harbor.slnx when its assets are missing
         shell: bash
         run: |
@@ -1692,12 +1725,12 @@ jobs:
           HARBOR_BINLOG_PATH: ${{ inputs.capture_binlog == true && format('{0}/msbuild-build.binlog', runner.temp) || '' }}
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
-          restore_args=""
           if [ "${{ steps.restore-inputs.outputs.skip_restore }}" = "true" ]; then
             echo "Restore inputs are unchanged from the cached base; skipping the Restore target."
-            restore_args="--skip Restore"
+          else
+            echo "Restore already ran before the mtime normalisation; skipping the Restore target."
           fi
-          bash build/build.sh Compile --configuration Release $restore_args
+          bash build/build.sh Compile --configuration Release --skip Restore
 
       # #2540 — the sample project that is NOT a row of Harbor.slnx.
       #
