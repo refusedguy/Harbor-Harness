@@ -1675,6 +1675,9 @@ jobs:
               fi
             fi
           fi
+          if [ "${{ inputs.force_compile }}" = "true" ]; then
+            skip_restore=false
+          fi
           echo "skip_restore=${skip_restore}"
           echo "skip_restore=${skip_restore}" >> "$GITHUB_OUTPUT"
 
