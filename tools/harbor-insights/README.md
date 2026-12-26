@@ -81,36 +81,6 @@ detail flags (`sessions_stats` `detail`, `session_notes` `full`/`maxBytes`,
 `subagent_trace` `maxEvents`/`includeOutputPreview`, `notes_search` `limit`)
 only when needed.
 
-`notes_search` builds a separate derived FTS5 SQLite cache at
-`~/.cache/harbor-insights/notes.db` (override with `HARBOR_NOTES_DB`,
-`--notes-db`, or the MCP server flag). Markdown files stay the source of truth:
-the cache auto-syncs idempotently by path/content hash before each search,
-removes deleted or malformed rows in the scanned scope, and supports
-`--rebuild`. Default scope is the caller project slug and allowed session tree
-(root: whole tree; subagent: own folder); add `--all-projects` /
-`allProjects: true` for an explicit cross-project search.
-
-Notes format: optional simple frontmatter (`title`, `status`, `tags` as
-`[a, b]` or comma-separated, `updated` as `YYYY-MM-DD` or RFC3339) between
-`---` lines, with first `# ` heading or filename as the title fallback.
-Malformed files are skipped with a diagnostic, never crash.
-
-`subagent_trace` analyzes one session trace (explicit session id, or newest
-matching child with `--parent-id`/`--since`): phases, milestones, tool and
-output stats, shell categories, edit-vs-shell edit counts, CI red/rebase/push
-counts, PR/merge/cleanup/self-merge indicators, repeated reads/commands,
-bounded timeline, top outputs/slow tools, and improvement flags. No message
-prose, reasoning, full script bodies, or secrets.
-
-All tools and CLI commands use compact bounded defaults to protect the calling
-agent context and enforce a server-side `maxOutputChars` cap (default 32000,
-max 500000; CLI override `HARBOR_MAX_OUTPUT_CHARS`). Requests over the cap
-return a valid JSON envelope with `truncated`, `originalChars`,
-`maxOutputChars`, and a redacted `preview`. Use explicit higher limits or
-detail flags (`sessions_stats` `detail`, `session_notes` `full`/`maxBytes`,
-`subagent_trace` `maxEvents`/`includeOutputPreview`, `notes_search` `limit`)
-only when needed.
-
 Environment variables:
 
 | Variable | Default | Purpose |
@@ -119,9 +89,6 @@ Environment variables:
 | `HARBOR_GITHUB_REPO` | `refusedguy/Harbor-Harness` | GitHub repo for CI and PR tools |
 | `HARBOR_REPO_ROOT` | git worktree root from cwd | Repository/worktree root for `worktree_status` |
 | `HARBOR_PROJECT_GRAPH` | user cache `harbor-insights/project-graph.json` | Project graph artifact path |
-| `HARBOR_NOTES_DB` | `~/.cache/harbor-insights/notes.db` | Derived markdown notes FTS5 cache |
-| `HARBOR_OPENCODE_PROJECTS_DIR` | `~/.local/share/opencode/projects` | OpenCode projects notes directory |
-| `HARBOR_MAX_OUTPUT_CHARS` | `32000` | CLI server-side output cap in characters |
 | `HARBOR_NOTES_DB` | `~/.cache/harbor-insights/notes.db` | Derived markdown notes FTS5 cache |
 | `HARBOR_OPENCODE_PROJECTS_DIR` | `~/.local/share/opencode/projects` | OpenCode projects notes directory |
 | `HARBOR_MAX_OUTPUT_CHARS` | `32000` | CLI server-side output cap in characters |
