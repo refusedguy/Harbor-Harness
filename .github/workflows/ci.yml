@@ -1971,34 +1971,30 @@ jobs:
       #   apps' intermediate trees whole rather than guessing which files in
       #   them the pack asks for.
       #
-      # So this artifact is the pack's slice: every non-test project's output
-      # tree — the assemblies, the deps/runtimeconfig json, the XML docs, the
-      # reference assemblies and the native assets — plus the apps'
-      # intermediate trees. The test projects' outputs are NOT here: the pack
-      # does not pack them (IsPackable=false).
+      # So this artifact is the pack's slice: every non-test project's own
+      # assembly and XML doc (what its library package contains), plus the
+      # whole output and intermediate trees of any PackAsTool project (the
+      # CLI package copies its full output directory). The test projects'
+      # outputs are NOT here: the pack does not pack them (IsPackable=false).
+      # Staging only that set keeps the artifact at roughly 58 MB compressed
+      # instead of 111 MB (the copied dependency DLLs/XMLs in every project's
+      # bin are not package inputs) and shortens the upload on the build job's
+      # critical path.
       #
       # It is a separate artifact from the per-consumer slices because the
       # pack is a different CONSUMER: it needs the product assemblies (which
       # no shard's slice carries — a shard's slice carries the shard's own
       # projects' output directories, which are self-contained), not the test
       # assemblies.
+      - name: Stage the pack inputs (the pack job's slice of the build output)
+        shell: bash
+        run: python3 build/ci-pack-inputs.py --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/pack-inputs"
+
       - name: Stash the pack inputs (the pack job's slice of the build output)
         uses: actions/upload-artifact@v7
         with:
           name: pack-inputs
-          path: |
-            Harbor.slnx
-            apps/**/bin/Release/net11.0/**
-            src/**/bin/Release/net11.0/**
-            contrib/**/bin/Release/net11.0/**
-            samples/**/bin/Release/net11.0/**
-            tools/**/bin/Release/net11.0/**
-            apps/**/bin/Debug/net11.0/**
-            src/**/bin/Debug/net11.0/**
-            contrib/**/bin/Debug/net11.0/**
-            apps/**/obj/Release/net11.0/**
-            apps/**/obj/Debug/net11.0/**
-            !**/*.pdb
+          path: ${{ runner.temp }}/pack-inputs
           retention-days: 1
           if-no-files-found: error
 
