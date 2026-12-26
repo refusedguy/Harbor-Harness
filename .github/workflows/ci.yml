@@ -876,16 +876,10 @@ jobs:
   build:
     needs: changes
     if: (needs.changes.outputs.dotnet == 'true' || github.event_name == 'workflow_dispatch') && github.actor != 'dependabot[bot]'
-    # Pinned, not `ubuntu-latest`. The label moves: ubuntu-latest switches to
-    # Ubuntu 26.04 in November 2026 (runner-images ubuntu24/20261018.339,
-    # 2026-10-19), and every timing number this repo records — the 549 s
-    # build job, the 62.7 s architecture suite, the 42 s advisory scan — was
-    # taken on 24.04. A label that moves turns a measured baseline into a
-    # guess. This job is x64 and depends on nothing about the image, so the
-    # pin is free. The OTHER jobs in this file are still on `ubuntu-latest`:
-    # they belong to the job-graph work, and moving them is a one-line change
-    # each (see the PR body).
-    runs-on: ubuntu-24.04
+    # ubuntu-latest ships the pinned SDK, so setup-dotnet does not download
+    # the 211 MB SDK on every run. The build is deterministic and the same
+    # SDK version runs on either image.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
