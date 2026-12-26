@@ -136,7 +136,7 @@ internal sealed class SlashCommandDispatcher
         _rendererPipeline = rendererPipeline;
         _skillRefresh = skillRefresh;
         _skillUpdate = skillUpdate;
-        ReplCommands.ReplCommandRegistry.EnsureCovers(SlashCommandCatalog.All.Select(static d => d.Name));
+        ReplCommands.ReplCommandRegistry.ValidateSlashCatalog();
         _byName = BuildRegistry();
     }
 
@@ -178,7 +178,8 @@ internal sealed class SlashCommandDispatcher
         IAgent agent, IAgentRegistry agentRegistry,
         IConfigStore configStore, AuthStore authStore,
         IProviderRegistry providers, Session session,
-        Action<string>? onAgentSwitched = null)
+        Action<string>? onAgentSwitched = null,
+        bool enforceSurface = true)
     {
         string[] parts = input[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0) return Task.FromResult(SlashCommandOutcome.Continue);
@@ -190,6 +191,15 @@ internal sealed class SlashCommandDispatcher
         {
             SlashCommandDispatcherLog.QuitRequested(_logger, cmd);
             return Task.FromResult(SlashCommandOutcome.Quit(0));
+        }
+
+        if (enforceSurface
+            && ReplCommands.ReplCommandRegistry.Find(cmd) is { } descriptor
+            && !descriptor.Allows(ReplCommands.ReplCommandSurface.Slash))
+        {
+            SlashCommandDispatcherLog.PaletteRedirect(_logger, cmd);
+            writer($"/{cmd} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.Title}.");
+            return Task.FromResult(SlashCommandOutcome.Continue);
         }
 
         if (!_byName.TryGetValue(cmd, out var reg))
@@ -795,4 +805,7 @@ internal static partial class SlashCommandDispatcherLog
 
     [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "Slash command writer failed")]
     public static partial void WriterFaulted(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Information, Message = "Palette-only slash command redirected to Ctrl+P: /{Command}")]
+    public static partial void PaletteRedirect(ILogger logger, string command);
 }

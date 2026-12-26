@@ -9,6 +9,7 @@ using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.TestKit;
 using Harbor.Ui.Framework.Commands;
+using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -110,8 +111,7 @@ public class SlashCommandRegistryConsistencyTests
 
         string[] nonInteractive =
         [
-            "/help", "/new", "/providers", "/sessions", "/tree",
-            "/plugins", "/tui", "/storage", "/renderer", "/permissions", "/skills",
+            "/new", "/providers", "/sessions", "/tree", "/skills",
         ];
 
         foreach (string invocation in nonInteractive)
@@ -149,7 +149,8 @@ public class SlashCommandRegistryConsistencyTests
             new JsonConfigStore(),
             new AuthStore(new JsonConfigStore()),
             new FakeProviderRegistry(new ScriptedLlmClient()),
-            Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"));
+            Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"),
+            enforceSurface: false);
 
         string help = string.Join(" ", written);
         await Assert.That(help).Contains("Commands:");
@@ -189,7 +190,8 @@ public class SlashCommandRegistryConsistencyTests
             new JsonConfigStore(),
             new AuthStore(new JsonConfigStore()),
             new FakeProviderRegistry(new ScriptedLlmClient()),
-            Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"));
+            Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"),
+            enforceSurface: false);
 
         string help = string.Join(" ", written);
         foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
@@ -227,6 +229,54 @@ public class SlashCommandRegistryConsistencyTests
     }
 
     [Test]
+    public async Task InteractivePipeline_PaletteOnlyCatalogCommand_RedirectsToCtrlP()
+    {
+        using var rig = ReplTestRig.Create();
+
+        await rig.Runner.Pipeline.SubmitSlashAsync("/config", CancellationToken.None);
+
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        bool redirected = false;
+        for (int i = rig.Runner._timeline.Count - 1; i >= 0; i--)
+        {
+            if (rig.Runner._timeline.BlockAt(i) is SystemBlock block
+                && block.RawText().Contains("Ctrl+P", StringComparison.OrdinalIgnoreCase))
+            {
+                redirected = true;
+                break;
+            }
+        }
+
+        await Assert.That(redirected).IsTrue();
+    }
+
+    [Test]
+    public async Task LegacyDispatcher_PaletteOnlyCommands_RedirectToCtrlP()
+    {
+        var dispatcher = CreateDispatcher();
+        var session = Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model");
+        var agent = CreateAgent();
+        var agents = new FakeAgentRegistry();
+        var config = new JsonConfigStore();
+        var auth = new AuthStore(config);
+        var providers = new FakeProviderRegistry(new ScriptedLlmClient());
+
+        foreach (string invocation in new[] { "/panels", "/config", "/help", "/setup", "/permissions" })
+        {
+            var written = new List<string>();
+            SlashCommandOutcome outcome = await dispatcher.HandleCoreAsync(
+                invocation,
+                line => written.Add(line),
+                _ => Task.FromResult(string.Empty),
+                agent, agents, config, auth, providers, session);
+
+            await Assert.That(outcome.ShouldQuit).IsFalse();
+            await Assert.That(written.Any(line => line.Contains("Ctrl+P", StringComparison.Ordinal))).IsTrue()
+                .Because($"{invocation} is palette-only and must redirect instead of executing on the legacy path.");
+        }
+    }
+
+    [Test]
     public async Task ArgSuggestions_ComeFromTheCatalog()
     {
         var dispatcher = CreateDispatcher();
@@ -237,4 +287,5 @@ public class SlashCommandRegistryConsistencyTests
         await Assert.That(dispatcher.GetArgSuggestions("/help")).IsNull();
         await Assert.That(dispatcher.GetArgSuggestions(string.Empty)).IsNull();
     }
+
 }

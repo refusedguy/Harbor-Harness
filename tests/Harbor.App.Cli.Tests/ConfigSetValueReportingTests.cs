@@ -441,7 +441,8 @@ public class ConfigSetValueReportingTests
             agent: null!, agentRegistry: new FakeAgentRegistry(),
             configStore: config, authStore: new AuthStore(config),
             providers: new OfflineProviderRegistry(),
-            session: Session.Create("/harbor-709", "code", "test-provider", "test-model"));
+            session: Session.Create("/harbor-709", "code", "test-provider", "test-model"),
+            enforceSurface: false);
 
         await Assert.That(outcome.ShouldQuit).IsFalse()
             .Because("A refused value is a command error, not a reason to end the REPL.");

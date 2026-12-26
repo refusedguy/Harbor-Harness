@@ -65,49 +65,37 @@ public sealed record SlashCommandDefinition(
 /// </remarks>
 public static class SlashCommandCatalog
 {
-    /// <summary>Palette group for shell-level commands (help, exit).</summary>
-    public const string GroupGeneral = "General";
-
-    /// <summary>Palette group for configuration commands (setup, auth, config, permissions).</summary>
-    public const string GroupConfig = "Config";
-
-    /// <summary>Palette group for session commands (new, sessions, tree, fork).</summary>
-    public const string GroupSessions = "Sessions";
-
-    /// <summary>Palette group for runtime commands (model, agent, tui, renderer, …).</summary>
-    public const string GroupRuntime = "Runtime";
-
     /// <summary>Fallback palette group.</summary>
     public const string GroupOther = "Other";
 
     private static readonly IReadOnlyList<SlashCommandDefinition> Definitions =
     [
-        new("help", "Show this help screen", ["h"], Group: GroupGeneral),
-        new("exit", "Exit Harbor", ["quit"], Group: GroupGeneral, QuitsLoop: true),
+        new("help", "slash commands reference", ["h"], Group: "App"),
+        new("exit", "exit Harbor", ["quit"], Group: "App", QuitsLoop: true),
 
-        new("new", "Start a new session", ["new-session"], Group: GroupSessions),
-        new("clear", "Clear the chat and start a fresh session", [], Group: GroupSessions),
-        new("sessions", "List recent sessions", [], Group: GroupSessions),
-        new("tree", "Show the session fork tree", [], Group: GroupSessions),
-        new("fork", "Fork a session at a message", [], Group: GroupSessions),
+        new("new", "start a fresh chat session", ["new-session"], Group: "Session"),
+        new("clear", "clear the chat and start from an empty welcome", [], Group: "Session"),
+        new("sessions", "list stored sessions · Alt+1..9 / Alt+←→ switch tabs", [], Group: "Session"),
+        new("tree", "show session fork / lineage tree", [], Group: "Session"),
+        new("fork", "Fork a session at a message", [], Group: "Session"),
 
-        new("setup", "Run the setup wizard", [], Group: GroupConfig),
-        new("auth", "Manage provider API keys", ["key", "api-key"], Group: GroupConfig),
-        new("config", "Show the active configuration", [], Group: GroupConfig),
-        new("permissions", "Inspect or edit permission rules", [], Group: GroupConfig),
-        new("cost-alert", "Set the session cost warning threshold", [], ["off", "1.00", "5.00", "10.00"], Group: GroupConfig),
+        new("setup", "interactive setup (provider, key, model, agent)", ["checklist"], Group: "App"),
+        new("auth", "manage provider API keys", ["key", "api-key"], Group: "Session"),
+        new("config", "view or change runtime configuration", ["cfg"], Group: "App"),
+        new("permissions", "Inspect or edit permission rules", [], Group: "Workspace"),
+        new("cost-alert", "warn when session spend exceeds a threshold", [], ["off", "1.00", "5.00", "10.00"], Group: "Session"),
 
-        new("model", "Switch the active LLM model", ["m"], Group: GroupRuntime),
-        new("agent", "Switch the active agent", ["mode", "a", "agents"], Group: GroupRuntime),
-        new("providers", "List configured providers", [], Group: GroupRuntime),
-        new("plugins", "Reload plugins from disk", [], Group: GroupRuntime),
-        new("tui", "List available TUI backends", [], ["ansi", "plain", "spectre", "consoleex", "notifications"], Group: GroupRuntime),
-        new("storage", "Show the session storage backend", [], ["jsonl", "memory", "sqlite"], Group: GroupRuntime),
-        new("renderer", "Show or switch the renderer backend", [], Group: GroupRuntime),
-        new("skills", "Check skill freshness", ["skill"], ["refresh", "update"], Group: GroupRuntime),
-        new("copy", "Copy the last assistant answer to the clipboard", ["copy-last"], Group: "Context"),
-        new("expand-all", "Expand all collapsible blocks in the feed", ["expand"], Group: GroupRuntime),
-        new("collapse-all", "Collapse all collapsible blocks in the feed", ["collapse"], Group: GroupRuntime),
+        new("model", "switch LLM model", ["m"], Group: "Session"),
+        new("agent", "switch active agent", ["a", "mode", "agents"], Group: "Session"),
+        new("providers", "browse providers, set keys, test connection", [], Group: "Session"),
+        new("plugins", "list installed plugins, toggle enable/disable", ["plugin"], Group: "Workspace"),
+        new("tui", "set default TUI renderer", [], ["ansi", "plain", "spectre", "consoleex", "notifications"], Group: "App"),
+        new("storage", "set session storage backend", [], ["jsonl", "memory", "sqlite"], Group: "App"),
+        new("renderer", "swap render backend live", [], Group: "App"),
+        new("skills", "Check skill freshness", ["skill"], ["refresh", "update"], Group: "Prompt"),
+        new("copy", "copy the last assistant answer to the clipboard", ["copy-last"], Group: "Prompt"),
+        new("expand-all", "expand all collapsible blocks in the feed", ["expand"], Group: "Prompt"),
+        new("collapse-all", "collapse all collapsible blocks in the feed", ["collapse"], Group: "Prompt"),
     ];
 
     private static readonly FrozenDictionary<string, SlashCommandDefinition> ByName = BuildLookup();
