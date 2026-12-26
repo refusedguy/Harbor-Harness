@@ -65,17 +65,15 @@
         "Harbor.Plugins.Abstractions.Tests",
         "Harbor.Plugins.Runtime.Tests",
         "Harbor.Plugins.Host.Tests",
-        "Harbor.Ipc.Tests"
+        "Harbor.Ipc.Tests",
+        "Harbor.Tui.CellForge.Tests"
       ],
       "cli": false
     },
     "ui": {
       "projects": [
-        "Harbor.Tui.Tests",
-        "Harbor.Tui.RendererTests",
         "Harbor.DesignSystem.Tests",
-        "Harbor.Tui.CellForge.PtyTests",
-        "Harbor.Terminal.Abstractions.Tests"
+        "Harbor.Tui.CellForge.PtyTests"
       ],
       "cli": true
     },
@@ -87,8 +85,10 @@
         "Harbor.LoadTests",
         "Harbor.E2E.Framework.Tests",
         "Harbor.Tui.PerfTests",
-        "Harbor.Tui.CellForge.Tests",
-        "Harbor.Ui.Framework.Tests"
+        "Harbor.Ui.Framework.Tests",
+        "Harbor.Tui.Tests",
+        "Harbor.Tui.RendererTests",
+        "Harbor.Terminal.Abstractions.Tests"
       ],
       "cli": true
     }
@@ -149,13 +149,13 @@
     }
   ],
   "cache_output_paths": [
-    "**/obj",
-    "**/bin",
+    "**/obj/**/*.[A-Za-z]*",
+    "**/bin/**/*.[A-Za-z]*",
+    "**/obj/**/apphost",
+    "**/bin/**/apphost",
     "!**/runtimes/**",
-    "!**/*.resources.dll",
     "!tools/bin",
     "!tools/bin/**",
-    "!**/bin/**/*.xml",
-    "!**/obj/Generated/**"
+    "!**/native/**"
   ]
 }

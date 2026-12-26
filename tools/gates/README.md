@@ -173,6 +173,7 @@ it. `harbor-gates --list` prints the same table.
 | `msbuild-evaluation-cost` | what a Release compile spends on MSBuild project evaluation |
 | `normalize-mtimes` | the source mtimes tell the truth, so MSBuild can skip what did not change |
 | `pack-validate` | every packed Harbor.* package carries its metadata, its README and its lib |
+| `restore-runtimes` | relinks native runtime assets omitted from the restored build-output cache |
 | `run-e2e-avalonia-shards` | the headless Avalonia E2E plan, one process per shard |
 | `test-census` | the per-test and per-project wall census of a CI run |
 | `test-measurements` | the per-test measurements a CI run printed |

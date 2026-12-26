@@ -300,6 +300,7 @@ jobs:
               # wrong files builds stale binaries, and a stale build is not
               # a red build).
               - 'tools/gates/normalize-mtimes/**'
+              - 'tools/gates/restore-runtimes/**'
               # The instrument that reads the MSBuild performance summary
               # (issue #1919). It runs in its own workflow, on demand, and
               # its own self-test runs in the build job — but editing it
@@ -876,16 +877,10 @@ jobs:
   build:
     needs: changes
     if: (needs.changes.outputs.dotnet == 'true' || github.event_name == 'workflow_dispatch') && github.actor != 'dependabot[bot]'
-    # Pinned, not `ubuntu-latest`. The label moves: ubuntu-latest switches to
-    # Ubuntu 26.04 in November 2026 (runner-images ubuntu24/20261018.339,
-    # 2026-10-19), and every timing number this repo records — the 549 s
-    # build job, the 62.7 s architecture suite, the 42 s advisory scan — was
-    # taken on 24.04. A label that moves turns a measured baseline into a
-    # guess. This job is x64 and depends on nothing about the image, so the
-    # pin is free. The OTHER jobs in this file are still on `ubuntu-latest`:
-    # they belong to the job-graph work, and moving them is a one-line change
-    # each (see the PR body).
-    runs-on: ubuntu-24.04
+    # ubuntu-latest ships the pinned SDK, so setup-dotnet does not download
+    # the 211 MB SDK on every run. The build is deterministic and the same
+    # SDK version runs on either image.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
@@ -1027,14 +1022,14 @@ jobs:
       # CoreCompile in Release (Directory.Build.props sets DebugType=none
       # there), so excluding it changes nothing but the payload.
       HARBOR_BUILD_OUTPUT_CACHE_PATHS: |
-        **/obj
-        **/bin
+        **/obj/**/*.[A-Za-z]*
+        **/bin/**/*.[A-Za-z]*
+        **/obj/**/apphost
+        **/bin/**/apphost
         !**/runtimes/**
-        !**/*.resources.dll
         !tools/bin
         !tools/bin/**
-        !**/bin/**/*.xml
-        !**/obj/Generated/**
+        !**/native/**
       # `tools/bin` IS EXCLUDED, and it is the reason the exclusion is here.
       # The glob `**/bin` matches `tools/bin` as well as every project's own
       # output directory, so the cache carried the COMMITTED gate binary, and
@@ -1356,6 +1351,11 @@ jobs:
       # committed one. A cache of build outputs must never be able to
       # replace a committed artifact, and this step is what makes that a
       # fact on every lane instead of a hope.
+      - name: Restore native runtime assets omitted from the build-output cache
+        if: steps.cache-restore.outputs.cache-matched-key != ''
+        shell: bash
+        run: tools/bin/harbor-gates-linux-x64 restore-runtimes --repo "$GITHUB_WORKSPACE" --nuget "$NUGET_PACKAGES"
+
       - name: The gate binary is the one the commit carries
         shell: bash
         run: |
@@ -1635,7 +1635,7 @@ jobs:
             base="${key##*-}"
             if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
               changed="$(git diff --name-only "$base" HEAD)"
-              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|[^/]+\.md$)' >/dev/null; then
+              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|bench/gates/|tools/gates/|tools/bin/|build/[^/]+\.py$|tools/ci-[^/]+\.(json|py)$|[^/]+\.md$)' >/dev/null; then
                 run=false
               fi
             fi
@@ -1858,6 +1858,8 @@ jobs:
               base="${{ github.event.pull_request.base.sha }}"
             elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
               base="${{ github.event.before }}"
+            elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.filter_base }}" ]; then
+              base="${{ inputs.filter_base }}"
             fi
           fi
           if [ -z "$base" ]; then
@@ -2057,22 +2059,30 @@ jobs:
       # cannot fail is not a checker: it proves the analysis REJECTS a log
       # with no diagnostic, with the waived site reported, and with the
       # diagnostic on the wrong line.
-      - name: The TUnit analyzer gate is armed (planted offender, waived site)
+      # The TUnit analyzer canary and the installer/catalog checks do not
+      # touch the build outputs, so they start now and finish while the
+      # artifact slices upload. Their status is checked before the job ends.
+      - name: Start the TUnit analyzer and installer/catalog gates concurrently
+        shell: bash
         run: |
-          tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate --selftest
-          tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate
+          set -uo pipefail
+          (
+            rc=0
+            tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate --selftest || rc=$?
+            tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate || rc=$?
+            echo "$rc" > "$RUNNER_TEMP/build-gate-tunit.status"
+          ) > "$RUNNER_TEMP/build-gate-tunit.log" 2>&1 &
+          (
+            rc=0
+            bash -n dist/install.sh || rc=$?
+            bash -n packaging/deb/build-deb.sh || rc=$?
+            bash build/build.sh list --format json > /dev/null || rc=$?
+            echo "$rc" > "$RUNNER_TEMP/build-gate-installer.status"
+          ) > "$RUNNER_TEMP/build-gate-installer.log" 2>&1 &
+          echo "started background build gates"
 
       - name: Smoke — CLI binary runs
         run: dotnet exec apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli.dll --version
-
-      # Slice B.1/B.2 proof without new jobs: shell syntax of the installer
-      # + .deb builder, and the Fallout target catalog still 1:1 with
-      # reflection (TargetCatalog.Verify fails the list run on drift).
-      - name: Validate installer scripts + build catalog
-        run: |
-          bash -n dist/install.sh
-          bash -n packaging/deb/build-deb.sh
-          bash build/build.sh list --format json > /dev/null
 
       # The `pack` job's OWN slice of the build output.
       #
@@ -2454,6 +2464,10 @@ jobs:
             tests/Harbor.Ipc.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Ipc.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Ipc.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2469,14 +2483,6 @@ jobs:
           name: solution-binaries-ui
           path: |
             Harbor.slnx
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/*.*
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*.*
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*/Harbor.*.resources.dll
             tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/*.*
             tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -2485,10 +2491,6 @@ jobs:
             tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/*/Harbor.*.resources.dll
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*.*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             apps/Harbor.App.Cli/bin/Release/net11.0/*.*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-x64/native/*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -2532,14 +2534,22 @@ jobs:
             tests/Harbor.Tui.PerfTests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.PerfTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Tui.PerfTests/bin/Release/net11.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*.*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/*.*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             apps/Harbor.App.Cli/bin/Release/net11.0/*.*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-x64/native/*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -2588,6 +2598,30 @@ jobs:
             !**/*.xml
           retention-days: 1
           if-no-files-found: error
+
+      - name: TUnit analyzer and installer/catalog gates
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          for gate in tunit installer; do
+            status_file="$RUNNER_TEMP/build-gate-$gate.status"
+            for _ in $(seq 1 1200); do
+              [ -f "$status_file" ] && break
+              sleep 0.5
+            done
+            if [ ! -f "$status_file" ]; then
+              echo "::error::$gate gate did not write a status file"
+              rc=1
+              continue
+            fi
+            status="$(cat "$status_file")"
+            echo "=== $gate gate log ==="
+            cat "$RUNNER_TEMP/build-gate-$gate.log"
+            echo "=== $gate gate exit status: $status ==="
+            [ "$status" = "0" ] || rc=1
+          done
+          exit $rc
 
       # A restored entry whose compile rebuilt nothing already covers this
       # tree; saving it again under a new commit key only costs the lane the
@@ -3014,15 +3048,13 @@ jobs:
               Harbor.Plugins.Runtime.Tests
               Harbor.Plugins.Host.Tests
               Harbor.Ipc.Tests
+              Harbor.Tui.CellForge.Tests
           - shard: ui
             runner: ubuntu-24.04-arm
             guard: true
             projects: >-
-              Harbor.Tui.Tests
-              Harbor.Tui.RendererTests
               Harbor.DesignSystem.Tests
               Harbor.Tui.CellForge.PtyTests
-              Harbor.Terminal.Abstractions.Tests
           - shard: e2e
             runner: ubuntu-24.04-arm
             # Same guard as the three above, and it was OFF here with nothing
@@ -3053,8 +3085,10 @@ jobs:
               Harbor.LoadTests
               Harbor.E2E.Framework.Tests
               Harbor.Tui.PerfTests
-              Harbor.Tui.CellForge.Tests
               Harbor.Ui.Framework.Tests
+              Harbor.Tui.Tests
+              Harbor.Tui.RendererTests
+              Harbor.Terminal.Abstractions.Tests
           - shard: arch
             runner: ubuntu-24.04-arm
             # The same guard as the four above: the suite discovers 1 094
@@ -3097,11 +3131,10 @@ jobs:
             # shards drift apart again.
             projects: >-
               Harbor.Architecture.Tests
-            # The suite is parallel-limit bound at the default 2 x CPU cap
-            # (947 tests, 568 s of per-test wall in one 8-slot run). Let TUnit
-            # raise the limit when throughput improves and lower it on CPU or
-            # memory pressure; every test still runs.
-            extra_args: --adaptive-parallelism --adaptive-max-parallel-tests 32
+            # The suite is CPU-bound (95% busy on 4 vCPUs). The default
+            # 2 x CPU cap of 8 oversubscribes the worker and doubles the wall;
+            # four concurrent tests per runner is the measured sweet spot.
+            extra_args: --maximum-parallel-tests 4
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.

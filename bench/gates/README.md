@@ -125,6 +125,7 @@ Three reasons a gate CI runs is out of the measured set, and only three.
 | `msbuild-evaluation-cost` | the measurement reads the performance summary of a `dotnet build`, so it needs the .NET SDK; the numbers it produces live in [docs/BENCHMARKS.md](../../docs/BENCHMARKS.md) §6 |
 | `pr-cost` | CI runs only its own self-test: the cost of a pull request is a measurement a human runs over the job list of a run |
 | `public-api-nonvacuity.sh` | the proof builds a throwaway project against the public-API analyzer and requires it to fail, so it needs the .NET SDK |
+| `restore-runtimes` | the helper reads restored .NET build outputs and the NuGet global packages folder, and its missing-package fallback needs the network; the measuring machine has neither built outputs nor network |
 | `run-e2e-avalonia-shards` | the runner starts one `dotnet exec` per shard, so it needs the built product and the .NET SDK |
 | `gen-e2e-shards` | CI runs only its own self-test: the shard plan is a generator a human runs before a release, and no build reads it |
 
