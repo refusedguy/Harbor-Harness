@@ -4115,6 +4115,7 @@ jobs:
       # publish restores that key read-only; its smaller publish graph never
       # saves a partial cache over the shared key.
       - name: Restore the full NuGet cache (read-only)
+        id: nuget-cache-restore
         uses: ./.github/actions/nuget-cache
         with:
           mode: restore
@@ -4183,6 +4184,58 @@ jobs:
           restore-keys: |
             ${{ steps.cache-key.outputs.prefix }}-
 
+      # Restore runs before the mtime normalisation, like the build lane:
+      # running it after the normalisation rewrites restore outputs and wakes
+      # GenerateBuildDependencyFile/CoreCompile for unchanged projects.
+      - name: Check whether restore inputs changed from the cached base
+        id: restore-inputs
+        shell: bash
+        run: |
+          set -uo pipefail
+          skip_restore=false
+          reason=""
+          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          nuget_key="${{ steps.nuget-cache-restore.outputs.cache-matched-key }}"
+          base="${key##*-}"
+          if [ -z "$key" ]; then
+            reason="no AOT build-output cache entry matched"
+          elif [ -z "$nuget_key" ]; then
+            reason="no full NuGet cache entry matched"
+          else
+            if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+              git fetch --no-tags --depth=1 origin "$base" >/dev/null 2>&1 || true
+            fi
+            if ! changed="$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null)"; then
+              reason="cannot diff the tree against cached base ${base}"
+            elif printf '%s\n' "$changed" | grep -Eiq '(\.csproj|\.props|\.targets|\.slnx|\.sln)$|(^|/)(global\.json|nuget\.config|packages\.lock\.json)$'; then
+              reason="restore inputs changed from cached base ${base}"
+            else
+              if inventory="$(python3 build/verify-nuget-cache.py --nuget "$NUGET_PACKAGES" 2>&1)"; then
+                skip_restore=true
+                reason="$inventory"
+              else
+                reason="$inventory"
+                echo "::warning::forcing a full restore because the restored NuGet cache is incomplete: ${reason}"
+              fi
+            fi
+          fi
+          echo "skip_restore=${skip_restore}"
+          echo "reason=${reason}"
+          echo "skip_restore=${skip_restore}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the AOT package graph when restore inputs changed
+        id: restore
+        if: steps.restore-inputs.outputs.skip_restore != 'true'
+        shell: bash
+        run: |
+          dotnet restore apps/Harbor.App.Cli/Harbor.App.Cli.csproj \
+            -r linux-x64 \
+            -p:Configuration=Release \
+            -p:SelfContained=true \
+            -p:HarborWithAot=true \
+            -p:EnableSingleFileAnalyzer=true \
+            -p:ContinuousIntegrationBuild=true
+
       - name: Normalise the source mtimes for the AOT cache
         id: mtimes
         if: steps.cache-restore.outputs.cache-matched-key != ''
@@ -4196,11 +4249,45 @@ jobs:
           report="$(tools/bin/harbor-gates-linux-x64 normalize-mtimes --repo "$GITHUB_WORKSPACE" --base "$base")" || rc=$?
           echo "$report"
           if [ "$rc" -eq 3 ]; then
+            echo "discarded=true" >> "$GITHUB_OUTPUT"
             echo "::error::the cached base ${base} could not be resolved, so the changed set is unknown: the restored outputs cannot be told apart from stale ones. They are discarded and the tree is built from scratch."
             find . \( -path ./tools/bin -o -path ./.git \) -prune -o -type d \( -name obj -o -name bin \) -prune -exec rm -rf {} +
             exit 0
           fi
           exit "$rc"
+
+      # Same rule as the build lane: keep restore-owned files older than the
+      # stamped outputs so ResolvePackageAssets does not rewrite assets.cache
+      # and rerun GenerateBuildDependencyFile for every project.
+      - name: Keep restore outputs older than the build outputs
+        if: steps.cache-restore.outputs.cache-matched-key != '' && steps.mtimes.outputs.discarded != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          base="${key##*-}"
+          base_time="$(git -C "$GITHUB_WORKSPACE" log -1 --format=%ct "$base")"
+          find "$GITHUB_WORKSPACE" \
+            \( -path "$GITHUB_WORKSPACE/.git" -o -path "$GITHUB_WORKSPACE/tools/bin" \) -prune -o \
+            -type f \
+            \( -path '*/obj/project.assets.json' \
+               -o -path '*/obj/project.nuget.cache' \
+               -o -path '*/obj/*.nuget.dgspec.json' \
+               -o -path '*/obj/*.nuget.g.props' \
+               -o -path '*/obj/*.nuget.g.targets' \) \
+            -exec touch -d "@${base_time}" {} +
+
+      - name: Restore the AOT package graph after the untrusted cache outputs were discarded
+        if: steps.mtimes.outputs.discarded == 'true'
+        shell: bash
+        run: |
+          dotnet restore apps/Harbor.App.Cli/Harbor.App.Cli.csproj \
+            -r linux-x64 \
+            -p:Configuration=Release \
+            -p:SelfContained=true \
+            -p:HarborWithAot=true \
+            -p:EnableSingleFileAnalyzer=true \
+            -p:ContinuousIntegrationBuild=true
 
       # The gate tool's own failure path, run FIRST and separately from any
       # publish. A checker that has quietly stopped finding anything is still
@@ -4334,6 +4421,7 @@ jobs:
           fi
           dotnet publish apps/Harbor.App.Cli/Harbor.App.Cli.csproj \
             -c Release -r "$RID" \
+            --no-restore \
             --self-contained true \
             -p:HarborWithAot=true \
             -p:EnableSingleFileAnalyzer=true \
@@ -5000,7 +5088,16 @@ jobs:
             fi
           fi
 
-          if [ "$GITHUB_ACTOR" != "dependabot[bot]" ] && { [ "$ui_artifacts_requested" = "true" ] || { [ "$event" = "workflow_dispatch" ] && [ "${UI_ARTIFACTS_INPUT:-}" = "true" ]; }; }; then
+          ui_artifacts_required=false
+          if [ "$GITHUB_ACTOR" != "dependabot[bot]" ]; then
+            if [ "$event" = "pull_request" ] && [ "$ui_artifacts_requested" = "true" ]; then
+              ui_artifacts_required=true
+            fi
+            if [ "$event" = "workflow_dispatch" ] && [ "${UI_ARTIFACTS_INPUT:-}" = "true" ]; then
+              ui_artifacts_required=true
+            fi
+          fi
+          if [ "$ui_artifacts_required" = "true" ]; then
             [ "$ui_artifacts" = "success" ] || fail "UI artifact paths changed but 'ui-artifacts' finished as '$ui_artifacts'."
           fi
 
