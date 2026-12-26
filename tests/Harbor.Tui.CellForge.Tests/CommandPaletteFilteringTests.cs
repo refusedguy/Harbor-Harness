@@ -79,12 +79,14 @@ public class CommandPaletteFilteringTests
         var buffer = TestRender.Buffer(80, 12);
         palette.Paint(buffer, new Rect(0, 0, 80, 10));
         string[] rows = TestRender.Art(buffer).Split('\n');
-        int firstShortcut = rows[2].IndexOf("Ctrl+,", StringComparison.Ordinal);
-        int secondShortcut = rows[3].IndexOf("Ctrl+T", StringComparison.Ordinal);
+        string settingsRow = rows.First(r => r.Contains("Settings", StringComparison.Ordinal));
+        string themeRow = rows.First(r => r.Contains("Theme", StringComparison.Ordinal));
+        int firstShortcut = settingsRow.IndexOf("Ctrl+,", StringComparison.Ordinal);
+        int secondShortcut = themeRow.IndexOf("Ctrl+T", StringComparison.Ordinal);
         await Assert.That(firstShortcut).IsGreaterThan(0);
         await Assert.That(secondShortcut).IsEqualTo(firstShortcut);
-        await Assert.That(rows[2]).Contains("App");
-        await Assert.That(rows[3]).Contains("App");
+        await Assert.That(settingsRow).Contains("App");
+        await Assert.That(themeRow).Contains("App");
     }
 
     [Test]
