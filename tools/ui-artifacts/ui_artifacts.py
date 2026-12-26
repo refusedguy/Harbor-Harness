@@ -369,7 +369,7 @@ class AppSession:
             "contextSidebarWidth": 36,
             "contextSidebarCollapsed": False,
             "sessionsStyle": "list",
-            "panelsPlacement": "auto",
+            "panelsPlacement": "dock",
             "mascot": "off",
             "hints": True,
             "quips": "off",

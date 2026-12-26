@@ -814,8 +814,8 @@ public class SettingsWindowEditingTests
         var window = new SettingsWindow(controller, PanelsContext());
         controller.Update(controller.Current.WithShellPreset("right"));
 
-        await Assert.That(window.PanelPreviewLines[0]).IsEqualTo("80x24 [HDR][PAGE 80]");
-        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [PAGE 80][SID 28]");
+        await Assert.That(window.PanelPreviewLines[0]).IsEqualTo("80x24 [HDR][CHAT 44][DOCK 36]");
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [CHAT 44][DOCK 36][SID 28]");
         await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [CHAT 72][DOCK 40][SID 28]");
     }
 

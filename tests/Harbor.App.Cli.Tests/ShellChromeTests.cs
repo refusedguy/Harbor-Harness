@@ -139,7 +139,7 @@ public class ShellChromeTests
         await Assert.That(right.Sidebar).IsEqualTo(SidebarMode.Always);
         await Assert.That(right.SidebarSide).IsEqualTo(SidebarSide.Right);
         await Assert.That(right.Sessions).IsEqualTo(ShellSessionsStyle.List);
-        await Assert.That(right.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+        await Assert.That(right.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
         await Assert.That(right.ShellPreset).IsEqualTo("right");
         await Assert.That(right.ToShellChrome().Side).IsEqualTo(SidebarSide.Right);
 
