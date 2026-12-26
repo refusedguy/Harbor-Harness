@@ -61,7 +61,8 @@ internal sealed class ReplTestRig : IDisposable
         Harbor.App.Cli.Update.UpdateService? updateService,
         Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
-        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null)
+        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null,
+        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null)
     {
         _bus = bus;
         SessionStore = sessionStore;
@@ -101,7 +102,7 @@ internal sealed class ReplTestRig : IDisposable
                 agent,
                 legacySlash,
                 NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(SessionStore, null, null, null, null, null, null, null)
+            new CellForgeOptionalServices(SessionStore, null, null, null, null, panelRegistry, null, null)
             {
                 UpdateService = updateService,
                 FileTrees = fileTrees,
@@ -166,7 +167,8 @@ internal sealed class ReplTestRig : IDisposable
         Harbor.App.Cli.Update.UpdateService? updateService = null,
         Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
-        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null)
+        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null,
+        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
@@ -206,7 +208,8 @@ internal sealed class ReplTestRig : IDisposable
             updateService,
             fileTrees,
             diagnostics,
-            panelSessions);
+            panelSessions,
+            panelRegistry);
         rig.Agent.Initialize(rig.SessionModel, rig.AgentDef);
         return rig;
     }
