@@ -559,7 +559,7 @@ public sealed class WelcomeStageTests
             FrameBounds = new Rect(0, 0, 140, 40),
         };
         screen.Timeline.Welcome.Images = images;
-        screen.SetMode(ChatScreenMode.Welcome);
+        screen.Shell.SetMode(ChatScreenMode.Welcome);
         screen.Tree.Solve(140, 40);
         var buffer = TestRender.Buffer(140, 40);
 
@@ -592,14 +592,14 @@ public sealed class WelcomeStageTests
         screen.Timeline.Welcome.Enabled = true;
 
         bool welcomeEmpty = screen.Timeline.Timeline.Count == 0 && screen.Timeline.Welcome.Enabled;
-        screen.SetWelcomeSidebarHidden(welcomeEmpty);
+        screen.Shell.SetWelcomeSidebarHidden(welcomeEmpty);
         screen.Tree.Solve(140, 40);
         await Assert.That(screen.Sidebar!.IsVisible).IsFalse();
         await Assert.That(screen.Mascot!.IsVisible).IsFalse();
 
         screen.Timeline.Timeline.Append(new UserBlock("first"));
         welcomeEmpty = screen.Timeline.Timeline.Count == 0 && screen.Timeline.Welcome.Enabled;
-        screen.SetWelcomeSidebarHidden(welcomeEmpty);
+        screen.Shell.SetWelcomeSidebarHidden(welcomeEmpty);
         screen.Tree.Solve(140, 40);
         await Assert.That(screen.Sidebar.IsVisible).IsTrue();
         await Assert.That(screen.Mascot.IsVisible).IsTrue();

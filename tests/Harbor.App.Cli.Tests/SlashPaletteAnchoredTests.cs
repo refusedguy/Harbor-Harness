@@ -63,7 +63,7 @@ public class SlashPaletteAnchoredTests
         rig.Bridge.AppendSystemLine("workspace marker");
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
 
         await PressAsync(rig, Char('/'));
         await renderer.RenderFrameAsync(CancellationToken.None);
@@ -128,7 +128,7 @@ public class SlashPaletteAnchoredTests
         rig.Bridge.AppendSystemLine("workspace marker");
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
 
         await PressAsync(rig, Char('/'));
         await TypeAsync(rig, "sess");
@@ -140,7 +140,7 @@ public class SlashPaletteAnchoredTests
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         await renderer.RenderFrameAsync(CancellationToken.None);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
 
         await PressAsync(rig, Char('z'));
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("z");

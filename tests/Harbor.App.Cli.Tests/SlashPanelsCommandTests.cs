@@ -558,7 +558,7 @@ public class SlashPanelsCommandTests
         rig.Runner.EnableWelcomeSplash("model: test-model");
 
         await RenderAsync(rig);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Welcome);
 
         await CommitPanelsSelectionAsync(rig, "token", "token-breakdown");
 
@@ -570,7 +570,7 @@ public class SlashPanelsCommandTests
 
         await RenderAsync(rig);
 
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
         await Assert.That(rig.Screen.Timeline.Rect.Height).IsGreaterThan(0);
         await Assert.That(rig.Screen.Composer.Rect.Height).IsGreaterThan(0);
         await Assert.That(rig.Screen.Status.Rect.Height).IsEqualTo(1);
@@ -602,7 +602,7 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
         await RenderAsync(rig);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Welcome);
     }
 
     [Test]
@@ -612,7 +612,7 @@ public class SlashPanelsCommandTests
         rig.Bridge.AppendSystemLine("existing line");
 
         await RenderAsync(rig);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
         await CommitPanelsSelectionAsync(rig, "logs", "logs");
@@ -660,6 +660,6 @@ public class SlashPanelsCommandTests
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
         await RenderAsync(rig);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
     }
 }

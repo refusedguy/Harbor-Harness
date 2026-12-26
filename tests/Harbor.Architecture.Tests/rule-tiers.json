@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96892,
+    "tree_lines": 96895,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -523,7 +523,7 @@
       "kind": "guard",
       "note": null,
       "tests": 3,
-      "file_lines": 358,
+      "file_lines": 361,
       "subject": "The mascot move-out stays a move-out: one home for the types, exactly two consumers.",
       "checks": "Asserts that the mascot types live under Chat/Mascot/ with the mascot namespace, that the Chat/Widgets/ copy is gone, and that the set of product files naming a mascot type is exactly the declared set.",
       "defect_signal": "A move-out that leaves no trace is a move the next person undoes; the copy that comes back is a silent fork (two MascotPanel types, one painted).",

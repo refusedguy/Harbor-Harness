@@ -12,7 +12,7 @@ public class SideBarLayoutTests
     {
         var screen = Build();
         await Assert.That(screen.Sidebar).IsNotNull();
-        await Assert.That(screen.Tree.Panels.Any(p => p.Id == ChatScreen.SidebarId)).IsTrue();
+        await Assert.That(screen.Tree.Panels.Any(p => p.Id == SideBarPanel.DefaultId)).IsTrue();
     }
 
     [Test]
@@ -20,7 +20,7 @@ public class SideBarLayoutTests
     {
         var screen = ChatScreen.Build(new ComposerController(), new StatusViewModel(), includeSidebar: false);
         await Assert.That(screen.Sidebar).IsNull();
-        await Assert.That(screen.Tree.Panels.Any(p => p.Id == ChatScreen.SidebarId)).IsFalse();
+        await Assert.That(screen.Tree.Panels.Any(p => p.Id == SideBarPanel.DefaultId)).IsFalse();
     }
 
     [Test]
@@ -88,10 +88,10 @@ public class SideBarLayoutTests
         screen.Tree.Solve(160, 40);
         SideBarPanel panel = screen.Sidebar!;
 
-        screen.SetSidebarSide(SidebarSide.Left);
+        screen.Shell.SetSidebarSide(SidebarSide.Left);
         screen.Tree.Solve(160, 40);
 
-        await Assert.That(screen.SidebarSide).IsEqualTo(SidebarSide.Left);
+        await Assert.That(screen.Shell.SidebarSide).IsEqualTo(SidebarSide.Left);
         await Assert.That(screen.Sidebar).IsSameReferenceAs(panel);
         await Assert.That(panel.Rect.X).IsEqualTo(0);
         await Assert.That(screen.Timeline.Rect.X).IsEqualTo(42);

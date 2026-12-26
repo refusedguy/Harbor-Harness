@@ -7,6 +7,7 @@ using Harbor.Hosting.Themes;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Rendering;
@@ -75,11 +76,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         && host.Screen.Timeline.Welcome.Enabled;
 
     private bool WelcomeActive =>
-        WelcomeEmpty && (host.Screen.SupportsShell || !host.HasActivePanel);
+        WelcomeEmpty && (host.Screen.Shell.SupportsShell || !host.HasActivePanel);
 
     private bool WelcomeStageAnimating =>
         WelcomeActive
-        && !(host.Screen.SupportsShell && host.Screen.ShellPageActive)
+        && !(host.Screen.Shell.SupportsShell && host.Screen.Shell.PageActive)
         && host._windowFocused
         && !MotionPreference.ReducedMotion;
 
@@ -279,15 +280,15 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // workspace chrome is hidden until the first prompt lands.
         bool welcomeActive = WelcomeActive;
         bool leavingWelcome = !welcomeActive
-            && (host.Screen.Mode == ChatScreenMode.Welcome || _welcomeStagePainted);
+            && (host.Screen.Shell.Mode == ChatScreenMode.Welcome || _welcomeStagePainted);
         if (welcomeActive)
         {
-            host.Screen.SetMode(ChatScreenMode.Welcome);
+            host.Screen.Shell.SetMode(ChatScreenMode.Welcome);
         }
         else
         {
-            host.Screen.SetMode(ChatScreenMode.Workspace);
-            host.Screen.SetWelcomeSidebarHidden(false);
+            host.Screen.Shell.SetMode(ChatScreenMode.Workspace);
+            host.Screen.Shell.SetWelcomeSidebarHidden(false);
         }
 
         host.SyncShellChrome(cols, rows);
@@ -328,7 +329,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         if (host.Screen.Mascot is not null)
         {
-            host.Screen.SyncMascotFooter(welcomeActive);
+            host.Screen.Shell.SyncMascotFooter(welcomeActive);
         }
 
         // CF-D-002: feed projected state from the view-model snapshot so
@@ -459,7 +460,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         bool welcomeOverlay = HasNonInputOverlay();
         bool welcomeStageActive = welcomeActive
-            && !(host.Screen.SupportsShell && host.Screen.ShellPageActive);
+            && !(host.Screen.Shell.SupportsShell && host.Screen.Shell.PageActive);
         if (welcomeActive && !welcomeStageActive)
         {
             _welcomeStagePainted = false;
@@ -554,8 +555,8 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         bool kitty = host._inlineImage == InlineImageKind.KittyApc && host.ScreenSession.Images.Enabled;
         bool kittyTiles = kitty && !overlayUp;
         stage.KittyAvailable = kittyTiles;
-        Rect area = host.Screen.SupportsShell
-            ? host.Screen.ShellChatRect
+        Rect area = host.Screen.Shell.SupportsShell
+            ? host.Screen.Shell.ChatRect
             : new Rect(0, 0, cols, rows);
         if (area.Width <= 0 || area.Height <= 0)
         {
@@ -749,10 +750,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // transfer the ledger's marks, and emit only the intersecting rects.
         tracker.SetViewport(cols, rows);
         tracker.ClearRegions();
-        RegisterDamageRegion(tracker, ChatScreen.StatusId, host.Screen.Status.Rect);
-        RegisterDamageRegion(tracker, ChatScreen.ComposerId, host.Screen.Composer.Rect);
-        RegisterDamageRegion(tracker, ChatScreen.TimelineId, host.Screen.Timeline.Rect);
-        RegisterDamageRegion(tracker, ChatScreen.MascotId, mascotRect);
+        RegisterDamageRegion(tracker, StatusPanel.DefaultId, host.Screen.Status.Rect);
+        RegisterDamageRegion(tracker, ComposerPanel.DefaultId, host.Screen.Composer.Rect);
+        RegisterDamageRegion(tracker, ChatTimelinePanel.DefaultId, host.Screen.Timeline.Rect);
+        RegisterDamageRegion(tracker, MascotPanel.DefaultId, mascotRect);
         if (host._palette.Visible && rows > 0)
         {
             Rect paletteRect = PaletteRect(cols, rows);

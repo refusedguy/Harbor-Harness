@@ -463,10 +463,10 @@ public sealed partial class UiDebugSession
 
         UiState state = _store.State;
         IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, state);
-        if (active is not null && _screen.Mode != ChatScreenMode.Workspace && !_screen.SupportsShell)
+        if (active is not null && _screen.Shell.Mode != ChatScreenMode.Workspace && !_screen.Shell.SupportsShell)
         {
-            _screen.SetMode(ChatScreenMode.Workspace);
-            _screen.SetWelcomeSidebarHidden(false);
+            _screen.Shell.SetMode(ChatScreenMode.Workspace);
+            _screen.Shell.SetWelcomeSidebarHidden(false);
         }
 
         string signature = string.Empty;
@@ -475,8 +475,8 @@ public sealed partial class UiDebugSession
             int size = state.Ui.PanelSizes.TryGetValue(active.Id, out int stored) && stored > 0
                 ? stored
                 : active.DefaultSize;
-            signature = _screen.SupportsShell
-                ? $"{active.Id}:{size}:{_screen.ShellConfig.ResolvePanelsPlacement(_cols)}:{_cols}:{_screen.ShellConfig.Width}"
+            signature = _screen.Shell.SupportsShell
+                ? $"{active.Id}:{size}:{_screen.Shell.Config.ResolvePanelsPlacement(_cols)}:{_cols}:{_screen.Shell.Config.Width}"
                 : $"{active.Id}:{size}";
         }
 

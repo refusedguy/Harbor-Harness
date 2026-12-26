@@ -62,11 +62,11 @@ public sealed class WorkspaceMascotDockTests
 
     private static void RoundTripWelcome(ChatScreen screen, int cols, int rows)
     {
-        screen.SetMode(ChatScreenMode.Welcome);
-        screen.SetWelcomeSidebarHidden(true);
+        screen.Shell.SetMode(ChatScreenMode.Welcome);
+        screen.Shell.SetWelcomeSidebarHidden(true);
         screen.Tree.Solve(cols, rows);
-        screen.SetMode(ChatScreenMode.Workspace);
-        screen.SetWelcomeSidebarHidden(false);
+        screen.Shell.SetMode(ChatScreenMode.Workspace);
+        screen.Shell.SetWelcomeSidebarHidden(false);
         screen.Tree.Solve(cols, rows);
     }
 
@@ -101,15 +101,15 @@ public sealed class WorkspaceMascotDockTests
         ChatScreen screen = BuildWorkspace(MascotMode.Panel);
         MascotPanel mascot = screen.Mascot!;
 
-        screen.SetMode(ChatScreenMode.Welcome);
-        screen.SetWelcomeSidebarHidden(true);
+        screen.Shell.SetMode(ChatScreenMode.Welcome);
+        screen.Shell.SetWelcomeSidebarHidden(true);
         screen.Tree.Solve(120, 36);
         await Assert.That(mascot.IsVisible).IsFalse();
         await Assert.That(mascot.Rect.Width).IsEqualTo(0);
         await Assert.That(mascot.Rect.Height).IsEqualTo(0);
 
-        screen.SetMode(ChatScreenMode.Workspace);
-        screen.SetWelcomeSidebarHidden(false);
+        screen.Shell.SetMode(ChatScreenMode.Workspace);
+        screen.Shell.SetWelcomeSidebarHidden(false);
         screen.Tree.Solve(120, 36);
 
         Rect sidebar = screen.Sidebar!.Rect;
@@ -197,8 +197,8 @@ public sealed class WorkspaceMascotDockTests
         await Assert.That(mascot.IsVisible).IsFalse();
         await Assert.That(mascot.Rect.Height).IsEqualTo(0);
 
-        screen.SetMode(ChatScreenMode.Workspace);
-        screen.SetWelcomeSidebarHidden(false);
+        screen.Shell.SetMode(ChatScreenMode.Workspace);
+        screen.Shell.SetWelcomeSidebarHidden(false);
         screen.Tree.Solve(140, 40);
 
         Rect sidebar = screen.Sidebar!.Rect;
@@ -227,13 +227,13 @@ public sealed class WorkspaceMascotDockTests
         MascotPanel mascot = screen.Mascot!;
 
         RoundTripWelcome(screen, 120, 36);
-        screen.SyncMascotFooter(welcomeActive: false);
+        screen.Shell.SyncMascotFooter(welcomeActive: false);
         await Assert.That(screen.Status.FooterMascotEnabled).IsFalse();
 
         screen.Tree.Solve(100, 36);
         await Assert.That(mascot.Rect.Width).IsEqualTo(0);
         await Assert.That(mascot.Rect.Height).IsEqualTo(0);
-        screen.SyncMascotFooter(welcomeActive: false);
+        screen.Shell.SyncMascotFooter(welcomeActive: false);
         await Assert.That(screen.Status.FooterMascotEnabled).IsTrue();
 
         screen.Status.FooterPack = mascot.Pack;

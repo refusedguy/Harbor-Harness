@@ -51,7 +51,7 @@
 //     call site in the product, and a plugin that implements it loads, logs
 //     success, and paints nothing.
 //   * and in the canonical renderer it could not paint even if it were called:
-//     `CellForgeTuiRenderer` draws the screen through `ChatScreenLayout` →
+//     `CellForgeTuiRenderer` draws the screen through `ChatScreen` →
 //     `LayoutTree.PaintAll`, not through the base renderer's four
 //     `ShouldRenderPlacement` placements (CF-F-001, `CellForgeTuiRenderer.cs:
 //     208`). A registered `ITuiView` would be asked to paint into a buffer the
@@ -601,7 +601,7 @@ public sealed class CellForgeWidgetAxisRules
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         Entry 1 is the shipped chrome: <c>ChatScreenLayout.cs</c> builds
+    ///         Entry 1 is the shipped chrome: <c>ChatScreen.cs</c> builds
     ///         the one tree the chat renderer paints.
     ///     </para>
     ///     <para>
@@ -630,7 +630,7 @@ public sealed class CellForgeWidgetAxisRules
     internal static readonly FrozenSet<string> AllowedTreeBuilders =
         new[]
         {
-            "src/Harbor.Tui.CellForge/Chat/Widgets/ChatScreenLayout.cs",
+            "src/Harbor.Tui.CellForge/Chat/Widgets/ChatScreen.cs",
             "src/Harbor.Tui.CellForge.Primitives/Generic/GenericScreen.cs",
             "src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/ScreenBuilder.cs",
         }.ToFrozenSet(StringComparer.Ordinal);

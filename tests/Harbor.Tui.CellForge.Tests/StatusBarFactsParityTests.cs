@@ -239,7 +239,7 @@ public class StatusBarFactsParityTests
         // #95: the StatusProjectorPanel projector seam (segment mapping +
         // BuildSegments + SortRow/Compare + Cell) moved to its own file, same
         // namespace — the footer still reads the projected bar, from there.
-        string layout = ReadRepoFile("src", "Harbor.Tui.CellForge", "Chat", "Widgets", "ChatScreenLayout.cs")
+        string layout = ReadRepoFile("src", "Harbor.Tui.CellForge", "Chat", "Widgets", "StatusPanel.cs")
             + ReadRepoFile("src", "Harbor.Tui.CellForge", "Chat", "Widgets", "StatusProjectorPanel.cs");
         string projector = ReadRepoFile("src", "Harbor.Ui.Framework.Projection", "Projection", "StatusProjector.cs");
 

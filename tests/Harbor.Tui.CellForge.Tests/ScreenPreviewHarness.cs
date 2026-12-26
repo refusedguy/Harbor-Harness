@@ -722,7 +722,7 @@ internal static class ScreenPreviewHarness
 
         screen.Status.FooterPack = renderPack;
         bool welcomeEmpty = scenario.Welcome && screen.Timeline.Timeline.Count == 0;
-        screen.SetWelcomeSidebarHidden(welcomeEmpty);
+        screen.Shell.SetWelcomeSidebarHidden(welcomeEmpty);
         screen.Tree.Solve(scenario.Cols, scenario.Rows);
         if (screen.Mascot is { } solvedMascot)
         {

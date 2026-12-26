@@ -290,7 +290,7 @@ public class ShellChromeTests
         await MouseAsync(rig, EngineInput.MouseEventType.Release, 3, 5);
         Sync(rig, cols, rows);
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(5);
-        await Assert.That(rig.Screen.ShellCollapsed).IsTrue();
+        await Assert.That(rig.Screen.Shell.Collapsed).IsTrue();
 
         // Double-click the rail border expands it back to the persisted width.
         int railBorder = rig.Screen.ShellSidebar.Rect.Right - 1;
@@ -299,7 +299,7 @@ public class ShellChromeTests
         await MouseAsync(rig, EngineInput.MouseEventType.Press, railBorder, 5);
         await MouseAsync(rig, EngineInput.MouseEventType.Release, railBorder, 5);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.ShellCollapsed).IsFalse();
+        await Assert.That(rig.Screen.Shell.Collapsed).IsFalse();
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
     }
 
@@ -311,8 +311,8 @@ public class ShellChromeTests
         _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("right"));
         Sync(rig, cols, rows);
         Rect sidebar = rig.Screen.ShellSidebar!.Rect;
-        await Assert.That(rig.Screen.SidebarSide).IsEqualTo(SidebarSide.Right);
-        await Assert.That(rig.Screen.ShellConfig.Side).IsEqualTo(SidebarSide.Right);
+        await Assert.That(rig.Screen.Shell.SidebarSide).IsEqualTo(SidebarSide.Right);
+        await Assert.That(rig.Screen.Shell.Config.Side).IsEqualTo(SidebarSide.Right);
         await Assert.That(sidebar.X).IsEqualTo(cols - ShellChromeConfig.DefaultWidth);
         await Assert.That(sidebar.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
@@ -332,7 +332,7 @@ public class ShellChromeTests
         await Assert.That(rail.Width).IsEqualTo(ShellChromeConfig.RailWidth);
         await Assert.That(rail.X).IsEqualTo(cols - ShellChromeConfig.RailWidth);
         await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
-        await Assert.That(rig.Screen.SidebarSide).IsEqualTo(SidebarSide.Right);
+        await Assert.That(rig.Screen.Shell.SidebarSide).IsEqualTo(SidebarSide.Right);
 
         await rig.Runner.Input.HandleKeyAsync(Key('b', RenderKeyModifiers.Ctrl), CancellationToken.None);
         Sync(rig, cols, rows);
@@ -356,7 +356,7 @@ public class ShellChromeTests
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+        await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(5);
         Rect railDock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single().Rect;
         await Assert.That(railDock.Width).IsEqualTo(36);
@@ -367,7 +367,7 @@ public class ShellChromeTests
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+        await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
         // Expand to L1: the sidebar holds sessions only, and Ctrl+P panel rows
@@ -415,7 +415,7 @@ public class ShellChromeTests
             rig.Runner.EnableWelcomeSplash("model: test-model");
             var renderer = new ReplFrameRenderer(rig.Runner);
             await renderer.RenderFrameAsync(CancellationToken.None);
-            await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+            await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Welcome);
 
             await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
             await Assert.That(rig.Runner._palette.Visible).IsTrue();
@@ -441,13 +441,13 @@ public class ShellChromeTests
 
             Rect sidebar = rig.Screen.ShellSidebar!.Rect;
             Rect header = rig.Screen.Header!.Rect;
-            Rect mascot = rig.Screen.ShellWelcomeMascotRect;
+            Rect mascot = rig.Screen.Shell.WelcomeMascotRect;
             Rect dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single().Rect;
             AssertDisjoint(mascot, sidebar);
             AssertDisjoint(mascot, header);
             AssertDisjoint(mascot, dock);
             AssertDisjoint(sidebar, dock);
-            await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+            await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
             await Assert.That(dock.Width).IsEqualTo(ShellChromeConfig.ResolveDockWidth(cols));
 
             await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
@@ -591,7 +591,7 @@ public class ShellChromeTests
         await rig.Runner.Input.HandleKeyAsync(
             Key('B', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.ShellConfig.ContextCollapsed).IsTrue();
+        await Assert.That(rig.Screen.Shell.Config.ContextCollapsed).IsTrue();
         await Assert.That(rig.Screen.Sidebar.IsVisible).IsTrue();
         await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.ContextRail);
         await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
@@ -601,7 +601,7 @@ public class ShellChromeTests
         await rig.Runner.Input.HandleKeyAsync(
             Key('B', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.ShellConfig.ContextCollapsed).IsFalse();
+        await Assert.That(rig.Screen.Shell.Config.ContextCollapsed).IsFalse();
         await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
         await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
         await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarCollapsed).IsFalse();

@@ -7,6 +7,8 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <summary>Layout-tree leaf hosting the chat feed (vertical split over the composer).</summary>
 public sealed class ChatTimelinePanel : Rendering.Panel
 {
+    public const string DefaultId = "chat.timeline";
+
     public ChatTimelinePanel(string id, int minWidth, int minHeight, int priority = 10)
         : base(id, new Size(minWidth, minHeight), priority)
     {

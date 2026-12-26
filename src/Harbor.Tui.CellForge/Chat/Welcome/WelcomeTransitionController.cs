@@ -27,7 +27,7 @@ public readonly record struct WelcomeTransitionLayout(
     public static WelcomeTransitionLayout From(ChatScreen screen, WelcomeOverlayLayout welcome)
     {
         ArgumentNullException.ThrowIfNull(screen);
-        Rect sidebar = screen.SupportsShell
+        Rect sidebar = screen.Shell.SupportsShell
             ? screen.ShellSidebar?.Rect ?? default
             : screen.Sidebar?.Rect ?? default;
         return new WelcomeTransitionLayout(

@@ -164,7 +164,7 @@ public class PanelInteractionTests
         await rig.Runner.Input.HandleKeyAsync(toggle, CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+        await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
         await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
         await Assert.That(rig.Screen.Status.ShellHint).Contains("Panel focused: Diagnostics");
         await Assert.That(rig.Screen.Status.ShellHint).Contains("Esc close");
@@ -283,12 +283,12 @@ public class PanelInteractionTests
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         int closeCol = dock.Rect.Right - 1;
         int closeRow = dock.Rect.Y;
-        await Assert.That(ChatScreenPanelDock.TryHitDockClose(dock, closeCol, closeRow)).IsTrue();
+        await Assert.That(dock.TryHitClose(closeCol, closeRow)).IsTrue();
 
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
         string art = TestRender.Art(rig.ScreenSession.PaintBuffer);
-        await Assert.That(art).Contains(ChatScreenPanelDock.CloseLabel);
+        await Assert.That(art).Contains(CellForgeDockPanel.CloseLabel);
 
         await rig.Runner.Input.HandleInputAsync(
             Harbor.Tui.CellForge.Input.InputEvent.FromMouse(new Harbor.Tui.CellForge.Input.MouseEvent(

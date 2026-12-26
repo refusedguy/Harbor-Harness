@@ -621,7 +621,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// </summary>
     internal void ApplySidebarResizePolicy(int cols)
     {
-        if (host.Screen.Sidebar is null || host.Screen.SupportsShell)
+        if (host.Screen.Sidebar is null || host.Screen.Shell.SupportsShell)
         {
             return;
         }
@@ -645,7 +645,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         host._sidebarPolicyMode = mode;
         host._sidebarPolicyWidth = width;
         host._sidebarPolicySide = side;
-        host.Screen.SetSidebarSide(side);
+        host.Screen.Shell.SetSidebarSide(side);
         if (host._sidebarPolicyWasApplied || mode != SidebarMode.Auto)
         {
             AnimateSidebarPolicy(cols, mode, width);
@@ -670,13 +670,13 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         if (shown)
         {
             host.Screen.Sidebar?.SetWidthFloor(width);
-            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, width, SplitDir.Horizontal);
-            host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, width);
+            host.Screen.Tree.SetFixedSize(SideBarPanel.DefaultId, width, SplitDir.Horizontal);
+            host.Screen.Tree.AnimateMinWidth(SideBarPanel.DefaultId, width);
         }
         else
         {
-            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, 0, SplitDir.Horizontal);
-            host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, 0);
+            host.Screen.Tree.SetFixedSize(SideBarPanel.DefaultId, 0, SplitDir.Horizontal);
+            host.Screen.Tree.AnimateMinWidth(SideBarPanel.DefaultId, 0);
         }
     }
 

@@ -357,10 +357,10 @@ public sealed partial class UiDebugSession : IDisposable
             welcome.Backdrop = e.Current.WelcomeBackdrop;
         }
 
-        if (_screen.SupportsShell)
+        if (_screen.Shell.SupportsShell)
         {
-            _screen.SetShellConfig(e.Current.ToShellChrome());
-            _screen.SetShellCollapsed(e.Current.Sidebar == SidebarMode.Rail);
+            _screen.Shell.SetConfig(e.Current.ToShellChrome());
+            _screen.Shell.SetCollapsed(e.Current.Sidebar == SidebarMode.Rail);
         }
 
         _store.DamageAll();
@@ -1307,7 +1307,7 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Status.ProjectedRetry = null;
 
         bool welcomeEmpty = _screen.Timeline.Timeline.Count == 0 && _screen.Timeline.Welcome.Enabled;
-        _screen.SetWelcomeSidebarHidden(welcomeEmpty);
+        _screen.Shell.SetWelcomeSidebarHidden(welcomeEmpty);
         SyncPanelDock();
         _screen.SyncTabStrip(_store.State.Chat.TabStrip, _rows);
         _screen.SyncMarkup(_store.State.Chat.Markup);
@@ -1376,7 +1376,7 @@ public sealed partial class UiDebugSession : IDisposable
             bool welcomeStageActive = _welcomeStage
                 && _screen.Timeline.Timeline.Count == 0
                 && _screen.Timeline.Welcome.Enabled
-                && !(_screen.SupportsShell && _screen.ShellPageActive);
+                && !(_screen.Shell.SupportsShell && _screen.Shell.PageActive);
             _screen.Timeline.SuppressWelcomeSplash = welcomeStageActive;
             _screen.Tree.PaintPanels(_session.PaintBuffer);
             if (welcomeStageActive)
@@ -1412,8 +1412,8 @@ public sealed partial class UiDebugSession : IDisposable
             _settingsController.Current.WelcomeEffects,
             _reducedMotion));
         stage.KittyAvailable = false;
-        Rect area = _screen.SupportsShell
-            ? _screen.ShellChatRect
+        Rect area = _screen.Shell.SupportsShell
+            ? _screen.Shell.ChatRect
             : new Rect(0, 0, _cols, _rows);
         if (area.Width <= 0 || area.Height <= 0)
         {
@@ -1548,12 +1548,12 @@ public sealed partial class UiDebugSession : IDisposable
 
         tracker.SetViewport(_cols, _rows);
         tracker.ClearRegions();
-        RegisterDamageRegion(tracker, ChatScreen.StatusId, statusRect);
-        RegisterDamageRegion(tracker, ChatScreen.ComposerId, _screen.Composer.Rect);
-        RegisterDamageRegion(tracker, ChatScreen.TimelineId, _screen.Timeline.Rect);
+        RegisterDamageRegion(tracker, StatusPanel.DefaultId, statusRect);
+        RegisterDamageRegion(tracker, ComposerPanel.DefaultId, _screen.Composer.Rect);
+        RegisterDamageRegion(tracker, ChatTimelinePanel.DefaultId, _screen.Timeline.Rect);
         if (mascotRect.Height > 0)
         {
-            RegisterDamageRegion(tracker, ChatScreen.MascotId, mascotRect);
+            RegisterDamageRegion(tracker, MascotPanel.DefaultId, mascotRect);
         }
 
         for (int i = 0; i < storeIds.Count; i++)
@@ -2873,7 +2873,7 @@ public sealed partial class UiDebugSession : IDisposable
                 _panelServices,
                 _cols,
                 _rows,
-                _screen.SupportsShell ? _screen.ShellConfig : null))
+                _screen.Shell.SupportsShell ? _screen.Shell.Config : null))
         {
             return;
         }

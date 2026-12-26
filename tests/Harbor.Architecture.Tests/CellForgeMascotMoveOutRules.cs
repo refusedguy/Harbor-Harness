@@ -5,7 +5,7 @@
 // Issue #1619 named the mascot as the "trial balloon" for the move-out
 // mechanics: a decoration cluster (MascotDirector + MascotPanel +
 // AmbientMascot, ~574 lines) with exactly TWO inbound references
-// (ChatScreenLayout and ChatScreenBridge) and no role in the frame loop's
+// (ChatScreen and ChatScreenBridge) and no role in the frame loop's
 // skeleton. The move itself is a directory + namespace extraction whose
 // bodies are byte-equal — so nothing about the COMPILATION proves it
 // happened. A move that leaves no trace is a move the next person undoes
@@ -104,7 +104,10 @@ public sealed class CellForgeMascotMoveOutRules
     /// </summary>
     private static readonly string[] DeclaredProductConsumers =
     [
-        "src/Harbor.Tui.CellForge/Chat/Widgets/ChatScreenLayout.cs",
+        "apps/Harbor.App.Cli/Repl/ReplFrameRenderer.cs",
+        "src/Harbor.Tui.CellForge/Chat/Widgets/ChatScreen.cs",
+        "src/Harbor.Tui.CellForge/Chat/Widgets/ChatShellLayout.cs",
+        "src/Harbor.Tui.CellForge/Chat/Widgets/StatusPanel.cs",
         "src/Harbor.Tui.CellForge/Chat/Streaming/ChatScreenBridge.cs",
         "src/Harbor.Tui.CellForge/Chat/Projection/ScreenProjectors.cs",
         "src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.cs",
@@ -259,7 +262,7 @@ public sealed class CellForgeMascotMoveOutRules
 
         await Assert.That(drift).IsEmpty()
             .Because(
-                "#1619 measured the mascot's inbound references as exactly two — ChatScreenLayout (the footer "
+                "#1619 measured the mascot's inbound references as exactly two — ChatScreen (the footer "
                 + "cat) and ChatScreenBridge (the panel cat) — and that is what makes the cluster a "
                 + "move-out candidate at all. A third inbound reference is a decision to be written down in "
                 + "the same commit, not a drift nobody declared. Drift: " + string.Join("; ", drift));

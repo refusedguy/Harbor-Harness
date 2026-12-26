@@ -34,7 +34,7 @@
     <ProjectReference Include="..\Harbor.Ui.Framework.Rendering\Harbor.Ui.Framework.Rendering.csproj"/>
     <ProjectReference Include="..\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
     <!-- CF-A-001: прямые референсы вместо транзитивных. Projection/Terminal.Abstractions
-         используются в коде (CellForgeTuiRenderer.cs:4-7; Widgets/ChatScreenLayout.cs:4).
+         используются в коде (CellForgeTuiRenderer.cs:4-7; Widgets/ChatScreen.cs:4).
          Services / ViewModels / Sessions / Ui.Framework.Abstractions — поверхность
          панельной интеграции (TOP-1 #27, эпики B-K), разрешены строкой Harbor.Tui.CellForge
          в tests/Harbor.Architecture.Tests/FullLayerMatrixTests.cs.
@@ -61,6 +61,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Harbor.App.Cli"/>
+    <InternalsVisibleTo Include="Harbor.App.Cli.Tests"/>
     <InternalsVisibleTo Include="Harbor.Tui.CellForge.Tests"/>
   </ItemGroup>
 

@@ -409,7 +409,7 @@ public class AboutAndIndicatorTests
             Sync(rig, width, height);
             Rect sidebar = rig.Screen.ShellSidebar!.Rect;
             Rect header = rig.Screen.Header!.Rect;
-            Rect chat = rig.Screen.ShellChatRect;
+            Rect chat = rig.Screen.Shell.ChatRect;
             if (width < 100)
             {
                 await Assert.That(sidebar.Width).IsEqualTo(0);
