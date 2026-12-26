@@ -94,11 +94,12 @@ public sealed class ProviderAuthOverlayTests
         _ = overlay.HandleKey(Enter());
         ProviderAuthSaveRequest? pending = overlay.TakePendingSave();
         await Assert.That(pending).IsNotNull();
-        await Assert.That(pending!.Value).IsEqualTo(new ProviderAuthSaveRequest("openrouter", "sk-secret-4f2c"));
+        ProviderAuthSaveRequest request = pending!;
+        await Assert.That(request).IsEqualTo(new ProviderAuthSaveRequest("openrouter", "sk-secret-4f2c"));
         await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saving);
         await Assert.That(Art(overlay).Contains("Saving key…", StringComparison.Ordinal)).IsTrue();
 
-        overlay.CompleteSave(pending.Value.ProviderId, pending.Value.Key);
+        overlay.CompleteSave(request.ProviderId, request.Key);
 
         await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saved);
         await Assert.That(overlay.Providers.Single(p => p.Id == "openrouter").Status).IsEqualTo(ProviderAuthStatus.Ok);
@@ -146,7 +147,8 @@ public sealed class ProviderAuthOverlayTests
         _ = overlay.HandleKey(Enter());
         ProviderAuthSaveRequest? pending = overlay.TakePendingSave();
         await Assert.That(pending).IsNotNull();
-        await Assert.That(pending!.Value.Key).IsEqualTo("sk-o,c,qstill-here");
+        ProviderAuthSaveRequest request = pending!;
+        await Assert.That(request.Key).IsEqualTo("sk-o,c,qstill-here");
 
         // Paste in Saved is swallowed and cannot mutate the saved fingerprint.
         var pasteAfterSave = new ProviderAuthOverlay();
@@ -154,7 +156,8 @@ public sealed class ProviderAuthOverlayTests
         Type(pasteAfterSave, "sk-first");
         _ = pasteAfterSave.HandleKey(Enter());
         ProviderAuthSaveRequest? first = pasteAfterSave.TakePendingSave();
-        pasteAfterSave.CompleteSave(first!.Value.ProviderId, first.Value.Key);
+        ProviderAuthSaveRequest firstRequest = first!;
+        pasteAfterSave.CompleteSave(firstRequest.ProviderId, firstRequest.Key);
         _ = pasteAfterSave.HandlePaste("sk-second\n");
         await Assert.That(pasteAfterSave.TakePendingSave()).IsNull();
         await Assert.That(pasteAfterSave.State).IsEqualTo(ProviderAuthState.Saved);
@@ -272,7 +275,8 @@ public sealed class ProviderAuthOverlayTests
         _ = overlay.HandleKey(Enter());
         ProviderAuthSaveRequest? retry = overlay.TakePendingSave();
         await Assert.That(retry).IsNotNull();
-        await Assert.That(retry!.Value.Key).IsEqualTo("sk-bad");
+        ProviderAuthSaveRequest retryRequest = retry!;
+        await Assert.That(retryRequest.Key).IsEqualTo("sk-bad");
         overlay.FailSave("still read-only");
 
         _ = overlay.HandleKey(Tab()); // RetrySave
@@ -303,7 +307,7 @@ public sealed class ProviderAuthOverlayTests
         overlay.Show([OpenRouter()]);
 
         string art = Art(overlay);
-        (int col, int row) open = FindText(art, "[ ↗ Open key page ]");
+        (int col, int row) = FindText(art, "[ ↗ Open key page ]");
         _ = overlay.TryHandleMouse(col, row);
         await Assert.That(launcher.Urls).Count().IsEqualTo(1);
         await Assert.That(launcher.Urls[0]).IsEqualTo("https://openrouter.ai/keys");
@@ -323,7 +327,8 @@ public sealed class ProviderAuthOverlayTests
         Type(overlay, "sk-first-1111");
         _ = overlay.HandleKey(Enter());
         ProviderAuthSaveRequest? first = overlay.TakePendingSave();
-        overlay.CompleteSave(first!.Value.ProviderId, first.Value.Key);
+        ProviderAuthSaveRequest firstRequest = first!;
+        overlay.CompleteSave(firstRequest.ProviderId, firstRequest.Key);
 
         string art = Art(overlay);
         (int col, int row) = FindText(art, "[ Replace key ]");
@@ -341,7 +346,8 @@ public sealed class ProviderAuthOverlayTests
         Type(overlay, "sk-second-2222");
         _ = overlay.HandleKey(Enter());
         ProviderAuthSaveRequest? second = overlay.TakePendingSave();
-        overlay.CompleteSave(second!.Value.ProviderId, second.Value.Key);
+        ProviderAuthSaveRequest secondRequest = second!;
+        overlay.CompleteSave(secondRequest.ProviderId, secondRequest.Key);
         await Assert.That(overlay.Providers.Single(p => p.Id == "openrouter").Fingerprint)
             .IsEqualTo(new ProviderKeyFingerprint(14, "2222"));
 
@@ -365,8 +371,9 @@ public sealed class ProviderAuthOverlayTests
         await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saving);
         ProviderAuthRemoveRequest? remove = overlay.TakePendingRemove();
         await Assert.That(remove).IsNotNull();
-        await Assert.That(remove!.Value.ProviderId).IsEqualTo("openrouter");
-        overlay.CompleteRemove(remove.Value.ProviderId);
+        ProviderAuthRemoveRequest removeRequest = remove!;
+        await Assert.That(removeRequest.ProviderId).IsEqualTo("openrouter");
+        overlay.CompleteRemove(removeRequest.ProviderId);
         await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
         await Assert.That(overlay.Providers.Single(p => p.Id == "openrouter").Status)
             .IsEqualTo(ProviderAuthStatus.Key);
