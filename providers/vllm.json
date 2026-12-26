@@ -4,6 +4,7 @@
   "description": "Local LLM inference via vLLM server. No API key required.",
   "defaultModel": "meta-llama/Llama-3.2-1B-Instruct",
   "setupHint": "Run `vllm serve <model>`",
+  "keyPageUrl": "https://docs.vllm.ai",
   "baseUrl": "http://localhost:8000/v1",
   "apiType": "openai-compatible",
   "authType": "none",

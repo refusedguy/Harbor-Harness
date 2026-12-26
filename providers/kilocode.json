@@ -4,6 +4,7 @@
   "description": "Kilo Code's hosted gateway — multi-provider with FREE models. URL: https://kilo.ai/docs/gateway",
   "defaultModel": "tencent/hy3:free",
   "setupHint": "Get a free key at https://kilo.ai",
+  "keyPageUrl": "https://kilo.ai",
   "baseUrl": "https://api.kilo.ai/api/gateway",
   "apiType": "openai-compatible",
   "authType": "bearer",

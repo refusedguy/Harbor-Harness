@@ -4,6 +4,7 @@
   "description": "Groq's ultra-fast LPU inference. Llama, Mixtral, Gemma models.",
   "defaultModel": "llama-3.3-70b-versatile",
   "setupHint": "Get a key at https://console.groq.com",
+  "keyPageUrl": "https://console.groq.com/keys",
   "baseUrl": "https://api.groq.com/openai/v1",
   "apiType": "openai-compatible",
   "authType": "bearer",

@@ -561,6 +561,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         || host.Screen.Dialog.Visible
         || host.Settings.Visible
         || host.ModelPicker.Visible
+        || host.ProviderAuth.Visible
         || host.SessionPicker.Visible
         || host.IsQueuedDockOpen
         || host.ContextBreakdown.Visible
@@ -577,6 +578,18 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
     private void SyncHostOverlays(Rect viewport, Rect fullViewport)
     {
+        host.DrainProviderAuthUpdates();
+
+        if (host.ProviderAuth.Visible)
+        {
+            host.ProviderAuth.Layer.Sync(fullViewport);
+            host.Screen.Tree.Overlays.Push(host.ProviderAuth.Layer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(ProviderAuthOverlayLayer.LayerId);
+        }
+
         if (host.Settings.Visible)
         {
             // Settings dims the entire terminal (sidebar + dock included) and
