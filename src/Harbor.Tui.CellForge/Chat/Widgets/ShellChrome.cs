@@ -238,14 +238,14 @@ public sealed record ShellSidebarState(
     public IReadOnlyList<ShellSessionRow> SessionRows =>
         Sessions ?? Array.Empty<ShellSessionRow>();
 
-    /// <summary>Session id whose inline rename is open, or null.</summary>
-    public string? RenamingSessionId { get; init; }
+    /// <summary>Session id whose inline rename is open; empty when no rename is open.</summary>
+    public string RenamingSessionId { get; init; } = string.Empty;
 
     /// <summary>Current inline rename draft while <see cref="RenamingSessionId" /> is set.</summary>
-    public string? RenameDraft { get; init; }
+    public string RenameDraft { get; init; } = string.Empty;
 
-    /// <summary>Session id whose delete confirmation is armed, or null.</summary>
-    public string? DeleteArmedSessionId { get; init; }
+    /// <summary>Session id whose delete confirmation is armed; empty when disarmed.</summary>
+    public string DeleteArmedSessionId { get; init; } = string.Empty;
 
     /// <summary>Panel rows.</summary>
     public IReadOnlyList<ShellPanelRow> PanelRows =>
@@ -690,7 +690,7 @@ public static class ShellSidebarView
                 + (session.IsPinned ? "*" : " ")
                 + (session.IsDirty ? "~" : " ");
             string title = renaming
-                ? (state.RenameDraft ?? string.Empty) + "▌"
+                ? state.RenameDraft + "▌"
                 : session.Title;
             string tail = armed
                 ? "delete?"

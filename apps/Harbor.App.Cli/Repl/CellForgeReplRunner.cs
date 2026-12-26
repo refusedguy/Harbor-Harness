@@ -2858,9 +2858,9 @@ internal sealed class CellForgeReplRunner(
             Hint: _shellHint,
             UpdateVersion: Update.Snapshot.IndicatorVersion)
         {
-            RenamingSessionId = _shellRenameSessionId,
-            RenameDraft = _shellRenameSessionId is null ? null : _shellRenameDraft,
-            DeleteArmedSessionId = _shellDeleteArmedSessionId,
+            RenamingSessionId = _shellRenameSessionId ?? string.Empty,
+            RenameDraft = _shellRenameSessionId is null ? string.Empty : _shellRenameDraft,
+            DeleteArmedSessionId = _shellDeleteArmedSessionId ?? string.Empty,
         };
     }
 

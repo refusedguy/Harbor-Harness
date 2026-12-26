@@ -465,7 +465,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement
-        for (int i = 0; i < 14; i++)
+        for (int i = 0; i < 13; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Shortcut Diff Preview
         }

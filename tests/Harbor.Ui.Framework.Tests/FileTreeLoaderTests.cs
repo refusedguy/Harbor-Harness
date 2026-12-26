@@ -505,11 +505,14 @@ public sealed class FileTreeLoaderTests
     public async Task ARecursiveSymlinkCycle_StopsAtTheDepthCap()
     {
         // A link that produces a fresh path at every level defeats the visited-path
-        // guard; the depth cap must still make the walk finite instead of hanging.
+        // guard; the depth cap must still make the expanded walk finite instead of hanging.
         var lister = new CycleLister();
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
+        var store = PointedAt(DirA);
+        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/loop1"));
+        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/loop1/loop2"));
 
-        loader.Request(PanelId, DirA, PointedAt(DirA));
+        loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
         await Assert.That(lister.Calls).IsEqualTo(FileTreeLoader.MaxTreeDepth)
