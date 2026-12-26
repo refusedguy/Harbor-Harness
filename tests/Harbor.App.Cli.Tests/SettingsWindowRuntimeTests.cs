@@ -249,7 +249,8 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> top
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("top");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
+        // Presets keep the global panel placement; Auto resolves per layout.
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Top);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
@@ -268,7 +269,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // rail -> off
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("hidden");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("overlay");
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Hidden);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
@@ -278,7 +279,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // off -> left
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("always");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("list");
-        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("sidebar");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("auto");
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Always);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
@@ -291,7 +292,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // list -> strip
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // panelsPlacement
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // sidebar -> dock
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // auto -> dock
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
     }
 }

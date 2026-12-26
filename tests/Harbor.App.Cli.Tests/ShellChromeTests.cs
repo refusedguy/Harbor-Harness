@@ -83,6 +83,10 @@ public class ShellChromeTests
             await Assert.That(legacy.SidebarWidth).IsEqualTo(42);
             await Assert.That(legacy.ToShellChrome().UsesShellChrome).IsFalse();
 
+            // Legacy "sidebar" placement maps to Auto.
+            await File.WriteAllTextAsync(path, """{"settings":{"panelsPlacement":"sidebar"}}""");
+            await Assert.That(store.Load().Value.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+
             // New preset fields round-trip.
             await File.WriteAllTextAsync(path, """{"settings":{"sidebarMode":"top","sessionsStyle":"strip","panelsPlacement":"dock"}}""");
             UiSettings top = store.Load().Value;
@@ -99,19 +103,19 @@ public class ShellChromeTests
     }
 
     [Test]
-    public async Task UiSettings_Presets_MapToSingleConfigFields()
+    public async Task UiSettings_Presets_MapToSingleConfigFields_AndKeepGlobalPanelPlacement()
     {
         UiSettings left = UiSettings.Default.WithShellPreset("left");
         await Assert.That(left.Sidebar).IsEqualTo(SidebarMode.Always);
         await Assert.That(left.SidebarSide).IsEqualTo(SidebarSide.Left);
         await Assert.That(left.Sessions).IsEqualTo(ShellSessionsStyle.List);
-        await Assert.That(left.Panels).IsEqualTo(ShellPanelsPlacement.Sidebar);
+        await Assert.That(left.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
         await Assert.That(left.ShellPreset).IsEqualTo("left");
 
         UiSettings top = UiSettings.Default.WithShellPreset("top");
         await Assert.That(top.Sidebar).IsEqualTo(SidebarMode.Top);
         await Assert.That(top.Sessions).IsEqualTo(ShellSessionsStyle.Strip);
-        await Assert.That(top.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(top.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
 
         UiSettings rail = UiSettings.Default.WithShellPreset("rail");
         await Assert.That(rail.Sidebar).IsEqualTo(SidebarMode.Rail);
@@ -121,6 +125,48 @@ public class ShellChromeTests
         await Assert.That(off.Sidebar).IsEqualTo(SidebarMode.Hidden);
         await Assert.That(off.Sessions).IsEqualTo(ShellSessionsStyle.Overlay);
         await Assert.That(off.ShellPreset).IsEqualTo("off");
+
+        // Switching presets keeps an explicit global panel placement.
+        UiSettings paged = (UiSettings.Default with { Panels = ShellPanelsPlacement.Page }).WithShellPreset("rail");
+        await Assert.That(paged.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+    }
+
+    [Test]
+    public async Task ConfigSettingsStore_RoundTripsDisabledPanelsAndShortcutOverrides()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "harbor-panel-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, "config.json");
+        try
+        {
+            var store = new ConfigSettingsStore(new JsonConfigStore(path));
+            UiSettings modified = UiSettings.Default
+                .WithPanelEnabled("logs", false)
+                .WithPanelEnabled("tools", false)
+                .WithPanelShortcut("diff-preview", "ctrl+shift+p");
+            await Assert.That(store.Save(modified).IsSuccess).IsTrue();
+
+            UiSettings reloaded = store.Load().Value;
+            await Assert.That(reloaded.IsPanelEnabled("logs")).IsFalse();
+            await Assert.That(reloaded.IsPanelEnabled("tools")).IsFalse();
+            await Assert.That(reloaded.IsPanelEnabled("help")).IsTrue();
+            await Assert.That(reloaded.ShortcutForPanel("diff-preview")).IsEqualTo("Ctrl+Shift+P");
+            await Assert.That(reloaded.ShortcutForPanel("help")).IsEqualTo("Alt+1");
+            await Assert.That(reloaded.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+
+            // Resetting to default removes the persisted overrides.
+            await Assert.That(store.Save(reloaded.WithPanelEnabled("logs", true).WithPanelShortcut("diff-preview", null)).IsSuccess).IsTrue();
+            UiSettings defaults = store.Load().Value;
+            await Assert.That(defaults.DisabledPanels).IsNull();
+            await Assert.That(defaults.PanelShortcuts).IsNull();
+            await Assert.That(defaults.IsPanelEnabled("logs")).IsTrue();
+            await Assert.That(defaults.ShortcutForPanel("diff-preview")).IsEqualTo("Alt+3");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Test]
