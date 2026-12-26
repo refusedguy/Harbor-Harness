@@ -84,7 +84,7 @@ internal sealed class CellForgeReplRunner(
     CellForgeScreens screens,
     Session sessionModel,
     ITerminalModeController modeController)
-    : IReplHost, ISettingsOverlayHost, ISessionPickerHost, IModelPickerHost, IProviderAuthHost
+    : IReplHost, IUpdateHost, ISettingsOverlayHost, ISessionPickerHost, IModelPickerHost, IProviderAuthHost
 {
     /// <summary>
     /// Interactive enter/leave sequences (issue #36, decision: full grab).
@@ -583,7 +583,7 @@ internal sealed class CellForgeReplRunner(
 
     ChatScreenBridge IReplHost.Bridge => screens.Bridge;
     UiStore IReplHost.Store => _replStore;
-    UpdateService IReplHost.Update => Update;
+    UpdateService IUpdateHost.Update => Update;
     CommandPaletteView IReplHost.Palette => _palette;
     StatusViewModel IReplHost.Status => _status;
     ChatScreen IReplHost.Screen => screens.Screen;

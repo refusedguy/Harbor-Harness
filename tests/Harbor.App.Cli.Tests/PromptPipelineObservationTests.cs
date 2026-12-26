@@ -191,7 +191,6 @@ public sealed class PromptPipelineObservationTests
         public VirtualizedChatTimeline Timeline => _timeline;
         public ComposerController Composer => _composer;
         public IConfigStore ConfigStore => null!;
-        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
         public IProviderRegistry ProviderRegistry => null!;
         public IAgentRegistry AgentRegistry => null!;
         public AuthStore AuthStore => null!;

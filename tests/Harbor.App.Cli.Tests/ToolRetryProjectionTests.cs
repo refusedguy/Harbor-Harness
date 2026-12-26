@@ -116,7 +116,6 @@ public class ToolRetryProjectionTests
         public VirtualizedChatTimeline Timeline => null!;
         public ComposerController Composer => null!;
         public IConfigStore ConfigStore => null!;
-        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
         public IProviderRegistry ProviderRegistry => null!;
         public IAgentRegistry AgentRegistry => null!;
         public AuthStore AuthStore => null!;

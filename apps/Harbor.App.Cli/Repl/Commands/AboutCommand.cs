@@ -56,13 +56,16 @@ internal sealed class AboutCommand : IReplCommand
         host.Palette.RefreshItems(BuildItems(host));
     }
 
+    private static UpdateService UpdateOf(IReplHost host) =>
+        host is IUpdateHost updateHost ? updateHost.Update : UpdateService.Inert;
+
     private static bool IsAboutOpen(IReplHost host) =>
         host.Palette.Visible
         && string.Equals(host.Palette.CurrentBreadcrumb, "about", StringComparison.Ordinal);
 
     internal static IReadOnlyList<CommandItem> BuildItems(IReplHost host)
     {
-        UpdateService update = host.Update;
+        UpdateService update = UpdateOf(host);
         UpdateSnapshot snapshot = update.Snapshot;
         UpdateOptions options = update.Options;
         var items = new List<CommandItem>(16);
@@ -136,16 +139,22 @@ internal sealed class AboutCommand : IReplCommand
     {
         if (string.Equals(item.Id, "about:check", StringComparison.Ordinal))
         {
-            await host.Update.CheckNowAsync(ct).ConfigureAwait(false);
+            UpdateService update = UpdateOf(host);
+            await update.CheckNowAsync(ct).ConfigureAwait(false);
             Refresh(host);
+            host.Palette.Hide();
+            Show(host);
             host.WakeUp();
             return;
         }
 
         if (string.Equals(item.Id, "about:update", StringComparison.Ordinal))
         {
-            _ = await host.Update.ApplyAvailableAsync(ct).ConfigureAwait(false);
+            UpdateService update = UpdateOf(host);
+            _ = await update.ApplyAvailableAsync(ct).ConfigureAwait(false);
             Refresh(host);
+            host.Palette.Hide();
+            Show(host);
             host.WakeUp();
         }
     }

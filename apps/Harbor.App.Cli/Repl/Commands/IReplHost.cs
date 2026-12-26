@@ -78,9 +78,6 @@ internal interface IReplHost
     /// </summary>
     IGitQuery? Git { get; }
 
-    /// <summary>Release check/install state behind About and the update indicator.</summary>
-    UpdateService Update { get; }
-
     void WakeUp();
     void OpenSlashPalette();
     void ToggleVimMode();
@@ -98,4 +95,11 @@ internal interface IReplHost
     Task ExecuteInfoAsync(string text, CancellationToken ct);
     Task SyncSessionsToStoreAsync(CancellationToken ct);
     Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct);
+}
+
+/// <summary>Narrow host seam for the About command and update indicator.</summary>
+internal interface IUpdateHost
+{
+    /// <summary>Release check/install state behind About and the update indicator.</summary>
+    UpdateService Update { get; }
 }

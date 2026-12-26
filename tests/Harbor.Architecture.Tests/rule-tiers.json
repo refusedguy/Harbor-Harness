@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96884,
+    "tree_lines": 96886,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -1258,7 +1258,7 @@
       "kind": "guard",
       "note": null,
       "tests": 20,
-      "file_lines": 1809,
+      "file_lines": 1811,
       "subject": "The effective member count of a fat interface may not grow.",
       "checks": "Measures the EFFECTIVE member count of a set of interfaces (inherited members included) through reflection and compares it with a written-down baseline per interface.",
       "defect_signal": "An interface grew a member, so every implementor grew too.",
