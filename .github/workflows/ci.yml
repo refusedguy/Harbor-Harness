@@ -2533,6 +2533,23 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+      # A restored entry whose compile rebuilt nothing already covers this
+      # tree; saving it again under a new commit key only costs the lane the
+      # upload and another 1.4 GiB cache entry.
+      - name: Did the compile rebuild any project?
+        id: compiled
+        shell: bash
+        run: |
+          set -uo pipefail
+          start="$(cat "$RUNNER_TEMP/harbor-compile-start" 2>/dev/null || echo 0)"
+          n="$(find . \( -path ./.git -o -path ./tools/bin \) -prune -o -path '*/obj/*' -name '*.dll' -not -path '*/refint/*' -newermt "@$start" -print | wc -l)"
+          echo "projects rebuilt by this compile: ${n}"
+          if [ "$n" -gt 0 ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # ── Save the build outputs ────────────────────────────────────────────
       #
       # The PULL REQUEST lane never writes. A pull request would create one
@@ -2564,6 +2581,7 @@ jobs:
         id: cache-save
         if: >-
           !cancelled() && steps.compile.outcome == 'success' &&
+          steps.compiled.outputs.changed == 'true' &&
           ((github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'))
           || github.event_name == 'workflow_dispatch')
         uses: actions/cache/save@v6
