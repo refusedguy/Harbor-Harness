@@ -253,7 +253,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Top);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
-        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsFalse();
+        await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsFalse();
         await Assert.That(rig.Screen.Header!.IsVisible).IsTrue();
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // top -> rail
@@ -261,9 +261,9 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Rail);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
-        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsTrue();
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.RailWidth);
-        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
+        await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsTrue();
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(ShellChromeConfig.RailWidth);
+        await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // rail -> off
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("hidden");
@@ -272,7 +272,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Hidden);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
-        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsFalse();
+        await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsFalse();
         await Assert.That(rig.Screen.Header!.IsVisible).IsTrue();
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // off -> left
@@ -282,9 +282,9 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Always);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
-        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsTrue();
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
-        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
+        await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsTrue();
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
+        await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarWidth
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sessionsStyle

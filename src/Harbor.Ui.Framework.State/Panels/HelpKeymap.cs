@@ -20,6 +20,7 @@ public static class HelpKeymap
     public static IReadOnlyList<Entry> Rows { get; } =
     [
         new("Alt+1..9", "toggle Nth panel"),
+        new("Ctrl+Shift+B", "collapse / expand right context sidebar"),
         new("Ctrl+Tab", "cycle panel focus"),
         new("Ctrl+↑/↓", "grow / shrink focused panel"),
         new("q / Esc", "return focus to chat"),

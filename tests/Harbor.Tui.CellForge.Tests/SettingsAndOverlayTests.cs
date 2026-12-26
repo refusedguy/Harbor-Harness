@@ -130,8 +130,9 @@ public class SettingsAndOverlayTests
         await Assert.That(store.Saves).IsEqualTo(2);
 
         // Appearance controls: theme, tokens, sidebarPreset, sidebarWidth,
-        // sessionsStyle, panelsPlacement, mascot, candidate, pack, style, quips...
-        for (int i = 0; i < 9; i++)
+        // sessionsStyle, panelsPlacement, contextSidebarWidth,
+        // contextSidebarCollapsed, mascot, candidate, pack, style, quips...
+        for (int i = 0; i < 11; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
@@ -246,7 +247,7 @@ public class SettingsAndOverlayTests
         var smallViewport = new Rect(0, 0, 60, 14);
         var smallBuffer = TestRender.Buffer(60, 14);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
-        for (int i = 0; i < 15; i++)
+        for (int i = 0; i < 17; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }

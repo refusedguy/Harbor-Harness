@@ -98,6 +98,8 @@ public sealed class SettingsWindow
                 new("sidebarWidth", "Sidebar width", ControlKind.Number, "Expanded sidebar width in columns (22..40) · Enter edits inline"),
                 new("sessionsStyle", "Sessions style", ControlKind.Choice, "Where sessions live: list, top strip or overlay picker", SessionsStyleChoices),
                 new("panelsPlacement", "Panels placement", ControlKind.Choice, "Where panels open: sidebar, right dock or main page", PanelsPlacementChoices),
+                new("contextSidebarWidth", "Context width", ControlKind.Number, "Right context sidebar width in columns (22..40) · Enter edits inline"),
+                new("contextSidebarCollapsed", "Context collapsed", ControlKind.Toggle, "Fold the right context sidebar into its compact rail"),
             ]),
             new ControlGroup("Mascot", [
                 new("mascot", "Mascot", ControlKind.Choice, "Mascot rendering mode", MascotChoices),
@@ -900,7 +902,9 @@ public sealed class SettingsWindow
 
         if (control.Kind == ControlKind.Number)
         {
-            int currentWidth = _controller.Current.SidebarWidth;
+            int currentWidth = control.Id == "contextSidebarWidth"
+                ? _controller.Current.ContextSidebarWidth
+                : _controller.Current.SidebarWidth;
             int nextWidth = Math.Clamp(currentWidth + (delta * SideBarLayout.ResizeStep), ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth);
             return nextWidth != currentWidth && SetValue(control, nextWidth.ToString(CultureInfo.InvariantCulture));
         }
@@ -1472,6 +1476,13 @@ public sealed class SettingsWindow
                     ? Math.Clamp(parsed, ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth)
                     : current.SidebarWidth,
             },
+            "contextSidebarWidth" => current with
+            {
+                ContextSidebarWidth = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
+                    ? Math.Clamp(parsed, ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth)
+                    : current.ContextSidebarWidth,
+            },
+            "contextSidebarCollapsed" => current with { ContextSidebarCollapsed = value == "1" },
             "vim" => current with { VimEnabled = value == "1" },
             "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
             "pluginsEnabled" => current with { PluginsEnabled = value == "1" },
@@ -1492,6 +1503,8 @@ public sealed class SettingsWindow
         "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
         "sidebarPreset" => settings.ShellPreset,
         "sidebarWidth" => settings.SidebarWidth.ToString(CultureInfo.InvariantCulture),
+        "contextSidebarWidth" => settings.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
+        "contextSidebarCollapsed" => settings.ContextSidebarCollapsed ? "1" : "0",
         "sessionsStyle" => UiSettings.ToWire(settings.Sessions),
         "panelsPlacement" => UiSettings.ToWire(settings.Panels),
         "mascot" => UiSettings.ToWire(settings.Mascot),
@@ -1556,6 +1569,8 @@ public sealed class SettingsWindow
         "tokenDetail" => UiSettings.ToWire(UiSettings.Default.TokenMode),
         "sidebarPreset" => UiSettings.Default.ShellPreset,
         "sidebarWidth" => UiSettings.Default.SidebarWidth.ToString(CultureInfo.InvariantCulture),
+        "contextSidebarWidth" => UiSettings.Default.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
+        "contextSidebarCollapsed" => UiSettings.Default.ContextSidebarCollapsed ? "1" : "0",
         "sessionsStyle" => UiSettings.ToWire(UiSettings.Default.Sessions),
         "panelsPlacement" => UiSettings.ToWire(UiSettings.Default.Panels),
         "mascot" => UiSettings.ToWire(UiSettings.Default.Mascot),

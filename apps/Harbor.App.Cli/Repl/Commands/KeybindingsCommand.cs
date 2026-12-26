@@ -11,6 +11,7 @@ internal sealed class KeybindingsCommand : IReplCommand
     [
         ("Ctrl+P", "open workspace/app command palette"),
         ("Ctrl+B", "collapse / expand sidebar to icon rail"),
+        ("Ctrl+Shift+B", "collapse / expand right context sidebar to compact rail"),
         ("Ctrl+N", "new session"),
         ("Ctrl+Shift+D", "open / close the active panel"),
         ("Ctrl+,", "open settings"),

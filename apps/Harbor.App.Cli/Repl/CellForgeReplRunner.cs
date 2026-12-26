@@ -1645,8 +1645,11 @@ internal sealed class CellForgeReplRunner(
     private string _shellHint = string.Empty;
     private string _shellActiveIcon = "sessions";
     private int _shellPreviewWidth;
+    private int _contextPreviewWidth;
     private long _lastShellBorderPressMs = long.MinValue;
     private int _lastShellBorderCol = -1;
+    private long _lastContextBorderPressMs = long.MinValue;
+    private int _lastContextBorderCol = -1;
 
     internal bool ShellSidebarFocused => _shellSidebarFocused;
     internal bool ShellSearchFocused => _shellSearchFocused;
@@ -1770,6 +1773,59 @@ internal sealed class CellForgeReplRunner(
     internal void SetShellWidthPreview(int width) => _shellPreviewWidth = width;
 
     internal void ClearShellWidthPreview() => _shellPreviewWidth = 0;
+
+    internal void SetContextWidthPreview(int width) => _contextPreviewWidth = width;
+
+    internal void ClearContextWidthPreview() => _contextPreviewWidth = 0;
+
+    /// <summary>Toggles the right context sidebar between expanded and compact rail.</summary>
+    internal void ToggleContextSidebar()
+    {
+        if (!Screen.SupportsShell)
+        {
+            return;
+        }
+
+        bool next = !Screen.ShellConfig.ContextCollapsed;
+        SetContextSidebarCollapsed(next);
+        _shellHint = next ? "Context sidebar: rail" : "Context sidebar: expanded";
+        _replStore.DamageAll();
+        _frameDirtySeq++;
+        _wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>Persists the right context sidebar collapsed state (rail vs expanded).</summary>
+    internal void SetContextSidebarCollapsed(bool collapsed)
+    {
+        UiSettings current = Settings.Controller.Current;
+        if (current.ContextSidebarCollapsed != collapsed)
+        {
+            _ = Settings.Controller.Update(current with { ContextSidebarCollapsed = collapsed });
+        }
+
+        _replStore.DamageAll();
+        _frameDirtySeq++;
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal bool ContextBorderDoubleClick(int col)
+    {
+        long now = Environment.TickCount64;
+        bool doubleClick = _lastContextBorderCol >= 0
+            && Math.Abs(col - _lastContextBorderCol) <= 1
+            && now - _lastContextBorderPressMs <= 400;
+        _lastContextBorderCol = col;
+        _lastContextBorderPressMs = now;
+        if (doubleClick)
+        {
+            _lastContextBorderCol = -1;
+            _lastContextBorderPressMs = long.MinValue;
+            ToggleContextSidebar();
+            return true;
+        }
+
+        return false;
+    }
 
     internal void FocusShellSidebar()
     {
@@ -2070,7 +2126,7 @@ internal sealed class CellForgeReplRunner(
                 return true;
             case ShellSidebarZone.Search:
                 _shellActiveIcon = "search";
-                if (Screen.Sidebar is { IsVisible: true } side && side.Rect.Width > 0
+                if (Screen.ShellSidebar is { IsVisible: true } side && side.Rect.Width > 0
                     && Screen.ShellConfig.Mode is SidebarMode.Always or SidebarMode.Rail
                     && !ShellChromeConfig.IsNarrow(ScreenSession.CurrentCols))
                 {
@@ -2314,12 +2370,17 @@ internal sealed class CellForgeReplRunner(
             config = config with { Width = ShellChromeConfig.ClampWidth(_shellPreviewWidth) };
         }
 
+        if (_contextPreviewWidth > 0)
+        {
+            config = config with { ContextWidth = ShellChromeConfig.ClampWidth(_contextPreviewWidth) };
+        }
+
         Screen.SetShellConfig(config);
         Screen.SetShellCollapsed(_shellCollapsed);
 
         ShellSidebarState sidebarState = BuildShellSidebarState();
         ShellHeaderState headerState = BuildShellHeaderState(config, cols);
-        if (Screen.Sidebar is { } sidebar)
+        if (Screen.ShellSidebar is { } sidebar)
         {
             sidebar.ShellState = sidebarState;
             sidebar.HeaderState = headerState;

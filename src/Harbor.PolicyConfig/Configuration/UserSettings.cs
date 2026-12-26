@@ -98,6 +98,14 @@ public sealed record UserSettings
     [JsonPropertyName("sidebarWidth")]
     public int SidebarWidth { get; init; } = 28;
 
+    /// <summary>Right context sidebar expanded width in columns (22–40).</summary>
+    [JsonPropertyName("contextSidebarWidth")]
+    public int ContextSidebarWidth { get; init; } = 36;
+
+    /// <summary>Whether the right context sidebar is folded to its compact rail.</summary>
+    [JsonPropertyName("contextSidebarCollapsed")]
+    public bool ContextSidebarCollapsed { get; init; }
+
     /// <summary>Session chrome style: <c>list</c>, <c>strip</c> or <c>overlay</c>.</summary>
     [JsonPropertyName("sessionsStyle")]
     public string SessionsStyle { get; init; } = "list";
@@ -221,6 +229,8 @@ public sealed record UserSettings
             (errors ??= new List<string>(2)).Add("settings.sidebarSide must be left or right");
         if (SidebarWidth is < 22 or > 70)
             (errors ??= new List<string>(2)).Add("settings.sidebarWidth must be between 22 and 70");
+        if (ContextSidebarWidth is < 22 or > 40)
+            (errors ??= new List<string>(2)).Add("settings.contextSidebarWidth must be between 22 and 40");
         if (SessionsStyle?.Trim().ToLowerInvariant() is not ("list" or "strip" or "overlay"))
             (errors ??= new List<string>(2)).Add("settings.sessionsStyle must be list, strip or overlay");
         if (PanelsPlacement?.Trim().ToLowerInvariant() is not ("sidebar" or "dock" or "page"))
@@ -313,6 +323,12 @@ public sealed class UserSettingsRaw
     /// <summary>Sidebar width in columns.</summary>
     [JsonPropertyName("sidebarWidth")] public int? SidebarWidth { get; set; }
 
+    /// <summary>Right context sidebar expanded width in columns.</summary>
+    [JsonPropertyName("contextSidebarWidth")] public int? ContextSidebarWidth { get; set; }
+
+    /// <summary>Whether the right context sidebar is folded to its compact rail.</summary>
+    [JsonPropertyName("contextSidebarCollapsed")] public bool? ContextSidebarCollapsed { get; set; }
+
     /// <summary>Session chrome style.</summary>
     [JsonPropertyName("sessionsStyle")] public string? SessionsStyle { get; set; }
 
@@ -395,6 +411,8 @@ public sealed class UserSettingsRaw
             SidebarMode = string.IsNullOrWhiteSpace(SidebarMode) ? defaults.SidebarMode : SidebarMode.Trim().ToLowerInvariant(),
             SidebarSide = string.IsNullOrWhiteSpace(SidebarSide) ? defaults.SidebarSide : SidebarSide.Trim().ToLowerInvariant(),
             SidebarWidth = SidebarWidth ?? defaults.SidebarWidth,
+            ContextSidebarWidth = ContextSidebarWidth ?? defaults.ContextSidebarWidth,
+            ContextSidebarCollapsed = ContextSidebarCollapsed ?? defaults.ContextSidebarCollapsed,
             SessionsStyle = string.IsNullOrWhiteSpace(SessionsStyle) ? defaults.SessionsStyle : SessionsStyle.Trim().ToLowerInvariant(),
             PanelsPlacement = string.IsNullOrWhiteSpace(PanelsPlacement) ? defaults.PanelsPlacement : PanelsPlacement.Trim().ToLowerInvariant(),
             Mascot = Mascot ?? defaults.Mascot,
@@ -431,6 +449,8 @@ public sealed class UserSettingsRaw
         SidebarMode = settings.SidebarMode,
         SidebarSide = settings.SidebarSide,
         SidebarWidth = settings.SidebarWidth,
+        ContextSidebarWidth = settings.ContextSidebarWidth,
+        ContextSidebarCollapsed = settings.ContextSidebarCollapsed,
         SessionsStyle = settings.SessionsStyle,
         PanelsPlacement = settings.PanelsPlacement,
         Mascot = settings.Mascot,
