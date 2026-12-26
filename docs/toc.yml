@@ -64,5 +64,7 @@
   href: UI_AND_DESIGN.md
 - name: Ui artifacts
   href: UI_ARTIFACTS.md
+- name: Ui debug
+  href: UI_DEBUG.md
 - name: Welcome scene dsl
   href: WELCOME_SCENE_DSL.md

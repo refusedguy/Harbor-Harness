@@ -90,6 +90,25 @@ the verdict is `missing` with the failed scenario and reason. On a fork PR the
 token is read-only, so the artifact and job summary are published and the
 sticky PR comment is skipped.
 
+## Headless scenario gallery
+
+Before or alongside the Ghostty capture, render the comprehensive deterministic
+screen/state matrix without a display or LLM:
+
+```bash
+harbor ui-debug --list
+harbor ui-debug --all --out /tmp/harbor-ui-debug
+harbor ui-debug --validate
+tools/ui-artifacts/ui-gallery.sh --cli /path/to/Harbor.App.Cli --out /tmp/harbor-ui-debug
+```
+
+It writes `manifest.json`, `index.html`, JSONL/text/ANSI frames, per-frame PNGs
+and grouped contact sheets for welcome, workspace, settings categories,
+panels, overlays, palette, layout presets, themes, sizes, interaction flows and
+owner-reported regression states. See [UI_DEBUG.md](./UI_DEBUG.md) for the
+matrix, scenario fields and adding scenarios. The Ghostty job below remains
+the required real-terminal artifact and sticky-comment path.
+
 ## Agent contract for UI changes
 
 For every UI change, the agent's final answer and the PR conversation must

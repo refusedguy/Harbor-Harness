@@ -4,6 +4,16 @@ One design system behind every surface, two shipped terminal renderers,
 and a quarantined desktop tree. This file is the map. The normative
 details live with the code and the preserved records it links.
 
+## Visual QA
+
+Use the headless UI debug/gallery driver to render every screen, state, panel,
+modal, settings category, layout, theme, size and interaction flow without an
+LLM: `harbor ui-debug --all --out <dir>` (or `harbor ui` / `harbor ui debug`),
+then open `index.html` and inspect the PNG screenshots and contact sheets. See
+[UI_DEBUG.md](./UI_DEBUG.md) for the matrix and CLI; real Ghostty captures and
+the PR evidence contract live in [UI_ARTIFACTS.md](./UI_ARTIFACTS.md). Do not
+poke the TUI by hand for visual QA when the gallery covers the state.
+
 ## The design system
 
 `Harbor.DesignSystem` is the standalone design-system package behind every
