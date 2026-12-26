@@ -285,11 +285,18 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             if (key.Key == KeyCode.Tab
                 && key.Modifiers == KeyModifiers.None
                 && host._composer.Buffer.IsEmpty
-                && host.Screen.Sidebar is { IsVisible: true } side
-                && side.Rect.Width > 0)
+                && !host.ShellPanelFocused)
             {
-                host.FocusShellSidebar();
-                return true;
+                if (host.Screen.Sidebar is { IsVisible: true } side && side.Rect.Width > 0)
+                {
+                    host.FocusShellSidebar();
+                    return true;
+                }
+
+                if (host.TryFocusShellPanel())
+                {
+                    return true;
+                }
             }
 
             return false;
@@ -337,6 +344,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 _ = await host.ActivateShellSidebarSelectionAsync(ct).ConfigureAwait(false);
                 return true;
             case KeyCode.Tab:
+                if (host.TryFocusShellPanel())
+                {
+                    return true;
+                }
+
                 host.ExitShellSidebarFocus();
                 return true;
             case KeyCode.Backspace:
@@ -382,6 +394,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         {
             ShellSidebarHit hit = ShellSidebarView.HitTest(
                 sidebar.Rect, sidebar.DisplayMode, sidebar.ShellState, mouse.Column, mouse.Row);
+            if (hit.Zone == ShellSidebarZone.Panel)
+            {
+                if (hit.NavIndex >= 0)
+                {
+                    host.SetShellSidebarSelection(hit.NavIndex);
+                }
+
+                _ = await host.ActivateShellChromeHitAsync(hit, ct, togglePanel: true).ConfigureAwait(false);
+                return true;
+            }
+
             host.FocusShellSidebar();
             if (hit.NavIndex >= 0)
             {
@@ -722,6 +745,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
                 if (evt.Mouse.Button == MouseButton.Left
                     && host.TryHandleMascotClick(evt.Mouse.Column, evt.Mouse.Row))
+                {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Left
+                    && host.TryHandlePanelChromeClick(evt.Mouse.Column, evt.Mouse.Row))
                 {
                     host._selection.Clear();
                     host._wake.Writer.TryWrite(null);
@@ -1298,6 +1329,19 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
+        if (host.Screen.SupportsShell
+            && key.EventType == KeyEventType.Press
+            && key.Key == KeyCode.Char
+            && char.ToLowerInvariant(key.Character.Value) == 'd'
+            && (key.Modifiers & KeyModifiers.Ctrl) != 0
+            && (key.Modifiers & KeyModifiers.Shift) != 0
+            && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
+        {
+            host.ToggleShellDockPanel();
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
         if (key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Char
             && (key.Character.Value is 's' or 'S')
@@ -1339,9 +1383,28 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (host.Screen.SupportsShell
             && key.EventType == KeyEventType.Press
+            && key.Key == KeyCode.Tab
+            && key.Modifiers == KeyModifiers.None
+            && host.ShellPanelFocused)
+        {
+            host.ExitShellPanelFocus();
+            return;
+        }
+
+        if (host.Screen.SupportsShell
+            && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Escape
             && host.TryCloseShellPanel())
         {
+            return;
+        }
+
+        if (host.Screen.SupportsShell
+            && host.ShellPanelFocused
+            && KeyEventMapper.TryMap(key, out var panelDto)
+            && host.RouteFocusedPanelKey(KeyEventAdapter.ToUiKey(panelDto)))
+        {
+            host._wake.Writer.TryWrite(null);
             return;
         }
 

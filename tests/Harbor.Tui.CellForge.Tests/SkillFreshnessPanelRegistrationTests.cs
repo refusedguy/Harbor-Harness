@@ -30,18 +30,18 @@ public class SkillFreshnessPanelRegistrationTests
             NullLogger<CellForgeTuiRenderer>.Instance, backend);
 
         var before = renderer.Panels.Registry.All;
-        await Assert.That(before.Count).IsEqualTo(9);
+        await Assert.That(before.Count).IsEqualTo(11);
 
         renderer.Panels.RegisterSkillFreshness(new SkillFreshnessModel());
 
         var all = renderer.Panels.Registry.All;
-        await Assert.That(all.Count).IsEqualTo(10);
+        await Assert.That(all.Count).IsEqualTo(12);
         for (int i = 0; i < before.Count; i++)
         {
             await Assert.That(all[i].Id).IsEqualTo(before[i].Id);
         }
 
-        await Assert.That(all[9].Id).IsEqualTo("skill-freshness");
+        await Assert.That(all[11].Id).IsEqualTo("skill-freshness");
     }
 
     [Test]

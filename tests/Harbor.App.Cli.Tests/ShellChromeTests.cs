@@ -220,11 +220,36 @@ public class ShellChromeTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
 
-        // Space toggles the selected panel open/closed while the sidebar owns focus.
-        await rig.Runner.Input.HandleKeyAsync(Key(' '), CancellationToken.None);
+        // Clicking an open row toggles it closed and returns focus to the composer.
+        int reopenRow = FindPanelRow(rig.Screen, "diagnostics");
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.Sidebar.Rect.X + 4, reopenRow);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
+
+        // Tab into the sidebar, move to the Diagnostics row, and Space toggles it.
+        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
+        ShellSidebarState sidebarState = rig.Runner.BuildShellSidebarState();
+        int panelIndex = 0;
+        for (int i = 0; i < sidebarState.PanelRows.Count; i++)
+        {
+            if (sidebarState.PanelRows[i].Id == "diagnostics")
+            {
+                panelIndex = i;
+                break;
+            }
+        }
+
+        int navIndex = 2 + sidebarState.SessionRows.Count + panelIndex;
+        for (int i = 0; i <= navIndex; i++)
+        {
+            await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Down), CancellationToken.None);
+        }
+
+        await rig.Runner.Input.HandleKeyAsync(Key(' '), CancellationToken.None);
+        rig.Runner.SyncPanelDock();
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsNotEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]

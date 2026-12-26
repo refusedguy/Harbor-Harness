@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.Framework.Panels;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -134,7 +135,12 @@ public sealed record ShellSessionRow(
     SessionPickerStatus StatusKind = SessionPickerStatus.None);
 
 /// <summary>A panel row rendered by the shell sidebar.</summary>
-public sealed record ShellPanelRow(string Id, string Title, bool IsOpen);
+public sealed record ShellPanelRow(
+    string Id,
+    string Title,
+    bool IsOpen,
+    bool IsFocused = false,
+    TuiPanelPlacement Placement = TuiPanelPlacement.Bottom);
 
 /// <summary>Immutable snapshot painted by the shell sidebar and activity rail.</summary>
 public sealed record ShellSidebarState(
@@ -485,9 +491,13 @@ public static class ShellSidebarView
         {
             ShellPanelRow panel = state.PanelRows[i];
             string mark = panel.IsOpen ? "● open" : "○ closed";
-            string text = "  ▸ " + panel.Title + "  " + mark;
+            string focus = panel.IsFocused ? " ▸" : string.Empty;
+            string text = "  ▸ " + panel.Title + "  " + mark + focus;
             int navIndex = nav++;
-            rows.Add(new Row(y, text, panel.IsOpen ? OpenStyle : DimStyle,
+            CellStyle style = panel.IsFocused
+                ? ActiveStyle
+                : panel.IsOpen ? OpenStyle : DimStyle;
+            rows.Add(new Row(y, text, style,
                 new ShellSidebarHit(ShellSidebarZone.Panel, i, panel.Id, navIndex),
                 state.SelectedIndex == navIndex, false));
             y++;

@@ -2056,7 +2056,7 @@ public sealed class CellForgeDockPanel : Panel
 
     public override void Paint(ScreenBuffer buffer)
     {
-        if (Rect.Width <= 0 || Rect.Height <= 0 || Providers.Count == 0)
+        if (Rect.Width <= 0 || Rect.Height <= 0)
         {
             return;
         }
@@ -2064,14 +2064,42 @@ public sealed class CellForgeDockPanel : Panel
         // Erase first: the back buffer persists across frames, so a shrinking
         // panel (toggle-off, resize, shorter rows) must not leave ghosts.
         buffer.Fill(Rect, ComposerPanel.CanvasCell());
+        if (Providers.Count == 0)
+        {
+            return;
+        }
+
+        Rect body = ContentRect;
+        if (HostsAnyPlacement && body.Height >= 1)
+        {
+            PaintHeader(buffer, body);
+            body = PanelChrome.Inset(body, 0, 1, 0, 0);
+        }
+
+        if (body.Width <= 0 || body.Height <= 0)
+        {
+            return;
+        }
 
         if (Placement is TuiPanelPlacement.Left or TuiPanelPlacement.Right)
         {
-            PaintSide(buffer);
+            PaintSide(buffer, body);
         }
         else
         {
-            PaintStacked(buffer);
+            PaintStacked(buffer, body);
+        }
+    }
+
+    private void PaintHeader(ScreenBuffer buffer, Rect content)
+    {
+        var providers = Providers;
+        string title = providers.Count > 0 ? providers[0].Title : string.Empty;
+        PanelChrome.PaintTitleRow(buffer, content.X, content.Y, content.Width, title);
+        const string close = "[x]";
+        if (content.Width >= close.Length)
+        {
+            buffer.SetText(content.Right - close.Length, content.Y, close, PanelChrome.FocusRingStyle);
         }
     }
 
@@ -2082,11 +2110,10 @@ public sealed class CellForgeDockPanel : Panel
     /// remainder). UX1 attaches at most one provider per leaf; the shares keep
     /// the paint path robust if a host ever overfills it.
     /// </summary>
-    private void PaintSide(ScreenBuffer buffer)
+    private void PaintSide(ScreenBuffer buffer, Rect content)
     {
-        // #1203: hosted providers derive geometry from ContentRect, never
-        // from the outer rect — a future dock frame must not shift slices.
-        var content = ContentRect;
+        // #1203: hosted providers derive geometry from the inner content rect,
+        // never from the outer rect — a future dock frame must not shift slices.
         int y = content.Y;
         int remaining = content.Height;
         // ENG12 #284 (TGui snapshot pattern): Providers is replaced wholesale
@@ -2110,10 +2137,9 @@ public sealed class CellForgeDockPanel : Panel
     /// <c>DefaultSize</c>) so a panel's rows never shift when a neighbour below
     /// toggles.
     /// </summary>
-    private void PaintStacked(ScreenBuffer buffer)
+    private void PaintStacked(ScreenBuffer buffer, Rect content)
     {
-        // #1203: see PaintSide — provider slices come from ContentRect.
-        var content = ContentRect;
+        // #1203: see PaintSide — provider slices come from the inner content rect.
         int y = content.Y;
         int remaining = content.Height;
         // ENG12 #284 (TGui snapshot pattern): see PaintSide.
@@ -2177,6 +2203,19 @@ public static class ChatScreenPanelDock
     {
         int size = view?.GetSize(provider.Id) ?? 0;
         return Math.Max(1, size > 0 ? size : provider.DefaultSize);
+    }
+
+    /// <summary>True when the close affordance on a shell dock/page header was hit.</summary>
+    public static bool TryHitDockClose(CellForgeDockPanel dock, int col, int row)
+    {
+        Harbor.Abstractions.Extensions.Ensure.NotNull(dock);
+        Rect rect = dock.Rect;
+        return dock.HostsAnyPlacement
+            && rect.Width >= 3
+            && rect.Height > 0
+            && row == rect.Y
+            && col >= rect.Right - 3
+            && col < rect.Right;
     }
 
     /// <summary>True when at least one dock leaf is currently attached to the tree.</summary>

@@ -259,6 +259,27 @@ public class ShellLayoutContractTests
     }
 
     [Test]
+    public async Task ShellDockHeader_PaintsTitleAndCloseAffordance_HitTestsCloseZone()
+    {
+        const int cols = 140, rows = 40;
+        ChatScreen screen = BuildShell(ShellChromeConfig.Default);
+        screen.SetMode(ChatScreenMode.Welcome);
+        screen.ApplyShellLayout(cols, rows);
+        screen.Tree.Solve(cols, rows);
+        OpenDiagnostics(screen, cols, rows);
+
+        var buffer = TestRender.Buffer(cols, rows);
+        screen.Tree.PaintAll(buffer);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("Diagnostics");
+        await Assert.That(art).Contains("[x]");
+
+        CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(ChatScreenPanelDock.TryHitDockClose(dock, dock.Rect.Right - 1, dock.Rect.Y)).IsTrue();
+        await Assert.That(ChatScreenPanelDock.TryHitDockClose(dock, dock.Rect.X, dock.Rect.Y)).IsFalse();
+    }
+
+    [Test]
     public async Task Collapse_RailAndExpand_ChangesSidebarWidthLive()
     {
         const int cols = 108, rows = 34;

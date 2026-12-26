@@ -19,13 +19,6 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 {
     internal const string PanelItemPrefix = "panel:";
 
-    private static readonly (string Id, string Title)[] PalettePanels =
-    [
-        ("diagnostics", "Diagnostics"),
-        ("tools", "Tools"),
-        ("terminal", "Terminal"),
-    ];
-
     // ── Command palette ────────────────────────────────────────────────────
 
     private static bool TryParsePanelItemId(string id, out string panelId)
@@ -72,8 +65,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 
     internal IReadOnlyList<CommandItem> BuildCommandPaletteItems()
     {
-        var items = new List<CommandItem>(ReplCommandRegistry.All.Count + PalettePanels.Length);
-        AddPalettePanelRows(items);
+        IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(host.Panels.Registry, host._replStore.State);
+        var items = new List<CommandItem>(ReplCommandRegistry.All.Count + panelRows.Count);
+        AddPalettePanelRows(items, panelRows);
         foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.PaletteSurface))
         {
             items.Add(new CommandItem(
@@ -88,19 +82,15 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         return items;
     }
 
-    private void AddPalettePanelRows(List<CommandItem> items)
+    private static void AddPalettePanelRows(List<CommandItem> items, IReadOnlyList<PanelRow> panelRows)
     {
-        foreach ((string id, string title) in PalettePanels)
+        for (int i = 0; i < panelRows.Count; i++)
         {
-            bool registered = host.Panels.Registry.Get(id) is not null;
-            TuiPanelState state = host._replStore.State.Ui.PanelStates.TryGetValue(id, out TuiPanelState panelState)
-                ? panelState
-                : TuiPanelState.Hidden;
-            bool open = registered && state != TuiPanelState.Hidden;
+            PanelRow row = panelRows[i];
             items.Add(new CommandItem(
-                PanelItemPrefix + id,
-                title,
-                $"Workspace · {(open ? "● open" : "○ closed")}",
+                PanelItemPrefix + row.Id,
+                row.Title,
+                $"Workspace · {row.Placement} · {row.StatusText}",
                 "Space",
                 "Workspace"));
         }
@@ -139,7 +129,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     {
         if (host.Panels.Registry.Get(panelId) is null)
         {
-            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not available yet.");
+            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not registered.");
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -159,7 +149,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     {
         if (host.Panels.Registry.Get(panelId) is null)
         {
-            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not available yet.");
+            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not registered.");
             host._wake.Writer.TryWrite(null);
             return;
         }

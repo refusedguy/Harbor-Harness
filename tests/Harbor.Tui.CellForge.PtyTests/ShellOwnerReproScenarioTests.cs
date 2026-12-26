@@ -84,4 +84,72 @@ public sealed class ShellOwnerReproScenarioTests : CellForgePtyScenarioBase
             l => l.Any(x => x.Contains("focus-ok", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
     }
+
+    [Test]
+    [Arguments(108, 34)]
+    [Arguments(140, 40)]
+    [Timeout(150_000)]
+    public async Task ToolsAndTerminal_OpenFromPalette_AndEscapeReturnsToComposer(int cols, int rows)
+    {
+        await StartAppAsync(cols, rows).ConfigureAwait(false);
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("Ask anything...", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+
+        // Open Tools from the palette row list.
+        Session.SendKey("\x10");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("Toggle sidebar", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("panels");
+        _ = await WaitForScreenAsync(
+            l => !l.Any(x => x.Contains("Toggle sidebar", StringComparison.Ordinal))
+                && l.Any(x => x.Contains("Panels", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("\r");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("Diff Preview", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("tools");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("No tool calls yet.", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("\r");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("No tool calls yet.", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+
+        // Switch to Terminal through the palette.
+        Session.SendKey("\x10");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("Toggle sidebar", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("panels");
+        _ = await WaitForScreenAsync(
+            l => !l.Any(x => x.Contains("Toggle sidebar", StringComparison.Ordinal))
+                && l.Any(x => x.Contains("Panels", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("\r");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("Diff Preview", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("terminal");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("No live terminal session.", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("\r");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("No live terminal session.", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+
+        // Esc closes the panel and returns focus to the composer.
+        Session.SendKey("\x1b");
+        _ = await WaitForScreenAsync(
+            l => !l.Any(x => x.Contains("No live terminal session.", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        Session.SendKey("focus-ok");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("focus-ok", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+    }
 }

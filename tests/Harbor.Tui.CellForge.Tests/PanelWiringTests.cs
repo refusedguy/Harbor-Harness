@@ -31,6 +31,8 @@ public class PanelWiringTests
         "logs",
         "session-sidebar",
         "subagents",
+        "tools",
+        "terminal",
     ];
 
     private static CellForgeTuiRenderer Create(RecordingBackend backend) =>
@@ -50,7 +52,7 @@ public class PanelWiringTests
     }
 
     [Test]
-    public async Task Registry_Has_Nine_Builtins_In_Spectre_Slot_Order()
+    public async Task Registry_Has_Builtins_In_Spectre_Slot_Order()
     {
         var backend = new RecordingBackend();
         using var renderer = Create(backend);
@@ -188,6 +190,44 @@ public class PanelWiringTests
         string art = TestRender.Art(after);
         await Assert.That(art).Contains("2.5K");
         await Assert.That(art).DoesNotContain("1.5K");
+    }
+
+    [Test]
+    public async Task UpdatePanels_EmptyProviderSet_ClearsStaleDockPixels()
+    {
+        var owner = new CellForgePanelRegistry();
+        owner.Register(new CellForgeTokenBreakdownPanel());
+        var store = new UiStore(new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Cost = new CostSnapshot(1500, 300, 0.0042m)
+            }
+        });
+        _ = owner.EnsureSeeded(store);
+        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
+
+        var screen = ScreenFixtures.BuildScreen();
+        ChatScreenPanelDock.AttachPanels(
+            screen, owner.Registry, store.State,
+            services: null, viewportWidth: 100, viewportHeight: 40);
+        var buffer = TestRender.Buffer(100, 40);
+        ScreenFixtures.PaintAll(screen, buffer);
+        await Assert.That(TestRender.Art(buffer)).Contains("Token Breakdown");
+
+        UiState hidden = store.State with
+        {
+            Ui = store.State.Ui with
+            {
+                PanelStates = store.State.Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Hidden),
+                FocusedPanelId = null,
+            },
+        };
+        ChatScreenPanelDock.UpdatePanels(screen, owner.Registry, hidden, services: null);
+
+        var after = TestRender.Buffer(100, 40);
+        ScreenFixtures.PaintAll(screen, after);
+        await Assert.That(TestRender.Art(after)).DoesNotContain("Token Breakdown");
     }
 
     [Test]
