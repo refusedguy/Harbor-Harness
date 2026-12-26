@@ -2140,7 +2140,7 @@ internal sealed class MascotSdfRenderer
             {
                 float rootShiftX = lookX * 0.72f;
                 float rootShiftY = lookY * 0.70f;
-                if (MathF.Abs(model.X - rootShiftX) > 0.292f
+                if (MathF.Abs(model.X) > 0.300f + MathF.Abs(rootShiftX)
                     || model.Y < 0.020f + rootShiftY
                     || model.Y > 0.108f + rootShiftY)
                 {

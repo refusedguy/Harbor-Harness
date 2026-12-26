@@ -1208,7 +1208,7 @@ internal static class MascotScenes
                     MascotMaterial.CatBelly);
             }
 
-            if (BoxBound(q, -0.242f, 0.242f, 0.150f, 0.330f, -0.025f, 0.075f) < d + 0.002f)
+            if (BoxBound(q, -0.242f, 0.242f, 0.150f, 0.330f, -0.040f, 0.080f) < d + 0.002f)
             {
                 SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.EarBaseLeft, f.EarOuterLeftBa, f.EarOuterLeftDen, 0.036f), MascotMaterial.CatFur);
                 SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.EarInnerBaseLeft, f.EarInnerLeftBa, f.EarInnerLeftDen, 0.018f), MascotMaterial.CatBelly);
