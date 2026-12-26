@@ -1546,6 +1546,32 @@ jobs:
           fi
           exit "$rc"
 
+      # ResolvePackageAssets treats assets.cache as fresh only when its mtime
+      # is strictly newer than project.assets.json. normalize-mtimes stamps
+      # every output with the same timestamp, so without this the task
+      # rewrites assets.cache during the compile and
+      # GenerateBuildDependencyFile and
+      # GenerateBuildRuntimeConfigurationFiles rerun for every project. Stamp
+      # the restore-owned files with the base commit's time, the same time
+      # unchanged sources get, so they stay older than the build outputs.
+      - name: Keep restore outputs older than the build outputs
+        if: steps.cache-restore.outputs.cache-matched-key != '' && steps.mtimes.outputs.discarded != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          base="${key##*-}"
+          base_time="$(git -C "$GITHUB_WORKSPACE" log -1 --format=%ct "$base")"
+          find "$GITHUB_WORKSPACE" \
+            \( -path "$GITHUB_WORKSPACE/.git" -o -path "$GITHUB_WORKSPACE/tools/bin" \) -prune -o \
+            -type f \
+            \( -path '*/obj/project.assets.json' \
+               -o -path '*/obj/project.nuget.cache' \
+               -o -path '*/obj/*.nuget.dgspec.json' \
+               -o -path '*/obj/*.nuget.g.props' \
+               -o -path '*/obj/*.nuget.g.targets' \) \
+            -exec touch -d "@${base_time}" {} +
+
       - name: Restore the solution after the untrusted cache outputs were discarded
         if: steps.mtimes.outputs.discarded == 'true'
         env:
