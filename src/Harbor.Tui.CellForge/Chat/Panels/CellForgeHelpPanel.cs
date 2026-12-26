@@ -50,14 +50,27 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
         else
         {
             var all = registry.All;
+            bool seeded = ctx.State.Ui.RegisteredPanelIds.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
+            bool listed = false;
             for (int i = 0; i < all.Count; i++)
             {
                 var panel = all[i];
-                bool isFocused = panel.Id == ctx.State.Ui.FocusedPanelId;
-                var state = ctx.State.Ui.PanelStates.TryGetValue(panel.Id, out var ps) ? ps : TuiPanelState.Hidden;
-                string stateText = isFocused ? "*focused*" : state == TuiPanelState.Hidden ? "hidden" : "visible";
-                string slot = i < 9 ? $"Alt+{i + 1}" : "      ";
-                rows.Add($"  {slot}  {panel.Id}  {panel.Title}  {stateText}");
+                if (seeded && !ctx.State.Ui.PanelStates.TryGetValue(panel.Id, out var ps))
+                {
+                    continue;
+                }
+
+                var state = ctx.State.Ui.PanelStates.TryGetValue(panel.Id, out var known) ? known : TuiPanelState.Hidden;
+                listed = true;
+                bool isFocused = panel.Id == ctx.State.Ui.FocusedPanelId && state == TuiPanelState.Focused;
+                string stateText = isFocused ? "*focused*" : state == TuiPanelState.Hidden ? "closed" : "open";
+                string slot = PanelShortcuts.DefaultFor(panel.Id);
+                rows.Add($"  {slot,-8}  {panel.Id}  {panel.Title}  {stateText}");
+            }
+
+            if (!listed)
+            {
+                rows.Add("  (no panels)");
             }
         }
 

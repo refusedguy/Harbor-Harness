@@ -1652,6 +1652,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (KeyEventMapper.TryMap(key, out var dto))
         {
             var uiKey = KeyEventAdapter.ToUiKey(dto);
+            if (host.TryTogglePanelShortcut(uiKey))
+            {
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
+
             // Resolved against the live state: Ctrl+Tab is shared with panel
             // cycling and only means "next tab" while a multi-tab strip is open
             // (#389). A host that passes no snapshot gets the pre-#389 mapping.

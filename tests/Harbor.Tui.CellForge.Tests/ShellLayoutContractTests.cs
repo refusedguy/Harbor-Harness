@@ -787,6 +787,58 @@ public class ShellLayoutContractTests
     }
 
     [Test]
+    public async Task ShellMode_PanelPlacementMatrix_AutoDockPage_At80_108_140()
+    {
+        foreach ((int cols, int rows) in new[] { (80, 24), (108, 34), (140, 40) })
+        {
+            foreach (string preset in new[] { "left", "top", "rail", "off" })
+            {
+                foreach (ShellPanelsPlacement placement in new[]
+                         {
+                             ShellPanelsPlacement.Auto,
+                             ShellPanelsPlacement.Dock,
+                             ShellPanelsPlacement.Page,
+                         })
+                {
+                    ShellChromeConfig config = ShellChromeConfig.Default.WithPreset(preset) with { Panels = placement };
+                    ChatScreen screen = BuildShell(config, ChatScreenMode.Workspace);
+                    screen.ApplyShellLayout(cols, rows);
+                    screen.Tree.Solve(cols, rows);
+                    OpenDiagnostics(screen, cols, rows);
+
+                    bool expectsPage = cols < 100
+                        || placement == ShellPanelsPlacement.Page
+                        || (placement == ShellPanelsPlacement.Auto && preset == "left" && cols < 140);
+                    string label = $"{preset}/{placement}/{cols}x{rows}";
+                    await Assert.That(screen.ShellPageActive).IsEqualTo(expectsPage).Because(label);
+                    Rect panel = DockRect(screen);
+                    await Assert.That(panel.Width).IsGreaterThan(0).Because(label);
+                    if (expectsPage)
+                    {
+                        int leftWidth = cols < 100 ? 0 : preset == "left" ? 28 : preset == "rail" ? 5 : 0;
+                        int contextWidth = config.ContextCollapsed
+                            ? ShellChromeConfig.ContextRailWidth
+                            : ShellChromeConfig.ClampWidth(config.ContextWidth);
+                        bool contextVisible = ShellChromeConfig.ShouldShowContextSidebar(
+                            cols, rows, leftWidth, contextWidth, config.ContextCollapsed);
+                        await Assert.That(panel.X).IsEqualTo(leftWidth).Because(label);
+                        await Assert.That(panel.Width).IsEqualTo(cols - leftWidth - (contextVisible ? contextWidth : 0)).Because(label);
+                        await Assert.That(screen.Sidebar!.IsVisible).IsEqualTo(contextVisible).Because(label);
+                    }
+                    else
+                    {
+                        int dockWidth = ShellChromeConfig.ResolveDockWidth(cols);
+                        await Assert.That(panel.Id).IsEqualTo(CellForgeDockPanel.RightId).Because(label);
+                        await Assert.That(panel.Width).IsEqualTo(dockWidth).Because(label);
+                        await Assert.That(panel.X).IsEqualTo(cols - dockWidth).Because(label);
+                        await Assert.That(screen.Sidebar!.IsVisible).IsFalse().Because(label);
+                    }
+                }
+            }
+        }
+    }
+
+    [Test]
     public async Task ShellMode_Mascot_DocksInExpandedContextSidebar_AndFallsBackToFooter()
     {
         MascotModeEnv.SetOverrideForTests(MascotMode.Panel);

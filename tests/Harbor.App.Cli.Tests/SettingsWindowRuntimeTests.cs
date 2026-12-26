@@ -336,4 +336,157 @@ public class SettingsWindowRuntimeTests
         await Assert.That(art).Contains("Preview (active panel)");
         await Assert.That(art).Contains("108x34 [SID 28][CHAT 44][DOCK 36]");
     }
+
+    private static KeyEvent Key(char c, KeyModifiers mods = KeyModifiers.None) =>
+        new(KeyCode.Char, new Rune(c), mods, KeyEventType.Press, false);
+
+    [Test]
+    public async Task SettingsWindow_DisablingPanel_RemovesItEverywhereAndClosesActivePanel()
+    {
+        var configStore = new InMemoryConfigStore();
+        using var rig = ReplTestRig.Create(
+            configStore: configStore,
+            cols: 140,
+            rows: 40,
+            shell: ShellChromeConfig.Default);
+        rig.Runner.SyncShellChrome(140, 40);
+        rig.Screen.Tree.Solve(140, 40);
+        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.SyncPanelDock();
+        rig.Screen.Tree.Solve(140, 40);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
+            .IsEqualTo(TuiPanelState.Focused);
+
+        SettingsWindow window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement
+        for (int i = 0; i < 6; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Enable Diagnostics
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // disable
+        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("diagnostics")).IsFalse();
+        await Assert.That(configStore.Current.Settings.DisabledPanels).IsEquivalentTo(new[] { "diagnostics" });
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
+        rig.Runner.SyncPanelDock();
+        rig.Screen.Tree.Solve(140, 40);
+        await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
+        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsFalse();
+
+        // Disabled panel: absent from Ctrl+P, /panels, and inert on its old hotkey.
+        rig.Runner.Commands.OpenCommandPalette();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panel:diagnostics")).IsFalse();
+        await Assert.That(rig.Runner._palette.Results.Count(i => i.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal)))
+            .IsEqualTo(10);
+        rig.Runner._palette.Hide();
+        await new Harbor.App.Cli.Repl.Commands.PanelsCommand().ExecuteAsync(
+            new Harbor.App.Cli.Repl.ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "diagnostics")).IsFalse();
+        rig.Runner._palette.Hide();
+
+        await rig.Runner.Input.HandleKeyAsync(Key('6', KeyModifiers.Alt), CancellationToken.None);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.Values.Any(s => s != TuiPanelState.Hidden)).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
+
+        // Re-enabling restores palette visibility and the default shortcut.
+        window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        for (int i = 0; i < 6; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // enable
+        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("diagnostics")).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsTrue();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+
+        rig.Runner.Commands.OpenCommandPalette();
+        CommandItem diagnostics = rig.Runner._palette.Results.Single(i => i.Id == "panel:diagnostics");
+        await Assert.That(diagnostics.Shortcut).IsEqualTo("Alt+6");
+        rig.Runner._palette.Hide();
+
+        await rig.Runner.Input.HandleKeyAsync(Key('6', KeyModifiers.Alt), CancellationToken.None);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
+            .IsEqualTo(TuiPanelState.Focused);
+    }
+
+    [Test]
+    public async Task SettingsWindow_RemappedShortcutIsEffectiveImmediately()
+    {
+        var configStore = new InMemoryConfigStore();
+        using var rig = ReplTestRig.Create(
+            configStore: configStore,
+            cols: 140,
+            rows: 40,
+            shell: ShellChromeConfig.Default);
+        rig.Runner.SyncShellChrome(140, 40);
+        rig.Screen.Tree.Solve(140, 40);
+
+        SettingsWindow window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement
+        for (int i = 0; i < 14; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Shortcut Diff Preview
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        _ = window.HandleKey(KeyEvent.Char(new Rune('y'), KeyModifiers.Ctrl | KeyModifiers.Shift));
+        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        await Assert.That(rig.Runner.Settings.Controller.Current.ShortcutForPanel("diff-preview"))
+            .IsEqualTo("Ctrl+Shift+Y");
+        await Assert.That(configStore.Current.Settings.PanelShortcuts!["diff-preview"])
+            .IsEqualTo("Ctrl+Shift+Y");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+
+        // Old default does nothing; the new chord opens the panel immediately.
+        await rig.Runner.Input.HandleKeyAsync(Key('3', KeyModifiers.Alt), CancellationToken.None);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.Values.Any(s => s != TuiPanelState.Hidden)).IsFalse();
+
+        await rig.Runner.Input.HandleKeyAsync(
+            Key('y', KeyModifiers.Ctrl | KeyModifiers.Shift),
+            CancellationToken.None);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diff-preview"])
+            .IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("diff-preview");
+    }
+
+    [Test]
+    public async Task SettingsWindow_PlacementChangeReattachesActivePanelLive()
+    {
+        using var rig = ReplTestRig.Create(cols: 140, rows: 40, shell: ShellChromeConfig.Default);
+        rig.Runner.SyncShellChrome(140, 40);
+        rig.Screen.Tree.Solve(140, 40);
+        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.SyncPanelDock();
+        rig.Screen.Tree.Solve(140, 40);
+        await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+        CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId);
+        await Assert.That(dock.Rect.Width).IsEqualTo(40);
+
+        SettingsWindow window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement Auto
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Auto -> Right dock
+        await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Right dock -> Full page
+        await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+        await Assert.That(rig.Screen.ShellPageActive).IsTrue();
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Providers.Single().Id).IsEqualTo("diagnostics");
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("diagnostics");
+    }
 }

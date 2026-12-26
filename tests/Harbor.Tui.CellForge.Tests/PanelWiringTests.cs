@@ -89,6 +89,41 @@ public class PanelWiringTests
     }
 
     [Test]
+    public async Task EnsureSeeded_WithEnabledFilter_OmitsDisabledAndPreservesLiveState()
+    {
+        var backend = new RecordingBackend();
+        using var renderer = Create(backend);
+        await renderer.InitializeAsync();
+        _ = renderer.Store.Dispatch(new AppMsg.FocusPanel("logs"));
+        await Assert.That(renderer.Store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Focused);
+
+        var enabled = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var provider in renderer.Panels.Registry.All)
+        {
+            if (provider.Id is not ("logs" or "tools"))
+            {
+                enabled.Add(provider.Id);
+            }
+        }
+
+        _ = renderer.Panels.EnsureSeeded(renderer.Store, enabled);
+        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("logs")).IsFalse();
+        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("tools")).IsFalse();
+        await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
+
+        var enabledWithLogs = new HashSet<string>(enabled, StringComparer.Ordinal) { "logs" };
+        _ = renderer.Panels.EnsureSeeded(renderer.Store, enabledWithLogs);
+        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("tools")).IsFalse();
+        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("logs")).IsTrue();
+        await Assert.That(renderer.Store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Hidden);
+
+        // A live state survives a re-seed while its id stays enabled.
+        _ = renderer.Store.Dispatch(new AppMsg.FocusPanel("help"));
+        _ = renderer.Panels.EnsureSeeded(renderer.Store, enabledWithLogs);
+        await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
+    }
+
+    [Test]
     public async Task TogglePanel_Flips_Seeded_Visibility()
     {
         var backend = new RecordingBackend();
