@@ -457,7 +457,7 @@ public sealed class MascotBrandCustomizationTests
         await Assert.That(art).DoesNotContain("█  █  ██");
         await Assert.That(art.ToUpperInvariant()).Contains("HARBOR");
         await Assert.That(art).Contains("@file");
-        await Assert.That(art).Contains("/settings");
+        await Assert.That(art).Contains("Ctrl+P");
         await Assert.That(art).Contains("Ctrl+X");
         await Assert.That(art).Contains("/undo");
         await Assert.That(art).Contains("model: mock/test-model");

@@ -241,6 +241,9 @@ public sealed class ProviderAuthOverlay
     /// <summary>True while the modal is visible.</summary>
     public bool Visible { get; private set; }
 
+    /// <summary>Whether the footer keyboard hints are painted.</summary>
+    public bool ShowHints { get; set; } = true;
+
     /// <summary>Current form state for the selected provider.</summary>
     public ProviderAuthState State => _state;
 
@@ -1145,7 +1148,7 @@ public sealed class ProviderAuthOverlay
             _focus == ProviderAuthFocusTarget.OpenKeyPage, ref _openKeyPageHit);
         PaintButton(buffer, ref cursor, y, "copy URL",
             _focus == ProviderAuthFocusTarget.CopyUrl, ref _copyUrlHit);
-        if (cursor < x + width)
+        if (ShowHints && cursor < x + width)
         {
             buffer.SetText(cursor, y, PanelChrome.FitOverlayText("Tab → action", x + width - cursor), MutedStyle);
         }
@@ -1179,7 +1182,7 @@ public sealed class ProviderAuthOverlay
 
     private void PaintFooter(ScreenBuffer buffer, int x, int contentBottom, int width, string hints)
     {
-        if (contentBottom < 0 || width <= 0)
+        if (!ShowHints || contentBottom < 0 || width <= 0)
         {
             return;
         }

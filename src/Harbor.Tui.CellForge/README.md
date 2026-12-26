@@ -82,7 +82,7 @@ Kill-switch в `~/.harbor/config.json` (приоритет выше выбора
 | Widgets (verbatim batch A + adapted batch B) | `Engine/Widgets/` (10: `SpinnerStrip`, `RetryCountdown`, `JpegProbe`, `ScrollableViewport`+`ScrollInfo`, `MascotMode`, `ToolOutputCollapse`, `ThinkingSummary`, `FuzzyMatcher`, `AutocompletePalette`, `AutocompleteMode`), `Engine/Streaming/` (1: `CommitTickPacer`) | #1620 (batch A): чистые BCL-листья дословно; #1627 (batch B): адаптированные — guard-retype `Ensure.NotNull` → `ArgumentNullException.ThrowIfNull`, `AutocompleteMode` переехал из `AutocompleteTrigger.cs` |
 | Streaming | `Chat/Streaming/` (9: `ScreenSession`, `ChatScreenBridge`, `InlineAgentStreamBridge`, `StreamBlock`, `StreamCoalescer`, `ApprovalGateRouter`, `ContextSegmentSync`, `EventSubscription`, `ToolCardTracker`) | события агента → блоки ленты (стрим pacing — `CommitTickPacer`, переехал в Engine #1620); alt-screen и inline пути |
 | Chat-слой | `Chat/Rendering/` (18: `ComposerController`, `PromptBuffer`/`PromptHistory`/`PromptRenderer`/`PromptViewport`, `VimComposerMode`, `MarkdownEditOps`, `InlineSession`, `LayoutTree`, …), `Chat/Panels/` (17 панелей), `Chat/Adapters/` (2), `Chat/Onboarding/` (1) | композер и его саб-режимы; панели; адаптеры; онбординг |
-| Widgets | `Chat/Widgets/` (45: `VirtualizedChatTimeline`, `ChatScreenLayout`, `SideBarView`, `SessionTabStripPanel`, `CommandPaletteView`+`PaletteCatalogs`, `ToolCallBlock`, `TimelineBlocks`, `StreamingMarkdownBlock`/`AssistantMarkdownBlock`, `SelectionEngine`+`Scrollbar`, `TimelineRing`/`TimelineLayoutCache`, `GaugeBar`, `LeaderKeyRouter`+`WhichKeyHelpOverlay`, `JsonThemeLoader`/`ThemeFileWatcher`, `ImageBlock`+`MarkupPngBaker`, `TableBlock`, `ReadGroupBlock`, `PanelChrome`, `ToastOverlay`, `FilePickerView`, `DialogFormWidgets`, `ImageViewerOverlay`, `MarkupOverlay`, `SetupChecklistOverlay` (+`*Layer` для оверлеев); batch A (`SpinnerStrip`, `RetryCountdown`, `JpegProbe`, `ScrollableViewport`/`ScrollInfo`, `MascotMode`, `ToolOutputCollapse`, `ThinkingSummary`) переехал в Engine #1620; batch B (#1627, adapted) — `FuzzyMatcher`, `AutocompletePalette`, `AutocompleteMode`) | лента чата, сайдбар, палитра, тулы, темы (live-reload), выделение copy-on-select, оверлеи |
+| Widgets | `Chat/Widgets/` (`VirtualizedChatTimeline`, `ChatScreenLayout`, `ShellChrome`, `SideBarView`, `SessionTabStripPanel`, `CommandPaletteView`+`PaletteCatalogs`, `ModelPickerOverlay`, `ProviderAuthOverlay`, `SessionPickerOverlay`, `SessionRowProjection`, `SettingsWindow`+`UiSettings`, `ToolCallBlock`, `TimelineBlocks`, `StreamingMarkdownBlock`/`AssistantMarkdownBlock`, `SelectionEngine`+`Scrollbar`, `TimelineRing`/`TimelineLayoutCache`, `GaugeBar`, `LeaderKeyRouter`+`WhichKeyHelpOverlay`, `JsonThemeLoader`/`ThemeFileWatcher`, `ImageBlock`+`MarkupPngBaker`, `TableBlock`, `ReadGroupBlock`, `PanelChrome`, `ToastOverlay`, `FilePickerView`, `DialogFormWidgets`, `ImageViewerOverlay`, `MarkupOverlay`, `SetupChecklistOverlay` (+`*Layer` для оверлеев); batch A (`SpinnerStrip`, `RetryCountdown`, `JpegProbe`, `ScrollableViewport`/`ScrollInfo`, `MascotMode`, `ToolOutputCollapse`, `ThinkingSummary`) переехал в Engine #1620; batch B (#1627, adapted) — `FuzzyMatcher`, `AutocompletePalette`, `AutocompleteMode`) | лента чата, shell-chrome (sidebar/rail/header), палитра, пикеры моделей/провайдеров/сессий, settings, тулы, темы (live-reload), выделение copy-on-select, оверлеи |
 | Маскот | `Chat/Mascot/` (3: `MascotDirector`, `MascotPanel`, `AmbientMascot`) | #1619: декорация (кот в футере / отдельная панель) вынесена в собственную область; входных ссылок ровно две — `ChatScreenLayout` и `ChatScreenBridge`; `MascotMode`/`MascotModeEnv` остались в Engine (#1620), `MascotReaction` — в `Harbor.Ui.Framework.Rendering` |
 | Адаптер рендера | `CellForgeTuiRenderer.cs` (+ `CellForgeRenderContext`) | `ITuiRenderer`/`BaseTuiRenderer`-адаптер для event-driven пути (`HARBOR_TUI=cellforge`); проекция `UiState` в виджеты (`ProjectStateIntoWidgets`); контекст пишет через `AnsiWriter` |
 
@@ -95,6 +95,36 @@ Event-driven: кадр собирается только при пробужде
 Клавиши: текст/Enter — промпт, Shift+Enter — новая строка (kitty), PageUp/PageDown
 и колесо — скролл истории, Ctrl+C — прервать текущий ход агента, повторный Ctrl+C
 (или пустой буфер дважды) — выход, EOF/Ctrl+D — выход после завершения хода.
+
+## Shell (W16)
+
+- Пресеты сайдбара: Left (по умолчанию), Top, Rail, Off — в Settings (`Ctrl+,`)
+  или в `settings` конфига; изменения применяются живьём. Границу сайдбара можно
+  тянуть мышью в диапазоне 22..40 колонок; ниже 22 или по `Ctrl+B` он
+  сворачивается в 5-колоночный icon-rail, обратно — drag вправо, двойной клик по
+  границе или `Ctrl+B`. На ширине <100 сайдбар уходит в шапку; 108 = сайдбар+чат
+  (панель — main page), 140 = сайдбар+чат+правый док 40 колонок.
+- Команды строго разделены: `/` — только Prompt/Session (`/model`, `/providers`,
+  `/sessions`, `/agent`, `/new`, `/undo`, …), `Ctrl+P` — Workspace/App (панели,
+  `Toggle sidebar`, Settings, Theme, Keybindings, Help, Quit, …). Palette-only
+  команда, набранная через `/`, перенаправляет в `Ctrl+P`.
+- `/model` (`Ctrl+M`) — единый пикер моделей: global `All providers` первым,
+  потом провайдеры/`Recent`/`Favorites`, колонки провайдера, контекста,
+  `$in / $out` цены и `FREE`/`paid`, фильтр `Free only` (`F`/клик).
+- `/providers` — master-detail auth modal: список провайдеров, masked-поле
+  ключа с перехватом bracketed paste, action-row `↗ Open key page` / `copy URL`
+  (`Tab`, клик, `Ctrl+O`), сохранение через `AuthStore` в
+  `~/.harbor/config.json → apiKeys.<provider>`, состояния Saved/Error.
+- `/sessions` (`Ctrl+S`) — picker с поиском по заголовку/метаданным, scope
+  `Current project`/`All projects`, группами `Pinned`/`Today`/`Earlier`,
+  preview (`Space`), inline rename (`Ctrl+R`), delete ×2 (`Del`), new (`Ctrl+N`),
+  pin (`Ctrl+P`) и busy-guard.
+- Панели (Diagnostics, Tools, Terminal) берутся из `IPanelRegistry`; открытие
+  кликом/`Enter`/`Ctrl+Shift+D`, toggle `Space`, `Tab` циклит
+  composer → sidebar → panel → composer, `Esc` закрывает панель/палитру и
+  возвращает фокус в композер.
+- Accessibility: `settings.mascot = "off"` и `settings.hints = false` уважаются
+  shell и оверлеями; reduced motion замораживает анимации.
 
 ## Терминалы
 

@@ -24,7 +24,7 @@ public sealed class WelcomeSplashPanel
 
     private static readonly string[] CheatLines =
     [
-        "@file attach · !cmd shell · /settings appearance",
+        "@file attach · !cmd shell · Ctrl+P settings",
         "/sessions switch · Ctrl+X commands · /undo rewind",
     ];
 

@@ -90,7 +90,7 @@ harbor
 dotnet run --project apps/Harbor.App.Cli
 ```
 
-Type messages, hit Enter to send. Use `/help` for commands. Onboarding wizard runs on first launch if not completed yet.
+Type messages, hit Enter to send. The default CellForge shell starts on the L1 Left Rail layout: `Ctrl+B` collapses the sidebar to the 5-column icon rail (drag its border 22..40 columns, or double-click to toggle), and Settings (`Ctrl+,`) switches between Left, Top, Rail, and Off presets. `/` opens the compact Prompt/Session slash popup; `Ctrl+P` opens the Workspace/App palette (panels, settings, theme, help, keybindings, quit). `/model`, `/providers`, and `/sessions` open the unified model picker, masked provider auth modal, and sessions picker. A palette-only command typed as slash redirects to `Ctrl+P`. Onboarding wizard runs on first launch if not completed yet. See [docs/OPERATIONS.md](../../docs/OPERATIONS.md#interactive-shell-cellforge) for the shell map and keybindings.
 
 ### Pick a TUI renderer
 
@@ -128,8 +128,10 @@ One-shot commands (`ask`, `providers`, …) are always non-interactive regardles
 Interactive renderers own the alt-screen buffer; console logging is routed into the in-TUI
 diagnostics panel (F12) instead of stdout. `cellforge` is the canonical interactive renderer:
 event-driven frame loop, virtualized timeline, streaming markdown with frozen tail,
-Ctrl+C aborts the current agent turn and repeats to exit — see its README
-([../../src/Harbor.Tui.CellForge/README.md](../../src/Harbor.Tui.CellForge/README.md)).
+responsive shell chrome (sidebar presets, slash/Ctrl+P split, model/auth/sessions pickers,
+panel dock/page), and Ctrl+C aborts the current agent turn and repeats to exit — see its
+README ([../../src/Harbor.Tui.CellForge/README.md](../../src/Harbor.Tui.CellForge/README.md))
+and the [interactive shell map](../../docs/OPERATIONS.md#interactive-shell-cellforge).
 Enable it persistently with `"tui": "cellforge"` in `~/.harbor/config.json` or
 `{ "defaultTuiRenderer": "cellforge" }` in `~/.harbor/cli.json`. The pre-rename id
 `consoleex` is still accepted as an alias for all three.
@@ -138,25 +140,30 @@ See [../../docs/UI_AND_DESIGN.md](../../docs/UI_AND_DESIGN.md) for the full comp
 
 ## Common commands (inside REPL)
 
-Dispatched by `SlashCommandDispatcher` (`apps/Harbor.App.Cli/Repl/SlashCommandDispatcher.cs:82-113`):
+CellForge keeps the two command surfaces disjoint through `ReplCommandRegistry`:
+slash (`/` at the start of the composer) carries Prompt and Session commands;
+`Ctrl+P` carries Workspace and App commands. Palette-only commands typed as a
+slash line redirect to `Ctrl+P`. The legacy text dispatcher
+(`SlashCommandDispatcher`) still implements the classic `/help`, `/config`,
+`/setup`, `/tui`, `/storage`, and `/exit` verbs for non-CellForge renderers.
 
-| Command            | Description                                                       |
-|--------------------|-------------------------------------------------------------------|
-| `/help`            | List all commands.                                                |
-| `/model <name>`    | Switch model — rebinds the active session without restarting the REPL. |
-| `/agent <name>` (alias `/mode`) | Switch the active agent/mode.                        |
-| `/providers`       | List registered providers.                                        |
-| `/sessions`        | List saved sessions.                                              |
-| `/auth`            | Manage stored API keys.                                           |
-| `/config`          | Inspect/update config.                                            |
-| `/setup`           | Re-run the onboarding wizard.                                     |
-| `/tui`             | Print available renderers.                                        |
-| `/storage`         | Print storage backends.                                           |
-| `/exit` (`/quit`)  | Exit.                                                             |
+| Surface / key       | Command                         | Description                                                       |
+|---------------------|---------------------------------|-------------------------------------------------------------------|
+| Slash               | `/model` (`Ctrl+M`)             | Open the unified model picker (global/provider views, `$in/$out` prices, `FREE`/`paid`, `F` free-only). |
+| Slash               | `/providers`                    | Open the master-detail provider auth modal (masked key field, key-page action row, saved/error states). |
+| Slash               | `/sessions` (`Ctrl+S`)          | Open the sessions picker (search, scope, groups, preview, rename, delete ×2, busy guard). |
+| Slash               | `/agent <name>` (alias `/mode`) | Switch the active agent/mode.                                     |
+| Slash               | `/new`, `/clear`, `/undo`, `/tree`, `/fork`, `/cd`, `/jump`, `/cost-alert`, `/editor`, `/auth`, `/attach`, `/queue`, `/context`, `/copy`, `/expand-all`, `/collapse-all`, `/skills`, `/boop`, `/close-other-tabs` | Session and prompt commands. |
+| Ctrl+P palette      | Panels / Diagnostics / Tools / Terminal rows | Open or toggle registry panels; `Space` toggles open/closed. |
+| Ctrl+P palette      | Toggle sidebar (`Ctrl+B`)       | Collapse/expand the sidebar or toggle the legacy sidebar.         |
+| Ctrl+P palette      | Settings (`Ctrl+,`), Theme, Keybindings, Help, Config, Setup, Plugins, Permissions, Renderer, TUI, Storage, Vim, Quit | Workspace and app actions. |
+| Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel, cycle composer → sidebar → panel → composer, close top layer / return to composer. |
 
-Messages are persisted to the session store as the conversation runs
-(`DefaultAgent.AppendMessageAsync`), so nothing is lost on exit; compaction runs
-automatically when the context grows (see `CompactionService`).
+`Keybindings` in `Ctrl+P` lists the shell and panel hotkey rows; `Help` opens
+the slash-command reference. Messages are persisted to the session store as the
+conversation runs (`DefaultAgent.AppendMessageAsync`), so nothing is lost on
+exit; compaction runs automatically when the context grows (see
+`CompactionService`).
 
 ## Troubleshooting
 
@@ -229,7 +236,6 @@ Scripting was moved out of the main CLI: `--script` lives in `contrib/scripting`
 
 ## See also
 
-- [../../docs/OPERATIONS.md](../../docs/OPERATIONS.md)
 - [../../docs/OPERATIONS.md](../../docs/OPERATIONS.md)
 - [../../docs/DEVELOPMENT.md](../../docs/DEVELOPMENT.md)
 - [../../docs/UI_AND_DESIGN.md](../../docs/UI_AND_DESIGN.md) — sibling GUI apps

@@ -115,7 +115,8 @@ public sealed record UiSettings(
     int SidebarWidth = ShellChromeConfig.DefaultWidth,
     WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus,
     ShellSessionsStyle Sessions = ShellSessionsStyle.List,
-    ShellPanelsPlacement Panels = ShellPanelsPlacement.Sidebar)
+    ShellPanelsPlacement Panels = ShellPanelsPlacement.Sidebar,
+    bool Hints = true)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -376,7 +377,10 @@ public sealed record UiSettings(
         SidebarSide,
         ShellChromeConfig.ClampWidth(SidebarWidth),
         Sessions,
-        Panels);
+        Panels)
+    {
+        ShowHints = Hints,
+    };
 
     /// <summary>Applies one of the four W16 presets (left/top/rail/off) to a settings snapshot.</summary>
     public UiSettings WithShellPreset(string? preset)

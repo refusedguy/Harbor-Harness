@@ -51,7 +51,7 @@ CI regenerates the GIFs on TUI changes (`.github/workflows/demo.yml`).
   - JSON configs: `anthropic`, `kilocode` (with **FREE** models), `deepseek`, `groq`, `mistral`, `xai`, `together`, `fireworks`, `cerebras`, `openrouter`, `vllm`, `ollama` presets in [`providers/*.json`](./providers/) — the very same files the onboarding picker, `/providers` and `/auth set` read, so adding one is the whole change
 - **Storage backends**: `Jsonl` (default, zero native deps), `Memory` (tests), `Sqlite` — switched via `HARBOR_STORAGE`
 - **Terminal UIs**:
-  - `Harbor.Tui.CellForge` — the canonical fullscreen render path: own raw-mode input pipeline (kitty keyboard protocol, SGR mouse 1000/1002/1006, bracketed paste), cell-grid diff renderer (`DiffEngine`), zero-allocation steady-state budgets, virtualized chat timeline with streaming markdown and unified-diff blocks. Opt-in, see below.
+  - `Harbor.Tui.CellForge` — the canonical fullscreen render path: own raw-mode input pipeline (kitty keyboard protocol, SGR mouse 1000/1002/1006, bracketed paste), cell-grid diff renderer (`DiffEngine`), zero-allocation steady-state budgets, virtualized chat timeline with streaming markdown and unified-diff blocks, and a responsive interactive shell (Left/Top/Rail/Off sidebar presets, resizable left rail, strict `/` Prompt/Session vs `Ctrl+P` Workspace/App split, unified `/model` picker, masked `/providers` auth modal, `/sessions` picker, and `IPanelRegistry` panels). See [Operations](./docs/OPERATIONS.md#interactive-shell-cellforge).
   - `AnsiTuiRenderer` / `PlainTuiRenderer` — classic streaming/plain-text renderers
   - Additional interactive renderers (`Spectre.Tui` shell, `Fullscreen`, `Terminal.Gui`, `Termina`, `RazorConsole`) physically live in [`contrib/tui/`](./contrib/tui) but are compiled into the default CLI build
   - `Notifications` renderer (desktop OS notifications), Avalonia desktop app (`apps/Harbor.App.Avalonia`)
@@ -178,7 +178,7 @@ CLI verbs (see `help`): `ask <prompt> | run | demo | setup | auth | config | pro
 
 > **Env var note**: Kilocode uses `KILO_API_KEY` (not `KILOCODE_API_KEY`). Get a free key at <https://kilo.ai>.
 
-See [docs/GETTING_STARTED.md](./docs/OPERATIONS.md) for the full guide and [docs/BUILD.md](./docs/DEVELOPMENT.md) for build variants (granular feature flags such as `no-plugins` / `no-all-providers` via the build orchestrator).
+See [docs/OPERATIONS.md](./docs/OPERATIONS.md) for the full guide and [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) for build variants (granular feature flags such as `no-plugins` / `no-all-providers` via the build orchestrator).
 
 ### Which renderer and storage should I use?
 
@@ -187,7 +187,7 @@ Two environment variables choose the pieces that shape a session. Leave them uns
 | Need | Set | Why |
 |---|---|---|
 | Pipe output to another command, write logs, or run in CI | `HARBOR_TUI=plain` | No ANSI escapes, one event per line, safe for `grep` and log files |
-| Interactive REPL with a virtualized chat timeline and streaming diffs | `HARBOR_TUI=cellforge` | Full-screen cell-diff renderer, opt-in |
+| Interactive REPL with a virtualized chat timeline, streaming diffs, and the W16 shell chrome | `HARBOR_TUI=cellforge` | Full-screen cell-diff renderer with sidebar/palette/pickers/panels |
 | The richer Spectre-based fullscreen shell | `HARBOR_TUI=spectre-tui` | Only in builds made with `HarborWithSpectreTui=true`. A plain `dotnet build` falls back to `plain` with a warning in the log |
 | Keep sessions as readable files you can grep or archive | `HARBOR_STORAGE=jsonl` | Append-only JSONL, the default |
 | Query sessions through SQL or keep them in one database file | `HARBOR_STORAGE=sqlite` | SQLite store |

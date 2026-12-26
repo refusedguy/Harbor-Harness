@@ -54,6 +54,38 @@ public class SettingsAndOverlayTests
     }
 
     [Test]
+    public async Task HintsOff_HidesPaletteAndSettingsFooters()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 30);
+        var buffer = TestRender.Buffer(100, 30);
+
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Esc close");
+
+        _ = window.HandleKey(KeyEvent.Char(new Rune('/')));
+        foreach (char c in "hints")
+        {
+            _ = window.HandleKey(KeyEvent.Char(new Rune(c)));
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(controller.Current.Hints).IsFalse();
+        await Assert.That(store.Value.Hints).IsFalse();
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).DoesNotContain("Esc close");
+
+        var palette = new CommandPaletteView { ShowHints = false };
+        palette.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
+        var paletteBuffer = TestRender.Buffer(60, 12);
+        palette.Paint(paletteBuffer, new Rect(2, 1, 50, 9));
+        await Assert.That(TestRender.Art(paletteBuffer)).DoesNotContain("enter run");
+    }
+
+    [Test]
     public async Task SettingsController_ReportsSaveFailure_AndKeepsCurrent()
     {
         var store = new MemorySettingsStore();

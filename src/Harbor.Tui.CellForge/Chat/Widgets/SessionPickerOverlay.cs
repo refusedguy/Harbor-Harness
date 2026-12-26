@@ -99,6 +99,9 @@ public sealed class SessionPickerOverlay
     /// <summary>True while the picker is visible.</summary>
     public bool Visible { get; private set; }
 
+    /// <summary>Whether the footer keyboard hints are painted.</summary>
+    public bool ShowHints { get; set; } = true;
+
     /// <summary>Clock used for relative age labels and Today grouping.</summary>
     public Func<DateTimeOffset> Clock { get; set; } = static () => DateTimeOffset.UtcNow;
 
@@ -1339,6 +1342,11 @@ public sealed class SessionPickerOverlay
             {
                 buffer.SetText(x, footerRuleY, new string('─', innerW), PanelChrome.BorderStyle);
             }
+        }
+
+        if (!ShowHints)
+        {
+            return;
         }
 
         const string previewHint = "Space preview";

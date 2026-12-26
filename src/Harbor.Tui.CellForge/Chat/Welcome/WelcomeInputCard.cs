@@ -49,7 +49,7 @@ public sealed class WelcomeInputCard
     public const string DefaultPlaceholder = "Ask anything...";
 
     /// <summary>Default hints line under the model line.</summary>
-    public const string DefaultHints = "@file attach · !cmd shell · /settings";
+    public const string DefaultHints = "@file attach · !cmd shell · Ctrl+P commands";
 
     // Holds "model: mock/test-model" (22 cells) plus the text pill padding.
     private const int MinimumLineWidth = 24;

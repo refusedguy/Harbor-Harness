@@ -198,6 +198,9 @@ public sealed class ModelPickerOverlay
     /// <summary>True while the picker is up.</summary>
     public bool Visible => _visibleFlag;
 
+    /// <summary>Whether the footer keyboard hints are painted.</summary>
+    public bool ShowHints { get; set; } = true;
+
     /// <summary>Current loading phase.</summary>
     public ModelPickerPhase Phase => _phase;
 
@@ -1465,12 +1468,15 @@ public sealed class ModelPickerOverlay
             buffer.SetText(x, ruleY, new string('─', tableW), PanelChrome.BorderStyle);
         }
 
-        string hints = _phase == ModelPickerPhase.Loading
-            ? "Esc close"
-            : _phase == ModelPickerPhase.Error
-                ? "Enter or R retry · Esc close"
-                : "↑↓ move · ←→ provider · F free-only · Enter pick · Esc back";
-        buffer.SetText(x, hintsY, PanelChrome.FitOverlayText(hints, tableW), ChatPalette.Dim);
+        if (ShowHints)
+        {
+            string hints = _phase == ModelPickerPhase.Loading
+                ? "Esc close"
+                : _phase == ModelPickerPhase.Error
+                    ? "Enter or R retry · Esc close"
+                    : "↑↓ move · ←→ provider · F free-only · Enter pick · Esc back";
+            buffer.SetText(x, hintsY, PanelChrome.FitOverlayText(hints, tableW), ChatPalette.Dim);
+        }
     }
 
     private readonly record struct ColumnLayout(
