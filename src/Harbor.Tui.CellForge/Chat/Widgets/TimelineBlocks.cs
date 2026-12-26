@@ -18,6 +18,13 @@ public sealed class ChatTimelinePanel : Rendering.Panel
     public WelcomeSplashPanel Welcome { get; } = new();
 
     /// <summary>
+    /// True while the full-stage welcome owns the surface. The legacy splash
+    /// still lives on this panel, but must not paint or place its own Kitty
+    /// mascot underneath the stage.
+    /// </summary>
+    public bool SuppressWelcomeSplash { get; set; }
+
+    /// <summary>
     /// Full-viewport welcome stage (T4a). Not painted here yet: T4b/T6 wire
     /// <see cref="WelcomeStagePanel.PaintStage"/> from the frame renderer with
     /// a <see cref="WelcomeStageFrame"/> (scene id, clock, reduced motion,
@@ -35,7 +42,7 @@ public sealed class ChatTimelinePanel : Rendering.Panel
         Timeline.CurrentTick = FixedTick ?? Timeline.CurrentTick + 1;
         Timeline.Paint(buffer, Rect);
         Welcome.NowMs = Timeline.NowMs >= 0 ? Timeline.NowMs : Timeline.CurrentTick * 80;
-        Welcome.Paint(buffer, Rect, empty: Timeline.Count == 0 && Welcome.Enabled);
+        Welcome.Paint(buffer, Rect, empty: !SuppressWelcomeSplash && Timeline.Count == 0 && Welcome.Enabled);
     }
 }
 

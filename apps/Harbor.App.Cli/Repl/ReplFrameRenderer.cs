@@ -461,6 +461,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
                 : mascotOpacity;
         }
 
+        host.Screen.Timeline.SuppressWelcomeSplash = welcomeStageActive;
         host.Screen.Tree.PaintPanels(host.ScreenSession.PaintBuffer);
         if (welcomeStageActive)
         {
@@ -531,7 +532,8 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             MotionPreference.ReducedMotion));
 
         bool kitty = host._inlineImage == InlineImageKind.KittyApc && host.ScreenSession.Images.Enabled;
-        stage.KittyAvailable = kitty;
+        bool kittyTiles = kitty && !overlayUp;
+        stage.KittyAvailable = kittyTiles;
         Rect area = host.Screen.SupportsShell
             ? host.Screen.ShellChatRect
             : new Rect(0, 0, cols, rows);
@@ -548,7 +550,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             TrueColor: true,
             Focused: host._windowFocused && !overlayUp);
         stage.PaintStage(host.ScreenSession.PaintBuffer, area, frame, host._composer);
-        _welcomeTiles.Paint(host.ScreenSession.Images, stage, frame, area, kitty && !overlayUp);
+        _welcomeTiles.Paint(host.ScreenSession.Images, stage, frame, area, kittyTiles);
         _welcomeStagePainted = true;
     }
 
