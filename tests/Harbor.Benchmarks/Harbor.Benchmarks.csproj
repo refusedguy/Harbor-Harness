@@ -18,6 +18,13 @@
     -->
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!--
+      tests/Harbor.Benchmarks/Directory.Build.props shadows the root file, so
+      the repository-wide IncludeSourceRevisionInInformationalVersion=false
+      does not reach this project. Without it every commit changes the
+      generated AssemblyInfo and recompiles Benchmarks on every warm build.
+    -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <IsTestProject>false</IsTestProject>
     <TUnitImpactBuildOnly>true</TUnitImpactBuildOnly>
     <!-- Analyzer-ы из Directory.Build.props (Roslynator/Sonar/Meziantou) люто
