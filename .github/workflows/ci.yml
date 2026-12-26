@@ -3048,6 +3048,11 @@ jobs:
             # shards drift apart again.
             projects: >-
               Harbor.Architecture.Tests
+            # The suite is parallel-limit bound at the default 2 x CPU cap
+            # (947 tests, 568 s of per-test wall in one 8-slot run). Let TUnit
+            # raise the limit when throughput improves and lower it on CPU or
+            # memory pressure; every test still runs.
+            extra_args: --adaptive-parallelism --adaptive-max-parallel-tests 32
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
@@ -3141,7 +3146,7 @@ jobs:
               echo "Missing $dll — the artifact for this shard does not carry it. If the project was added to this shard's list recently, add it to the matching 'Stash build outputs' step in the build job too (tools/ci-shard-slices.py checks the two lists)."
               status="FAIL"
               rc=1
-            elif dotnet exec "$dll" $guard --zero-tests-policy strict --report-trx --results-directory "$trx_dir" --report-trx-filename "$p.trx"; then
+            elif dotnet exec "$dll" $guard --zero-tests-policy strict --report-trx --results-directory "$trx_dir" --report-trx-filename "$p.trx" ${{ matrix.extra_args }}; then
               status="pass"
             else
               status="FAIL"
