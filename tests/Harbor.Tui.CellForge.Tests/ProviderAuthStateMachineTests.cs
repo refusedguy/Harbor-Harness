@@ -136,7 +136,7 @@ public sealed class ProviderAuthStateMachineTests
         var (machine, focus) = Create();
         ProviderAuthProvider[] providers =
         [
-            Keyed("kilocode"),
+            new ProviderAuthProvider("kilocode", "Kilocode", "Gateway", true),
             Keyed("openrouter"),
             new ProviderAuthProvider("groq", "Groq", "Fast inference", true),
             Local(),
