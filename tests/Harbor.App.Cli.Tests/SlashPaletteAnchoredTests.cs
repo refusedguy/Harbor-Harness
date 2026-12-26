@@ -51,7 +51,8 @@ public class SlashPaletteAnchoredTests
         await Assert.That(buffer.Get(palette.X, palette.Y).Rune).IsEqualTo((int)'╭');
         await Assert.That(buffer.Get(palette.Right - 1, palette.Bottom - 1).Rune).IsEqualTo((int)'╯');
         string art = TestRender.Art(buffer);
-        await Assert.That(art).Contains("/exit");
+        await Assert.That(art).Contains("/model");
+        await Assert.That(art).Contains("Session ·");
         await Assert.That(art).Contains("↑↓ move · Enter run · Esc close");
     }
 
@@ -108,15 +109,15 @@ public class SlashPaletteAnchoredTests
         await PressAsync(rig, Press(KeyCode.Up));
         await Assert.That(rig.Runner._palette.SelectedIndex).IsEqualTo(0);
 
-        await TypeAsync(rig, "settings");
-        await Assert.That(rig.Runner._palette.Query).IsEqualTo("settings");
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "settings")).IsTrue();
+        await TypeAsync(rig, "context");
+        await Assert.That(rig.Runner._palette.Query).IsEqualTo("context");
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "context")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.All(i => i.Title.StartsWith('/', StringComparison.Ordinal))).IsTrue();
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         await PressAsync(rig, Press(KeyCode.Enter));
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        await Assert.That(rig.Runner.Settings.Visible).IsTrue();
+        await Assert.That(rig.Runner.ContextBreakdown.Visible).IsTrue();
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
     }
 

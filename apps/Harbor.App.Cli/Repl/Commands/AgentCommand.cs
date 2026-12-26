@@ -12,7 +12,7 @@ namespace Harbor.App.Cli.Repl.Commands;
 internal sealed class AgentCommand : IReplCommand
 {
     public string Id => "agent";
-    public IReadOnlyList<string> Aliases => ["a", "mode"];
+    public IReadOnlyList<string> Aliases => ["a", "mode", "agents"];
     public string Title => "Agent";
     public string Description => "switch active agent";
     public string Group => "Runtime";

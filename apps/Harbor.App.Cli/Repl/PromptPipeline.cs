@@ -241,6 +241,15 @@ internal sealed class PromptPipeline(
         string[] parts = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string cmd = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
 
+        if (ReplCommandRegistry.Find(cmd) is { } descriptor
+            && !descriptor.Allows(ReplCommandSurface.Slash))
+        {
+            host.Bridge.AppendSystemLine(
+                $"/{cmd} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.Title}.");
+            host.WakeUp();
+            return;
+        }
+
         // Same catalog as palette commits — one resolution point.
         // The full slash line travels in RawInput (info commands need args).
         if (catalog.TryResolve(cmd, out var slashCmd) && slashCmd is not null)

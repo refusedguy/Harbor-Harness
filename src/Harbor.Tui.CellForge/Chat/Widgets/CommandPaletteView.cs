@@ -165,6 +165,49 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
     public bool Visible { get; private set; }
 
+    /// <summary>
+    /// Replaces the active frame's items, keeps the typed query and tries to
+    /// keep the selected item id (used by live panel-row status updates).
+    /// </summary>
+    public void RefreshItems(IReadOnlyList<CommandItem> items)
+    {
+        Harbor.Abstractions.Extensions.Ensure.NotNull(items);
+        if (_frames.Count == 0)
+        {
+            Show(items);
+            return;
+        }
+
+        string? selectedId = _selected >= 0 && _selected < _results.Count
+            ? _results[_selected].Id
+            : null;
+        PaletteFrame top = _frames.Pop();
+        _frames.Push(top with { Items = items });
+        _commands = items;
+        Refilter();
+        if (selectedId is not null)
+        {
+            int index = -1;
+            for (int i = 0; i < _results.Count; i++)
+            {
+                if (string.Equals(_results[i].Id, selectedId, StringComparison.Ordinal))
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            if (index >= 0)
+            {
+                _selected = index;
+                _navState.MoveTo(index);
+                EnsureVisible();
+            }
+        }
+
+        Visible = true;
+    }
+
     public string Query => _query;
 
     /// <summary>Current breadcrumb from the active frame (empty for root).</summary>
@@ -575,6 +618,23 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// <summary>Adapts the engine-local scorer to the shared policy's (text, query) shape.</summary>
     private static int Score(string text, string query) => FuzzyMatcher.Score(query, text) ?? -1;
 
+    private static string FlattenDetail(CommandItem item)
+    {
+        if (string.IsNullOrEmpty(item.Group))
+        {
+            return item.Detail;
+        }
+
+        if (item.Detail.StartsWith(item.Group, StringComparison.Ordinal))
+        {
+            return item.Detail;
+        }
+
+        return string.IsNullOrEmpty(item.Detail)
+            ? item.Group
+            : item.Group + " · " + item.Detail;
+    }
+
     private void Refilter()
     {
         // Filter returns a thread-local reusable buffer; copy it before the
@@ -583,7 +643,8 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         // #3629: aliases resolve before the fuzzy pass, exactly as in the
         // desktop palette; FuzzyMatcher remains this engine's scorer.
         string query = _policies.ResolveQuery(_query);
-        List<CommandItem> matches = new(FuzzyMatcher.Filter(query, _commands, static c => c.Title + " " + c.Detail));
+        List<CommandItem> matches = new(
+            FuzzyMatcher.Filter(query, _commands, static c => c.Title + " " + c.Detail + " " + c.Group));
 
         if (query.Length == 0 && !(_frames.TryPeek(out var top) && top.PreserveOrder))
         {
@@ -595,38 +656,58 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             });
         }
 
-        // #2682 Z02/Z03: usage leads within a group, the weighted score breaks
-        // ties, and the original position keeps equal rows stable. Grouping
-        // stays contiguous so the header pass below needs no second pass.
-        var buckets = new Dictionary<string, List<(CommandItem Item, double Score, int Index)>>(StringComparer.Ordinal);
-        var groupOrder = new List<string>(matches.Count);
-        for (int i = 0; i < matches.Count; i++)
+        bool filtered = query.Length > 0;
+        if (filtered)
         {
-            CommandItem item = matches[i];
-            string group = item.Group;
-            if (!buckets.TryGetValue(group, out var bucket))
+            // A filter query flattens the list: every match is one flat row,
+            // ranked globally, and the scope tag travels in the row detail.
+            var ranked = new List<(CommandItem Item, double Score, int Index)>(matches.Count);
+            for (int i = 0; i < matches.Count; i++)
             {
-                bucket = new List<(CommandItem, double, int)>();
-                buckets.Add(group, bucket);
-                groupOrder.Add(group);
+                CommandItem item = matches[i];
+                double score = global::Harbor.Ui.Framework.ViewModels.CommandPalettePolicies.WeightedScore(
+                    Score, item.Title, item.Detail, item.Group, query);
+                ranked.Add((item, score, i));
             }
 
-            double score = query.Length == 0
-                ? 0d
-                : global::Harbor.Ui.Framework.ViewModels.CommandPalettePolicies.WeightedScore(
-                    Score, item.Title, item.Detail, item.Group, query);
-            bucket.Add((item, score, i));
-        }
-
-        _results = new List<CommandItem>(matches.Count);
-        foreach (string group in groupOrder)
-        {
-            foreach (var entry in buckets[group]
+            _results = ranked
                 .OrderByDescending(e => _policies.InvocationCount(e.Item.Group, e.Item.Title))
                 .ThenByDescending(e => e.Score)
-                .ThenBy(e => e.Index))
+                .ThenBy(e => e.Index)
+                .Select(e => e.Item)
+                .ToList();
+        }
+        else
+        {
+            // #2682 Z02/Z03: usage leads within a group, the weighted score breaks
+            // ties, and the original position keeps equal rows stable. Grouping
+            // stays contiguous so the header pass below needs no second pass.
+            var buckets = new Dictionary<string, List<(CommandItem Item, double Score, int Index)>>(StringComparer.Ordinal);
+            var groupOrder = new List<string>(matches.Count);
+            for (int i = 0; i < matches.Count; i++)
             {
-                _results.Add(entry.Item);
+                CommandItem item = matches[i];
+                string group = item.Group;
+                if (!buckets.TryGetValue(group, out var bucket))
+                {
+                    bucket = new List<(CommandItem, double, int)>();
+                    buckets.Add(group, bucket);
+                    groupOrder.Add(group);
+                }
+
+                bucket.Add((item, 0d, i));
+            }
+
+            _results = new List<CommandItem>(matches.Count);
+            foreach (string group in groupOrder)
+            {
+                foreach (var entry in buckets[group]
+                    .OrderByDescending(e => _policies.InvocationCount(e.Item.Group, e.Item.Title))
+                    .ThenByDescending(e => e.Score)
+                    .ThenBy(e => e.Index))
+                {
+                    _results.Add(entry.Item);
+                }
             }
         }
 
@@ -658,15 +739,18 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         string? lastGroup = null;
         foreach (var item in _results)
         {
-            string? group = string.IsNullOrEmpty(item.Group) ? null : item.Group;
-            if (group is not null && group != lastGroup)
+            if (!filtered)
             {
-                _flatView.Add((true, group, string.Empty, string.Empty));
-                lastGroup = group;
+                string? group = string.IsNullOrEmpty(item.Group) ? null : item.Group;
+                if (group is not null && group != lastGroup)
+                {
+                    _flatView.Add((true, group, string.Empty, string.Empty));
+                    lastGroup = group;
+                }
             }
 
             _selectableIndices.Add(_flatView.Count);
-            _flatView.Add((false, item.Title, item.Detail, item.Shortcut));
+            _flatView.Add((false, item.Title, filtered ? FlattenDetail(item) : item.Detail, item.Shortcut));
         }
 
         _selected = 0;

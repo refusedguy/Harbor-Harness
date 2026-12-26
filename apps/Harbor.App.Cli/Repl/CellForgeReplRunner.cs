@@ -1333,6 +1333,39 @@ internal sealed class CellForgeReplRunner(
     void ISettingsOverlayHost.OpenSettings() => OpenSettings();
     void ISettingsOverlayHost.ToggleSettings() => ToggleSettings();
 
+    internal void CycleTheme()
+    {
+        UiSettings current = Settings.Controller.Current;
+        IReadOnlyList<string> choices = UiSettings.ThemeChoices;
+        int index = -1;
+        for (int i = 0; i < choices.Count; i++)
+        {
+            if (string.Equals(choices[i], current.Theme, StringComparison.OrdinalIgnoreCase))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        string next = choices[(index + 1) % choices.Count];
+        Bridge.AppendSystemLine(Settings.Controller.Update(current with { Theme = next })
+            ? $"theme: {next}"
+            : $"! theme: {Settings.Controller.LastError}");
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void ToggleSidebar()
+    {
+        UiSettings current = Settings.Controller.Current;
+        SidebarMode next = current.Sidebar == SidebarMode.Hidden ? SidebarMode.Always : SidebarMode.Hidden;
+        Bridge.AppendSystemLine(Settings.Controller.Update(current with { Sidebar = next })
+            ? $"sidebar: {UiSettings.ToWire(next)}"
+            : $"! sidebar: {Settings.Controller.LastError}");
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
     string ISessionPickerHost.CurrentSessionId => sessionModel.Id;
     Task<bool> ISessionPickerHost.TryOpenSessionPickerAsync(CancellationToken ct) =>
         Sessions.TryOpenSessionPickerAsync(ct);
