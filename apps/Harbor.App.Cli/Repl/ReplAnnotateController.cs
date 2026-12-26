@@ -45,7 +45,7 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
     ///     a held chord cannot submit a second billable turn; Save tolerates
     ///     legacy Repeat, matching IsMarkupSave.
     /// </summary>
-    internal async Task HandleModalGestureAsync(string actionId, KeyEventType eventType, CancellationToken ct)
+    internal async Task HandleModalGestureAsync(string? actionId, KeyEventType eventType, CancellationToken ct)
     {
         switch (actionId)
         {
