@@ -39,6 +39,52 @@ public class CommandSurfaceRegistryTests
     }
 
     [Test]
+    public async Task SlashCatalogMetadata_MatchesRegistry()
+    {
+        foreach (SlashCommandDefinition definition in SlashCommandCatalog.All)
+        {
+            IReadOnlyList<string> diffs = ReplCommandRegistry.Diff(definition);
+            await Assert.That(diffs).IsEmpty()
+                .Because($"/{definition.Name} drifted from ReplCommandRegistry: {string.Join(" | ", diffs)}");
+        }
+    }
+
+    [Test]
+    public async Task ReplCommandCatalogMetadata_MatchesRegistry()
+    {
+        ReplCommandCatalog catalog = ReplCommandCatalog.CreateDefault();
+        foreach (IReplCommand command in catalog.GetAll())
+        {
+            ReplCommandDescriptor descriptor = ReplCommandRegistry.Require(command.Id);
+            await Assert.That(command.Id).IsEqualTo(descriptor.Id);
+            await Assert.That(command.Title).IsEqualTo(descriptor.Title);
+            await Assert.That(command.Description).IsEqualTo(descriptor.Description);
+            await Assert.That(command.Group).IsEqualTo(descriptor.Group);
+            await Assert.That(command.Shortcut).IsEqualTo(descriptor.Shortcut);
+            await Assert.That(command.Aliases.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(descriptor.Aliases))
+                .IsTrue()
+                .Because($"{command.Id} aliases drifted from the registry.");
+        }
+    }
+
+    [Test]
+    public async Task MetadataDiff_DetectsAliasGroupAndDescriptionDrift()
+    {
+        var drifted = new SlashCommandDefinition(
+            "help",
+            "different description",
+            ["h", "bogus"],
+            Group: "WrongGroup");
+
+        IReadOnlyList<string> diffs = ReplCommandRegistry.Diff(drifted);
+        string joined = string.Join(" | ", diffs);
+
+        await Assert.That(joined).Contains("description differs");
+        await Assert.That(joined).Contains("group differs");
+        await Assert.That(joined).Contains("aliases differ");
+    }
+
+    [Test]
     public async Task BothAllowlist_IsEmpty_AndNoDescriptorUsesBoth()
     {
         await Assert.That(ReplCommandRegistry.BothSurfaceAllowlist.Count).IsEqualTo(0);

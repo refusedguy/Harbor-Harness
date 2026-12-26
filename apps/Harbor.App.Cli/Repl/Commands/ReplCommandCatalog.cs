@@ -25,9 +25,13 @@ internal sealed class ReplCommandCatalog
     public void Register(IReplCommand command)
     {
         Ensure.NotNull(command);
-        _byId[command.Id] = command;
-        foreach (string alias in command.Aliases)
-            _byId[alias] = command;
+        // The registry owns all user-facing metadata; the command class only
+        // supplies behavior. Wrapping keeps id/aliases/title/description/group/
+        // shortcut identical to the descriptor the palettes read.
+        var entry = new RegistryCommand(command, ReplCommandRegistry.Require(command.Id));
+        _byId[entry.Id] = entry;
+        foreach (string alias in entry.Aliases)
+            _byId[alias] = entry;
     }
 
     public bool TryResolve(string id, out IReplCommand? command)
@@ -123,5 +127,18 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new BoopCommand());
         ReplCommandRegistry.EnsureCovers(catalog);
         return catalog;
+    }
+
+    private sealed record RegistryCommand(IReplCommand Inner, ReplCommandDescriptor Descriptor) : IReplCommand
+    {
+        public string Id => Descriptor.Id;
+        public IReadOnlyList<string> Aliases => Descriptor.Aliases;
+        public string Title => Descriptor.Title;
+        public string Description => Descriptor.Description;
+        public string Group => Descriptor.Group;
+        public string? Shortcut => Descriptor.Shortcut;
+
+        public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct) =>
+            Inner.ExecuteAsync(ctx, ct);
     }
 }

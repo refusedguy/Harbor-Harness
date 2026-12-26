@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Harbor.Ui.Framework.Commands;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -41,7 +42,7 @@ internal sealed record ReplCommandDescriptor(
     string Group,
     IReadOnlyList<string> Aliases,
     string? Shortcut = null,
-    string? Args = null)
+    IReadOnlyList<string>? ArgSuggestions = null)
 {
     /// <summary>True when this record belongs on <paramref name="surface" />.</summary>
     public bool Allows(ReplCommandSurface surface) =>
@@ -104,7 +105,8 @@ internal static class ReplCommandRegistry
             ReplCommandScope.Session, ReplCommandSurface.Slash, ReplCommandSource.Builtin, "Session",
             ["close-others"], "Ctrl+X o"),
         new("cost-alert", "Cost Alert", "warn when session spend exceeds a threshold", ReplCommandScope.Session,
-            ReplCommandSurface.Slash, ReplCommandSource.Builtin, "Session", []),
+            ReplCommandSurface.Slash, ReplCommandSource.Builtin, "Session", [],
+            ArgSuggestions: ["off", "1.00", "5.00", "10.00"]),
         new("editor", "External Editor", "open $VISUAL or $EDITOR on the current session directory",
             ReplCommandScope.Session, ReplCommandSurface.Slash, ReplCommandSource.Builtin, "Session", ["edit"],
             "Ctrl+X e"),
@@ -124,7 +126,7 @@ internal static class ReplCommandRegistry
         new("collapse-all", "Collapse all", "collapse all collapsible blocks in the feed",
             ReplCommandScope.Prompt, ReplCommandSurface.Slash, ReplCommandSource.Builtin, "Prompt", ["collapse"]),
         new("skills", "Skills", "Check skill freshness", ReplCommandScope.Prompt, ReplCommandSurface.Slash,
-            ReplCommandSource.Builtin, "Prompt", ["skill"]),
+            ReplCommandSource.Builtin, "Prompt", ["skill"], ArgSuggestions: ["refresh", "update"]),
         new("boop", "Boop", "boop the mascot", ReplCommandScope.Prompt, ReplCommandSurface.Slash,
             ReplCommandSource.Builtin, "Prompt", []),
 
@@ -156,9 +158,11 @@ internal static class ReplCommandRegistry
         new("renderer", "Renderer", "swap render backend live", ReplCommandScope.App,
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", []),
         new("tui", "TUI", "set default TUI renderer", ReplCommandScope.App,
-            ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", []),
+            ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", [],
+            ArgSuggestions: ["ansi", "plain", "spectre", "consoleex", "notifications"]),
         new("storage", "Storage", "set session storage backend", ReplCommandScope.App,
-            ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", []),
+            ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", [],
+            ArgSuggestions: ["jsonl", "memory", "sqlite"]),
         new("vim", "Toggle vim mode", "normal/insert editing layer", ReplCommandScope.App,
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", []),
         new("exit", "Quit Harbor", "exit Harbor", ReplCommandScope.App,
@@ -224,6 +228,143 @@ internal static class ReplCommandRegistry
         }
 
         EnsureCovers(ids);
+    }
+
+    internal static ReplCommandDescriptor Require(string id)
+    {
+        if (!ByName.TryGetValue(id, out ReplCommandDescriptor? descriptor) || descriptor is null)
+        {
+            throw new InvalidOperationException($"Command registry has no metadata for '{id}'.");
+        }
+
+        return descriptor;
+    }
+
+    /// <summary>
+    ///     Compares every metadata field the shared slash catalog and this registry
+    ///     both expose. The shared catalog has no title/scope/surface/shortcut, so those
+    ///     stay authoritative here; everything else must be byte-for-byte identical.
+    /// </summary>
+    internal static IReadOnlyList<string> Diff(SlashCommandDefinition definition)
+    {
+        var diffs = new List<string>();
+        if (!ByName.TryGetValue(definition.Name, out ReplCommandDescriptor? descriptor) || descriptor is null)
+        {
+            diffs.Add($"/{definition.Name} has no surface descriptor.");
+            return diffs;
+        }
+
+        if (!string.Equals(descriptor.Id, definition.Name, StringComparison.Ordinal))
+        {
+            diffs.Add($"/{definition.Name}: id differs ('{descriptor.Id}').");
+        }
+
+        if (!string.Equals(descriptor.Description, definition.Description, StringComparison.Ordinal))
+        {
+            diffs.Add($"/{definition.Name}: description differs ({Quote(descriptor.Description)} vs {Quote(definition.Description)}).");
+        }
+
+        if (!string.Equals(descriptor.Group, definition.Group, StringComparison.Ordinal))
+        {
+            diffs.Add($"/{definition.Name}: group differs ({Quote(descriptor.Group)} vs {Quote(definition.Group)}).");
+        }
+
+        if (!AliasSetsEqual(descriptor.Aliases, definition.Aliases))
+        {
+            diffs.Add($"/{definition.Name}: aliases differ ([{string.Join(", ", descriptor.Aliases)}] vs [{string.Join(", ", definition.Aliases)}]).");
+        }
+
+        if (!StringSetsEqual(descriptor.ArgSuggestions, definition.ArgSuggestions))
+        {
+            diffs.Add($"/{definition.Name}: arg suggestions differ.");
+        }
+
+        string expectedSource = definition.SourceLabel;
+        string actualSource = descriptor.Source.ToString().ToLowerInvariant();
+        if (!string.Equals(expectedSource, actualSource, StringComparison.OrdinalIgnoreCase))
+        {
+            diffs.Add($"/{definition.Name}: source differs ({actualSource} vs {expectedSource}).");
+        }
+
+        return diffs;
+    }
+
+    internal static void ValidateSlashCatalog()
+    {
+        var diffs = new List<string>();
+        foreach (SlashCommandDefinition definition in SlashCommandCatalog.All)
+        {
+            diffs.AddRange(Diff(definition));
+        }
+
+        if (diffs.Count > 0)
+        {
+            throw new InvalidOperationException(
+                "SlashCommandCatalog and ReplCommandRegistry disagree: " + string.Join(" | ", diffs));
+        }
+    }
+
+    private static string Quote(string value) => "'" + value + "'";
+
+    private static bool AliasSetsEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < left.Count; i++)
+        {
+            bool found = false;
+            for (int j = 0; j < right.Count; j++)
+            {
+                if (string.Equals(left[i], right[j], StringComparison.OrdinalIgnoreCase))
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool StringSetsEqual(IReadOnlyList<string>? left, IReadOnlyList<string>? right)
+    {
+        if (left is null || right is null)
+        {
+            return left is null && right is null;
+        }
+
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < left.Count; i++)
+        {
+            bool found = false;
+            for (int j = 0; j < right.Count; j++)
+            {
+                if (string.Equals(left[i], right[j], StringComparison.OrdinalIgnoreCase))
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static FrozenDictionary<string, ReplCommandDescriptor> BuildLookup()

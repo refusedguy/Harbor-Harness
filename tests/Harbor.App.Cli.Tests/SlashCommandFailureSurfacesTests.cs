@@ -348,7 +348,8 @@ public class SlashCommandFailureSurfacesTests
             reader: _ => Task.FromResult(string.Empty),
             agent: null!, agentRegistry: new FakeAgentRegistry(), configStore: configStore,
             authStore: new AuthStore(configStore),
-            providers: null!, session: Session.Create("/harbor-603", "code", "t", "m"));
+            providers: null!, session: Session.Create("/harbor-603", "code", "t", "m"),
+            enforceSurface: false);
 
         await Assert.That(outcome.ShouldQuit).IsFalse();
         return lines;
@@ -368,7 +369,8 @@ public class SlashCommandFailureSurfacesTests
             writer: _ => { },
             reader: _ => Task.FromResult(string.Empty),
             agent: null!, agentRegistry: null!, configStore: config, authStore: new AuthStore(config),
-            providers: null!, session: Session.Create("/harbor-603", "code", "t", "m"));
+            providers: null!, session: Session.Create("/harbor-603", "code", "t", "m"),
+            enforceSurface: false);
     }
 
     // ── fakes ───────────────────────────────────────────────────────────────

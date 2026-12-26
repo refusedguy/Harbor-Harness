@@ -327,7 +327,8 @@ public class SlashCommandArgumentPassingTests
             agent: null!, agentRegistry: new FakeAgentRegistry(AgentDefinition.PlanDefault("test-model", "test")),
             configStore: config, authStore: new AuthStore(config),
             providers: new OfflineProviderRegistry(),
-            session: Session.Create("/harbor-650", "code", "test-provider", "test-model"));
+            session: Session.Create("/harbor-650", "code", "test-provider", "test-model"),
+            enforceSurface: false);
 
         await Assert.That(outcome.ShouldQuit).IsFalse()
             .Because("Every command here is a command error at worst — none of them may end the REPL.");
