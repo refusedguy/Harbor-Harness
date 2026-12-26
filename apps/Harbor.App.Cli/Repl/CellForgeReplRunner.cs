@@ -161,6 +161,11 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Owns panel registry/services, enablement, shortcuts and shell dock sync.</summary>
     internal ReplPanelCoordinator Panels => _panels ??= new ReplPanelCoordinator(this, optional);
 
+    private ReplOverlayHost? _overlays;
+
+    /// <summary>Owns host-side overlay controllers, visibility wiring and overlay-stack sync.</summary>
+    internal ReplOverlayHost Overlays => _overlays ??= new ReplOverlayHost(this);
+
     // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
     IAgent IReplHost.Agent => core.Agent;
 
@@ -296,16 +301,6 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal CellForgeOnboardingController Onboarding => _onboarding ??= new CellForgeOnboardingController(this);
 
-    internal CellForgeProviderAuthController? _providerAuth;
-
-    /// <summary>Provider auth modal controller (<c>/providers</c>, <c>/auth set</c>).</summary>
-    internal CellForgeProviderAuthController ProviderAuth => _providerAuth ??= new CellForgeProviderAuthController(this);
-
-    internal void DrainProviderAuthUpdates() => _providerAuth?.DrainPendingUpdates();
-
-    internal void LogProviderAuthBackgroundFailure(Exception ex) =>
-        CellForgeReplRunnerLog.ProviderAuthBackgroundFailed(core.Logger, ex);
-
     // ── Internal accessors for the collaborators (G2 split seam): captured
     // ctor parameters are invisible outside this class, so the input loop,
     // command host and lifecycle reach them through these. IReplHost stays
@@ -376,193 +371,6 @@ internal sealed class CellForgeReplRunner(
     /// and its layer, so no key can slip past to the agent while it is up.
     /// </summary>
     internal ImageViewerOverlay Images => Screen.ImageViewer;
-
-    internal SessionPickerOverlay? _sessionPicker;
-    private SessionPickerOverlayLayer? _sessionPickerLayer;
-    private readonly HashSet<string> _pinnedSessionIds = new(StringComparer.Ordinal);
-    internal ModelPickerOverlay? _modelPicker;
-    private ModelPickerOverlayLayer? _modelPickerLayer;
-    private IReadOnlyList<ModelPickerProviderInfo> _modelPickerProviders = Array.Empty<ModelPickerProviderInfo>();
-    private HashSet<string> _modelPickerLocalProviders = new(StringComparer.OrdinalIgnoreCase);
-    private int _modelPickerGeneration;
-
-    private FilePickerView? _filePicker;
-    private FilePickerOverlayLayer? _filePickerLayer;
-    private int _filePickerReplaceStart = -1;
-    private int _filePickerReplaceLength;
-
-    /// <summary>@-mention file picker driven by <c>rg --files</c>.</summary>
-    internal FilePickerView FilePicker => _filePicker ??= CreateFilePicker();
-
-    internal FilePickerOverlayLayer FilePickerLayer =>
-        _filePickerLayer ??= new FilePickerOverlayLayer(FilePicker);
-
-    private FilePickerView CreateFilePicker() => new()
-    {
-        OnCommit = CommitFilePicker,
-        PreviewProvider = ReadFilePreview,
-    };
-
-    internal async Task OpenFilePickerAsync(CancellationToken ct)
-    {
-        if (FilePicker.Visible
-            || !_composer.Buffer.TryScanAutocomplete(out AutocompleteTrigger trigger)
-            || trigger.Mode != AutocompleteMode.Reference)
-        {
-            return;
-        }
-
-        string directory = string.IsNullOrWhiteSpace(sessionModel.Directory)
-            ? Environment.CurrentDirectory
-            : sessionModel.Directory;
-        Result<string> listed = await GhProcessRunner.RunAsync(
-            "rg",
-            ["--files", "--hidden", "--glob", "!.git/**", directory],
-            TimeSpan.FromSeconds(20),
-            ct,
-            allowEmptyStdout: true).ConfigureAwait(false);
-        IReadOnlyList<FilePickerItem> files = listed.IsSuccess
-            ? FilePickerCatalog.ParseRgFiles(listed.Value, directory)
-            : Array.Empty<FilePickerItem>();
-        _filePickerReplaceStart = trigger.AnchorIndex;
-        _filePickerReplaceLength = 1 + trigger.QueryLength;
-        FilePicker.Show(files);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    private void CommitFilePicker(FilePickerItem item)
-    {
-        int length = _composer.Buffer.Length;
-        int start = Math.Clamp(_filePickerReplaceStart, 0, length);
-        int count = Math.Clamp(_filePickerReplaceLength, 0, length - start);
-        _ = _composer.ReplaceBufferRange(start, count, "@" + item.Path + " ");
-        _ = _replStore.Dispatch(new AppMsg.InputText(_composer.Buffer.SnapshotText()));
-        _filePickerReplaceStart = -1;
-        _filePickerReplaceLength = 0;
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    private IReadOnlyList<string>? ReadFilePreview(FilePickerItem item)
-    {
-        try
-        {
-            string directory = string.IsNullOrWhiteSpace(sessionModel.Directory)
-                ? Environment.CurrentDirectory
-                : sessionModel.Directory;
-            string path = Path.IsPathRooted(item.Path) ? item.Path : Path.Combine(directory, item.Path);
-            var lines = new List<string>(16);
-            foreach (string line in File.ReadLines(path))
-            {
-                lines.Add(line);
-                if (lines.Count >= FilePickerView.MaxPreviewLines)
-                {
-                    break;
-                }
-            }
-
-            return lines;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return null;
-        }
-    }
-
-    private ContextBreakdownOverlay? _contextBreakdown;
-    private ContextBreakdownLayer? _contextBreakdownLayer;
-
-    /// <summary>Context-window breakdown modal (/context or click on ctx %).</summary>
-    internal ContextBreakdownOverlay ContextBreakdown => _contextBreakdown ??= new ContextBreakdownOverlay();
-
-    internal ContextBreakdownLayer ContextBreakdownLayer =>
-        _contextBreakdownLayer ??= new ContextBreakdownLayer(ContextBreakdown);
-
-    internal void OpenContextBreakdown()
-    {
-        _palette.Hide();
-        int used = _status.TryGetContextTokens(out int usedTokens) ? usedTokens : 0;
-        int window = _status.ContextWindow > 0
-            ? _status.ContextWindow
-            : Screen.Sidebar?.State.ContextWindow ?? 0;
-        CostSnapshot cost = _replStore.State.Chat.Cost;
-        if (used <= 0 && Screen.Sidebar is { } sidebar && sidebar.State.ContextTokens > 0)
-        {
-            used = (int)Math.Min(sidebar.State.ContextTokens, int.MaxValue);
-        }
-
-        if (used <= 0 && cost.ContextTokens > 0)
-        {
-            used = (int)Math.Min(cost.ContextTokens, int.MaxValue);
-        }
-
-        ContextBreakdown.Show(new ContextBreakdownData(
-            ContextTokensUsed: used,
-            ContextWindow: window,
-            TokensIn: cost.TokensIn,
-            TokensOut: cost.TokensOut,
-            CacheRead: cost.TokensCacheRead,
-            CacheWrite: cost.TokensCacheWrite,
-            CostUsd: cost.CostUsd,
-            MessageCount: _timeline.Count,
-            IsCostUnpriced: cost.IsCostUnpriced));
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void CloseContextBreakdown()
-    {
-        if (ContextBreakdown.Visible)
-        {
-            ContextBreakdown.Hide();
-            _replStore.DamageAll();
-            _wake.Writer.TryWrite(null);
-        }
-    }
-
-    private QueuedPromptDock? _queuedDock;
-
-    /// <summary>Queued-prompt dock (Ctrl+X q / /queue).</summary>
-    internal QueuedPromptDock QueuedDock => _queuedDock ??= CreateQueuedDock();
-
-    /// <summary>True when the queue dock is open (lazy-safe for input barriers).</summary>
-    internal bool IsQueuedDockOpen => _queuedDock is { IsOpen: true };
-
-    private QueuedPromptDock CreateQueuedDock()
-    {
-        var dock = new QueuedPromptDock(_composer);
-        dock.SetInjectHandler(text => Pipeline.InjectQueuedPrompt(text));
-        dock.SetChangedHandler(() =>
-        {
-            Bridge.SetQueuedCount(_composer.QueuedCount);
-            _wake.Writer.TryWrite(null);
-        });
-        return dock;
-    }
-
-    internal void OpenQueuedDock()
-    {
-        _palette.Hide();
-        if (_composer.QueuedCount == 0)
-        {
-            Bridge.AppendSystemLine("queue is empty");
-            _wake.Writer.TryWrite(null);
-            return;
-        }
-
-        QueuedDock.Open();
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    /// <summary>Grouped-by-project session picker overlay.</summary>
-    internal SessionPickerOverlay SessionPicker => _sessionPicker ??= CreateSessionPicker();
-
-    /// <summary>Overlay layer that paints the session picker.</summary>
-    internal SessionPickerOverlayLayer SessionPickerLayer =>
-        _sessionPickerLayer ??= new SessionPickerOverlayLayer(SessionPicker);
 
     internal void EnableWelcomeSplash(string modelLine)
     {
@@ -699,237 +507,9 @@ internal sealed class CellForgeReplRunner(
         return false;
     }
 
-    private SessionPickerOverlay CreateSessionPicker()
-    {
-        var picker = new SessionPickerOverlay { ShowHints = SettingsFlow.Current.Hints };
-        picker.OnOpen = entry => TaskFireAndForget.Forget(
-            Sessions.SwitchToSessionAsync(entry.SessionId, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
-        picker.OnRename = (entry, title) => TaskFireAndForget.Forget(
-            Sessions.RenameSessionAsync(entry.SessionId, title, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
-        picker.OnDelete = entry => TaskFireAndForget.Forget(
-            Sessions.DeleteSessionAsync(entry, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
-        picker.OnNew = () => TaskFireAndForget.Forget(
-            Sessions.CreateSessionFromPickerAsync(CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
-        picker.OnRetry = () => TaskFireAndForget.Forget(
-            Sessions.TryOpenSessionPickerAsync(CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
-        picker.OnPreviewRequested = entry => TaskFireAndForget.Forget(
-            Sessions.LoadSessionPreviewAsync(entry, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
-        picker.OnPin = entry =>
-        {
-            ToggleSessionPin(entry.SessionId);
-            _replStore.DamageAll();
-            _wake.Writer.TryWrite(null);
-        };
-        return picker;
-    }
-
     internal bool IsAwaitingApproval => _status.Mode == StatusBarMode.AwaitingApproval;
 
-    internal bool IsSessionPinned(string sessionId) => _pinnedSessionIds.Contains(sessionId);
-
-    internal void ToggleSessionPin(string sessionId)
-    {
-        if (string.IsNullOrEmpty(sessionId))
-        {
-            return;
-        }
-
-        if (!_pinnedSessionIds.Remove(sessionId))
-        {
-            _pinnedSessionIds.Add(sessionId);
-        }
-    }
-
-    /// <summary>Unified model picker (/model, Ctrl+M, later Settings Model row).</summary>
-    internal ModelPickerOverlay ModelPicker => _modelPicker ??= CreateModelPicker();
-
-    /// <summary>Overlay layer that paints and hit-tests the model picker.</summary>
-    internal ModelPickerOverlayLayer ModelPickerLayer =>
-        _modelPickerLayer ??= new ModelPickerOverlayLayer(ModelPicker);
-
-    private ModelPickerOverlay CreateModelPicker()
-    {
-        var picker = new ModelPickerOverlay { ShowHints = SettingsFlow.Current.Hints };
-        picker.OnSelect = selected => TaskFireAndForget.Forget(
-            ApplyModelPickerSelectionAsync(selected),
-            ex => CellForgeReplRunnerLog.ModelPickerSwitchFailed(core.Logger, ex));
-        picker.OnRetry = () => TaskFireAndForget.Forget(
-            LoadModelPickerAsync(CancellationToken.None),
-            ex => CellForgeReplRunnerLog.ModelPickerLoadFailed(core.Logger, ex));
-        return picker;
-    }
-
-    internal async Task OpenModelPickerAsync(CancellationToken ct)
-    {
-        if (core.Agent.IsRunning())
-        {
-            Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
-            _wake.Writer.TryWrite(null);
-            return;
-        }
-
-        _palette.Hide();
-        if (SessionPicker.Visible)
-        {
-            SessionPicker.Hide();
-        }
-
-        _modelPickerProviders = await BuildModelPickerProvidersAsync(ct).ConfigureAwait(false);
-        var local = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < _modelPickerProviders.Count; i++)
-        {
-            if (_modelPickerProviders[i].IsLocal)
-            {
-                local.Add(_modelPickerProviders[i].Id);
-            }
-        }
-
-        _modelPickerLocalProviders = local;
-        _modelPickerGeneration++;
-        ModelPicker.ShowLoading(_modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-        await LoadModelPickerAsync(ct).ConfigureAwait(false);
-    }
-
-    private async Task<IReadOnlyList<ModelPickerProviderInfo>> BuildModelPickerProvidersAsync(CancellationToken ct)
-    {
-        IReadOnlyDictionary<string, bool> keys;
-        Result<IReadOnlyDictionary<string, bool>> listed = await core.AuthStore.ListApiKeysAsync(ct).ConfigureAwait(false);
-        if (listed.IsSuccess)
-        {
-            keys = listed.Value;
-        }
-        else
-        {
-            Bridge.AppendSystemLine($"! Could not read provider keys: {listed.Error}");
-            keys = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        }
-
-        var providers = new List<ModelPickerProviderInfo>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (ProviderPresets.Preset preset in ProviderPresets.All)
-        {
-            if (!seen.Add(preset.Id))
-            {
-                continue;
-            }
-
-            bool local = !preset.RequiresApiKey;
-            bool hasKey = local || (keys.TryGetValue(preset.Id, out bool present) && present);
-            providers.Add(new ModelPickerProviderInfo(preset.Id, preset.DisplayName, preset.RequiresApiKey, hasKey, local));
-        }
-
-        foreach (ProviderId pid in core.ProviderRegistry.GetRegisteredProviderIds())
-        {
-            if (string.IsNullOrWhiteSpace(pid.Value) || !seen.Add(pid.Value))
-            {
-                continue;
-            }
-
-            providers.Add(new ModelPickerProviderInfo(pid.Value, pid.Value, false, true, false));
-        }
-
-        return providers;
-    }
-
-    private async Task LoadModelPickerAsync(CancellationToken ct)
-    {
-        int generation = _modelPickerGeneration;
-        ModelPicker.ShowLoading(_modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-
-        Result<IReadOnlyList<ModelInfo>> loaded =
-            await core.ProviderRegistry.GetAllModelsAsync(ct).ConfigureAwait(false);
-        if (generation != _modelPickerGeneration || !ModelPicker.Visible)
-        {
-            return;
-        }
-
-        if (loaded.IsFailure)
-        {
-            ModelPicker.ShowError(loaded.Error, _modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
-            _replStore.DamageAll();
-            _wake.Writer.TryWrite(null);
-            return;
-        }
-
-        var models = new List<ModelPickerModel>(loaded.Value.Count);
-        foreach (ModelInfo model in loaded.Value)
-        {
-            bool local = _modelPickerLocalProviders.Contains(model.ProviderId);
-            ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, local);
-            models.Add(new ModelPickerModel(
-                row.ModelId,
-                row.ProviderId,
-                row.DisplayName,
-                row.ContextWindow,
-                row.PriceText,
-                row.IsFree,
-                row.IsLocalProvider));
-        }
-
-        ModelPicker.Show(models, _modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    private async Task ApplyModelPickerSelectionAsync(ModelPickerModel picked)
-    {
-        string providerId = picked.ProviderId;
-        string modelId = picked.ModelId;
-        string canonicalModel = picked.CanonicalId;
-
-        Result result = await core.ConfigStore.UpdateAsync(c =>
-        {
-            c.Provider = providerId;
-            c.Model = canonicalModel;
-            return c;
-        }, CancellationToken.None).ConfigureAwait(false);
-
-        if (result.IsSuccess)
-        {
-            Bridge.AppendSystemLine($"✓ Model switched to {canonicalModel}");
-            _status.Model = canonicalModel;
-            if (Screen.Sidebar is { } sb)
-            {
-                sb.State = sb.State with
-                {
-                    Model = canonicalModel,
-                    ContextWindow = await Lifecycle.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None).ConfigureAwait(false),
-                };
-            }
-
-            _selection.Clear();
-            var agentDef = core.AgentRegistry.GetAgent(AgentName.Create(sessionModel.Agent));
-            if (agentDef.IsSuccess)
-            {
-                sessionModel = sessionModel with { ProviderId = providerId, Model = modelId };
-                core.Agent.Initialize(sessionModel, agentDef.Value.WithModel(modelId, providerId));
-                _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(modelId, providerId, sessionModel.Agent));
-            }
-            else
-            {
-                Bridge.AppendSystemLine($"! Model saved, but active agent rebind failed: {agentDef.Error}");
-            }
-        }
-        else
-        {
-            Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
-        }
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    Task IModelPickerHost.OpenModelPickerAsync(CancellationToken ct) => OpenModelPickerAsync(ct);
+    Task IModelPickerHost.OpenModelPickerAsync(CancellationToken ct) => Overlays.ModelPicker.OpenAsync(ct);
 
     void ISettingsOverlayHost.OpenSettings() => SettingsFlow.OpenSettings();
     void ISettingsOverlayHost.ToggleSettings() => SettingsFlow.ToggleSettings();
@@ -1190,11 +770,11 @@ internal sealed class CellForgeReplRunner(
             return;
         }
 
-        ToggleSessionPin(row.Id);
+        Overlays.SessionPicker.TogglePin(row.Id);
         _shellDeleteArmedSessionId = null;
         ShellSidebarState after = BuildShellSidebarState();
         _shellSelectedIndex = 2 + IndexOfShellSession(after, row.Id);
-        _shellHint = IsSessionPinned(row.Id) ? $"Pinned: {row.Title}" : $"Unpinned: {row.Title}";
+        _shellHint = Overlays.SessionPicker.IsPinned(row.Id) ? $"Pinned: {row.Title}" : $"Unpinned: {row.Title}";
         RefreshShellSidebar();
     }
 
@@ -1545,7 +1125,7 @@ internal sealed class CellForgeReplRunner(
                 sessions.Add(SessionRowProjection.CreateShellRow(
                     session,
                     active,
-                    _pinnedSessionIds.Contains(session.Id),
+                    Overlays.SessionPicker.IsPinned(session.Id),
                     status,
                     now,
                     openTab is not null));
@@ -1598,7 +1178,7 @@ internal sealed class CellForgeReplRunner(
                         SessionRowProjection.FormatCompactAge(session.LastActivityAt, now),
                         string.Empty,
                         active,
-                        _pinnedSessionIds.Contains(session.SessionId.Value),
+                        Overlays.SessionPicker.IsPinned(session.SessionId.Value),
                         false,
                         status,
                         openTab is not null));
@@ -1743,79 +1323,8 @@ internal sealed class CellForgeReplRunner(
     Task<bool> ISessionPickerHost.TryOpenSessionPickerAsync(CancellationToken ct) =>
         Sessions.TryOpenSessionPickerAsync(ct);
 
-    internal void ShowSessionPickerLoading()
-    {
-        _palette.Hide();
-        SessionPicker.CurrentProjectDirectory = sessionModel.Directory ?? string.Empty;
-        SessionPicker.AgentBusy = core.Agent.IsRunning();
-        SessionPicker.ShowLoading();
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void ShowSessionPickerError(string error)
-    {
-        _palette.Hide();
-        SessionPicker.CurrentProjectDirectory = sessionModel.Directory ?? string.Empty;
-        SessionPicker.AgentBusy = core.Agent.IsRunning();
-        SessionPicker.ShowError(error);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
     Task IProviderAuthHost.OpenProviderAuthAsync(string? providerId, CancellationToken ct) =>
-        ProviderAuth.OpenAsync(providerId, ct);
-
-    internal void ShowSessionPicker(IReadOnlyList<SessionPickerEntry> entries)
-    {
-        _palette.Hide();
-        SessionPicker.CurrentProjectDirectory = sessionModel.Directory ?? string.Empty;
-        SessionPicker.AgentBusy = core.Agent.IsRunning();
-        if (SessionPicker.Visible && !SessionPicker.IsLoading && !SessionPicker.IsError)
-        {
-            SessionPicker.UpdateEntries(entries);
-        }
-        else
-        {
-            SessionPicker.Show(entries);
-        }
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void UpdateSessionPickerEntries(IReadOnlyList<SessionPickerEntry> entries)
-    {
-        SessionPicker.UpdateEntries(entries);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void SetSessionPickerNotice(string notice)
-    {
-        SessionPicker.SetNotice(notice);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void UpdateSessionPickerPreview(string sessionId, int messageCount, string recentPrompt)
-    {
-        SessionPicker.UpdateEntryPreview(sessionId, messageCount, recentPrompt);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void HideSessionPicker()
-    {
-        if (!SessionPicker.Visible)
-        {
-            return;
-        }
-
-        SessionPicker.Hide();
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
+        Overlays.ProviderAuth.OpenAsync(providerId, ct);
 
     /// <summary>True when a custom theme file exists — it owns the palette and
     /// the OSC 11 auto-detect must not override it (file wins, P3.2 > P3.3).</summary>

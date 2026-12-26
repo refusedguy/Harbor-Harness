@@ -16,7 +16,7 @@ internal sealed class ContextCommand : IReplCommand
         Ensure.NotNull(ctx);
         if (ctx.Host is CellForgeReplRunner runner)
         {
-            runner.OpenContextBreakdown();
+            runner.Overlays.ContextBreakdown.Open();
             return Task.CompletedTask;
         }
 

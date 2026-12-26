@@ -358,16 +358,16 @@ internal sealed class SessionSwitchManager(
             return false;
         }
 
-        runner.ShowSessionPickerLoading();
+        runner.Overlays.SessionPicker.ShowLoading();
         var listed = await store.ListAsync(ct: ct).ConfigureAwait(false);
         if (listed.IsFailure)
         {
-            runner.ShowSessionPickerError(listed.Error);
+            runner.Overlays.SessionPicker.ShowError(listed.Error);
             return true;
         }
 
         PublishSessions(listed.Value);
-        runner.ShowSessionPicker(BuildPickerEntries(listed.Value));
+        runner.Overlays.SessionPicker.Show(BuildPickerEntries(listed.Value));
         return true;
     }
 
@@ -382,20 +382,20 @@ internal sealed class SessionSwitchManager(
         string title = (newTitle ?? string.Empty).Trim();
         if (title.Length == 0 || title.Length > SessionListSearchModel.MaxTitleLength)
         {
-            runner.SetSessionPickerNotice($"Title must be 1–{SessionListSearchModel.MaxTitleLength} characters");
+            runner.Overlays.SessionPicker.SetNotice($"Title must be 1–{SessionListSearchModel.MaxTitleLength} characters");
             return false;
         }
 
         if (string.Equals(sessionId, host.SessionModel.Id, StringComparison.Ordinal) && host.Agent.IsRunning())
         {
-            runner.SetSessionPickerNotice("Session is busy — wait for the turn to finish");
+            runner.Overlays.SessionPicker.SetNotice("Session is busy — wait for the turn to finish");
             return false;
         }
 
         var loaded = await store.GetAsync(sessionId, ct).ConfigureAwait(false);
         if (loaded.IsFailure)
         {
-            runner.SetSessionPickerNotice("! " + loaded.Error);
+            runner.Overlays.SessionPicker.SetNotice("! " + loaded.Error);
             await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
             return false;
         }
@@ -404,7 +404,7 @@ internal sealed class SessionSwitchManager(
         var saved = await store.UpdateAsync(updated, ct).ConfigureAwait(false);
         if (saved.IsFailure)
         {
-            runner.SetSessionPickerNotice("! " + saved.Error);
+            runner.Overlays.SessionPicker.SetNotice("! " + saved.Error);
             await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
             return false;
         }
@@ -434,14 +434,14 @@ internal sealed class SessionSwitchManager(
 
         if (entry.IsBusy || (entry.IsActive && entry.IsRunning))
         {
-            runner.SetSessionPickerNotice("Session is busy — wait for the turn to finish");
+            runner.Overlays.SessionPicker.SetNotice("Session is busy — wait for the turn to finish");
             await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
             return false;
         }
 
         if (entry.IsActive || string.Equals(entry.SessionId, host.SessionModel.Id, StringComparison.Ordinal))
         {
-            runner.SetSessionPickerNotice("Cannot delete the current session");
+            runner.Overlays.SessionPicker.SetNotice("Cannot delete the current session");
             await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
             return false;
         }
@@ -449,7 +449,7 @@ internal sealed class SessionSwitchManager(
         var deleted = await store.DeleteAsync(entry.SessionId, ct).ConfigureAwait(false);
         if (deleted.IsFailure)
         {
-            runner.SetSessionPickerNotice("! " + deleted.Error);
+            runner.Overlays.SessionPicker.SetNotice("! " + deleted.Error);
             await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
             return false;
         }
@@ -474,7 +474,7 @@ internal sealed class SessionSwitchManager(
 
         if (host.Agent.IsRunning())
         {
-            runner.SetSessionPickerNotice("Agent is busy — wait for the turn to finish");
+            runner.Overlays.SessionPicker.SetNotice("Agent is busy — wait for the turn to finish");
             return false;
         }
 
@@ -487,7 +487,7 @@ internal sealed class SessionSwitchManager(
             return false;
         }
 
-        runner.HideSessionPicker();
+        runner.Overlays.SessionPicker.Hide();
         return true;
     }
 
@@ -505,7 +505,7 @@ internal sealed class SessionSwitchManager(
             return;
         }
 
-        runner.UpdateSessionPickerPreview(
+        runner.Overlays.SessionPicker.UpdatePreview(
             entry.SessionId,
             messages.Value.Count,
             LastUserPrompt(messages.Value));
@@ -522,14 +522,14 @@ internal sealed class SessionSwitchManager(
         if (listed.IsSuccess)
         {
             PublishSessions(listed.Value);
-            if (runner.SessionPicker.Visible)
+            if (runner.Overlays.SessionPicker.Visible)
             {
-                runner.UpdateSessionPickerEntries(BuildPickerEntries(listed.Value));
+                runner.Overlays.SessionPicker.UpdateEntries(BuildPickerEntries(listed.Value));
             }
         }
         else
         {
-            runner.SetSessionPickerNotice("! " + listed.Error);
+            runner.Overlays.SessionPicker.SetNotice("! " + listed.Error);
         }
     }
 
@@ -556,7 +556,7 @@ internal sealed class SessionSwitchManager(
                 running,
                 awaiting,
                 unread);
-            bool pinned = runner?.IsSessionPinned(session.Id) == true;
+            bool pinned = runner?.Overlays.SessionPicker.IsPinned(session.Id) == true;
             bool busy = active && running;
             entries.Add(SessionRowProjection.CreatePickerEntry(session, active, busy, status, pinned));
         }

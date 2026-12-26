@@ -153,7 +153,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
             OpenModelPicker = () =>
             {
                 TaskFireAndForget.Forget(
-                    host.OpenModelPickerAsync(CancellationToken.None),
+                    host.Overlays.ModelPicker.OpenAsync(CancellationToken.None),
                     ex => CellForgeReplRunnerLog.ModelPickerLoadFailed(host.Log, ex));
                 return true;
             },
@@ -580,17 +580,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
     private void ApplyHintsSetting(bool showHints)
     {
         host._palette.ShowHints = showHints;
-        if (host._modelPicker is not null)
-        {
-            host._modelPicker.ShowHints = showHints;
-        }
-
-        if (host._sessionPicker is not null)
-        {
-            host._sessionPicker.ShowHints = showHints;
-        }
-
-        host._providerAuth?.SetShowHints(showHints);
+        host.Overlays.SetShowHints(showHints);
     }
 
     private void ApplySettingsChanged(object? sender, UiSettingsChangedEventArgs e)
@@ -641,12 +631,12 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
     internal void OpenSettings()
     {
         host._palette.Hide();
-        if (host.SessionPicker.Visible)
+        if (host.Overlays.SessionPicker.Visible)
         {
-            host.SessionPicker.Hide();
+            host.Overlays.SessionPicker.Hide();
         }
 
-        host._providerAuth?.CloseIfVisible();
+        host.Overlays.CloseProviderAuthIfVisible();
         Window.Open();
         RequestSettingsModelChoices();
         host._replStore.DamageAll();

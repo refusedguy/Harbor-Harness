@@ -44,16 +44,16 @@ internal sealed class CellForgeProviderAuthController
         var overlay = new ProviderAuthOverlay { UrlLauncher = _urlLauncher };
         overlay.CopyRequested = text => TaskFireAndForget.Forget(
             _host.Annotate.CopyToClipboardAsync(text, CancellationToken.None),
-            ex => _host.LogProviderAuthBackgroundFailure(ex));
+            ex => CellForgeReplRunnerLog.ProviderAuthBackgroundFailed(_host.Log, ex));
         return overlay;
     }
 
     internal async Task OpenAsync(string? providerId, CancellationToken ct)
     {
         _host._palette.Hide();
-        if (_host.SessionPicker.Visible)
+        if (_host.Overlays.SessionPicker.Visible)
         {
-            _host.SessionPicker.Hide();
+            _host.Overlays.SessionPicker.Hide();
         }
 
         var providers = new List<ProviderAuthProvider>(ProviderPresets.All.Count);
@@ -201,7 +201,7 @@ internal sealed class CellForgeProviderAuthController
         Overlay.SetLiveCheck(providerId, "checking…");
         TaskFireAndForget.Forget(
             RunHealthCheckAsync(healthCheck, providerId),
-            ex => _host.LogProviderAuthBackgroundFailure(ex));
+            ex => CellForgeReplRunnerLog.ProviderAuthBackgroundFailed(_host.Log, ex));
     }
 
     private async Task RunHealthCheckAsync(IProviderHealthCheck healthCheck, string providerId)

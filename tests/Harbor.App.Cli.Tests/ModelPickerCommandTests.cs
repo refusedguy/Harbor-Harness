@@ -32,7 +32,7 @@ public class ModelPickerCommandTests
         using var rig = ReplTestRig.Create(providerRegistry: new CatalogRegistry(Models));
         await rig.Runner.Pipeline.SubmitSlashAsync("/model", CancellationToken.None);
 
-        ModelPickerOverlay picker = rig.Runner.ModelPicker;
+        ModelPickerOverlay picker = rig.Runner.Overlays.ModelPicker.Overlay;
         await Assert.That(picker.Visible).IsTrue();
         await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(picker.ActiveProviderId).IsEmpty();
@@ -59,7 +59,7 @@ public class ModelPickerCommandTests
         using var rig = ReplTestRig.Create(providerRegistry: new CatalogRegistry(Models));
         await rig.Runner.Input.HandleKeyAsync(Key('m', KeyModifiers.Ctrl), CancellationToken.None);
 
-        ModelPickerOverlay picker = rig.Runner.ModelPicker;
+        ModelPickerOverlay picker = rig.Runner.Overlays.ModelPicker.Overlay;
         await Assert.That(picker.Visible).IsTrue();
         await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEmpty();
@@ -90,7 +90,7 @@ public class ModelPickerCommandTests
         using var rig = ReplTestRig.Create(configStore: config, providerRegistry: new CatalogRegistry(Models));
         await rig.Runner.Pipeline.SubmitSlashAsync("/model", CancellationToken.None);
 
-        ModelPickerOverlay picker = rig.Runner.ModelPicker;
+        ModelPickerOverlay picker = rig.Runner.Overlays.ModelPicker.Overlay;
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 

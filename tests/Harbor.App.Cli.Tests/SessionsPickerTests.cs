@@ -81,10 +81,10 @@ public class SessionsPickerTests
             new ReplCommandContext(rig.Runner, "sessions"),
             CancellationToken.None);
 
-        await Assert.That(rig.Runner.SessionPicker.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        await Assert.That(rig.Runner.SessionPicker.Entries.Count).IsEqualTo(1);
-        SessionPickerEntry entry = rig.Runner.SessionPicker.Entries[0];
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Count).IsEqualTo(1);
+        SessionPickerEntry entry = rig.Runner.Overlays.SessionPicker.Overlay.Entries[0];
         await Assert.That(entry.SessionId).IsEqualTo(current.Id);
         await Assert.That(entry.Title).IsEqualTo("Fix widget test");
         await Assert.That(entry.IsActive).IsTrue();
@@ -108,11 +108,11 @@ public class SessionsPickerTests
             shell: ShellChromeConfig.Default);
 
         await rig.Runner.Pipeline.SubmitSlashAsync("/sessions", CancellationToken.None);
-        await Assert.That(rig.Runner.SessionPicker.Visible).IsTrue();
-        rig.Runner.SessionPicker.Hide();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
+        rig.Runner.Overlays.SessionPicker.Overlay.Hide();
 
         await rig.Runner.Input.HandleKeyAsync(CtrlKey('s'), CancellationToken.None);
-        await Assert.That(rig.Runner.SessionPicker.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
     }
 
     [Test]
@@ -148,7 +148,7 @@ public class SessionsPickerTests
         var storedCurrent = await store.GetAsync(current.Id);
         await Assert.That(storedCurrent.IsSuccess).IsTrue();
         await Assert.That(storedCurrent.Value.Title).IsEqualTo("Renamed current");
-        await Assert.That(rig.Runner.SessionPicker.Entries.Any(e => e.SessionId == current.Id && e.Title == "Renamed current")).IsTrue();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Any(e => e.SessionId == current.Id && e.Title == "Renamed current")).IsTrue();
 
         bool renamedOther = await rig.Runner.Sessions.RenameSessionAsync(other.Id, "Renamed other", CancellationToken.None);
         await Assert.That(renamedOther).IsTrue();
@@ -179,18 +179,18 @@ public class SessionsPickerTests
             shell: ShellChromeConfig.Default);
         await rig.Runner.Sessions.TryOpenSessionPickerAsync(CancellationToken.None);
 
-        SessionPickerEntry currentEntry = rig.Runner.SessionPicker.Entries.Single(e => e.SessionId == current.Id);
+        SessionPickerEntry currentEntry = rig.Runner.Overlays.SessionPicker.Overlay.Entries.Single(e => e.SessionId == current.Id);
         bool refused = await rig.Runner.Sessions.DeleteSessionAsync(currentEntry, CancellationToken.None);
         await Assert.That(refused).IsFalse();
-        await Assert.That(rig.Runner.SessionPicker.Notice).Contains("current");
-        await Assert.That(rig.Runner.SessionPicker.Entries.Any(e => e.SessionId == current.Id)).IsTrue();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Notice).Contains("current");
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Any(e => e.SessionId == current.Id)).IsTrue();
 
-        SessionPickerEntry otherEntry = rig.Runner.SessionPicker.Entries.Single(e => e.SessionId == other.Id);
+        SessionPickerEntry otherEntry = rig.Runner.Overlays.SessionPicker.Overlay.Entries.Single(e => e.SessionId == other.Id);
         bool deleted = await rig.Runner.Sessions.DeleteSessionAsync(otherEntry, CancellationToken.None);
         await Assert.That(deleted).IsTrue();
         var fetched = await store.GetAsync(other.Id);
         await Assert.That(fetched.IsFailure).IsTrue();
-        await Assert.That(rig.Runner.SessionPicker.Entries.Any(e => e.SessionId == other.Id)).IsFalse();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Any(e => e.SessionId == other.Id)).IsFalse();
     }
 
     [Test]
@@ -212,15 +212,15 @@ public class SessionsPickerTests
         rig.Runner._replStore.Dispatch(new ChatAppMsg.AgentStarted());
         await rig.Runner.Sessions.TryOpenSessionPickerAsync(CancellationToken.None);
 
-        SessionPickerEntry entry = rig.Runner.SessionPicker.Entries.Single(e => e.SessionId == current.Id);
+        SessionPickerEntry entry = rig.Runner.Overlays.SessionPicker.Overlay.Entries.Single(e => e.SessionId == current.Id);
         await Assert.That(entry.IsBusy).IsTrue();
         await Assert.That(entry.Status).IsEqualTo(SessionPickerStatus.Running);
         bool renamed = await rig.Runner.Sessions.RenameSessionAsync(current.Id, "Nope", CancellationToken.None);
         await Assert.That(renamed).IsFalse();
-        await Assert.That(rig.Runner.SessionPicker.Notice).Contains("busy");
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Notice).Contains("busy");
         bool deleted = await rig.Runner.Sessions.DeleteSessionAsync(entry, CancellationToken.None);
         await Assert.That(deleted).IsFalse();
-        await Assert.That(rig.Runner.SessionPicker.Notice).Contains("busy");
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Notice).Contains("busy");
     }
 
     [Test]
@@ -244,13 +244,13 @@ public class SessionsPickerTests
         bool blocked = await rig.Runner.Sessions.CreateSessionFromPickerAsync(CancellationToken.None);
         await Assert.That(blocked).IsFalse();
         await Assert.That(rig.Runner.SessionModel.Id).IsEqualTo(current.Id);
-        await Assert.That(rig.Runner.SessionPicker.Notice).Contains("busy");
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Notice).Contains("busy");
 
         rig.TestAgent.SetRunning(false);
         bool created = await rig.Runner.Sessions.CreateSessionFromPickerAsync(CancellationToken.None);
         await Assert.That(created).IsTrue();
         await Assert.That(rig.Runner.SessionModel.Id).IsNotEqualTo(current.Id);
-        await Assert.That(rig.Runner.SessionPicker.Visible).IsFalse();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsFalse();
         var listed = await store.ListAsync();
         await Assert.That(listed.IsSuccess).IsTrue();
         await Assert.That(listed.Value.Count).IsEqualTo(2);
@@ -273,10 +273,10 @@ public class SessionsPickerTests
             rows: 34,
             shell: ShellChromeConfig.Default);
         await rig.Runner.Sessions.TryOpenSessionPickerAsync(CancellationToken.None);
-        SessionPickerEntry entry = rig.Runner.SessionPicker.Entries.Single(e => e.SessionId == current.Id);
+        SessionPickerEntry entry = rig.Runner.Overlays.SessionPicker.Overlay.Entries.Single(e => e.SessionId == current.Id);
         await rig.Runner.Sessions.LoadSessionPreviewAsync(entry, CancellationToken.None);
 
-        SessionPickerEntry updated = rig.Runner.SessionPicker.Entries.Single(e => e.SessionId == current.Id);
+        SessionPickerEntry updated = rig.Runner.Overlays.SessionPicker.Overlay.Entries.Single(e => e.SessionId == current.Id);
         await Assert.That(updated.RecentPrompt).IsEqualTo("Fix the login flow");
         await Assert.That(updated.MessageCount).IsEqualTo(1);
     }
@@ -305,7 +305,7 @@ public class SessionsPickerTests
             cols: 108,
             rows: 34,
             shell: ShellChromeConfig.Default);
-        rig.Runner.ToggleSessionPin(current.Id);
+        rig.Runner.Overlays.SessionPicker.TogglePin(current.Id);
         rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(other.Id), other.Title)));
         rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(current.Id), current.Title)));
         rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkTabUnread(SessionId.Create(other.Id)));

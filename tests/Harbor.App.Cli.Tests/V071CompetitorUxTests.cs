@@ -110,18 +110,18 @@ public class V071CompetitorUxTests
         rig.Status.SetContext(4_000, 20_000);
         await new ContextCommand().ExecuteAsync(
             new ReplCommandContext(rig.Runner, "context"), CancellationToken.None);
-        await Assert.That(rig.Runner.ContextBreakdown.Visible).IsTrue();
-        await Assert.That(rig.Runner.ContextBreakdown.Data.ContextTokensUsed).IsEqualTo(4_000);
-        await Assert.That(rig.Runner.ContextBreakdown.Data.ContextWindow).IsEqualTo(20_000);
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Data.ContextTokensUsed).IsEqualTo(4_000);
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Data.ContextWindow).IsEqualTo(20_000);
         await rig.Runner.Input.HandleKeyAsync(Esc, CancellationToken.None);
-        await Assert.That(rig.Runner.ContextBreakdown.Visible).IsFalse();
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsFalse();
 
         rig.Composer.EnqueueQueued("waiting");
         await new QueueCommand().ExecuteAsync(
             new ReplCommandContext(rig.Runner, "queue"), CancellationToken.None);
-        await Assert.That(rig.Runner.IsQueuedDockOpen).IsTrue();
+        await Assert.That(rig.Runner.Overlays.QueuedDock.IsOpen).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(Esc, CancellationToken.None);
-        await Assert.That(rig.Runner.IsQueuedDockOpen).IsFalse();
+        await Assert.That(rig.Runner.Overlays.QueuedDock.IsOpen).IsFalse();
     }
 
     [Test]
@@ -149,9 +149,9 @@ public class V071CompetitorUxTests
                 EngineInput.KeyModifiers.None)),
             CancellationToken.None);
 
-        await Assert.That(rig.Runner.ContextBreakdown.Visible).IsTrue();
-        await Assert.That(rig.Runner.ContextBreakdown.Data.ContextTokensUsed).IsEqualTo(25_000);
-        await Assert.That(rig.Runner.ContextBreakdown.Data.ContextWindow).IsEqualTo(100_000);
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Data.ContextTokensUsed).IsEqualTo(25_000);
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Data.ContextWindow).IsEqualTo(100_000);
     }
 
     [Test]

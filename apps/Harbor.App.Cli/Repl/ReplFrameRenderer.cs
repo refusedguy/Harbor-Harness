@@ -88,7 +88,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         WelcomeStageAnimating
         && host._inlineImage == InlineImageKind.KittyApc
         && host.ScreenSession.Images.Enabled
-        && !HasNonInputOverlay();
+        && !host.Overlays.HasNonInputOverlay();
 
     private static long WelcomeSceneBucket(long nowMs) =>
         Math.Max(0, nowMs) / WelcomeStageKittyTiles.RefreshBucketMs;
@@ -432,7 +432,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // transcript or any non-input overlay owns the screen, park the cursor
         // at the origin too so a terminal that ignores DECTCEM cannot leave a
         // wandering block over transcript text.
-        if (host.Bridge.HasOpenSubAgentTranscript || HasNonInputOverlay())
+        if (host.Bridge.HasOpenSubAgentTranscript || host.Overlays.HasNonInputOverlay())
         {
             host.ScreenSession.HideAndParkHardwareCursor(0, 0);
         }
@@ -448,13 +448,13 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // stay off the stack, so quiet frames are byte-identical to panels-only).
         Rect overlayViewport = OverlayViewport(cols, rows);
         host.Screen.SyncOverlays(overlayViewport);
-        SyncHostOverlays(overlayViewport, new Rect(0, 0, cols, rows));
+        host.Overlays.Sync(overlayViewport, new Rect(0, 0, cols, rows));
         if (host._palette.Visible && host.Screen.Tree.Overlays.TopModal is not null)
         {
             host._palette.Hide();
         }
 
-        bool welcomeOverlay = HasNonInputOverlay();
+        bool welcomeOverlay = host.Overlays.HasNonInputOverlay();
         bool welcomeStageActive = welcomeActive
             && !(host.Screen.Shell.SupportsShell && host.Screen.Shell.PageActive);
         if (welcomeActive && !welcomeStageActive)
@@ -511,7 +511,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Partial-scan damage (renderer-moat): quiet animation frames narrow
         // the diff to the rects that can actually have changed; every other
         // frame — input, events, layout animation, theme swap — full scan.
-        if (welcomeActive || _welcomeTransition.IsActive || host.SettingsFlow.Window.Visible || host.ModelPicker.Visible)
+        if (welcomeActive || _welcomeTransition.IsActive || host.SettingsFlow.Window.Visible || host.Overlays.ModelPicker.Visible)
         {
             host.ScreenSession.DamageAll();
         }
@@ -572,118 +572,12 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         _welcomeStagePainted = true;
     }
 
-    private bool HasNonInputOverlay() =>
-        host.FloatingTerminal.IsAttached
-        || host.Sheet.IsOpen
-        || host.Screen.Markup.Visible
-        || host.Images.Visible
-        || host.Onboarding.Active
-        || host._palette.Visible
-        || host.Screen.SetupChecklist.Visible
-        || host.Screen.Dialog.Visible
-        || host.SettingsFlow.Window.Visible
-        || host.ModelPicker.Visible
-        || host.ProviderAuth.Visible
-        || host.SessionPicker.Visible
-        || host.IsQueuedDockOpen
-        || host.ContextBreakdown.Visible
-        || host.FilePicker.Visible
-        || host.Tabs.ContextMenu.Visible
-        || host.Screen.Tree.Overlays.HasModalBarrier;
-
     private Rect OverlayViewport(int cols, int rows)
     {
         Rect timeline = host.Screen.Timeline.Rect;
         return timeline.Width > 0 && timeline.Height > 0
             ? timeline
             : new Rect(0, 0, cols, Math.Max(1, rows - 1));
-    }
-
-    private void SyncHostOverlays(Rect viewport, Rect fullViewport)
-    {
-        host.DrainProviderAuthUpdates();
-
-        if (host.ProviderAuth.Visible)
-        {
-            host.ProviderAuth.Layer.Sync(fullViewport);
-            host.Screen.Tree.Overlays.Push(host.ProviderAuth.Layer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(ProviderAuthOverlayLayer.LayerId);
-        }
-
-        if (host.SettingsFlow.Window.Visible)
-        {
-            // Settings dims the entire terminal (sidebar + dock included) and
-            // stays centered on the full viewport, like a modal command palette.
-            host.SettingsFlow.Layer.Sync(fullViewport);
-            host.Screen.Tree.Overlays.Push(host.SettingsFlow.Layer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(SettingsWindowLayer.LayerId);
-        }
-
-        if (host.ModelPicker.Visible)
-        {
-            host.ModelPickerLayer.Sync(fullViewport);
-            host.Screen.Tree.Overlays.Push(host.ModelPickerLayer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(ModelPickerOverlayLayer.LayerId);
-        }
-
-        if (host.SessionPicker.Visible)
-        {
-            host.SessionPickerLayer.Sync(fullViewport);
-            host.Screen.Tree.Overlays.Push(host.SessionPickerLayer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(SessionPickerOverlayLayer.LayerId);
-        }
-
-        if (host.IsQueuedDockOpen)
-        {
-            host.QueuedDock.Layer.Sync(viewport);
-            host.Screen.Tree.Overlays.Push(host.QueuedDock.Layer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(QueuedPromptDockLayer.LayerId);
-        }
-
-        if (host.ContextBreakdown.Visible)
-        {
-            host.ContextBreakdownLayer.Sync(viewport);
-            host.Screen.Tree.Overlays.Push(host.ContextBreakdownLayer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(ContextBreakdownLayer.LayerId);
-        }
-
-        if (host.FilePicker.Visible)
-        {
-            host.FilePickerLayer.Sync(viewport);
-            host.Screen.Tree.Overlays.Push(host.FilePickerLayer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(FilePickerOverlayLayer.LayerId);
-        }
-
-        if (host.Tabs.ContextMenu.Visible)
-        {
-            host.Tabs.ContextMenuLayer.Sync(fullViewport);
-            host.Screen.Tree.Overlays.Push(host.Tabs.ContextMenuLayer);
-        }
-        else
-        {
-            host.Screen.Tree.Overlays.Remove(TabContextMenuLayer.LayerId);
-        }
     }
 
     /// <summary>

@@ -79,8 +79,8 @@ public sealed class ProviderAuthModalTests
         await new ProvidersCommand().ExecuteAsync(
             new ReplCommandContext((IReplHost)rig.Runner, "providers"), CancellationToken.None);
 
-        await Assert.That(rig.Runner.ProviderAuth.Visible).IsTrue();
-        ProviderAuthOverlay overlay = rig.Runner.ProviderAuth.Overlay;
+        await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsTrue();
+        ProviderAuthOverlay overlay = rig.Runner.Overlays.ProviderAuth.Overlay;
         await Assert.That(overlay.Providers).Count().IsEqualTo(ProviderPresets.All.Count);
         await Assert.That(overlay.SelectedProviderId).IsEqualTo("kilocode");
         await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
@@ -112,7 +112,7 @@ public sealed class ProviderAuthModalTests
         using var rig = CreateRig(store);
         await new ProvidersCommand().ExecuteAsync(
             new ReplCommandContext((IReplHost)rig.Runner, "providers"), CancellationToken.None);
-        ProviderAuthOverlay overlay = rig.Runner.ProviderAuth.Overlay;
+        ProviderAuthOverlay overlay = rig.Runner.Overlays.ProviderAuth.Overlay;
 
         await rig.Runner.Input.HandleInputAsync(
             InputEvent.FromPaste(new PasteEvent("sk-retry-key", false)),
@@ -140,7 +140,7 @@ public sealed class ProviderAuthModalTests
         await new ProvidersCommand().ExecuteAsync(
             new ReplCommandContext((IReplHost)rig.Runner, "providers"), CancellationToken.None);
         var launcher = new NoopLauncher();
-        rig.Runner.ProviderAuth.Overlay.UrlLauncher = launcher;
+        rig.Runner.Overlays.ProviderAuth.Overlay.UrlLauncher = launcher;
 
         await rig.Runner.Input.HandleKeyAsync(
             KeyEvent.Char(new Rune('o'), KeyModifiers.Ctrl), CancellationToken.None);
@@ -154,7 +154,7 @@ public sealed class ProviderAuthModalTests
 
         await rig.Runner.Input.HandleKeyAsync(
             KeyEvent.Simple(KeyCode.Escape), CancellationToken.None);
-        await Assert.That(rig.Runner.ProviderAuth.Visible).IsFalse();
+        await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsFalse();
 
         await rig.Runner.Input.HandleKeyAsync(
             KeyEvent.Char(new Rune('z')), CancellationToken.None);
@@ -174,7 +174,7 @@ public sealed class ProviderAuthModalTests
         var pending = rig.Runner._palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
-        await Assert.That(rig.Runner.ProviderAuth.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsTrue();
     }
 
     [Test]
