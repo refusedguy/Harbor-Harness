@@ -2,7 +2,6 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
-using Cell = Harbor.Ui.Framework.Rendering.Cell;
 using Rect = Harbor.Ui.Framework.Rendering.Rect;
 using ScreenBuffer = Harbor.Ui.Framework.Rendering.ScreenBuffer;
 
@@ -78,16 +77,11 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        // Markup barrier (issue #400): clicks place/select through the
-        // store; nothing reaches gates, cards, selection or the sidebar.
-        if (host.Screen.Markup.Visible)
+        // Markup barrier (issue #400): ReplAnnotateController captures
+        // place/select clicks through the store; nothing reaches gates,
+        // cards, selection or the sidebar.
+        if (host.Annotate.TryCaptureMouse(mouse))
         {
-            if (host.Screen.Markup.HandleMouse(mouse, FullViewport()) is { } pressMsg)
-            {
-                _ = host._replStore.Dispatch(pressMsg);
-                host._wake.Writer.TryWrite(null);
-            }
-
             return;
         }
 
@@ -222,7 +216,6 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         // Click-to-decide: pending approval gates get first claim on a
         // left press; otherwise a press anchors a copy-on-select
         // selection (P6.4) — a plain click selects nothing on release.
-        string? clipboardSequence = null;
         if (host.Bridge.TryRouteApprovalClick(mouse))
         {
             host._selection.Clear();
@@ -237,17 +230,10 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             host._selection.Clear();
             host._wake.Writer.TryWrite(null);
         }
-        else if (host.Bridge.TryRouteCodeCopyClick(
-                     mouse, host.Screen.Toasts, osc52 => clipboardSequence = osc52))
+        else if (await host.Annotate.TryHandleCodeCopyClickAsync(mouse, ct).ConfigureAwait(false))
         {
-            if (clipboardSequence is not null)
-            {
-                await host.Backend.WriteAsync(
-                    ReplLifecycle.Utf8(clipboardSequence), ct).ConfigureAwait(false);
-            }
-
-            host._selection.Clear();
-            host._wake.Writer.TryWrite(null);
+            // ReplAnnotateController wrote the clipboard sequence, cleared
+            // the selection and woke the frame.
         }
         else if (await TryHandleTabStripPressAsync(mouse, ct).ConfigureAwait(false))
         {
@@ -275,14 +261,8 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         // SGR terminals emit a clean click as Press followed by Click
         // (button release without motion). Actions claim Press; Click is
         // the release half and must never repeat a toggle or activation.
-        if (host.Screen.Markup.Visible)
+        if (host.Annotate.TryCaptureMouse(mouse))
         {
-            if (host.Screen.Markup.HandleMouse(mouse, FullViewport()) is { } clickMsg)
-            {
-                _ = host._replStore.Dispatch(clickMsg);
-                host._wake.Writer.TryWrite(null);
-            }
-
             return;
         }
 
@@ -298,21 +278,15 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         }
 
         host.Screen.Tabs?.ClearHover();
-        await FinishSelectionAsync(mouse.Column, mouse.Row, ct).ConfigureAwait(false);
+        await host.Annotate.FinishSelectionAsync(mouse.Column, mouse.Row, ct).ConfigureAwait(false);
     }
 
     private async Task HandleDragAsync(MouseEvent mouse, CancellationToken ct)
     {
-        // Markup drag (issue #400): stretches the draft or moves the
-        // pressed annotation; the copy-on-select path starves.
-        if (host.Screen.Markup.Visible)
+        // Markup drag (issue #400): ReplAnnotateController stretches the draft
+        // or moves the pressed annotation; the copy-on-select path starves.
+        if (host.Annotate.TryCaptureMouse(mouse))
         {
-            if (host.Screen.Markup.HandleMouse(mouse, FullViewport()) is { } dragMsg)
-            {
-                _ = host._replStore.Dispatch(dragMsg);
-                host._wake.Writer.TryWrite(null);
-            }
-
             return;
         }
 
@@ -334,16 +308,10 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
 
     private async Task HandleReleaseAsync(MouseEvent mouse, CancellationToken ct)
     {
-        // Markup release (issue #400): commits the draft as a new
-        // primitive. No selection, no clipboard.
-        if (host.Screen.Markup.Visible)
+        // Markup release (issue #400): ReplAnnotateController commits the
+        // draft as a new primitive. No selection, no clipboard.
+        if (host.Annotate.TryCaptureMouse(mouse))
         {
-            if (host.Screen.Markup.HandleMouse(mouse, FullViewport()) is { } releaseMsg)
-            {
-                _ = host._replStore.Dispatch(releaseMsg);
-                host._wake.Writer.TryWrite(null);
-            }
-
             return;
         }
 
@@ -359,14 +327,14 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         }
 
         host.Screen.Tabs?.ClearHover();
-        await FinishSelectionAsync(mouse.Column, mouse.Row, ct).ConfigureAwait(false);
+        await host.Annotate.FinishSelectionAsync(mouse.Column, mouse.Row, ct).ConfigureAwait(false);
     }
 
     private void HandleWheelUp()
     {
         // Swallowed while the markup overlay is up: the feed beneath
         // must not scroll out from under the wireframe.
-        if (host.Screen.Markup.Visible)
+        if (host.Annotate.MarkupOpen)
         {
             return;
         }
@@ -386,7 +354,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
 
     private void HandleWheelDown()
     {
-        if (host.Screen.Markup.Visible)
+        if (host.Annotate.MarkupOpen)
         {
             return;
         }
@@ -742,7 +710,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
     private bool HasModalBarrierForMouse() =>
         host.FloatingTerminal.IsAttached
         || host.Sheet.IsOpen
-        || host.Screen.Markup.Visible
+        || host.Annotate.MarkupOpen
         || host.Images.Visible
         || host.Onboarding.Active
         || host._palette.Visible
@@ -756,26 +724,4 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         || host.ContextBreakdown.Visible
         || host.FilePicker.Visible
         || host.TabContextMenu.Visible;
-
-    /// <summary>Copy-on-select release (killer features §P6.4): extracts the
-    /// selected text from the back buffer and ships it via OSC 52 — terminals
-    /// that support the sequence copy it, everything else ignores silently.
-    /// Confirmation goes to the transient toast seat, never the transcript.</summary>
-    private async Task FinishSelectionAsync(int releaseX, int releaseY, CancellationToken ct)
-    {
-        int cols = Math.Max(1, host.ScreenSession.CurrentCols);
-        int rows = Math.Max(1, host.ScreenSession.CurrentRows);
-        string? text = host._selection.OnRelease(
-            releaseX, releaseY, cols, rows,
-            (x, y) => x >= 0 && x < cols && y >= 0 && y < rows ? host.ScreenSession.PaintBuffer.Get(x, y) : Cell.Blank);
-        host._selection.Clear();
-        if (string.IsNullOrEmpty(text))
-        {
-            host._wake.Writer.TryWrite(null);
-            return;
-        }
-
-        await host.CopyToClipboardAsync(text, ct).ConfigureAwait(false);
-        host._wake.Writer.TryWrite(null);
-    }
 }

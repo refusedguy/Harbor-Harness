@@ -1,9 +1,7 @@
 using System.Linq;
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl.Commands;
-using Harbor.Application.Attachments;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
@@ -55,15 +53,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     /// <summary>Idle-Ctrl+C window for the «press again to quit» gesture.</summary>
     private const long QuitGestureWindowMs = 2000;
-
-    /// <summary>
-    ///     Send-to-agent latch (issue #402): Press-only plus the busy refuse
-    ///     already dedupes most double keypresses, but the validation await
-    ///     below still yields — without this flag two Ctrl+Enter presses in
-    ///     the same gap would each submit a turn. Two DELIBERATE sends still
-    ///     produce two blocks, as specified.
-    /// </summary>
-    private bool _markupSendInFlight;
 
     /// <summary>
     ///     #3617: the modal barriers as named key contexts. One instance per
@@ -490,49 +479,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         EngineInput.KeyContext? modalCtx = _keyContexts.Active(new ReplModalState(
             host.FloatingTerminal.IsAttached,
             host.Sheet.IsOpen,
-            host.Screen.Markup.Visible,
+            host.Annotate.MarkupOpen,
             host.Images.Visible,
             host.Onboarding.Active,
             host._palette.Visible,
             host.Screen.SetupChecklist.Visible));
         if (modalCtx is not null && modalCtx.TryMatch(ToEngineKey(key), out var modalHit))
         {
-            switch (modalHit.ActionId)
-            {
-                // Press-only send, exactly as IsMarkupSend was: a held chord
-                // must not submit a second billable turn. Repeat is swallowed
-                // by the barrier's return below.
-                case ReplModalKeyContexts.MarkupSend when key.EventType == KeyEventType.Press:
-                    await SendMarkupAsync(ct).ConfigureAwait(false);
-                    break;
-
-                // Save tolerates legacy Repeat, matching IsMarkupSave.
-                case ReplModalKeyContexts.MarkupSave
-                    when key.EventType is KeyEventType.Press or KeyEventType.Repeat:
-                    await SaveMarkupAsync(ct).ConfigureAwait(false);
-                    break;
-
-                // #400 store-continuation unchanged: hide the viewer, open the
-                // store session snapshotting the scroll, sync it immediately so
-                // no key slips through before the next frame.
-                case ReplModalKeyContexts.ImageAnnotate
-                    when (key.EventType is KeyEventType.Press or KeyEventType.Repeat) && host.Images.Source.HasValue:
-                {
-                    var block = host.Images.Source.Value;
-                    host.Images.Hide();
-                    _ = host._replStore.Dispatch(new ChatAppMsg.OpenMarkup(
-                        block.FullPath, block.Name, block.PixelWidth, block.PixelHeight,
-                        host._replStore.State.Ui.ScrollOffset));
-                    host.Screen.SyncMarkup(host._replStore.State.Chat.Markup);
-                    host._replStore.DamageAll();
-                    host._wake.Writer.TryWrite(null);
-                    break;
-                }
-            }
-
-            // Every matched gesture is swallowed: panels (and the agent) beneath
-            // the modal starve, exactly as before. Save/send already wake from
-            // their own effect methods; annotate wakes above.
+            // The annotation owner runs the gesture's host effect (save/send/
+            // open-from-image). Every matched gesture is swallowed: panels (and
+            // the agent) beneath the modal starve, exactly as before.
+            await host.Annotate.HandleModalGestureAsync(modalHit.ActionId, key.EventType, ct).ConfigureAwait(false);
             return;
         }
 
@@ -582,26 +539,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // (the session lives in UiState, transitions in the reducer),
         // everything else is swallowed. Its Ctrl+S / Ctrl+Enter host effects
         // are now markup-context bindings dispatched above (#3617), so the
-        // reducer stays pure and file I/O still lives here.
-        if (host.Screen.Markup.Visible)
+        // reducer stays pure; ReplAnnotateController owns the key capture.
+        if (host.Annotate.HandleMarkupKey(key))
         {
-            if (host.Screen.Markup.HandleKey(key) is { } markupMsg)
-            {
-                // Close restores the scroll the open snapshotted: the overlay
-                // owns no scroll of its own. The reducer restores the store
-                // offset; ApplyStoreState mirrors it into the timeline next
-                // frame, correcting drift from rows the agent streamed while
-                // the wireframe was up.
-                bool closing = markupMsg is ChatAppMsg.CloseMarkup;
-                _ = host._replStore.Dispatch(markupMsg);
-                if (closing)
-                {
-                    host.Screen.SyncMarkup(host._replStore.State.Chat.Markup);
-                }
-
-                host._wake.Writer.TryWrite(null);
-            }
-
             return;
         }
 
@@ -1089,176 +1029,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 break;
 
         }
-    }
-
-    /// <summary>
-    ///     Bakes the store session onto the source pixels and writes the
-    ///     annotated copy into the workspace (issue #400 slice 1/2): read
-    ///     source → <see cref="MarkupPngBaker.TryBake" /> → write sibling file
-    ///     → timeline <c>ImageBlock</c> with real dimensions + store note.
-    ///     Every failure lands in <c>MarkupFailed</c> as inline text — this
-    ///     method never throws out of the input loop.
-    /// </summary>
-    private async Task SaveMarkupAsync(CancellationToken ct)
-    {
-        var markup = host._replStore.State.Chat.Markup;
-        if (!markup.IsOpen)
-        {
-            return;
-        }
-
-        if (markup.Model.Items.Length == 0)
-        {
-            Fail("Nothing to save yet — place an arrow, box or text first.");
-            return;
-        }
-
-        byte[] source;
-        try
-        {
-            source = await File.ReadAllBytesAsync(markup.SourcePath, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Fail($"Cannot read {markup.SourceName}: {ex.Message}");
-            return;
-        }
-
-        if (!MarkupPngBaker.TryBake(source, markup.Model, out byte[]? baked, out string bakeError) || baked is null)
-        {
-            Fail(bakeError);
-            return;
-        }
-
-        string target = UniqueAnnotatedPath(markup.SourcePath, markup.SourceName);
-        try
-        {
-            await File.WriteAllBytesAsync(target, baked, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Fail($"Cannot write {target}: {ex.Message}");
-            return;
-        }
-
-        host.Bridge.AppendImageCard(target, "image/png", baked.Length, baked);
-        _ = host._replStore.Dispatch(new ChatAppMsg.MarkupSaved(target));
-        _ = host._replStore.Dispatch(new ChatAppMsg.AppendLine(ChatRole.System, $"Saved annotated image: {target}"));
-        host._wake.Writer.TryWrite(null);
-        return;
-
-        void Fail(string error)
-        {
-            _ = host._replStore.Dispatch(new ChatAppMsg.MarkupFailed(error));
-            host._wake.Writer.TryWrite(null);
-        }
-    }
-
-    /// <summary>
-    ///     Sends the SAVED annotated copy back to the agent as a real image
-    ///     turn (issue #402 slice 2/2): validate the file through the same
-    ///     <c>ImageAttachmentReader</c> every <c>/attach</c> goes through
-    ///     (magic bytes, size cap, vision capability) and submit a user turn
-    ///     carrying the baked PNG plus the <see cref="MarkupSendPreamble" />
-    ///     text naming source, count and path. Every failure lands in
-    ///     <c>MarkupFailed</c> as inline overlay text — a non-vision model is
-    ///     a one-line note, never a raw provider 400. Baking stays silent;
-    ///     only this explicit chord spends tokens. This method never throws
-    ///     out of the input loop.
-    /// </summary>
-    private async Task SendMarkupAsync(CancellationToken ct)
-    {
-        var markup = host._replStore.State.Chat.Markup;
-        if (!markup.IsOpen || _markupSendInFlight)
-        {
-            return;
-        }
-
-        if (markup.Model.Items.Length == 0)
-        {
-            Fail("Nothing to send yet — place an arrow, box or text first.");
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(markup.SavedPath))
-        {
-            Fail("Save first (Ctrl+S), then send (Ctrl+Enter).");
-            return;
-        }
-
-        if (host.Pipeline.IsBusy)
-        {
-            host.Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
-            host._wake.Writer.TryWrite(null);
-            return;
-        }
-
-        _markupSendInFlight = true;
-        try
-        {
-            var reader = new ImageAttachmentReader(host.ProviderRegistry, host.Log);
-            var read = await reader.ReadAsync(
-                markup.SavedPath, host.SessionModel.ProviderId, host.SessionModel.Model, ct).ConfigureAwait(false);
-            if (read.IsFailure)
-            {
-                Fail(read.Error);
-                return;
-            }
-
-            string preamble = MarkupSendPreamble.Build(markup.SourceName, markup.Model.Items.Length, read.Value.Path);
-            await host.Pipeline.SubmitImageTurnAsync(preamble, [read.Value], ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _markupSendInFlight = false;
-        }
-
-        return;
-
-        void Fail(string error)
-        {
-            _ = host._replStore.Dispatch(new ChatAppMsg.MarkupFailed(error));
-            host._wake.Writer.TryWrite(null);
-        }
-    }
-
-    /// <summary>
-    ///     Sibling path for the annotated copy: <c>&lt;stem&gt;.annotated.png</c>
-    ///     next to the source (the workspace), numeric suffix while taken.
-    ///     Falls back to the process working directory when the source dir is
-    ///     missing or unusable.
-    /// </summary>
-    private static string UniqueAnnotatedPath(string sourcePath, string sourceName)
-    {
-        string dir = string.Empty;
-        try
-        {
-            dir = Path.GetDirectoryName(sourcePath) ?? string.Empty;
-        }
-        catch (Exception ex) when (ex is ArgumentException or PathTooLongException)
-        {
-            dir = string.Empty;
-        }
-
-        if (dir.Length == 0 || !Directory.Exists(dir))
-        {
-            dir = Environment.CurrentDirectory;
-        }
-
-        string stem = Path.GetFileNameWithoutExtension(
-            string.IsNullOrWhiteSpace(sourceName) ? "annotated" : sourceName);
-        if (stem.Length == 0 || stem == "?")
-        {
-            stem = "annotated";
-        }
-
-        string candidate = Path.Combine(dir, stem + ".annotated.png");
-        for (int i = 2; i < 100 && File.Exists(candidate); i++)
-        {
-            candidate = Path.Combine(dir, stem + ".annotated-" + i + ".png");
-        }
-
-        return candidate;
     }
 
     /// <summary>

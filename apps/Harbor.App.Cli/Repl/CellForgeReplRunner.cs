@@ -610,15 +610,8 @@ internal sealed class CellForgeReplRunner(
         _wake.Writer.TryWrite(null);
     }
 
-    internal async Task CopyToClipboardAsync(string text, CancellationToken ct)
-    {
-        await Backend.WriteAsync(ReplLifecycle.Utf8(Osc52Clipboard.Encode(text)), ct).ConfigureAwait(false);
-        Screen.Toasts.Show($"⧉ скопировано {text.Length} симв.", ToastKind.Success);
-        _wake.Writer.TryWrite(null);
-    }
-
     Task IReplHost.CopyToClipboardAsync(string text, CancellationToken ct) =>
-        CopyToClipboardAsync(text, ct);
+        Annotate.CopyToClipboardAsync(text, ct);
     void IReplHost.RequestQuit(int exitCode)
     {
         _slashExitCode = exitCode;
@@ -697,6 +690,8 @@ internal sealed class CellForgeReplRunner(
     internal ReplInputLoop Input => _input ??= new ReplInputLoop(this);
     private ReplClickRouter? _clickRouter;
     internal ReplClickRouter ClickRouter => _clickRouter ??= new ReplClickRouter(this);
+    private ReplAnnotateController? _annotate;
+    internal ReplAnnotateController Annotate => _annotate ??= new ReplAnnotateController(this);
     private ShellResizeController? _resize;
     internal ShellResizeController Resize => _resize ??= new ShellResizeController(this);
     private ReplCommandHost? _commands;
