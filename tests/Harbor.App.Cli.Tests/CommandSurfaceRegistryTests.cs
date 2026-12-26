@@ -93,7 +93,7 @@ public class CommandSurfaceRegistryTests
 
         foreach (string expected in new[]
                  {
-                     "model", "providers", "sessions", "agent", "undo", "clear", "attach", "skills",
+                     "model", "providers", "sessions", "agent", "new", "undo", "clear", "attach", "skills",
                  })
         {
             await Assert.That(slash.Contains(expected)).IsTrue()
@@ -103,7 +103,7 @@ public class CommandSurfaceRegistryTests
         await Assert.That(ReplCommandRegistry.Find("agents")!.Id).IsEqualTo("agent");
         await Assert.That(SlashCommandCatalog.Find("agents")!.Name).IsEqualTo("agent");
 
-        foreach (string paletteOnly in new[] { "panels", "settings", "theme", "help", "config", "exit", "new" })
+        foreach (string paletteOnly in new[] { "panels", "settings", "theme", "help", "config", "exit" })
         {
             await Assert.That(slash.Contains(paletteOnly)).IsFalse()
                 .Because($"/{paletteOnly} is palette-only and must not enter the slash surface.");
@@ -119,7 +119,7 @@ public class CommandSurfaceRegistryTests
 
         foreach (string expected in new[]
                  {
-                     "panels", "toggle-sidebar", "diagnostics", "new", "settings", "theme",
+                     "panels", "toggle-sidebar", "diagnostics", "settings", "theme",
                      "keybindings", "help", "exit",
                  })
         {
@@ -127,7 +127,7 @@ public class CommandSurfaceRegistryTests
                 .Because($"{expected} must be on the Ctrl+P palette surface.");
         }
 
-        foreach (string slashOnly in new[] { "model", "providers", "sessions", "agent", "undo", "clear" })
+        foreach (string slashOnly in new[] { "model", "providers", "sessions", "agent", "new", "undo", "clear" })
         {
             await Assert.That(palette.Contains(slashOnly)).IsFalse()
                 .Because($"/{slashOnly} is slash-only and must not enter the palette.");

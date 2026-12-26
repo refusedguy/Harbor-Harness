@@ -63,7 +63,14 @@ public class CommandPaletteFilteringTests
     [Test]
     public async Task FilteredQuery_MatchesScopeTag_AndKeepsShortcutColumnAligned()
     {
-        var palette = Open();
+        CommandItem[] scoped =
+        [
+            new("lint", "Lint", "ok", "Space", "Workspace"),
+            new("run", "Run", "ok", "Space", "Workspace"),
+            new("settings", "Settings", "preferences", "Ctrl+,", "App"),
+            new("theme", "Theme", "colors", "Ctrl+T", "App"),
+        ];
+        var palette = Open(scoped);
         Type(palette, "app");
 
         await Assert.That(palette.Results.Count).IsEqualTo(2);

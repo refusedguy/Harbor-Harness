@@ -428,8 +428,8 @@ public class SessionDirectoryAndTabsTests
 
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
         string text = PaletteText(rig.Runner._palette);
-        await Assert.That(text).Contains("Ctrl+X n");
         await Assert.That(text).Contains("Ctrl+X h");
+        await Assert.That(text).DoesNotContain("Ctrl+X n");
         await Assert.That(text).Contains("Ctrl+,");
         await Assert.That(text).Contains("Ctrl+B");
         await Assert.That(text).Contains("Space");

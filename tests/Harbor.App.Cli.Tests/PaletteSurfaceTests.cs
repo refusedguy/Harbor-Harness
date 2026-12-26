@@ -39,10 +39,11 @@ public class PaletteSurfaceTests
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "providers")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "sessions")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "agent")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "new")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "cost-alert")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "cd")).IsTrue();
 
-        foreach (string paletteOnly in new[] { "settings", "panels", "help", "config", "theme", "exit", "new" })
+        foreach (string paletteOnly in new[] { "settings", "panels", "help", "config", "theme", "exit" })
         {
             await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == paletteOnly)).IsFalse()
                 .Because($"/{paletteOnly} belongs to the Ctrl+P palette, not the slash surface.");
@@ -62,7 +63,6 @@ public class PaletteSurfaceTests
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "keybindings")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "toggle-sidebar")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panels")).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "new")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "exit")).IsTrue();
 
         foreach (string slashOnly in new[] { "model", "providers", "sessions", "agent", "skills", "queue", "undo", "clear" })

@@ -135,8 +135,8 @@ internal static class ReplCommandRegistry
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "Workspace", [], "Ctrl+B"),
         new("diagnostics", "Diagnostics view", "open the diagnostics panel", ReplCommandScope.Workspace,
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "Workspace", ["diagnostics-view"]),
-        new("new", "New Session", "start a fresh chat session", ReplCommandScope.Workspace,
-            ReplCommandSurface.Palette, ReplCommandSource.Builtin, "Workspace", ["new-session"], "Ctrl+X n"),
+        new("new", "New Session", "start a fresh chat session", ReplCommandScope.Session,
+            ReplCommandSurface.Slash, ReplCommandSource.Builtin, "Session", ["new-session"], "Ctrl+X n"),
         new("plugins", "Plugins", "list installed plugins, toggle enable/disable", ReplCommandScope.Workspace,
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "Workspace", ["plugin"]),
         new("permissions", "Permissions", "Inspect or edit permission rules", ReplCommandScope.Workspace,
@@ -272,7 +272,7 @@ internal static class ReplCommandRegistry
     private static void Add(
         Dictionary<string, ReplCommandDescriptor> map, string key, ReplCommandDescriptor entry)
     {
-        if (map.TryGetValue(key, out ReplCommandDescriptor? existing))
+        if (map.TryGetValue(key, out ReplCommandDescriptor existing))
         {
             throw new InvalidOperationException(
                 $"Command name '{key}' is claimed by both '{existing.Id}' and '{entry.Id}'.");
