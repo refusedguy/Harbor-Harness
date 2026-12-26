@@ -231,7 +231,7 @@
       ],
       "scopes": [],
       "mode": "job",
-      "reason": "The unused-reference detector. It is OFF by default and ON only in the 'build' job: the compile step sets HarborReferenceTrimmer (on every lane, so the restored package graph matches the cache) and the sample-project step sets it only to keep the DesignSystem and Arch.Analyzers assets files matching the solution restore. EnableReferenceTrimmer, the package's build-only switch, turns the analyzer and its MSBuild targets off where the refs filter is false and the gate steps are skipped. It runs with its own codes demoted back to warnings (WarningsNotAsErrors), because its findings are warnings and this repository promotes warnings to errors. Since #2108 that compile is the lane's only compile of the tree; the job that used to compile it a second time is gone."
+      "reason": "The unused-reference detector. It is OFF by default and ON only in the 'build' job: the compile step sets HarborReferenceTrimmer (on every lane, so the restored package graph matches the cache) and the sample-project step sets it only to keep the DesignSystem and Arch.Analyzers assets files matching the solution restore. EnableReferenceTrimmer stays at its default true on both steps because its MSBuild targets add a CoreCompile input and FileWrites entries; switching it off let IncrementalClean delete the per-project TSV files from a cached obj/ tree, so the next lane with the analyzer on rebuilt the whole tree. It runs with its own codes demoted back to warnings (WarningsNotAsErrors), because its findings are warnings and this repository promotes warnings to errors. Since #2108 that compile is the lane's only compile of the tree; the job that used to compile it a second time is gone."
     }
   ]
 }

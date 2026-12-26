@@ -1617,11 +1617,14 @@ add the `<PackageReference>`. The ordinary local build is untouched: the
 property is not set there, and the analyzer package is not restored. The
 sample-project step sets the property only so its restore keeps the shared
 `Harbor.DesignSystem` and `Harbor.Arch.Analyzers` assets files matching the
-solution restore; it sets `EnableReferenceTrimmer=false`, the package's
-build-only switch, so the sample is not analyzed. The compile step sets
-`EnableReferenceTrimmer` from the `refs` path filter: the analyzer runs on
-every lane whose gate steps run, and is skipped on lanes whose `refs` filter
-is false and whose gate steps are skipped.
+solution restore. Both steps leave the package's `EnableReferenceTrimmer`
+switch at its default true: its targets add `_ReferenceTrimmer_DeclaredReferences.tsv`
+to `@(AdditionalFiles)` (an input of `CoreCompile`) and register it in
+FileWrites, so turning it off lets `IncrementalClean` delete those files from
+a cached `obj/` tree and makes the next lane that re-enables it rebuild the
+tree. Lanes whose `refs` filter is false compile no source-changed project,
+so the analyzer still runs only where a project was actually compiled; the
+coverage and gate steps below stay conditional on `refs`.
 
 Since #2108 it runs **inside** that compile rather than in a job of its own.
 It used to have a separate job, and that job compiled the whole tree a second
