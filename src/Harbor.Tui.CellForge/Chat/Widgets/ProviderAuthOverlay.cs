@@ -200,6 +200,7 @@ public sealed class ProviderAuthOverlay
     private static readonly CellStyle SuccessStyle = new(ChatPalette.Success, attrs: StyleAttr.Bold);
     private static readonly CellStyle WarningStyle = new(ChatPalette.Warning);
     private static readonly CellStyle MutedStyle = ChatPalette.Dim;
+    private static readonly CellStyle TextStyle = new(ChatPalette.Text);
 
     private sealed class NoUrlLauncher : IUrlLauncher
     {
