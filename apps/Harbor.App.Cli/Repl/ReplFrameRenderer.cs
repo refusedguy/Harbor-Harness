@@ -570,6 +570,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         || host.IsQueuedDockOpen
         || host.ContextBreakdown.Visible
         || host.FilePicker.Visible
+        || host.TabContextMenu.Visible
         || host.Screen.Tree.Overlays.HasModalBarrier;
 
     private Rect OverlayViewport(int cols, int rows)
@@ -654,6 +655,16 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         else
         {
             host.Screen.Tree.Overlays.Remove(FilePickerOverlayLayer.LayerId);
+        }
+
+        if (host.TabContextMenu.Visible)
+        {
+            host.TabContextMenuLayer.Sync(fullViewport);
+            host.Screen.Tree.Overlays.Push(host.TabContextMenuLayer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(TabContextMenuLayer.LayerId);
         }
     }
 

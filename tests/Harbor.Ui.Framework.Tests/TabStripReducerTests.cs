@@ -183,6 +183,43 @@ public class TabStripReducerTests
         await Assert.That(result.Effect).IsTypeOf<TuiEffect.None>();
     }
 
+    [Test]
+    public async Task CloseAllTabs_ClearsTheStrip_AndClosesPinnedTabsToo()
+    {
+        var state = WithActiveTab("s2", Tab("s1"), Tab("s2", pinned: true), Tab("s3"));
+
+        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseAllTabs());
+
+        await Assert.That(result.State.Chat.TabStrip.Tabs.Length).IsEqualTo(0);
+        await Assert.That(result.State.Chat.TabStrip.ActiveTabId).IsNull();
+        await Assert.That(result.State.Chat.TabStrip.ClosedStack.Length).IsEqualTo(3);
+        await Assert.That(result.Effect).IsTypeOf<TuiEffect.None>();
+    }
+
+    [Test]
+    public async Task CloseAllTabs_EmptyStrip_IsNoOp()
+    {
+        var state = new UiState();
+
+        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseAllTabs());
+
+        await Assert.That(result.State).IsSameReferenceAs(state);
+        await Assert.That(result.Effect).IsTypeOf<TuiEffect.None>();
+    }
+
+    [Test]
+    public async Task CloseAllTabs_ReleasesOwnedPanels()
+    {
+        var state = WithPanels(("tree", TuiPanelState.Visible), ("log", TuiPanelState.Visible));
+        state = Open(state, Tab("s1", panels: ["tree"]));
+        state = Open(state, Tab("s2", panels: ["log"]));
+
+        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseAllTabs());
+
+        await Assert.That(result.State.Ui.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(result.State.Ui.PanelStates["log"]).IsEqualTo(TuiPanelState.Hidden);
+    }
+
     // ── pin / reorder / cycle ──────────────────────────────────────────────
 
     [Test]

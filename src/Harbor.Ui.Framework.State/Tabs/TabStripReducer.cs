@@ -191,6 +191,44 @@ public static class TabStripReducer
     }
 
     /// <summary>
+    ///     Close every open tab and clear the active tab. Unlike
+    ///     <see cref="CloseOtherTabs" />, pinned tabs close too because the
+    ///     gesture names the whole strip. Panels owned solely by closed tabs
+    ///     follow them into <see cref="TuiPanelState.Hidden" /> through
+    ///     <see cref="ReleaseOwnedPanels" />.
+    /// </summary>
+    public static ReduceResult CloseAllTabs(UiState state)
+    {
+        var strip = state.Chat.TabStrip;
+        var tabs = strip.Tabs;
+        if (tabs.Length == 0)
+            return ReduceResult.NoOp(state);
+
+        var released = state;
+        var closedStack = strip.ClosedStack;
+        var none = ImmutableArray<SessionTab>.Empty;
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            released = ReleaseOwnedPanels(released, tabs[i], none);
+            closedStack = PushClosed(closedStack, tabs[i], i);
+        }
+
+        var next = released with
+        {
+            Chat = released.Chat with
+            {
+                TabStrip = strip with
+                {
+                    Tabs = none,
+                    ActiveTabId = null,
+                    ClosedStack = closedStack
+                }
+            }
+        };
+        return new ReduceResult(next, new TuiEffect.None());
+    }
+
+    /// <summary>
     ///     Close every tab strictly to the right of <paramref name="from" /> and
     ///     focus <paramref name="from" />, mirroring
     ///     <see cref="CloseOtherTabs" />'s focus and effect rules. Closing the

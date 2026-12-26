@@ -153,6 +153,9 @@ public abstract record ChatAppMsg : AppMsg
     /// <param name="From">The leftmost tab that survives.</param>
     public sealed record CloseTabsToRight(SessionId From) : ChatAppMsg;
 
+    /// <summary>Close every open tab, including pinned tabs, and release owned panels.</summary>
+    public sealed record CloseAllTabs : ChatAppMsg;
+
     /// <summary>
     ///     Pin or unpin a tab. Flag only — pinning never reorders, so the tab
     ///     the user is looking at cannot jump.

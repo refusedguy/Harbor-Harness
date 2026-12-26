@@ -530,10 +530,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 mouse.Row,
                 host.Screen.ShellConfig.ShowHints,
                 host.Screen.ShellConfig.Side);
-            host.FocusShellSidebar();
-            if (hit.NavIndex >= 0)
+            if (hit.Zone != ShellSidebarZone.SessionClose)
             {
-                host.SetShellSidebarSelection(hit.NavIndex);
+                host.FocusShellSidebar();
+                if (hit.NavIndex >= 0)
+                {
+                    host.SetShellSidebarSelection(hit.NavIndex);
+                }
             }
 
             if (hit.Zone != ShellSidebarZone.None)
@@ -847,6 +850,27 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 break;
 
             case InputEventKind.Mouse when evt.Mouse.Type == MouseEventType.Press:
+                if (host.TabContextMenu.Visible)
+                {
+                    if (host.TabContextMenu.TryHandleMouse(
+                            evt.Mouse.Column,
+                            evt.Mouse.Row,
+                            FullViewport(),
+                            out TabContextAction? tabAction))
+                    {
+                        if (tabAction is { } chosen)
+                        {
+                            host.ExecuteTabContextAction(chosen);
+                        }
+                        else
+                        {
+                            host._wake.Writer.TryWrite(null);
+                        }
+                    }
+
+                    break;
+                }
+
                 // Markup barrier (issue #400): clicks place/select through the
                 // store; nothing reaches gates, cards, selection or the sidebar.
                 if (host.Screen.Markup.Visible)
@@ -915,6 +939,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // or the sidebar beneath.
                 if (HasModalBarrierForMouse())
                 {
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Right
+                    && host.TryOpenTabContextMenu(evt.Mouse))
+                {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
                     break;
                 }
 
@@ -1293,6 +1325,23 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             if (host.ContextBreakdown.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
+            }
+
+            return;
+        }
+
+        if (host.TabContextMenu.Visible)
+        {
+            if (host.TabContextMenu.HandleKey(key, out TabContextAction? tabAction))
+            {
+                if (tabAction is { } chosen)
+                {
+                    host.ExecuteTabContextAction(chosen);
+                }
+                else
+                {
+                    host._wake.Writer.TryWrite(null);
+                }
             }
 
             return;
@@ -1978,7 +2027,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         || host.SessionPicker.Visible
         || host.IsQueuedDockOpen
         || host.ContextBreakdown.Visible
-        || host.FilePicker.Visible;
+        || host.FilePicker.Visible
+        || host.TabContextMenu.Visible;
 
     /// <summary>
     ///     Bakes the store session onto the source pixels and writes the

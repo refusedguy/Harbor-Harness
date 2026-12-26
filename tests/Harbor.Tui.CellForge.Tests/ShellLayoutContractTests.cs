@@ -368,6 +368,39 @@ public class ShellLayoutContractTests
     }
 
     [Test]
+    public async Task ExpandedSidebar_SessionRows_PaintCloseX_AndHitTestCloseZone()
+    {
+        var state = new ShellSidebarState(
+            Sessions:
+            [
+                new ShellSessionRow("s1", "First session", "1h", IsActive: true),
+                new ShellSessionRow("s2", "Second session", "2h"),
+            ]);
+        var rect = new Rect(0, 0, 28, 12);
+        var buffer = TestRender.Buffer(rect.Width, rect.Height);
+        ShellSidebarView.Paint(
+            buffer,
+            rect,
+            ShellSidebarDisplayMode.Expanded,
+            state,
+            ShellHeaderState.Empty,
+            ShellChromeConfig.Default);
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("×");
+        int closeCol = rect.Right - 2;
+        await Assert.That(buffer.Get(closeCol, 4).Rune).IsEqualTo('×');
+        ShellSidebarHit closeHit = ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Expanded, state, closeCol, 4);
+        await Assert.That(closeHit.Zone).IsEqualTo(ShellSidebarZone.SessionClose);
+        await Assert.That(closeHit.Id).IsEqualTo("s1");
+        ShellSidebarHit rowHit = ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Expanded, state, 4, 4);
+        await Assert.That(rowHit.Zone).IsEqualTo(ShellSidebarZone.Session);
+        await Assert.That(rowHit.Id).IsEqualTo("s1");
+    }
+
+    [Test]
     public async Task RailView_PaintsCenteredSingleCellIcons_AndHitTestsEveryAction()
     {
         string[] glyphs = ["⌂", "≣", "+", "⌕", "⊞", "⚙"];
@@ -503,6 +536,20 @@ public class ShellLayoutContractTests
 
         ShellSidebarHit newHit = ShellSidebarView.HitTestHeader(rect, header, 16, 0);
         await Assert.That(newHit.Zone).IsEqualTo(ShellSidebarZone.NewSession);
+
+        // Every visible tab carries a close × hit zone.
+        bool sawTabClose = false;
+        for (int col = rect.X; col < rect.Right; col++)
+        {
+            ShellSidebarHit hit = ShellSidebarView.HitTestHeader(rect, header, col, 0);
+            if (hit.Zone == ShellSidebarZone.SessionClose && hit.Id == "s1")
+            {
+                sawTabClose = true;
+                break;
+            }
+        }
+
+        await Assert.That(sawTabClose).IsTrue();
     }
     [Test]
     public async Task ShellMode_Workspace_PaintsRightContextSidebarStateAndPluginSlots()
