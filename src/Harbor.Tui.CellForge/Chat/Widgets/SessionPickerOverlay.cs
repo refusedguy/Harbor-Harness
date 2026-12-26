@@ -996,7 +996,7 @@ public sealed class SessionPickerOverlay
         }
         else if (IsError)
         {
-            PaintState(buffer, x, listTop, innerW, "Could not load sessions: " + _error, ChatPalette.Error);
+            PaintState(buffer, x, listTop, innerW, "Could not load sessions: " + _error, new CellStyle(ChatPalette.Error));
             PaintDetail(buffer, x, listTop + 1, innerW, "Press Enter to retry · Esc to close", ChatPalette.Dim);
         }
         else if (_searching)
@@ -1078,7 +1078,7 @@ public sealed class SessionPickerOverlay
         {
             string queryText = _query.Length > 0 ? _query : "Search sessions";
             string fitted = PanelChrome.FitOverlayText(queryText, queryW);
-            buffer.SetText(cursorX, y, fitted, _query.Length > 0 ? ChatPalette.Text : dim);
+            buffer.SetText(cursorX, y, fitted, _query.Length > 0 ? new CellStyle(ChatPalette.Text) : dim);
             int used = UnicodeWidth.Width(fitted);
             if (used < queryW)
             {
@@ -1267,7 +1267,7 @@ public sealed class SessionPickerOverlay
         }
 
         Line($"messages  {entry.MessageCount} · {entry.Tokens} tokens", ChatPalette.Dim);
-        Line("status    " + PreviewStatus(entry), entry.Status == SessionPickerStatus.Permission ? ChatPalette.Warning : ChatPalette.Dim);
+        Line("status    " + PreviewStatus(entry), entry.Status == SessionPickerStatus.Permission ? new CellStyle(ChatPalette.Warning) : ChatPalette.Dim);
         Line(string.Empty, ChatPalette.Dim);
         Line("recent prompt", ChatPalette.Dim);
         string prompt = string.IsNullOrWhiteSpace(entry.RecentPrompt) ? "(no messages yet)" : entry.RecentPrompt.Trim();
@@ -1275,7 +1275,7 @@ public sealed class SessionPickerOverlay
         int promptLines = Math.Min(wrapped.Length, 4);
         for (int i = 0; i < promptLines; i++)
         {
-            Line("  " + wrapped[i], ChatPalette.Text);
+            Line("  " + wrapped[i], new CellStyle(ChatPalette.Text));
         }
 
         Line(string.Empty, ChatPalette.Dim);
@@ -1287,11 +1287,11 @@ public sealed class SessionPickerOverlay
         Line("  Ctrl+P pin", ChatPalette.Dim);
     }
 
-    private void PaintState(ScreenBuffer buffer, int x, int y, int width, string text, PackedColor color) =>
-        buffer.SetText(x, y, PanelChrome.FitOverlayText(text, width), new CellStyle(color));
+    private void PaintState(ScreenBuffer buffer, int x, int y, int width, string text, CellStyle style) =>
+        buffer.SetText(x, y, PanelChrome.FitOverlayText(text, width), style);
 
-    private void PaintDetail(ScreenBuffer buffer, int x, int y, int width, string text, PackedColor color) =>
-        buffer.SetText(x, y, PanelChrome.FitOverlayText(text, width), new CellStyle(color));
+    private void PaintDetail(ScreenBuffer buffer, int x, int y, int width, string text, CellStyle style) =>
+        buffer.SetText(x, y, PanelChrome.FitOverlayText(text, width), style);
 
     private void PaintFooter(ScreenBuffer buffer, int x, int footerRuleY, int hintsY, int innerW, int available)
     {
