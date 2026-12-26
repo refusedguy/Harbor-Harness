@@ -35,13 +35,13 @@ measured in [docs/REFERENCE-TRIMMER.md](./CI_AND_GATES.md).
 | `Roslynator.Analyzers` | solution-wide | RCS0xxx |
 | **`SonarAnalyzer.CSharp`** | **nightly advisory (`sonar-advisory`), off by default** | S0xxx (see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs)) |
 | `Microsoft.CodeAnalysis.NetAnalyzers` | solution-wide | CA0xxx |
-| **`AsyncFixer`** | **`src/` + `apps/`** | AsyncFixer01–05 |
+| **`AsyncFixer`** | **off everywhere** (see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs)) | AsyncFixer01–05 |
 | `ReflectionAnalyzers` | solution-wide | REFL001–REFL046 |
 | `Microsoft.CodeAnalysis.BannedApiAnalyzers` | solution-wide | RS0030 (config in [`BannedSymbols.txt`](../BannedSymbols.txt)) |
 | **`Microsoft.CodeAnalysis.PublicApiAnalyzers`** | **two frozen assemblies** | **RS0016, RS0017, RS0022, RS0024–RS0027, RS0036, RS0037, RS0041, RS0048, RS0050** |
 | `Meziantou.Analyzer` | solution-wide | MA0xxx |
 | **`DotNetProjectFile.Analyzers`** | **solution-wide** | **Proj0xxx** (severity table in [`/Directory.Build.globalconfig`](../Directory.Build.globalconfig), not here — see §Project-file rules) |
-| **`DependencyInjection.Lifetime.Analyzers`** | **`src/` + `apps/`** | **DI001–DI037** |
+| **`DependencyInjection.Lifetime.Analyzers`** | **14 product projects (allowlist)** | **DI001–DI037** |
 | `CSharpFunctionalExtensions.Analyzers` | solution-wide | CFE0001 (see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs)) |
 | **`Excubo.Analyzers.DependencyInjectionValidation`** | **apps-only** | **EDI01–EDI04, ADP0001** |
 
@@ -83,59 +83,55 @@ The compiler can be asked for the number. `-p:ReportAnalyzer=true` makes it
 print, for every compilation, the elapsed time per analyzer assembly; the
 numbers sum over the solution.
 
-**The profile, measured on the tree this change lands on** (CI run
-39633295157, the `narrowed-report` arm of the analyzer-cost harness: the
-Release build of `Harbor.slnx`, 117 compilations, the tree as the branch
-declares it; the numbers are the harness's own table,
-`analyzer-cost.md`):
+**The current profile, measured on the tree this change lands on** (CI run
+51985060832, 2026-12-26, `ubuntu-latest`, SDK 11.0.101; the build and AOT
+jobs passed `-p:ReportAnalyzer=true` and uploaded `analyzer-report-build`
+and `analyzer-report-aot`; 116 compilations in the ordinary Release build,
+57 in the AOT product graph). Numbers are the compiler's analyzer rows
+summed over the product compilations: 63 ordinary (`src/` + `apps/`) and
+57 AOT. The before column is the accepted baseline tree `0e3e04fe` (PR #4375,
+run 51974421523). The ordinary before and after runs used different
+runner instances, so the after column is raw and the normalized total
+below divides it by the unchanged-family ratio (1.449 ordinary, 1.181
+AOT). The ordinary full build after this change is 409.37 analyzer-seconds
+over 116 compilations; the old full-build total was 586.65 seconds because
+Sonar was still on in the test tree before #4377, so only product rows are
+directly comparable.
 
-| family | analyzer seconds | share | on by default? | decision |
-|--------|------------------|-------|----------------|----------|
-| `SonarAnalyzer.CSharp` | 249.5 | 48.1 % | `tests/` only (now off by default) | NIGHTLY ADVISORY: default off everywhere and off in the PR/build lane; the dedicated nightly `sonar-advisory` job turns it on with `-p:HarborAnalyzerSonar=on` on schedule/workflow_dispatch only, and reports the 324 measured test-tree findings without blocking |
-| `DependencyInjection.Lifetime.Analyzers` | 67.8 | 13.1 % | `src/` + `apps/` | KEPT — DI003/DI015/DI017/DI019 are errors on the composition root's registrations |
-| `ILLink.RoslynAnalyzer` (the SDK's own) | 48.2 | 9.3 % | 7 projects | NARROWED — was 302.2 s in 105 projects before this change; see [§The ILLink analyzer](#the-illink-analyzer) |
-| `Meziantou.Analyzer` | 48.0 | 9.3 % | solution-wide | KEPT |
-| `Microsoft.CodeAnalysis.NetAnalyzers` | 17.0 | 3.3 % | solution-wide | KEPT — the base layer |
-| `Roslynator.Analyzers` | 13.0 | 2.5 % | solution-wide | KEPT |
-| `AsyncFixer` | 11.7 | 2.3 % | `src/` + `apps/` | KEPT — all five rules are `suggestion`, so it cannot fail a build |
-| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 10.7 | 2.1 % | solution-wide | KEPT — RS0030 is a build error over `BannedSymbols.txt` |
-| `Harbor.Arch.Analyzers` (the repository's own) | 8.8 | 1.7 % | `src/` + `apps/` | KEPT — HARCH001/HARCH002, in the build, over every product project |
-| `ReflectionAnalyzers` | 5.9 | 1.1 % | solution-wide | KEPT |
-| `Microsoft.CodeAnalysis.PublicApiAnalyzers` | 2.7 | 0.5 % | two frozen assemblies | KEPT |
-| `DotNetProjectFile.Analyzers` | 2.1 | 0.4 % | solution-wide | KEPT |
-| `Microsoft.VisualStudio.Threading.Analyzers` | **0** | **0 %** | **REMOVED** | REMOVED — 114.4 s of which 93.6 s was VSTHRD010, a rule at `severity = none`; see [§The severity table does not switch the cost off](#the-severity-table-does-not-switch-the-cost-off) |
-| **everything together** | **518.3** | | | **against 841.6 s on the same tree before this change** |
+| family | product ordinary before | product ordinary after | product AOT before | product AOT after | decision |
+|--------|------------------------:|-----------------------:|-------------------:|------------------:|----------|
+| `ILLink.RoslynAnalyzer` (the SDK's own) | 87.07 | 127.46 | 130.38 | 143.66 | KEPT — 10 ordinary compilations and all 57 AOT compilations; see [§The ILLink analyzer](#the-illink-analyzer) |
+| `DependencyInjection.Lifetime.Analyzers` | 68.38 | 19.43 | 60.07 | 11.40 | NARROWED — 14 product project allowlist; DI003/DI015/DI017/DI019 stay errors there |
+| `ReferenceTrimmer.Analyzer` | 49.15 | 67.95 | not run | not run | KEPT — required build-job gate; see [§4 Reference Trimmer](#4-reference-trimmer-the-unused-reference-gate) |
+| `Meziantou.Analyzer` | 19.78 | 31.13 | 16.34 | 23.19 | KEPT |
+| `Roslynator.Analyzers` | 18.49 | 25.94 | 13.72 | 21.05 | KEPT |
+| `Microsoft.CodeAnalysis.NetAnalyzers` | 9.43 | 13.59 | 7.19 | 9.68 | KEPT — the base layer |
+| `AsyncFixer` | 7.11 | 0.00 | 7.37 | 0.00 | OFF everywhere — all five rules are suggestions and cannot fail a build |
+| `Harbor.Arch.Analyzers` (the repository's own) | 6.07 | 10.77 | 5.43 | 7.70 | KEPT — HARCH001/HARCH002 over product code; #4375 optimized the symbol comparison |
+| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.70 | 9.13 | 4.06 | 4.68 | KEPT — RS0030 build error |
+| `ReflectionAnalyzers` | 2.53 | 3.27 | 2.00 | 2.17 | KEPT |
+| `Microsoft.CodeAnalysis.PublicApiAnalyzers` | 2.46 | 2.76 | 2.26 | 2.26 | KEPT — two frozen assemblies |
+| `DotNetProjectFile.Analyzers` | 1.61 | 1.18 | 0.85 | 0.88 | KEPT |
+| `CSharpFunctionalExtensions.Analyzers` | 0.32 | 0.51 | 0.23 | 0.43 | KEPT |
+| other package analyzers and generator rows | about 4.0 | about 5.0 | about 3.0 | about 4.0 | kept as measured |
+| **product total, analyzer rows** | **282.45** | **318.99** | **252.08** | **230.27** | raw after / normalized after: ordinary **220.10** (−62.35, −22.1 %); AOT **194.92** (−57.16, −22.7 %) |
+| product generator rows | 13.08 | 18.5 | 10.15 | 11.30 | not a gate conversation here |
 
-The tree before this change, measured the same way on the same day (CI run
-39633281684, the `narrowed-report` arm, 117 compilations), for the two rows
-this change moves:
-
-| family | before | after | delta |
-|--------|--------|-------|-------|
-| `ILLink.RoslynAnalyzer` | 302.2 s in 105 projects | 48.2 s in 7 projects | **−254.0 s** |
-| `Microsoft.VisualStudio.Threading.Analyzers` | 114.4 s in 60 projects | 0 s | **−114.4 s** |
-| everything together | 841.6 s | 518.3 s | **−323.3 s** |
-
-**The two runs are not on the same machine, and the difference is stated
-rather than hidden.** The analyzer report is CPU time, and the runner's
-speed moves it. The two runs' noise floors are the same (28.0 s and
-28.4 s), but the SECOND run's runner was the slower one: the 22 families
-this change did not touch came out **6.3 % slower** there (the median of
-their per-family ratios; the spread is 0.59x..1.30x). Normalized by that
-factor, the total is 487.4 s, i.e. **−354.2 s (−42.1 %)** against the
-tree before the change, and the ILLink analyzer's own cost is 45.3 s
-against 302.2 s — **−85 %**.
-
-**The wall time cannot resolve any of this, and the harness says so in its
-own output.** The paired arms (the same tree, twice, in one job) put
-every family's marginal wall cost inside the noise floor: in the run on
-the tree before the change, the ILLink analyzer's arm was **+1.4 s** and
-the vs-threading family's **+8.7 s**, against a noise floor of 28.0 s; in
-the run on this tree, the largest arm delta was `no-roslynator` at
-**+46.1 s** — a 13-second family. The controlled number is the compiler's
-own report, and it is what the table above is read from. The full arm
-table is in
+The family ratios on the unchanged families were 1.22x to 1.77x in the
+ordinary job and 1.00x to 1.53x in the AOT job, with medians 1.422 and
+1.154. Normalization by the sum of unchanged family seconds gives the
+quotable after cost; raw numbers stay visible because the analyzer report
+is CPU time and runner speed moves it. The per-family no-Sonar profile of
+the full ordinary build is in
 [docs/BENCHMARKS.md §6.7.1](./BENCHMARKS.md#671-the-analyzer-profile-what-each-family-costs-the-compile).
+
+The historical #2109 pair (2026-10-21, runs 39633281684 and 39633295157,
+117 compilations) moved the full tree from 841.6 to 518.3 analyzer-seconds
+(487.4 normalized, −354.2 s, −42.1 %): ILLink went from 302.2 s in 105
+projects to 48.2 s in 7 projects, and vs-threading from 114.4 s to 0 s.
+That is where the ILLink and VSTHRD narrowing came from; the 2026-12-26
+numbers above are the current product profile after #4375, #4377 and this
+change.
 
 **The largest single analyzer cost measured in this tree was Sonar, and it
 now runs only in the nightly advisory lane.** It is the only family that
@@ -308,8 +304,8 @@ so "0 findings" in the product tree means "the gate has never fired", not
 | family | was | is | why |
 |--------|-----|-----|-----|
 | `SonarAnalyzer.CSharp` | everywhere | `tests/` only, then off by default | 204.1 s, the most expensive family in the tree, and all 324 of its findings are under `tests/`. The product tree has produced none since the licence decision (#2030 measured the same split a month earlier). Its cost is now confined to the nightly `sonar-advisory` job (see above). |
-| `DependencyInjection.Lifetime.Analyzers` | everywhere | `src/` + `apps/` | The DI rules are the **composition root's** gate: DI003, DI013, DI015, DI017 and DI019 are errors, and the registrations they are about live in `src/Harbor.Hosting/Modules` and the two `apps/` roots. A test project has no registration of its own to be wrong about. |
-| `AsyncFixer` | everywhere | `src/` + `apps/` | All five of its rules are at `suggestion`, which `TreatWarningsAsErrors` does not promote: the package **cannot fail a build in any tree**, and it produced no finding in any of them. It is kept where the shipped code is. |
+| `DependencyInjection.Lifetime.Analyzers` | everywhere | 14 product project allowlist | The DI rules are the **composition root's** gate: DI003, DI013, DI015, DI017 and DI019 are errors, and the registrations they are about live in `src/Harbor.Hosting/Modules`, the app root, the Ipc extension files and the UI/plugin registration helpers. A test project has no registration of its own to be wrong about. The 49 excluded product projects had no DI API symbols; a gate scans them after stripping comments and strings and fails if one appears. |
+| `AsyncFixer` | everywhere | off everywhere | All five of its rules are at `suggestion`, which `TreatWarningsAsErrors` does not promote: the package **cannot fail a build in any tree**, and it produced no finding in any of them. The product cost was 7.11 ordinary analyzer-seconds and 7.37 AOT analyzer-seconds, so it is now off everywhere; the pin stays in `Directory.Packages.props`. |
 
 #### Two families that looked narrowable and are not
 
@@ -337,7 +333,7 @@ The SDK's own `ILLink.RoslynAnalyzer` — which is not a package this
 repository references and therefore had no row here — was narrowed by the
 same change; see [§The ILLink analyzer](#the-illink-analyzer).
 
-#### What the narrowing bought
+#### What the #2109 narrowing bought
 
 **The analyzer work of the whole build.** The compiler's report on the
 narrowed tree, against the same report on the all-on tree, normalized by the
@@ -415,6 +411,24 @@ tree as a build analyzer instead, would have saved less and would have
 thrown away all 324 findings, which are the reason the package is worth
 keeping in the nightly advisory lane.
 
+**The 2026-12-26 narrowing removes AsyncFixer everywhere and scopes DI
+Lifetime to 14 product projects.** AsyncFixer cost 7.11 ordinary
+analyzer-seconds and 7.37 AOT analyzer-seconds in product code, all five
+rules are suggestions, and it produced no finding; switching it off loses
+IDE suggestions, not a gate. DI Lifetime cost 68.38 ordinary and 60.07 AOT
+analyzer-seconds across the 63 product compilations; the 49 excluded
+projects carried no DI API symbol and accounted for 58.68 ordinary and
+53.99 AOT seconds. The 14 remaining projects keep the DI rules, including
+the DI003/DI013/DI015/DI017/DI019 errors. The cost is that DI006, DI010,
+DI011, DI025 and DI027 no longer inspect general constructors, static
+provider fields or event subscriptions in the 49 excluded projects. The
+gate's `DI-SURFACE` scan covers the most likely regression shape (a new DI
+API use in an excluded project), and the project allowlist is mirrored in
+`Directory.Build.props` and `tools/analyzer-scope.json` so a future move is
+an explicit edit. The measured after totals are in the profile table above:
+220.10 normalized ordinary and 194.92 normalized AOT analyzer-seconds,
+against 282.45 and 252.08 before.
+
 #### The gate
 
 [the compiled `check-analyzer-scope` gate](../tools/gates/check-analyzer-scope/main.go) reads
@@ -431,11 +445,19 @@ anything else:
 | `MISSING-PIN` | a family in the table has no `<PackageVersion>` |
 | `ORPHAN-SWITCH` | a scope file switches a property no family owns |
 | `STALE-ROW` | a family in the table is not declared anywhere |
+| `PROJECT-DRIFT` | a project allowlist in props differs from the table projects, the switch default stops consulting the allowlist, or the projects span different trees than `scopes` |
+| `UNKNOWN-PROJECT` | a project-scoped family names a project with no `.csproj` in the tree |
+| `DI-SURFACE` | an excluded product project uses a DI API symbol after comments and strings are stripped; the message names the project, symbol and line, and tells the author to add the project to the allowlist |
 
 Its `--self-test` plants every shape of drift and asserts the gate names
 it, and the false-positive controls are in it too: a package that is not an
-analyzer is not reported, and a comment that names an analyzer package is
-not a declaration.
+analyzer is not reported, a comment that names an analyzer package is not a
+declaration, DI names in comments or string literals do not trigger
+`DI-SURFACE`, allowlisted and test projects stay outside the surface scan,
+and a clean project allowlist stays green. The project-level fixtures cover
+both directions of allowlist drift, an allowlist switch whose default stops
+consulting the property, a new DI-using excluded project, and an unknown
+project name.
 
 Without the gate nothing would complain when a family was declared in the
 root props file again: the build stays green, the findings stay the same,
@@ -455,16 +477,27 @@ nuspec's `licenseUrl`, or nothing at all where the package declares neither);
 the last push, the archived flag and the licence file come from the GitHub
 API.
 
+Current analyzer pins in `Directory.Packages.props` (2026-12-26):
+`Microsoft.CodeAnalysis.NetAnalyzers` 11.0.101, `Roslynator.Analyzers`
+5.1.0, `SonarAnalyzer.CSharp` 10.38.0.16364, `AsyncFixer` 2.1.0,
+`ReflectionAnalyzers` 0.3.1, `Microsoft.CodeAnalysis.BannedApiAnalyzers`
+5.6.0, `Meziantou.Analyzer` 3.0.359, `DependencyInjection.Lifetime.Analyzers`
+3.10.1, `CSharpFunctionalExtensions.Analyzers` 1.3.0,
+`DotNetProjectFile.Analyzers` 1.20.0, `Excubo.Analyzers.DependencyInjectionValidation`
+1.0.33, `Microsoft.CodeAnalysis.PublicApiAnalyzers` 5.6.0 and
+`ReferenceTrimmer` 3.5.14. The rows below keep the version each verdict was
+made against; update the row with its baseline when moving a pin.
+
 | Package | Version checked | Licence | Verdict | Reason |
 |---------|-----------------|---------|---------|--------|
 | `Microsoft.CodeAnalysis.NetAnalyzers` | 10.0.402 | MIT | ADOPT, solution-wide | The base layer every other package is judged against. 40 of its rules carry a Harbor severity of their own (4 `none`, 33 `suggestion`, 3 `error`); the rest keep the severity they ship with. The 10.0.302 → 10.0.402 move adds zero ids (329 `CA####` ids in both builds) and changes no severity (#1897). The duplication the SDK's own bundled copy might have caused is not there: the package ships `buildTransitive/DisableNETAnalyzersForNuGetPackage.props`, which sets `EnableNETAnalyzers=false`, and the SDK adds its bundled `Microsoft.CodeAnalysis.NetAnalyzers.dll` under `Condition="$(EnableNETAnalyzers)"` in `Microsoft.NET.Sdk.Analyzers.targets` (read from the SDK on disk, release/10.0.4xx). The package therefore REPLACES the SDK's copy rather than adding to it, which is why a `-p:ReportAnalyzer=true` run is not needed to settle it. What the pin does decide is the rule set: the SDK's bundled copy follows the SDK, this one does not, so the pin is what freezes the CA rules at 10.0.402 until it is moved by hand. |
 | `Roslynator.Analyzers` | 5.0.1 | Apache-2.0 | ADOPT, solution-wide | 284 RCS ids and no severity rows at all: the 4.15.0 to 5.0.1 gap introduced zero new ids and removed twenty obsolete implementations (#1851). |
 | `SonarAnalyzer.CSharp` | 10.29.0.143774 | source-available, not SPDX (a `LICENSE` file in the package) | ADOPT, nightly advisory (`tests/` findings; off by default in every tree), see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | 447 rule ids ship in the package. 23 are configured in `.editorconfig` (22 `none`, 1 `suggestion`), 4 more are NoWarn'd in `Directory.Build.props`, and 6 more are off under `tests/` only; each carries its own reason. Measured on `dev@086ef777` (CI run 39472959027, the Release build of `Harbor.slnx`): 476 sites in 40 rules, every one of them under `tests/`, and 0 under `src/` or `apps/`. The licence is the "SONAR Source-Available License v1.0", not LGPL: its grant covers "any Non-competitive Purpose", and the three carve-outs (SonarQube's own functionality, competition with it, and AI engaging with the Program or the data it provides) do not reach Harbor's product, because the package is build-time (`PrivateAssets=all`, `ExcludeAssets="runtime"`), so no Sonar code or data reaches a binary and the Harbor runtime never consumes a diagnostic. The one reading that does reach Harbor is the dev workflow, where an AI agent reads the analyzer's diagnostics in the build log; that is the owner's call and it is stated as the residual in [`docs/DEVELOPMENT.md §Analyzer licences`](./DEVELOPMENT.md#analyzer-licences). The pin stays at 10.29.0.143774: 10.35.0.4138 is the current release and was measured (10 new rule ids, none removed, the licence file byte-identical, every configured id still present), and taking it needs the #1851 baseline, which is a build this change cannot run. |
 | `Meziantou.Analyzer` | 3.0.315 | MIT | ADOPT, solution-wide | 207 MA rows. The 3.0.123 to 3.0.315 gap added 31 ids, each baselined at the severity the package ships it with (#1851). |
-| `AsyncFixer` | 2.1.0 | Apache-2.0 | ADOPT, `src/` + `apps/` — see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | Five rules, AsyncFixer01 to AsyncFixer05, all at `suggestion`. |
+| `AsyncFixer` | 2.1.0 | Apache-2.0 | OFF everywhere — see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | Five rules, AsyncFixer01 to AsyncFixer05, all at `suggestion`. It cannot fail a build and produced no finding; the 2026-12-26 measurement put it at 7.11 ordinary and 7.37 AOT product analyzer-seconds, and it is now off everywhere. |
 | `ReflectionAnalyzers` | 0.3.1 | MIT | ADOPT, solution-wide | 46 REFL ids, each configured with its own reason (#1905): 32 correctness rules at `warning` and 14 spelling rules at `suggestion`, with the four correctness rules that have findings demoted to `suggestion` under `tests/` only. Measured on `dev@86b52adc` (CI run 39421864352): 41 findings in 9 rules, 18 files, every one of them in `tests/`, where `TreatWarningsAsErrors` is off; the per-rule table is [§Reflection rules](#reflection-rules-reflectionanalyzers-031). The dynamic-code ban is not this package, it is RS0030 (#1844). |
 | `Microsoft.CodeAnalysis.BannedApiAnalyzers` | 5.6.0 | MIT | ADOPT, solution-wide | RS0030 over `BannedSymbols.txt` and `BannedSymbols.DynamicCode.txt`. Since #1844 the compiler enforces the dynamic-code ban that a hand-written regex used to (#626). |
-| `DependencyInjection.Lifetime.Analyzers` | 3.7.8 | MIT | ADOPT, `src/` + `apps/` — see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | 40 DI rows (37 tree-wide, 3 path-scoped), one Harbor severity per rule. DI003, DI015, DI017 and DI019 are errors. The 2.18.24 → 3.7.8 move added eleven ids and removed none; each new id is baselined at the severity the package ships it with, and DI033's one finding was written off with a reason rather than fixed (#1897). |
+| `DependencyInjection.Lifetime.Analyzers` | 3.7.8 | MIT | ADOPT, 14-product-project allowlist — see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | 40 DI rows (37 tree-wide, 3 path-scoped), one Harbor severity per rule. DI003, DI015, DI017 and DI019 are errors. The 2.18.24 → 3.7.8 move added eleven ids and removed none; each new id is baselined at the severity the package ships it with, and DI033's one finding was written off with a reason rather than fixed (#1897). Scoped to the 14 product projects with DI surface on 2026-12-26; current pin is 3.10.1. |
 | `CSharpFunctionalExtensions.Analyzers` | 1.3.0 | none declared in the nuspec | ADOPT, solution-wide | CFE0001 ("check IsSuccess or IsFailure") is the mechanical guard for the §ROP-001 crash class. CFE0002 is Info and stays off. 1.4.1 exists and adds no id, but its rewritten walker crashes the compiler with AD0001 on five production projects — under `TreatWarningsAsErrors` they then fail to compile and emit no CFE0001 at all, so the guard would go blind exactly where the crash class lives. The pin stays at 1.3.0 (the measurement is in this row). |
 | `DotNetProjectFile.Analyzers` | 1.19.1 | MIT | ADOPT, solution-wide | 193 Proj rows in [`/Directory.Build.globalconfig`](../Directory.Build.globalconfig). Three rules are errors, one is `none`, two stay `suggestion` because the lock-file question is the owner's (#1851, #1857). |
 | `Excubo.Analyzers.DependencyInjectionValidation` | 1.0.33 | a `LICENSE` file, no SPDX expression | ADOPT, apps-only | EDI01 to EDI04 plus ADP0001, all demoted to `suggestion` because the analyzer's flow analysis only follows the immediate method body. The real coverage is the DI registration tests (§2). |
