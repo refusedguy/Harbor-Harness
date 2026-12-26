@@ -39,8 +39,9 @@ and local files. It never runs `dotnet` and never writes to its data sources.
   when present, otherwise from the explicit `sessionId` argument or CLI
   `--session-id`;
 - `list` returns files recursively with relative paths, sizes, and modified
-  times, capped at 500 entries; `read` returns one regular file, capped by
-  `maxBytes` (default 32768, max 262144) and `maxLines` (default 400, max 2000);
+  times, capped at 100 entries; `read` returns one regular file, capped by
+  `maxBytes` (default 4096, max 262144) and `maxLines` (default 120, max 2000);
+  pass `full` for a 32KiB/2000-line window when max flags are unset;
 - the root/parent session may list and read its own tree (own folder plus
   descendant subagent folders); a subagent may list and read only its own
   folder; other project slug folders, other session trees, `..` traversal,
@@ -99,7 +100,8 @@ database (child or root session):
 
 `notes_search` searches markdown session notes through a separate derived FTS5
 SQLite cache (`~/.cache/harbor-insights/notes.db`, overridden by
-`HARBOR_NOTES_DB`, `--notes-db`, or `--notes-db` on the MCP server):
+`HARBOR_NOTES_DB`, the CLI `--notes-db` flag, or the MCP server `--notes-db`
+flag):
 
 - markdown files remain the source of truth; sync is idempotent by
   path/content hash, upserts changed rows, removes deleted/malformed rows in
@@ -149,7 +151,7 @@ or the `repo` parameter):
   status, and conclusion; check fetch errors are reported per PR without
   failing the whole response;
 - changed files come from paginated `GET /repos/{owner}/{repo}/pulls/{n}/files`
-  up to `maxFiles` (default 50, max 200) with path, previous path, status,
+  up to `maxFiles` (default 20, max 200) with path, previous path, status,
   additions, deletions, and changes; full patch text is omitted by default and
   `includeDiff` returns redacted patches capped at 2000 characters per file;
   file fetch errors are reported per PR without failing the response;
@@ -300,16 +302,6 @@ harbor-insights affected --file src/Harbor.Application/Foo.cs --file docs/DEVELO
   cross-project traversal requires explicit `allProjects`/`--all-projects`.
   Returned snippets are bounded and redacted, and whole file content is not
   returned. Malformed frontmatter is skipped with a diagnostic.
-- `subagent_trace` returns summary metrics, bounded/redacted input summaries,
-  failure markers/short summaries, and optional bounded/redacted output
-  previews only. It does not return user/assistant message prose, reasoning
-  parts, full script/heredoc bodies, or secrets. Tool output previews are off
-  by default.
-- `notes_search` reads markdown note files and writes only its derived
-  `notes.db` cache. It enforces the caller project/session scope by default;
-  cross-project traversal requires explicit `allProjects`/`--all-projects`.
-  Returned snippets are bounded and redacted, and whole file content is not
-  returned. Malformed frontmatter is skipped with a diagnostic.
 - `session_notes` is read-only: it uses directory listings, stat, and bounded
   file reads; it never creates, writes, renames, or deletes files. It resolves
   the caller from MCP `_meta["ai.opencode/sessionID"]` (which overrides an
@@ -360,9 +352,10 @@ export HARBOR_PROJECT_GRAPH=$HOME/.cache/harbor-insights/project-graph.json
 
 ## Limitations
 
-- The project graph artifact depends on workstream #3 (`agent-map` workflow),
-  which is not merged yet at the time this tool was added. Until it lands on
-  `dev`, the tool returns download instructions rather than guessing a graph.
+- The cached project graph reflects the last `dev` artifact and can be stale
+  after project-file changes. Refresh it from the latest `agent-map.yml` run on
+  `dev`, or pass a fresh graph path. A missing graph returns download
+  instructions rather than guessing.
 - `sessions_stats` reads the whole session table and aggregates in Go. It is
   fast for the local OpenCode database; very large databases would benefit
   from SQL-side aggregation.
@@ -390,23 +383,9 @@ export HARBOR_PROJECT_GRAPH=$HOME/.cache/harbor-insights/project-graph.json
   skipped. The default caller scope cannot read sibling sessions or other
   project slugs; the cache may hold rows from earlier `allProjects` syncs but
   search SQL always applies the caller scope or explicit filters.
-- `subagent_trace` is a heuristic analyzer over tool parts and synthetic shell
-  completion messages. Phase classification, cleanup-before-merge, stale-base,
-  CI red-cycle, and self-merge signals are heuristics from bounded commands and
-  metadata, not a full semantic log parser. Tool output failure markers are only
-  scanned for CI/test commands. Part scans are capped at 5000 rows; timeline
-  defaults to 40 events (max 1000), top lists 5, and previews are opt-in.
-- `notes_search` requires `sqlite3` with FTS5 support and a writable cache
-  directory. The format parser accepts only simple key: value frontmatter with
-  title/status/tags/updated; unsupported or malformed frontmatter is skipped
-  with a diagnostic. Markdown files larger than 1MiB or binary files are
-  skipped. The default caller scope cannot read sibling sessions or other
-  project slugs; the cache may hold rows from earlier `allProjects` syncs but
-  search SQL always applies the caller scope or explicit filters.
 - `worktree_status` inspects each worktree with `status` and `diff`, so very
   large dirty trees take longer. Untracked entries report file counts without
   line counts; bare and prunable worktrees skip status and diffstat. The
-  worktree list is capped at 20 entries with a note when more exist. The
   worktree list is capped at 20 entries with a note when more exist.
 - `session_notes` allows a root session to read its own tree and its descendant
   subagent folders. A subagent can list and read only its own folder; it cannot

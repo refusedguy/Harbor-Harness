@@ -2,6 +2,8 @@
   href: AGENT_MAP.md
 - name: Agent observability
   href: AGENT_OBSERVABILITY.md
+- name: Agent tools
+  href: AGENT_TOOLS.md
 - name: Analyzers
   href: ANALYZERS.md
 - name: Architecture

@@ -8,12 +8,15 @@ live in [Operations](./OPERATIONS.md).
 
 ## Verification runs in CI only
 
-Agent streams do not build, restore, or test locally. There are no local
-builds in this repository's agent workflow. CI on GitHub Actions is the
-verification. The commands below are the commands CI runs. A human may run
-them locally. An agent must not run `dotnet build`, `dotnet test`, `go build`,
-or any gate binary locally, and commits from agent streams use
-`git commit --no-verify`.
+Agent streams do not build, restore, or test locally with the .NET SDK. There
+are no local .NET builds in this repository's agent workflow. CI on GitHub
+Actions is the verification. The commands below are the commands CI runs. A
+human may run them locally. An agent must not run `dotnet build`,
+`dotnet restore`, `dotnet test`, `dotnet run`, or `dotnet publish` locally, and
+commits from agent streams use `git commit --no-verify`. Tree and docs gates
+(`tools/bin/harbor-gates-linux-x64 ...`), Go tooling under `tools/`, and Python
+helpers need no .NET SDK and can run locally; see
+[Agent tools](./AGENT_TOOLS.md).
 
 ## Prerequisites
 

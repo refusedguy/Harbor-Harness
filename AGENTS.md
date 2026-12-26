@@ -2,6 +2,16 @@
 
 Operational guide for AI agents. Code conventions live in [CLAUDE.md](CLAUDE.md); the layering matrix reference is [docs/ARCHITECTURE_LAYERS.md](docs/ARCHITECTURE_LAYERS.md).
 
+## Agent tooling
+
+Start with [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md), the index of agent-facing
+tools and exact commands: `harbor-insights` MCP tools for sessions, notes,
+subagent traces, PR/CI status, worktrees, and affected projects; the project
+map (`docs/AGENT_MAP.md`); UI debug and artifact capture
+(`docs/UI_ARTIFACTS.md`); tree and docs gates (`harbor-gates`, `check-md-links`,
+`md-lint`); build-log/cache helpers; and startup, memory, TUI, and load
+harnesses. Use those before hand-rolling `gh`, `git`, or `rg` loops.
+
 ## Before you write code
 
 Search the codebase before you write new code. Use `rg` and graft (`graft ask "<question>"`, `graft grep "<literal>"`) to find an existing helper, pattern, seam, or analogous implementation, and read the nearby code and tests first.
@@ -21,7 +31,7 @@ The map is a static Go parser over `Harbor.slnx`, `*.csproj` and `Directory.Buil
 ## Repo map
 
 ```
-docs/ — 33 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
+docs/ — 34 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
 tests/ — 47 test/bench projects, one directory each
@@ -123,7 +133,7 @@ status: kilocode/tencent/hy3:free | agent: code | $0.0000 | 142↑ 87↓ | idle
 
 ## What NOT to do
 
-- Do not run local builds, restores, tests or gates to "verify" a change; CI is the verification.
+- Do not run local `dotnet build`, `restore`, `test`, `run`, or `publish` to "verify" a change; CI is the verification. Tree and docs gates (`harbor-gates check-md-links`, `md-lint`, `all`), Go tooling under `tools/`, and Python helpers need no .NET SDK and can run locally.
 - Do not use `dotnet test`, `Newtonsoft.Json`, EF Core, `Spectre.Console.Cli`, xUnit or NUnit.
 - Do not add a tool without `SafetyProfile`, a permission rule and tests, or change a schema without updating the pin.
 - Do not add a `<ProjectReference>` without checking the layer matrix in `docs/ARCHITECTURE_LAYERS.md` §2.

@@ -361,7 +361,7 @@ Developers:
 - [Component Catalog](./docs/UI_AND_DESIGN.md) — reusable UI components across Avalonia/Blazor/WPF
 - [Pattern Catalog](./docs/QUALITY_AND_GUARDS.md) / [Antipatterns](./docs/QUALITY_AND_GUARDS.md) / [Code Principles Audit](./docs/QUALITY_AND_GUARDS.md)
 - [UI and Design](./docs/UI_AND_DESIGN.md) — interactive shell and renderer design (contrib/tui/Harbor.Tui.SpectreTui)
-- For AI agents: [AGENTS.md](./AGENTS.md) (operations) and [CLAUDE.md](./CLAUDE.md) (conventions)
+- For AI agents: [AGENTS.md](./AGENTS.md) (operations), [CLAUDE.md](./CLAUDE.md) (conventions), and [Agent tools](./docs/AGENT_TOOLS.md) (tool and command index)
 
 Design specs: 16+ documents in [docs/specs/](./docs/specs/README.md) — architecture, plugins, providers, tools, sessions, MCP, TUI, NativeAOT, benchmarks.
 
