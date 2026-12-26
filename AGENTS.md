@@ -12,10 +12,16 @@ Design for SOLID, extensibility, and clean boundaries. Respect the requested `<P
 
 Consult [docs/PATTERNS.md](docs/QUALITY_AND_GUARDS.md), [docs/ANTIPATTERNS.md](docs/QUALITY_AND_GUARDS.md), and the relevant architecture docs before you introduce a new abstraction. Make the smallest coherent change. No drive-by refactors. Short why-comments only; this is not permission to dump long comments.
 
+## Find the affected projects first
+
+Before reading many files, use the project map to find the owning project and the affected tests. See [docs/AGENT_MAP.md](docs/AGENT_MAP.md). Download the latest `project-graph` artifact from the `agent-map` workflow on `dev` with `go -C tools/agent-map run . fetch`, or generate a static graph locally with `go -C tools/agent-map run . generate --repo ../.. --out /tmp/opencode/harbor-agent-map`. Then run `go -C tools/agent-map run . affected --graph <project-graph.json> --file <path>`, repeating `--file` for each changed path, and start with the returned projects and test projects.
+
+The map is a static Go parser over `Harbor.slnx`, `*.csproj` and `Directory.Build.*`. It needs no local `dotnet` build. The no local `dotnet` build rule below remains in force: CI is the only build and verification.
+
 ## Repo map
 
 ```
-docs/ — 30 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
+docs/ — 31 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
 tests/ — 47 test/bench projects, one directory each
