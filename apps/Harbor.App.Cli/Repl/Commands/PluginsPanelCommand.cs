@@ -48,7 +48,7 @@ internal sealed class PluginsPanelCommand : IReplCommand
 
         if (host is CellForgeReplRunner runner)
         {
-            runner.RefreshPanelsFromRegistry();
+            runner.Panels.RefreshPanelsFromRegistry();
         }
 
         PushPanel(host, reload);

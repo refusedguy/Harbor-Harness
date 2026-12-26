@@ -383,7 +383,7 @@ public class KeyGateFamilyRules
         // Per-panel shortcut chords and capture: exact modifier match, no text
         // buffer; the key press is a vote on a remappable command chord.
         new("PanelShortcuts", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Panels/PanelShortcuts.cs"),
-        new("CellForgeReplRunner(panel shortcuts)", KeyGateFamily.Command, "apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs"),
+        new("ReplPanelCoordinator(panel shortcuts)", KeyGateFamily.Command, "apps/Harbor.App.Cli/Repl/ReplPanelCoordinator.cs"),
 
         // KeyBindings capture table (TR4, #1223, epic #1195): the page-level
         // gesture-to-action map behind InputRouting's capture phase. No buffer

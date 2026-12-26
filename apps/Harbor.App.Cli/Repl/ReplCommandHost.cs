@@ -54,9 +54,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     /// </summary>
     internal void OpenCommandPalette()
     {
-        if (host.ShellPanelFocused)
+        if (host.Panels.ShellPanelFocused)
         {
-            host.ExitShellPanelFocus();
+            host.Panels.ExitShellPanelFocus();
         }
 
         host._palette.ClearAliases();
@@ -158,7 +158,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             return;
         }
 
-        host.OpenShellPanel(panelId, toggle: false);
+        host.Panels.OpenShellPanel(panelId, toggle: false);
     }
 
     private void TogglePanelRow(string panelId)
@@ -170,7 +170,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             return;
         }
 
-        host.OpenShellPanel(panelId, toggle: true);
+        host.Panels.OpenShellPanel(panelId, toggle: true);
     }
 
     /// <summary>

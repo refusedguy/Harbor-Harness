@@ -353,7 +353,7 @@ public class ShellChromeTests
 
         // Panels icon (item 4 band) opens Diagnostics in the right dock at 108 (L3).
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 12);
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
@@ -364,7 +364,7 @@ public class ShellChromeTests
 
         // The same icon toggles the panel closed.
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 12);
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
@@ -395,15 +395,15 @@ public class ShellChromeTests
 
         // Opening a panel focuses it; leaving focus returns to the composer,
         // then Tab walks composer -> sidebar -> active panel -> composer.
-        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
-        rig.Runner.ExitShellPanelFocus();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
+        rig.Runner.Panels.ExitShellPanelFocus();
         Sync(rig, cols, rows);
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
         await Assert.That(rig.Runner.ShellSidebarFocused).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
     }
 
     [Test]

@@ -27,7 +27,6 @@ using Harbor.Hosting.Themes;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
-using Harbor.Tui.CellForge.Panels;
 using Harbor.Ui.Framework.Overlays;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Projection;
@@ -152,317 +151,22 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Release check/install state; inert unless the host wired a real service.</summary>
     internal UpdateService Update => optional.UpdateService ?? UpdateService.Inert;
 
-    private CellForgePanelRegistry? _panels;
-    private PanelServices? _panelServices;
-    private string _attachedPanelSignature = string.Empty;
-
-    internal CellForgePanelRegistry Panels => _panels ??= CreatePanels();
-
-    /// <summary>True when the panel arbiter currently has a visible/focused winner.</summary>
-    internal bool HasActivePanel => PanelArbiter.ResolveActive(Panels.Registry, _replStore.State) is not null;
-
     /// <summary>Current persisted UI preferences; creates the settings controller lazily.</summary>
     internal UiSettings CurrentUiSettings => SettingsControllerInstance.Current;
 
-    /// <summary>True when the panel id is enabled in persisted preferences.</summary>
-    internal bool IsPanelEnabled(string panelId) => CurrentUiSettings.IsPanelEnabled(panelId);
+    private ReplPanelCoordinator? _panels;
 
-    private CellForgePanelRegistry CreatePanels()
+    /// <summary>Owns panel registry/services, enablement, shortcuts and shell dock sync.</summary>
+    internal ReplPanelCoordinator Panels => _panels ??= new ReplPanelCoordinator(
+        this,
+        optional,
+        RefreshSettingsPanelContext);
+
+    private void RefreshSettingsPanelContext()
     {
-        var owner = CellForgePanelRegistry.CreateDefault(optional.PanelRegistry);
-        owner.Register(new CellForgeTerminalPanel(() => screens.Screen.FloatingTerminal.Session));
-        _panels = owner;
-        _panelServices = new PanelServices
-        {
-            Store = _replStore,
-            PanelRegistry = owner.Registry,
-            FileTrees = optional.FileTrees,
-            Diagnostics = optional.Diagnostics,
-            SessionStore = optional.SessionStore,
-            Sessions = optional.PanelSessions
-                ?? new ReplPanelSessionGateway(id => Sessions.SwitchToSessionAsync(id, CancellationToken.None)),
-            Git = optional.GitQuery,
-        };
-        _replStore.Changed += OnReplStoreChanged;
-        UiSettings settings = CurrentUiSettings;
-        _ = owner.EnsureSeeded(_replStore, BuildEnabledPanelSet(owner, settings));
         if (_settingsWindow is not null)
         {
             _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
-        }
-
-        return owner;
-    }
-
-    private static HashSet<string> BuildEnabledPanelSet(CellForgePanelRegistry owner, UiSettings settings)
-    {
-        IReadOnlyList<IPanelProvider> all = owner.Registry.All;
-        var enabled = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < all.Count; i++)
-        {
-            string id = all[i].Id;
-            if (settings.IsPanelEnabled(id))
-            {
-                enabled.Add(id);
-            }
-        }
-
-        return enabled;
-    }
-
-    /// <summary>
-    ///     Re-reads host-registered panel providers, re-seeds the enabled set
-    ///     while preserving live panel state, and refreshes the Settings panel
-    ///     list and an open palette.
-    /// </summary>
-    internal void RefreshPanelsFromRegistry()
-    {
-        if (_panels is null)
-        {
-            return;
-        }
-
-        if (optional.PanelRegistry is { } external)
-        {
-            IReadOnlyList<IPanelProvider> all = external.All;
-            for (int i = 0; i < all.Count; i++)
-            {
-                _panels.Register(all[i]);
-            }
-        }
-
-        UiSettings settings = CurrentUiSettings;
-        _ = _panels.EnsureSeeded(_replStore, BuildEnabledPanelSet(_panels, settings));
-        if (_settingsWindow is not null)
-        {
-            _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
-        }
-
-        if (_palette.Visible)
-        {
-            bool panelsPicker = string.Equals(_palette.CurrentBreadcrumb, "panels", StringComparison.Ordinal);
-            bool root = _palette.CurrentBreadcrumb.Length == 0;
-            if (panelsPicker)
-            {
-                _palette.RefreshItems(PanelsCommand.BuildItems(this));
-            }
-            else if (root)
-            {
-                _palette.RefreshItems(Commands.BuildCommandPaletteItems());
-            }
-        }
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    /// <summary>
-    ///     Matches a mapped key against effective per-panel shortcuts of the
-    ///     enabled registered panels. Toggles the panel through the same path as
-    ///     the Ctrl+Shift+D/rail toggle so single-active rules apply.
-    /// </summary>
-    internal bool TryTogglePanelShortcut(UiKey key)
-    {
-        if (_panels is null)
-        {
-            return false;
-        }
-
-        UiSettings settings = CurrentUiSettings;
-        IReadOnlyList<IPanelProvider> all = _panels.Registry.All;
-        for (int i = 0; i < all.Count; i++)
-        {
-            string id = all[i].Id;
-            string chord = settings.ShortcutForPanel(id);
-            if (chord.Length == 0
-                || !PanelShortcuts.TryParse(chord, out PanelKeyChord parsed)
-                || !parsed.Matches(key))
-            {
-                continue;
-            }
-
-            if (!settings.IsPanelEnabled(id))
-            {
-                return true;
-            }
-
-            OpenShellPanel(id, toggle: true);
-            return true;
-        }
-
-        // Alt+digit is a panel-slot key even when no enabled panel owns it:
-        // swallow it so the legacy registration-order fallback cannot toggle
-        // an unrelated panel after a disable or remap.
-        return key.Code == UiKeyCode.Char
-            && key.Character is >= '0' and <= '9'
-            && key.Mods == KeyModifierSet.Alt;
-    }
-
-    private static bool SamePanelSet(IReadOnlyList<string> left, IReadOnlyList<string> right)
-    {
-        int leftCount = 0;
-        for (int i = 0; i < left.Count; i++)
-        {
-            if (!right.Contains(left[i], StringComparer.Ordinal))
-            {
-                return false;
-            }
-
-            leftCount++;
-        }
-
-        int rightCount = 0;
-        for (int i = 0; i < right.Count; i++)
-        {
-            if (!left.Contains(right[i], StringComparer.Ordinal))
-            {
-                return false;
-            }
-
-            rightCount++;
-        }
-
-        return leftCount == rightCount;
-    }
-
-    private void SyncPanelsSettings(UiSettings previous, UiSettings next)
-    {
-        if (_panels is null)
-        {
-            return;
-        }
-
-        if (!SamePanelSet(previous.EffectiveDisabledPanels, next.EffectiveDisabledPanels))
-        {
-            IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
-            string? focusedId = _replStore.State.Ui.FocusedPanelId;
-            string? closingId = active is not null && !next.IsPanelEnabled(active.Id)
-                ? active.Id
-                : focusedId is not null && !next.IsPanelEnabled(focusedId) ? focusedId : null;
-            if (closingId is not null)
-            {
-                if (_replStore.State.Ui.PanelStates.TryGetValue(closingId, out TuiPanelState closingState)
-                    && closingState != TuiPanelState.Hidden)
-                {
-                    _replStore.Dispatch(new AppMsg.TogglePanel(closingId));
-                }
-
-                if (_replStore.State.Ui.FocusedPanelId is not null)
-                {
-                    _replStore.Dispatch(new AppMsg.FocusPanel(null));
-                }
-
-                _shellPanelKeyFocus = false;
-                _shellHint = $"Panel disabled: {_panels.Registry.Get(closingId)?.Title ?? closingId} · back to chat";
-            }
-
-            if (_lastShellPanelId is { } last && !next.IsPanelEnabled(last))
-            {
-                _lastShellPanelId = null;
-            }
-
-            _ = _panels.EnsureSeeded(_replStore, BuildEnabledPanelSet(_panels, next));
-            if (_settingsWindow is not null)
-            {
-                _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
-            }
-        }
-
-        if (Screen.Shell.SupportsShell && !string.Equals(
-                ShellPlacementSignatureKey(previous),
-                ShellPlacementSignatureKey(next),
-                StringComparison.Ordinal))
-        {
-            SyncPanelDock();
-        }
-    }
-
-    private static string ShellPlacementSignatureKey(UiSettings settings) =>
-        UiSettings.ToWire(settings.Panels) + ":" + settings.Sidebar + ":" + settings.SidebarSide + ":"
-        + settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
-        + settings.ContextSidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
-        + settings.ContextSidebarCollapsed + ":"
-        + UiSettings.ToWire(settings.PanelSide) + ":"
-        + settings.PanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-    private void OnReplStoreChanged(object? sender, UiStateChangedEventArgs e) => SyncPanelDock();
-
-    private int _shellPanelDockCols = -1;
-    private int _shellPanelDockRows = -1;
-    private ShellChromeConfig _shellPanelDockConfig = ShellChromeConfig.None;
-
-    /// <summary>
-    /// Re-runs panel docking when the viewport or shell layout changed; the
-    /// per-frame path stays allocation-free on steady geometry.
-    /// </summary>
-    internal void SyncShellPanelDockIfNeeded(int cols, int rows)
-    {
-        if (!Screen.Shell.SupportsShell)
-        {
-            return;
-        }
-
-        ShellChromeConfig config = Screen.Shell.Config;
-        if (cols == _shellPanelDockCols && rows == _shellPanelDockRows && config == _shellPanelDockConfig)
-        {
-            return;
-        }
-
-        _shellPanelDockCols = cols;
-        _shellPanelDockRows = rows;
-        _shellPanelDockConfig = config;
-        SyncPanelDock();
-    }
-
-    /// <summary>
-    ///     Keeps the screen dock in sync with the panel arbiter winner: attach
-    ///     surgery only when the active panel or its size changes, payload
-    ///     refresh in place on every other state change.
-    /// </summary>
-    internal void SyncPanelDock()
-    {
-        if (_panels is null)
-        {
-            return;
-        }
-
-        UiState state = _replStore.State;
-        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, state);
-        if (active is not null && Screen.Shell.Mode != ChatScreenMode.Workspace && !Screen.Shell.SupportsShell)
-        {
-            // Legacy layouts exit Welcome so the dock ratio is derived from
-            // the real timeline band. The W16 shell keeps Welcome alive for
-            // dock panels and parks the stage only when a panel page replaces
-            // the main area.
-            Screen.Shell.SetMode(ChatScreenMode.Workspace);
-            Screen.Shell.SetWelcomeSidebarHidden(false);
-        }
-
-        string signature = string.Empty;
-        if (active is not null)
-        {
-            int size = state.Ui.PanelSizes.TryGetValue(active.Id, out int stored) && stored > 0
-                ? stored
-                : active.DefaultSize;
-            signature = Screen.Shell.SupportsShell
-                ? $"{active.Id}:{size}:{Screen.Shell.Config.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.Shell.Config.Width}:{Screen.Shell.Config.PanelsSide}"
-                : $"{active.Id}:{size}";
-        }
-
-        if (!string.Equals(signature, _attachedPanelSignature, StringComparison.Ordinal))
-        {
-            ChatScreenPanelDock.AttachPanels(
-                Screen,
-                _panels.Registry,
-                state,
-                _panelServices,
-                ScreenSession.CurrentCols,
-                ScreenSession.CurrentRows);
-            _attachedPanelSignature = signature;
-        }
-        else if (active is not null)
-        {
-            ChatScreenPanelDock.UpdatePanels(Screen, _panels.Registry, state, _panelServices);
         }
     }
 
@@ -1754,140 +1458,27 @@ internal sealed class CellForgeReplRunner(
 
     private bool _shellCollapsed;
     private SidebarMode _shellLastMode = SidebarMode.Auto;
-    private bool _shellSidebarFocused;
-    private bool _shellSearchFocused;
-    private string _shellQuery = string.Empty;
-    private int _shellSelectedIndex = -1;
+    internal bool _shellSidebarFocused;
+    internal bool _shellSearchFocused;
+    internal string _shellQuery = string.Empty;
+    internal int _shellSelectedIndex = -1;
     private string? _shellRenameSessionId;
     private string _shellRenameDraft = string.Empty;
     private string? _shellDeleteArmedSessionId;
-    private string _shellHint = string.Empty;
-    private string _shellActiveIcon = "sessions";
+    internal string _shellHint = string.Empty;
+    internal string _shellActiveIcon = "sessions";
 
     internal bool ShellSidebarFocused => _shellSidebarFocused;
     internal bool ShellSearchFocused => _shellSearchFocused;
     internal bool IsShellSessionRenaming => _shellRenameSessionId is not null;
     internal bool HasArmedShellSessionDelete => _shellDeleteArmedSessionId is not null;
     internal bool HasShellSessionSelection => SelectedShellSession(out _) is not null;
-    private bool _shellPanelKeyFocus;
-    internal bool ShellPanelFocused =>
-        _shellPanelKeyFocus
-        && _panels is not null
-        && _replStore.State.Ui.FocusedPanelId is { Length: > 0 };
-
-    private static string PanelFocusedHint(string title) =>
-        $"Panel focused: {title} · Esc close · Tab back";
-
-    private string? _lastShellPanelId;
 
     /// <summary>Clears keyboard focus from the sidebar and panel back to the composer.</summary>
     internal void ReturnFocusToComposer()
     {
-        _shellPanelKeyFocus = false;
         ExitShellSidebarFocus();
-        if (_replStore.State.Ui.FocusedPanelId is not null)
-        {
-            _replStore.Dispatch(new AppMsg.FocusPanel(null));
-        }
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    /// <summary>
-    /// Moves keyboard focus to the active panel winner. Returns false when no
-    /// panel is open.
-    /// </summary>
-    internal bool TryFocusShellPanel()
-    {
-        if (_panels is null)
-        {
-            return false;
-        }
-
-        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
-        if (active is null)
-        {
-            return false;
-        }
-
-        if (_replStore.State.Ui.FocusedPanelId != active.Id)
-        {
-            _replStore.Dispatch(new AppMsg.FocusPanel(active.Id));
-        }
-
-        _shellSidebarFocused = false;
-        _shellSearchFocused = false;
-        _shellPanelKeyFocus = true;
-        _lastShellPanelId = active.Id;
-        _shellActiveIcon = "panels";
-        _shellHint = PanelFocusedHint(active.Title);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-        return true;
-    }
-
-    /// <summary>Leaves panel focus without closing the panel; composer owns input again.</summary>
-    internal void ExitShellPanelFocus()
-    {
-        _shellPanelKeyFocus = false;
-        if (_replStore.State.Ui.FocusedPanelId is not null)
-        {
-            _replStore.Dispatch(new AppMsg.FocusPanel(null));
-        }
-
-        _shellHint = string.Empty;
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    /// <summary>Routes a key to the focused panel provider; false falls through to the host.</summary>
-    internal bool RouteFocusedPanelKey(UiKey key)
-    {
-        if (_panels is null || !ShellPanelFocused)
-        {
-            return false;
-        }
-
-        bool consumed = ChatScreenPanelDock.RoutePanelKey(
-            _panels.Registry,
-            _replStore.State,
-            key,
-            _panelServices,
-            ScreenSession.CurrentCols,
-            ScreenSession.CurrentRows,
-            Screen.Shell.SupportsShell ? Screen.Shell.Config : null);
-        if (consumed)
-        {
-            SyncFocusedPanelHint();
-        }
-
-        return consumed;
-    }
-
-    /// <summary>
-    ///     Re-derives the panel hint after a panel or global action changed the
-    ///     active winner (F12/? from panel focus, provider-side close).
-    /// </summary>
-    internal void SyncFocusedPanelHint()
-    {
-        if (_panels is null)
-        {
-            return;
-        }
-
-        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
-        if (active is null)
-        {
-            _shellPanelKeyFocus = false;
-            _shellHint = string.Empty;
-            return;
-        }
-
-        if (ShellPanelFocused)
-        {
-            _shellHint = PanelFocusedHint(active.Title);
-        }
+        Panels.ReturnPanelFocusToComposer();
     }
 
     internal void ToggleSidebar()
@@ -2020,9 +1611,9 @@ internal sealed class CellForgeReplRunner(
 
     internal void FocusShellSidebar()
     {
-        if (_shellPanelKeyFocus)
+        if (Panels.HasPanelKeyFocus)
         {
-            ExitShellPanelFocus();
+            Panels.ExitShellPanelFocus();
         }
 
         _shellSidebarFocused = true;
@@ -2032,9 +1623,9 @@ internal sealed class CellForgeReplRunner(
 
     internal void BeginShellSearch()
     {
-        if (_shellPanelKeyFocus)
+        if (Panels.HasPanelKeyFocus)
         {
-            ExitShellPanelFocus();
+            Panels.ExitShellPanelFocus();
         }
 
         _shellSidebarFocused = true;
@@ -2316,186 +1907,6 @@ internal sealed class CellForgeReplRunner(
         return false;
     }
 
-    internal void OpenShellPanel(string panelId, bool toggle)
-    {
-        IPanelProvider? provider = Panels.Registry.Get(panelId);
-        if (provider is null)
-        {
-            _shellHint = $"Panel '{panelId}' is not registered";
-            _wake.Writer.TryWrite(null);
-            return;
-        }
-
-        if (!CurrentUiSettings.IsPanelEnabled(panelId))
-        {
-            _shellHint = $"Panel '{panelId}' is disabled · enable it in Settings → Panels";
-            _wake.Writer.TryWrite(null);
-            return;
-        }
-
-        bool wasHidden = !_replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState panelState)
-            || panelState == TuiPanelState.Hidden;
-        if (toggle && !wasHidden)
-        {
-            _shellPanelKeyFocus = false;
-            _replStore.Dispatch(new AppMsg.TogglePanel(panelId));
-            _replStore.Dispatch(new AppMsg.FocusPanel(null));
-            _shellHint = $"Panel closed: {provider.Title} · back to chat";
-            _shellSidebarFocused = false;
-            _shellSearchFocused = false;
-        }
-        else
-        {
-            if (wasHidden)
-            {
-                _replStore.Dispatch(new AppMsg.TogglePanel(panelId));
-            }
-
-            _replStore.Dispatch(new AppMsg.FocusPanel(panelId));
-            _shellPanelKeyFocus = true;
-            _shellSidebarFocused = false;
-            _shellSearchFocused = false;
-            _lastShellPanelId = panelId;
-            _shellHint = PanelFocusedHint(provider.Title);
-        }
-
-        _shellActiveIcon = "panels";
-        _shellSelectedIndex = -1;
-        _shellQuery = string.Empty;
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void ToggleShellDockPanel()
-    {
-        IPanelProvider? active = _panels is null
-            ? null
-            : PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
-        if (active is not null)
-        {
-            _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
-            _replStore.Dispatch(new AppMsg.FocusPanel(null));
-            _shellPanelKeyFocus = false;
-            _shellHint = $"Panel closed: {active.Title} · back to chat";
-            _shellSidebarFocused = false;
-            _shellSearchFocused = false;
-        }
-        else
-        {
-            UiSettings settings = CurrentUiSettings;
-            IPanelProvider? target = null;
-            if (_lastShellPanelId is { Length: > 0 } last && settings.IsPanelEnabled(last))
-            {
-                target = Panels.Registry.Get(last);
-            }
-
-            IPanelProvider? diagnostics = Panels.Registry.Get("diagnostics");
-            if (target is null && diagnostics is not null && settings.IsPanelEnabled(diagnostics.Id))
-            {
-                target = diagnostics;
-            }
-
-            if (target is null)
-            {
-                IReadOnlyList<IPanelProvider> all = Panels.Registry.All;
-                for (int i = 0; i < all.Count; i++)
-                {
-                    if (settings.IsPanelEnabled(all[i].Id))
-                    {
-                        target = all[i];
-                        break;
-                    }
-                }
-            }
-
-            if (target is null)
-            {
-                _shellHint = "No panels enabled";
-                _wake.Writer.TryWrite(null);
-                return;
-            }
-
-            OpenShellPanel(target.Id, toggle: false);
-        }
-
-        _shellActiveIcon = "panels";
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal bool TryCloseShellPanel()
-    {
-        if (!Screen.Shell.SupportsShell || _panels is null)
-        {
-            return false;
-        }
-
-        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
-        if (active is null)
-        {
-            return false;
-        }
-
-        _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
-        _replStore.Dispatch(new AppMsg.FocusPanel(null));
-        _shellPanelKeyFocus = false;
-        _shellSidebarFocused = false;
-        _shellSearchFocused = false;
-        _shellHint = $"Panel closed: {active.Title} · back to chat";
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-        return true;
-    }
-
-    /// <summary>
-    /// Handles a mouse press inside the dock/page chrome: the close affordance
-    /// closes the panel and returns focus to the composer; elsewhere in the
-    /// panel focuses it.
-    /// </summary>
-    internal bool TryHandlePanelChromeClick(int col, int row)
-    {
-        if (!Screen.Shell.SupportsShell)
-        {
-            return false;
-        }
-
-        foreach (var panel in Screen.Tree.Panels)
-        {
-            if (panel is not CellForgeDockPanel dock || !dock.HostsAnyPlacement)
-            {
-                continue;
-            }
-
-            var rect = dock.Rect;
-            if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(col, row))
-            {
-                continue;
-            }
-
-            if (dock.TryHitClose(col, row))
-            {
-                _ = TryCloseShellPanel();
-                return true;
-            }
-
-            if (dock.Providers.Count > 0)
-            {
-                _replStore.Dispatch(new AppMsg.FocusPanel(dock.Providers[0].Id));
-                _shellSidebarFocused = false;
-                _shellSearchFocused = false;
-                _shellPanelKeyFocus = true;
-                _lastShellPanelId = dock.Providers[0].Id;
-                _shellHint = PanelFocusedHint(dock.Providers[0].Title);
-                _replStore.DamageAll();
-                _wake.Writer.TryWrite(null);
-            }
-
-            return true;
-        }
-
-        return false;
-    }
-
     internal async Task<bool> ActivateShellChromeHitAsync(
         ShellSidebarHit hit, CancellationToken ct, bool togglePanel = false)
     {
@@ -2544,7 +1955,7 @@ internal sealed class CellForgeReplRunner(
                 return true;
             case ShellSidebarZone.Panel:
                 _shellActiveIcon = "panels";
-                OpenShellPanel(hit.Id, toggle: togglePanel);
+                Panels.OpenShellPanel(hit.Id, toggle: togglePanel);
                 return true;
             case ShellSidebarZone.SessionsPicker:
             case ShellSidebarZone.Overflow:
@@ -2558,7 +1969,7 @@ internal sealed class CellForgeReplRunner(
                 _wake.Writer.TryWrite(null);
                 return true;
             case ShellSidebarZone.Panels:
-                ToggleShellDockPanel();
+                Panels.ToggleShellDockPanel();
                 return true;
             case ShellSidebarZone.Settings:
                 _shellActiveIcon = "settings";
@@ -3018,7 +2429,7 @@ internal sealed class CellForgeReplRunner(
             Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
         }
 
-        SyncPanelsSettings(e.Previous, next);
+        Panels.SyncPanelsSettings(e.Previous, next);
 
         _replStore.DamageAll();
         _frameDirtySeq++;
@@ -3313,7 +2724,7 @@ internal sealed class CellForgeReplRunner(
     public Task<int> RunAsync(CancellationToken ct = default)
     {
         Tabs.WireScreenActions();
-        _ = Panels;
+        _ = Panels.Registry;
         _timeline.NearTopReached = () => TaskFireAndForget.Forget(
             Sessions.LoadEarlierHistoryAsync(CancellationToken.None),
             ex => CellForgeReplRunnerLog.EarlierHistoryLoadFailed(core.Logger, ex));

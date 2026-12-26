@@ -76,7 +76,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         && host.Screen.Timeline.Welcome.Enabled;
 
     private bool WelcomeActive =>
-        WelcomeEmpty && (host.Screen.Shell.SupportsShell || !host.HasActivePanel);
+        WelcomeEmpty && (host.Screen.Shell.SupportsShell || !host.Panels.HasActivePanel);
 
     private bool WelcomeStageAnimating =>
         WelcomeActive
@@ -292,7 +292,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         host.SyncShellChrome(cols, rows);
-        host.SyncShellPanelDockIfNeeded(cols, rows);
+        host.Panels.SyncShellPanelDockIfNeeded(cols, rows);
         // Issue #389: claim the strip's rows before the solve, so it is part of
         // this frame's layout rather than a post-paint overlay, and so a resize
         // re-derives the row count from the new height.

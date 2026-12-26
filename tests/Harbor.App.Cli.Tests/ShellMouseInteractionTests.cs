@@ -41,7 +41,7 @@ public sealed class ShellMouseInteractionTests
     private static void Sync(ReplTestRig rig, int cols, int rows)
     {
         rig.Runner.SyncShellChrome(cols, rows);
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(cols, rows);
     }
 
@@ -210,7 +210,7 @@ public sealed class ShellMouseInteractionTests
         const int cols = 140, rows = 40;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         Sync(rig, cols, rows);
-        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
         Sync(rig, cols, rows);
 
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
@@ -266,7 +266,7 @@ public sealed class ShellMouseInteractionTests
         await Assert.That(stage.LastLayout.IsValid).IsTrue();
         int unsqueezedCard = stage.LastLayout.Card.Width;
 
-        rig.Runner.OpenShellPanel("help", toggle: false);
+        rig.Runner.Panels.OpenShellPanel("help", toggle: false);
         Sync(rig, cols, rows);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(stage.LastLayout.IsValid).IsTrue();
@@ -289,7 +289,7 @@ public sealed class ShellMouseInteractionTests
         await Assert.That(stage.LastLayout.Card.Right).IsLessThanOrEqualTo(rig.Screen.Shell.ChatRect.Right);
         await Assert.That(rig.Screen.Shell.ChatRect.Width).IsGreaterThanOrEqualTo(ShellChromeConfig.MinChatColumns);
 
-        _ = rig.Runner.TryCloseShellPanel();
+        _ = rig.Runner.Panels.TryCloseShellPanel();
         Sync(rig, cols, rows);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(stage.LastLayout.IsValid).IsTrue();
