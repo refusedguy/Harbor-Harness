@@ -348,9 +348,9 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Page);
         await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 80]");
 
-        // Enable rows follow placement: help 1, todo 2, diff 3, file-tree 4,
-        // token-breakdown 5, diagnostics 6, logs 7.
-        for (int i = 0; i < 7; i++)
+        // Layout owns placement, panel side, and panel width; enable rows follow:
+        // help, todo, diff, file-tree, token-breakdown, diagnostics, logs.
+        for (int i = 0; i < 9; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Enable Logs
         }
@@ -391,7 +391,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Enable Diagnostics
         }
@@ -429,7 +429,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
@@ -465,7 +465,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement
-        for (int i = 0; i < 13; i++)
+        for (int i = 0; i < 15; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Shortcut Diff Preview
         }

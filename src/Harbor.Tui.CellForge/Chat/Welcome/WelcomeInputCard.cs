@@ -45,6 +45,9 @@ public sealed class WelcomeInputCard
     /// <summary>Reference design height the stack proportions come from.</summary>
     public const int ReferenceHeight = 40;
 
+    /// <summary>Smallest card and logo width that still fits the adaptive HARBOR wordmark.</summary>
+    public const int MinimumCardWidth = 20;
+
     /// <summary>Default placeholder shown when the composer buffer is empty.</summary>
     public const string DefaultPlaceholder = "Ask anything...";
 
@@ -98,7 +101,7 @@ public sealed class WelcomeInputCard
         // at 140×40 with sidebar + dock) still keeps the placeholder/caret
         // inside the card: 72 → 21 cells (16 inner, 15 usable for the prompt).
         int scaledCardWidth = ((area.Width * 42) + ReferenceWidth - 1) / ReferenceWidth;
-        int cardWidth = Math.Min(area.Width, Math.Max(12, scaledCardWidth));
+        int cardWidth = Math.Min(area.Width, Math.Max(MinimumCardWidth, scaledCardWidth));
         int logoWidth = cardWidth;
         int logoHeight = area.Height < 16
             ? 1
@@ -181,9 +184,15 @@ public sealed class WelcomeInputCard
         }
 
         // Only rects below the adaptive pixel grid fall back to plain text.
-        const string wordmark = "HARBOR";
+        // Never paint a clipped prefix such as "HAR"; choose a label that fits.
+        string wordmark = logo.Width >= 6 ? "HARBOR" : logo.Width >= 3 ? "HBR" : "H";
         int y = logo.Y + (logo.Height / 2);
         int x = logo.X + Math.Max(0, (logo.Width - wordmark.Length) / 2);
+        if (x + wordmark.Length > logo.Right)
+        {
+            x = Math.Max(logo.X, logo.Right - wordmark.Length);
+        }
+
         if (x < 0 || x + wordmark.Length > buffer.Cols || y < 0 || y >= buffer.Rows)
         {
             return default;

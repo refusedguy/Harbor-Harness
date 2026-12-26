@@ -178,6 +178,7 @@ public static class ChatAppReducer
         ChatAppMsg.CloseTab ct => CloseTab(state, ct.SessionId),
         ChatAppMsg.CloseOtherTabs co => CloseOtherTabs(state, co.Keep),
         ChatAppMsg.CloseTabsToRight ctr => CloseTabsToRight(state, ctr.From),
+        ChatAppMsg.CloseAllTabs => CloseAllTabs(state),
         ChatAppMsg.PinTab pt => ReduceResult.NoOp(PinTab(state, pt.SessionId, pt.Pinned)),
         ChatAppMsg.ReorderTab ro => ReduceResult.NoOp(ReorderTab(state, ro.SessionId, ro.ToIndex)),
         ChatAppMsg.CycleNextTab => CycleNextTab(state),
@@ -363,6 +364,10 @@ public static class ChatAppReducer
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
     public static ReduceResult CloseTabsToRight(UiState state, SessionId from) =>
         TabStripReducer.CloseTabsToRight(state, from);
+
+    /// <summary>Close every open tab and release panels only those tabs owned.</summary>
+    public static ReduceResult CloseAllTabs(UiState state) =>
+        TabStripReducer.CloseAllTabs(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
     public static UiState PinTab(UiState state, SessionId sessionId, bool pinned) =>

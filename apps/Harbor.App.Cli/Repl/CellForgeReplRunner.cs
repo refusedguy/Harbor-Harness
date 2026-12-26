@@ -381,7 +381,9 @@ internal sealed class CellForgeReplRunner(
         UiSettings.ToWire(settings.Panels) + ":" + settings.Sidebar + ":" + settings.SidebarSide + ":"
         + settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
         + settings.ContextSidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
-        + settings.ContextSidebarCollapsed;
+        + settings.ContextSidebarCollapsed + ":"
+        + UiSettings.ToWire(settings.PanelSide) + ":"
+        + settings.PanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private void OnReplStoreChanged(object? sender, UiStateChangedEventArgs e) => SyncPanelDock();
 
@@ -443,7 +445,7 @@ internal sealed class CellForgeReplRunner(
                 ? stored
                 : active.DefaultSize;
             signature = Screen.SupportsShell
-                ? $"{active.Id}:{size}:{Screen.ShellConfig.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.ShellConfig.Width}"
+                ? $"{active.Id}:{size}:{Screen.ShellConfig.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.ShellConfig.Width}:{Screen.ShellConfig.PanelsSide}"
                 : $"{active.Id}:{size}";
         }
 
@@ -898,6 +900,124 @@ internal sealed class CellForgeReplRunner(
 
     private ContextBreakdownOverlay? _contextBreakdown;
     private ContextBreakdownLayer? _contextBreakdownLayer;
+
+    private TabContextMenu? _tabContextMenu;
+    private TabContextMenuLayer? _tabContextMenuLayer;
+
+    /// <summary>Right-click menu for a session tab (Close / Close others / Close all).</summary>
+    internal TabContextMenu TabContextMenu => _tabContextMenu ??= new TabContextMenu();
+
+    /// <summary>Overlay layer that paints the tab context menu.</summary>
+    internal TabContextMenuLayer TabContextMenuLayer =>
+        _tabContextMenuLayer ??= new TabContextMenuLayer(TabContextMenu);
+
+    /// <summary>
+    ///     Opens the session-tab context menu when the pointer is over a tab in
+    ///     the top strip, expanded sidebar row, or legacy tab strip.
+    /// </summary>
+    internal bool TryOpenTabContextMenu(in MouseEvent mouse)
+    {
+        if (!Screen.SupportsShell && Screen.Tabs is { } legacyTabs)
+        {
+            UIR.Rect legacyRect = legacyTabs.Rect;
+            if (legacyRect.Width > 0
+                && legacyRect.Height > 0
+                && legacyRect.Contains(mouse.Column, mouse.Row)
+                && legacyTabs.HitTest(mouse.Column - legacyRect.X) is var tabIndex
+                && tabIndex >= 0
+                && tabIndex < legacyTabs.Strip.Tabs.Length)
+            {
+                TabContextMenu.Show(
+                    legacyTabs.Strip.Tabs[tabIndex].SessionId.Value,
+                    mouse.Column,
+                    mouse.Row);
+                return true;
+            }
+        }
+
+        if (!Screen.SupportsShell)
+        {
+            return false;
+        }
+
+        if (Screen.Header is { IsVisible: true } header
+            && header.Rect.Width > 0
+            && header.Rect.Contains(mouse.Column, mouse.Row))
+        {
+            ShellSidebarHit hit = ShellSidebarView.HitTestHeader(
+                header.Rect, header.HeaderState, mouse.Column, mouse.Row);
+            if ((hit.Zone is ShellSidebarZone.Session or ShellSidebarZone.SessionClose)
+                && hit.Id.Length > 0)
+            {
+                TabContextMenu.Show(hit.Id, mouse.Column, mouse.Row);
+                return true;
+            }
+        }
+
+        if (Screen.ShellSidebar is { IsVisible: true } sidebar
+            && sidebar.Rect.Width > 0
+            && sidebar.Rect.Contains(mouse.Column, mouse.Row))
+        {
+            ShellSidebarHit hit = ShellSidebarView.HitTest(
+                sidebar.Rect,
+                sidebar.DisplayMode,
+                sidebar.ShellState,
+                mouse.Column,
+                mouse.Row,
+                Screen.ShellConfig.ShowHints,
+                Screen.ShellConfig.Side);
+            if ((hit.Zone is ShellSidebarZone.Session or ShellSidebarZone.SessionClose)
+                && hit.Id.Length > 0
+                && IsOpenTab(hit.Id))
+            {
+                TabContextMenu.Show(hit.Id, mouse.Column, mouse.Row);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsOpenTab(string sessionId)
+    {
+        ImmutableArray<SessionTab> tabs = _replStore.State.Chat.TabStrip.Tabs;
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            if (string.Equals(tabs[i].SessionId.Value, sessionId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Runs a chosen tab context-menu action against the tab strip.</summary>
+    internal void ExecuteTabContextAction(TabContextAction action)
+    {
+        string sessionId = TabContextMenu.TargetSessionId;
+        TabContextMenu.Hide();
+        if (sessionId.Length == 0)
+        {
+            return;
+        }
+
+        switch (action)
+        {
+            case TabContextAction.Close:
+                DispatchTabMessage(new ChatAppMsg.CloseTab(SessionId.Create(sessionId)));
+                break;
+            case TabContextAction.CloseOthers:
+                DispatchTabMessage(new ChatAppMsg.CloseOtherTabs(SessionId.Create(sessionId)));
+                break;
+            case TabContextAction.CloseAll:
+                DispatchTabMessage(new ChatAppMsg.CloseAllTabs());
+                break;
+        }
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
 
     /// <summary>Context-window breakdown modal (/context or click on ctx %).</summary>
     internal ContextBreakdownOverlay ContextBreakdown => _contextBreakdown ??= new ContextBreakdownOverlay();
@@ -1875,6 +1995,7 @@ internal sealed class CellForgeReplRunner(
     private string _shellActiveIcon = "sessions";
     private int _shellPreviewWidth;
     private int _contextPreviewWidth;
+    private int _panelPreviewWidth;
     private long _lastShellBorderPressMs = long.MinValue;
     private int _lastShellBorderCol = -1;
     private long _lastContextBorderPressMs = long.MinValue;
@@ -2066,6 +2187,10 @@ internal sealed class CellForgeReplRunner(
     internal void SetContextWidthPreview(int width) => _contextPreviewWidth = width;
 
     internal void ClearContextWidthPreview() => _contextPreviewWidth = 0;
+
+    internal void SetPanelWidthPreview(int width) => _panelPreviewWidth = width;
+
+    internal void ClearPanelWidthPreview() => _panelPreviewWidth = 0;
 
     /// <summary>Toggles the right context sidebar between expanded and compact rail.</summary>
     internal void ToggleContextSidebar()
@@ -2664,6 +2789,15 @@ internal sealed class CellForgeReplRunner(
                 _shellActiveIcon = "sessions";
                 await Sessions.SwitchToSessionAsync(hit.Id, ct).ConfigureAwait(false);
                 return true;
+            case ShellSidebarZone.SessionClose:
+                _shellHint = "Session closed";
+                _shellActiveIcon = "sessions";
+                if (hit.Id.Length > 0)
+                {
+                    DispatchTabMessage(new ChatAppMsg.CloseTab(SessionId.Create(hit.Id)));
+                }
+
+                return true;
             case ShellSidebarZone.Panel:
                 _shellActiveIcon = "panels";
                 OpenShellPanel(hit.Id, toggle: togglePanel);
@@ -2741,7 +2875,8 @@ internal sealed class CellForgeReplRunner(
                     continue;
                 }
 
-                bool unread = strip.Find(SessionId.Create(session.Id))?.HasUnread == true;
+                SessionTab? openTab = strip.Find(SessionId.Create(session.Id));
+                bool unread = openTab?.HasUnread == true;
                 SessionPickerStatus status = SessionRowProjection.ResolveStatus(
                     session.Status,
                     active,
@@ -2753,7 +2888,8 @@ internal sealed class CellForgeReplRunner(
                     active,
                     _pinnedSessionIds.Contains(session.Id),
                     status,
-                    now));
+                    now,
+                    openTab is not null));
             }
         }
         else
@@ -2788,7 +2924,8 @@ internal sealed class CellForgeReplRunner(
                     }
 
                     bool active = string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal);
-                    bool unread = strip.Find(session.SessionId)?.HasUnread == true;
+                    SessionTab? openTab = strip.Find(session.SessionId);
+                    bool unread = openTab?.HasUnread == true;
                     SessionPickerStatus status = active && awaiting
                         ? SessionPickerStatus.Permission
                         : active && running
@@ -2804,7 +2941,8 @@ internal sealed class CellForgeReplRunner(
                         active,
                         _pinnedSessionIds.Contains(session.SessionId.Value),
                         false,
-                        status));
+                        status,
+                        openTab is not null));
                 }
             }
         }
@@ -2822,7 +2960,8 @@ internal sealed class CellForgeReplRunner(
                 "now",
                 string.Empty,
                 IsActive: true,
-                StatusKind: activeStatus));
+                StatusKind: activeStatus,
+                IsOpenTab: IsOpenTab(activeId)));
         }
 
         if (sessions.Count > 1)
@@ -2913,6 +3052,11 @@ internal sealed class CellForgeReplRunner(
         if (_contextPreviewWidth > 0)
         {
             config = config with { ContextWidth = ShellChromeConfig.ClampWidth(_contextPreviewWidth) };
+        }
+
+        if (_panelPreviewWidth > 0)
+        {
+            config = config with { PanelWidth = ShellChromeConfig.ClampPanelWidth(_panelPreviewWidth) };
         }
 
         Screen.SetShellConfig(config);

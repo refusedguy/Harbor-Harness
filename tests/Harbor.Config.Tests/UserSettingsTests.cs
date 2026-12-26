@@ -42,6 +42,8 @@ public class UserSettingsTests
         await Assert.That(settings.ContextSidebarCollapsed).IsFalse();
         await Assert.That(settings.SessionsStyle).IsEqualTo("list");
         await Assert.That(settings.PanelsPlacement).IsEqualTo("dock");
+        await Assert.That(settings.PanelSide).IsEqualTo("right");
+        await Assert.That(settings.PanelDockWidth).IsEqualTo(0);
         await Assert.That(settings.DisabledPanels).IsNull();
         await Assert.That(settings.PanelShortcuts).IsNull();
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
@@ -86,6 +88,12 @@ public class UserSettingsTests
         await Assert.That(new UserSettings { PanelsPlacement = "auto" }.Validate().IsSuccess).IsTrue();
         // Legacy wire values stay readable and normalize to the explicit dock placement.
         await Assert.That(new UserSettings { PanelsPlacement = "sidebar" }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { PanelSide = "left", PanelDockWidth = 48 }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { PanelSide = "top" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { PanelDockWidth = 21 }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { PanelDockWidth = 81 }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettingsRaw { PanelSide = " LEFT ", PanelDockWidth = 44 }.ToSettings())
+            .IsEqualTo(new UserSettings { PanelSide = "left", PanelDockWidth = 44 });
         await Assert.That(new UserSettingsRaw { PanelsPlacement = " sidebar " }.ToSettings().PanelsPlacement).IsEqualTo("dock");
         await Assert.That(new UserSettingsRaw { PanelsPlacement = " AUTO " }.ToSettings().PanelsPlacement).IsEqualTo("dock");
 
@@ -435,6 +443,8 @@ public class UserSettingsTests
             var settings = new UserSettings
             {
                 PanelsPlacement = "dock",
+                PanelSide = "left",
+                PanelDockWidth = 44,
                 DisabledPanels = ["logs"],
                 PanelShortcuts = new Dictionary<string, string> { ["tools"] = "Alt+T" },
             };
@@ -452,6 +462,8 @@ public class UserSettingsTests
             var loaded = await store.LoadAsync();
             await Assert.That(loaded.IsSuccess).IsTrue();
             await Assert.That(loaded.Value.Settings.PanelsPlacement).IsEqualTo("dock");
+            await Assert.That(loaded.Value.Settings.PanelSide).IsEqualTo("left");
+            await Assert.That(loaded.Value.Settings.PanelDockWidth).IsEqualTo(44);
             await Assert.That(loaded.Value.Settings.DisabledPanels).IsEquivalentTo(new[] { "logs" });
             await Assert.That(loaded.Value.Settings.PanelShortcuts!["tools"]).IsEqualTo("Alt+T");
 

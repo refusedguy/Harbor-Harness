@@ -102,6 +102,21 @@ public class ShellChromeTests
             await Assert.That(right.ToShellChrome().Side).IsEqualTo(SidebarSide.Right);
             await Assert.That(right.ToShellChrome().UsesShellChrome).IsTrue();
 
+            // Panel dock side and width round-trip through config.
+            await Assert.That(store.Save(UiSettings.Default with
+            {
+                PanelSide = SidebarSide.Left,
+                PanelWidth = 44,
+            }).IsSuccess).IsTrue();
+            UiSettings panels = store.Load().Value;
+            await Assert.That(panels.PanelSide).IsEqualTo(SidebarSide.Left);
+            await Assert.That(panels.PanelWidth).IsEqualTo(44);
+            await Assert.That(panels.ToShellChrome().PanelsSide).IsEqualTo(SidebarSide.Left);
+            await Assert.That(panels.ToShellChrome().PanelWidth).IsEqualTo(44);
+            await Assert.That(store.Save(UiSettings.Default).IsSuccess).IsTrue();
+            await Assert.That(store.Load().Value.PanelSide).IsEqualTo(SidebarSide.Right);
+            await Assert.That(store.Load().Value.PanelWidth).IsEqualTo(0);
+
             // Mismatched legacy-style combinations cannot silently land in a
             // hidden/legacy layout: Hidden/Off clears as the Off preset, and a
             // stale sessionsStyle cannot override the chosen sidebar mode.
@@ -336,8 +351,8 @@ public class ShellChromeTests
         await Assert.That(sidebar.Width).IsEqualTo(5);
         await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
 
-        // ⊞ Panels (row 4) opens Diagnostics in the right dock at 108 (L3).
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 4);
+        // Panels icon (item 4 band) opens Diagnostics in the right dock at 108 (L3).
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 12);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
@@ -347,8 +362,8 @@ public class ShellChromeTests
         await Assert.That(railDock.Width).IsEqualTo(36);
         await Assert.That(railDock.X).IsEqualTo(cols - 36);
 
-        // ⊞ again toggles the panel closed.
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 4);
+        // The same icon toggles the panel closed.
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 12);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
@@ -479,13 +494,13 @@ public class ShellChromeTests
         await Assert.That(state.SessionRows.Count).IsEqualTo(1);
         await Assert.That(state.SessionRows[0].Title).IsEqualTo("Panel layout");
 
-        // Esc exits focus; the gear icon lives in the collapsed rail, so
-        // collapse with Ctrl+B and click row 5 (⚙).
+        // Esc exits focus; the settings icon lives in the collapsed rail, so
+        // collapse with Ctrl+B and click its band (item 5).
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Key('b', RenderKeyModifiers.Ctrl), CancellationToken.None);
         Sync(rig, cols, rows);
         sidebar = rig.Screen.ShellSidebar.Rect;
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 15);
         await Assert.That(rig.Runner.Settings.Visible).IsTrue();
     }
 

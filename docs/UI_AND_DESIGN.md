@@ -116,13 +116,17 @@ screen solver stays free of shell branches.
   persisted `settings` fields; presets keep the global panel placement choice.
   `sessionsStyle` follows the preset so stale config cannot switch layouts
   silently, and a hidden `showSidebar` config surfaces as the explicit Off
-  preset. The 5-column rail paints one centered, single-cell Unicode glyph per
-  row (`⌂ ≣ + ⌕ ⊞ ⚙`) with no Nerd Font or ambiguous-width glyphs, and the
-  expanded sidebar has no permanent footer hint strip; its focus hint appears
-  only while focused. When a newer release is available, the expanded sidebar
-  pins a `↑ Update available vX.Y.Z` row at the bottom and the 5-column rail
-  pins a centered `↑` glyph at the bottom-left; both stay visible with
-  `hints: false` and open the About view on click or Enter.
+  preset. The 5-column rail paints Harbor's custom 3-by-2 sharp-cell icon set
+  (Harbor mark, session card, plus, lens, split panes, sliders) with one-cell
+  block/box glyphs, accent tiles and a left indicator for the active item, and
+  an accent border while focused; no Nerd Font is required. The expanded
+  sidebar has no permanent footer hint strip; its focus hint appears only while
+  focused. Each session row and top-strip tab carries a `×` close cell, and
+  right-clicking one opens `Close` / `Close others` / `Close all`. When a newer
+  release is available, the expanded sidebar pins a `↑ Update available vX.Y.Z`
+  row at the bottom and the 5-column rail pins a centered `↑` glyph at the
+  bottom-left; both stay visible with `hints: false` and open the About view on
+  click or Enter.
 - **Right context sidebar**: a second right-side `SideBarPanel` in Context
   mode spans the main height below the header and paints the shared
   `SideBarView` state (session/project, directory, model/agent,
@@ -135,18 +139,22 @@ screen solver stays free of shell branches.
   it is hidden or collapsed the status footer carries the mascot fallback.
 - **Responsive contract**: 80×24 folds the sidebar into the header and
   promotes modals to full-page; 108×34 keeps an expanded Left/Right sidebar;
-  140×40 keeps room for a 40-column right dock beside chat. Panels use the
-  explicit global placement (`Right dock` by default, or `Full page`) at every
-  width, so a resize never moves a panel between dock and page. The expanded
-  right context sidebar shows only when the main column keeps at least 60
-  columns and the viewport is at least 30 rows high: 140×40 Left expanded shows
-  28 + 76 + 36; 140×40 Right shows 76 chat + 36 context + 28 right sidebar;
-  108×34 Left or Right expanded hides it, while 108×34 Rail/Top/Off shows it
-  expanded (5 + 67 + 36 or 72 + 36); 80×24 hides it while expanded, and its
-  5-column collapsed rail still fits. A right panel dock hides the context
-  sidebar and restores it on close; a panel page keeps it when the page column
-  still fits. Every layout reserves the mascot rectangle so
-  `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
+  140×40 keeps room for a 40-column side dock beside chat. Panels use the
+  explicit global placement (`Panel side` Left/Right and `Side dock` /
+  `Full page`) at every width, so a resize never moves a panel between dock and
+  page. The dock drags between 22 and 80 columns while keeping at least 40
+  chat columns; the width persists as `panelDockWidth` (0 keeps the responsive
+  36/40 default). The expanded right context sidebar shows only when the main
+  column keeps at least 60 columns and the viewport is at least 30 rows high:
+  140×40 Left expanded shows 28 + 76 + 36; 140×40 Right shows 76 chat + 36
+  context + 28 right sidebar; 108×34 Left or Right expanded hides it, while
+  108×34 Rail/Top/Off shows it expanded (5 + 67 + 36 or 72 + 36); 80×24 hides
+  it while expanded, and its 5-column collapsed rail still fits. A side panel
+  dock hides the context sidebar and restores it on close; a panel page keeps
+  it when the page column still fits. The welcome card keeps a 20-column floor
+  so the HARBOR wordmark stays readable beside the sidebar and an open dock.
+  Every layout reserves the mascot rectangle so `mascot ∩ sidebar`,
+  `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
 - **Surfaces**: panel providers paint styled rows on the sidebar `Panel`
   background with accent section headings, muted hints, colored status/error
   rows, and a `▌` selection bar; the dock and page share that surface with the
@@ -159,10 +167,11 @@ screen solver stays free of shell branches.
   below 100 columns). Panel rows come from `IPanelRegistry` and show `open`
   only for the single painted active panel and `closed` otherwise; disabled
   panels are filtered out. Panel placement is one explicit global setting
-  (`Right dock`, `Full page`) with an inline 80/108/140 layout preview in
-  Settings → Panels. Stable per-panel default shortcuts live in
-  `PanelShortcuts` and are remappable in Settings → Panels; Settings is still
-  modal and the shell applies edits live behind it.
+  (`Panel side` Left/Right, `Side dock` / `Full page`, `Panel width`) with an
+  inline 80/108/140 layout preview in Settings → Panels. Stable per-panel
+  default shortcuts live in `PanelShortcuts` and are remappable in
+  Settings → Panels; Settings is still modal and the shell applies edits live
+  behind it.
 - **Focus and accessibility**: one panel is active at a time; opening or
   focusing another closes the previous one and transfers key focus to it. The
   panel header shows `[x] close`; clicking it closes the panel, clicking the

@@ -57,6 +57,15 @@ public sealed record ShellChromeConfig(
     /// <summary>Icon-only rail width (L3 / collapsed L1).</summary>
     public const int RailWidth = 5;
 
+    /// <summary>Panel dock width floor (columns) when resized by drag or config.</summary>
+    public const int MinPanelWidth = 22;
+
+    /// <summary>Panel dock width ceiling (columns) when resized by drag or config.</summary>
+    public const int MaxPanelWidth = 80;
+
+    /// <summary>Chat columns kept free when a panel dock or sidebar expands.</summary>
+    public const int MinChatColumns = 40;
+
     /// <summary>Default right context sidebar width (columns) in the W16 shell.</summary>
     public const int ContextSidebarWidth = 36;
 
@@ -117,6 +126,12 @@ public sealed record ShellChromeConfig(
     /// <summary>True when the right context sidebar is folded to its compact rail.</summary>
     public bool ContextCollapsed { get; init; }
 
+    /// <summary>Edge the W16 panel dock occupies: left or right of the main column.</summary>
+    public SidebarSide PanelsSide { get; init; } = SidebarSide.Right;
+
+    /// <summary>Explicit panel dock width (22..80); 0 keeps the responsive 36/40 default.</summary>
+    public int PanelWidth { get; init; }
+
     /// <summary>True when this configuration asks for the W16 shell layout.</summary>
     public bool UsesShellChrome =>
         Mode != SidebarMode.Auto;
@@ -139,8 +154,44 @@ public sealed record ShellChromeConfig(
             : ShellPanelsPlacement.Dock;
     }
 
+    /// <summary>Clamps a panel dock width to the W16 resize range (22..80).</summary>
+    public static int ClampPanelWidth(int width) => Math.Clamp(width, MinPanelWidth, MaxPanelWidth);
+
     /// <summary>Right-dock width for the current viewport (40 at 140+, 36 below).</summary>
     public static int ResolveDockWidth(int cols) => cols >= 140 ? 40 : 36;
+
+    /// <summary>
+    ///     Effective dock width before the chat-floor clamp: an explicit
+    ///     <see cref="PanelWidth" /> wins over the responsive default.
+    /// </summary>
+    public int ResolvePanelDockWidth(int cols) =>
+        PanelWidth > 0 ? ClampPanelWidth(PanelWidth) : ResolveDockWidth(cols);
+
+    /// <summary>
+    ///     Effective dock width after keeping <see cref="MinChatColumns" /> free
+    ///     beside the shell sidebar.
+    /// </summary>
+    public int ResolvePanelDockWidth(int cols, int shellSidebarWidth)
+    {
+        int desired = ResolvePanelDockWidth(cols);
+        int maxForChat = cols - shellSidebarWidth - MinChatColumns;
+        return Math.Min(desired, Math.Max(MinPanelWidth, maxForChat));
+    }
+
+    /// <summary>Expanded or rail sidebar columns for this viewport, without a dock.</summary>
+    public int ResolveSidebarColumns(int cols, bool collapsed)
+    {
+        if (Mode is not (SidebarMode.Always or SidebarMode.Rail) || IsNarrow(cols))
+        {
+            return 0;
+        }
+
+        return collapsed ? RailWidth : ClampWidth(Width);
+    }
+
+    /// <summary>Dock width for this viewport and collapsed sidebar state.</summary>
+    public int ResolvePanelDockColumns(int cols, bool collapsed) =>
+        ResolvePanelDockWidth(cols, ResolveSidebarColumns(cols, collapsed));
 
     /// <summary>True when the shell collapses to the compact header at this width.</summary>
     public static bool IsNarrow(int cols) => cols < 100;
@@ -189,6 +240,7 @@ public enum ShellSidebarZone : byte
     Brand = 8,
     Overflow = 9,
     Update = 10,
+    SessionClose = 11,
 }
 
 /// <summary>One clickable shell chrome target.</summary>
@@ -207,7 +259,8 @@ public sealed record ShellSessionRow(
     bool IsActive = false,
     bool IsPinned = false,
     bool IsDirty = false,
-    SessionPickerStatus StatusKind = SessionPickerStatus.None);
+    SessionPickerStatus StatusKind = SessionPickerStatus.None,
+    bool IsOpenTab = false);
 
 /// <summary>A panel row rendered by the shell sidebar.</summary>
 public sealed record ShellPanelRow(
@@ -357,21 +410,24 @@ public static class ContextSidebarRailView
 /// </summary>
 public static class ShellSidebarView
 {
-    private const int RailRowHeight = 1;
+    private const int RailRowHeight = 3;
+    private const int RailIconWidth = 3;
+    private const int RailIconHeight = 2;
     private const string UpdateGlyph = "\u2191";
 
-    private sealed record RailItem(ShellSidebarZone Zone, string Id, string Glyph);
+    private sealed record RailItem(ShellSidebarZone Zone, string Id, string[] Rows);
 
-    // EAW Neutral/Narrow single-cell glyphs: no Nerd Font/PUA dependency and
-    // no ambiguous-width block glyphs.
+    // Harbor's custom sharp-cell icon set: a 3x2 block grid per action, drawn
+    // with single-cell block/box glyphs so the rail reads as one family and
+    // never depends on a Nerd Font. Row strings are 3 cells wide.
     private static readonly RailItem[] RailItems =
     [
-        new(ShellSidebarZone.Brand, "brand", "⌂"),
-        new(ShellSidebarZone.SessionsPicker, "sessions", "≣"),
-        new(ShellSidebarZone.NewSession, "new", "+"),
-        new(ShellSidebarZone.Search, "search", "⌕"),
-        new(ShellSidebarZone.Panels, "panels", "⊞"),
-        new(ShellSidebarZone.Settings, "settings", "⚙"),
+        new(ShellSidebarZone.Brand, "brand", ["█ █", "█▀█"]),
+        new(ShellSidebarZone.SessionsPicker, "sessions", ["▛▀▜", "▙▄▟"]),
+        new(ShellSidebarZone.NewSession, "new", ["▄█▄", "▀█▀"]),
+        new(ShellSidebarZone.Search, "search", ["▄▀▄", "▀▄█"]),
+        new(ShellSidebarZone.Panels, "panels", ["█▐█", "█▐█"]),
+        new(ShellSidebarZone.Settings, "settings", ["█▄█", "▀█▀"]),
     ];
 
     private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
@@ -379,9 +435,13 @@ public static class ShellSidebarView
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
     private static readonly CellStyle ActiveRowStyle = new(ChatPalette.Text, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static readonly CellStyle RailActiveStyle = new(ChatPalette.Accent, ChatPalette.Surface2, StyleAttr.Bold);
+    private static readonly CellStyle RailSelectedStyle = new(ChatPalette.Text, ChatPalette.Surface2, StyleAttr.Bold);
+    private static readonly CellStyle RailFocusBorderStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle SelectedStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle UpdateStyle = new(ChatPalette.Warning, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle HeaderStyle = new(ChatPalette.Text, ChatPalette.Panel);
+    private static readonly CellStyle CloseStyle = new(ChatPalette.Muted, ChatPalette.Panel);
 
     private sealed record Row(
         int Y,
@@ -390,7 +450,15 @@ public static class ShellSidebarView
         ShellSidebarHit Hit,
         bool Selected,
         bool RightHint,
-        bool IsTitle = false);
+        bool IsTitle = false,
+        ShellSidebarHit CloseHit = default);
+
+    private readonly record struct HeaderSegment(
+        string Text,
+        ShellSidebarHit Hit,
+        bool HasHit,
+        ShellSidebarHit CloseHit = default,
+        int CloseOffset = -1);
 
     /// <summary>Paints the expanded sidebar, activity rail, or header into <paramref name="rect"/>.</summary>
     public static void Paint(
@@ -453,7 +521,7 @@ public static class ShellSidebarView
             }
 
             int offset = row - rect.Y;
-            if (offset < 0 || offset % RailRowHeight != 0)
+            if (offset < 0)
             {
                 return default;
             }
@@ -473,9 +541,20 @@ public static class ShellSidebarView
             return default;
         }
 
+        int closeCol = CloseColumn(rect, side);
         foreach (Row entry in BuildExpandedRows(rect, state, showHints))
         {
-            if (entry.Y == row && entry.Hit.Zone != ShellSidebarZone.None)
+            if (entry.Y != row)
+            {
+                continue;
+            }
+
+            if (entry.CloseHit.Zone != ShellSidebarZone.None && col == closeCol)
+            {
+                return entry.CloseHit;
+            }
+
+            if (entry.Hit.Zone != ShellSidebarZone.None)
             {
                 return entry.Hit;
             }
@@ -483,6 +562,10 @@ public static class ShellSidebarView
 
         return default;
     }
+
+    /// <summary>Cell column of the per-row close glyph in the expanded sidebar.</summary>
+    private static int CloseColumn(Rect rect, SidebarSide side) =>
+        side == SidebarSide.Left ? rect.Right - 2 : rect.Right - 1;
 
     /// <summary>Hit-tests the top strip/header; returns the action under the cell.</summary>
     public static ShellSidebarHit HitTestHeader(Rect rect, ShellHeaderState state, int col, int row)
@@ -493,12 +576,20 @@ public static class ShellSidebarView
         }
 
         int x = rect.X;
-        foreach (var (text, hit, hasHit) in BuildHeaderSegments(state))
+        foreach (HeaderSegment segment in BuildHeaderSegments(state))
         {
-            int width = UnicodeWidth.Width(text);
-            if (hasHit && col >= x && col < x + width && x < rect.Right)
+            int width = UnicodeWidth.Width(segment.Text);
+            if (segment.CloseHit.Zone != ShellSidebarZone.None
+                && segment.CloseOffset >= 0
+                && col == x + segment.CloseOffset
+                && x + segment.CloseOffset < rect.Right)
             {
-                return hit;
+                return segment.CloseHit;
+            }
+
+            if (segment.HasHit && col >= x && col < x + width && x < rect.Right)
+            {
+                return segment.Hit;
             }
 
             x += width;
@@ -532,6 +623,7 @@ public static class ShellSidebarView
         int contentWidth = Math.Max(1, rect.Width - 1);
         int x = contentX + 1;
         int width = Math.Max(1, contentWidth - 2);
+        int closeX = CloseColumn(rect, side);
         foreach (Row entry in BuildExpandedRows(rect, state, showHints))
         {
             if (entry.Y < rect.Y || entry.Y >= rect.Bottom)
@@ -557,6 +649,11 @@ public static class ShellSidebarView
                 buffer.SetText(x, entry.Y, text, entry.Style);
             }
 
+            if (entry.CloseHit.Zone != ShellSidebarZone.None)
+            {
+                buffer.SetText(closeX, entry.Y, "×", entry.Selected ? TextStyle : CloseStyle);
+            }
+
             if (entry.RightHint)
             {
                 string hint = PanelChrome.FitOverlayText("Ctrl+N", Math.Max(0, width - entry.Text.Length - 2));
@@ -572,10 +669,12 @@ public static class ShellSidebarView
     {
         var fill = Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel));
         buffer.Fill(rect, fill);
+        bool focused = state.IsFocused || state.SearchFocused;
+        CellStyle borderStyle = focused ? RailFocusBorderStyle : BorderStyle;
         int borderX = side == SidebarSide.Left ? rect.Right - 1 : rect.X;
         for (int y = rect.Y; y < rect.Bottom; y++)
         {
-            buffer.SetRune(borderX, y, new System.Text.Rune('│'), BorderStyle);
+            buffer.SetRune(borderX, y, new System.Text.Rune('│'), borderStyle);
         }
 
         if (!TryRailGlyphX(rect, side, out int x))
@@ -583,22 +682,54 @@ public static class ShellSidebarView
             return;
         }
 
+        int innerX = side == SidebarSide.Right ? rect.X + 1 : rect.X;
+        int itemLimit = rect.Bottom - (state.HasUpdate ? 1 : 0);
         for (int i = 0; i < RailItems.Length; i++)
         {
             int y = RailRowY(rect, i);
-            if (y >= rect.Bottom)
+            if (y >= itemLimit)
             {
                 break;
             }
 
             RailItem item = RailItems[i];
             bool active = string.Equals(state.ActiveIcon, item.Id, StringComparison.Ordinal);
-            buffer.SetText(x, y, item.Glyph, active ? ActiveStyle : TextStyle);
+            bool selected = focused && state.SelectedIndex == i;
+            CellStyle iconStyle = active
+                ? RailActiveStyle
+                : selected ? RailSelectedStyle : TextStyle;
+
+            if (active || selected)
+            {
+                var tile = Cell.From(
+                    new System.Text.Rune(' '),
+                    new CellStyle(iconStyle.Fg, ChatPalette.Surface2, iconStyle.Attrs));
+                buffer.Fill(new Rect(x, y, RailIconWidth, Math.Min(RailIconHeight, itemLimit - y)), tile);
+                buffer.SetRune(
+                    innerX,
+                    y,
+                    new System.Text.Rune('▌'),
+                    active ? RailActiveStyle : RailSelectedStyle);
+            }
+
+            int rows = Math.Min(RailIconHeight, item.Rows.Length);
+            for (int row = 0; row < rows && y + row < itemLimit; row++)
+            {
+                string line = item.Rows[row];
+                for (int col = 0; col < line.Length && col < RailIconWidth; col++)
+                {
+                    char glyph = line[col];
+                    if (glyph != ' ')
+                    {
+                        buffer.SetRune(x + col, y + row, new System.Text.Rune(glyph), iconStyle);
+                    }
+                }
+            }
         }
 
         if (state.HasUpdate)
         {
-            buffer.SetText(x, rect.Bottom - 1, UpdateGlyph, UpdateStyle);
+            buffer.SetText(x + 1, rect.Bottom - 1, UpdateGlyph, UpdateStyle);
         }
     }
 
@@ -614,8 +745,8 @@ public static class ShellSidebarView
 
         int innerX = side == SidebarSide.Right ? rect.X + 1 : rect.X;
         int innerWidth = Math.Max(1, rect.Width - 1);
-        int offset = Math.Max(0, (rect.Width - 1) / 2);
-        x = Math.Min(innerX + offset, innerX + innerWidth - 1);
+        int offset = Math.Max(0, (innerWidth - RailIconWidth + 1) / 2);
+        x = Math.Min(innerX + offset, Math.Max(innerX, innerX + innerWidth - RailIconWidth));
         return x >= innerX;
     }
 
@@ -624,20 +755,23 @@ public static class ShellSidebarView
         var fill = Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel));
         buffer.Fill(rect, fill);
         int x = rect.X;
-        foreach (var (text, _, _) in BuildHeaderSegments(state))
+        foreach (HeaderSegment segment in BuildHeaderSegments(state))
         {
             if (x >= rect.Right)
             {
                 break;
             }
 
-            string clipped = PanelChrome.FitOverlayText(text, rect.Right - x);
+            string clipped = PanelChrome.FitOverlayText(segment.Text, rect.Right - x);
             buffer.SetText(x, rect.Y, clipped, HeaderStyle);
-            x += UnicodeWidth.Width(text);
+            x += UnicodeWidth.Width(segment.Text);
         }
     }
 
-    private static List<Row> BuildExpandedRows(Rect rect, ShellSidebarState state, bool showHints = true)
+    private static List<Row> BuildExpandedRows(
+        Rect rect,
+        ShellSidebarState state,
+        bool showHints = true)
     {
         var rows = new List<Row>();
         int y = rect.Y;
@@ -717,7 +851,11 @@ public static class ShellSidebarView
                             : DimStyle;
             rows.Add(new Row(y, text, style,
                 new ShellSidebarHit(ShellSidebarZone.Session, i, session.Id, navIndex),
-                selected, false));
+                selected,
+                false,
+                CloseHit: session.IsOpenTab
+                    ? new ShellSidebarHit(ShellSidebarZone.SessionClose, i, session.Id, navIndex)
+                    : default));
             y++;
         }
 
@@ -764,43 +902,46 @@ public static class ShellSidebarView
         && state.Hint.Length > 0
         && (state.IsFocused || state.SearchFocused);
 
-    private static List<(string Text, ShellSidebarHit Hit, bool HasHit)> BuildHeaderSegments(ShellHeaderState state)
+    private static List<HeaderSegment> BuildHeaderSegments(ShellHeaderState state)
     {
-        var segments = new List<(string Text, ShellSidebarHit Hit, bool HasHit)>();
+        var segments = new List<HeaderSegment>();
         if (state.IsCompact)
         {
             string title = string.IsNullOrWhiteSpace(state.Title) ? "" : " │ " + state.Title;
-            segments.Add((" ☰ Sessions", new ShellSidebarHit(ShellSidebarZone.SessionsPicker, 0, "sessions"), true));
-            segments.Add(("  + New", new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new"), true));
-            segments.Add(("  ⌕", new ShellSidebarHit(ShellSidebarZone.Search, 0, "search"), true));
-            segments.Add((title, default, false));
+            segments.Add(new HeaderSegment(" ☰ Sessions", new ShellSidebarHit(ShellSidebarZone.SessionsPicker, 0, "sessions"), true));
+            segments.Add(new HeaderSegment("  + New", new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new"), true));
+            segments.Add(new HeaderSegment("  ⌕", new ShellSidebarHit(ShellSidebarZone.Search, 0, "search"), true));
+            segments.Add(new HeaderSegment(title, default, false));
             return segments;
         }
 
         if (state.Mode == SidebarMode.Hidden)
         {
             string title = string.IsNullOrWhiteSpace(state.Title) ? "" : " │ " + state.Title;
-            segments.Add((" HARBOR", new ShellSidebarHit(ShellSidebarZone.Brand, 0, "brand"), true));
-            segments.Add((title, default, false));
-            segments.Add((" │ ☰ Sessions", new ShellSidebarHit(ShellSidebarZone.SessionsPicker, 0, "sessions"), true));
-            segments.Add(("  + New", new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new"), true));
-            segments.Add(("  ⌕", new ShellSidebarHit(ShellSidebarZone.Search, 0, "search"), true));
+            segments.Add(new HeaderSegment(" HARBOR", new ShellSidebarHit(ShellSidebarZone.Brand, 0, "brand"), true));
+            segments.Add(new HeaderSegment(title, default, false));
+            segments.Add(new HeaderSegment(" │ ☰ Sessions", new ShellSidebarHit(ShellSidebarZone.SessionsPicker, 0, "sessions"), true));
+            segments.Add(new HeaderSegment("  + New", new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new"), true));
+            segments.Add(new HeaderSegment("  ⌕", new ShellSidebarHit(ShellSidebarZone.Search, 0, "search"), true));
             return segments;
         }
 
-        segments.Add((" ☰ HARBOR", new ShellSidebarHit(ShellSidebarZone.Brand, 0, "brand"), true));
-        segments.Add((" │ ", default, false));
-        segments.Add(("+ New", new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new"), true));
-        segments.Add((" ", default, false));
-        segments.Add(("⌕", new ShellSidebarHit(ShellSidebarZone.Search, 0, "search"), true));
-        segments.Add((" │ ", default, false));
+        segments.Add(new HeaderSegment(" ☰ HARBOR", new ShellSidebarHit(ShellSidebarZone.Brand, 0, "brand"), true));
+        segments.Add(new HeaderSegment(" │ ", default, false));
+        segments.Add(new HeaderSegment("+ New", new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new"), true));
+        segments.Add(new HeaderSegment(" ", default, false));
+        segments.Add(new HeaderSegment("⌕", new ShellSidebarHit(ShellSidebarZone.Search, 0, "search"), true));
+        segments.Add(new HeaderSegment(" │ ", default, false));
 
         IReadOnlyList<ShellSessionRow> tabs = state.TabRows;
         const int maxVisibleTabs = 4;
         int shown = Math.Min(tabs.Count, maxVisibleTabs);
         if (shown == 0 && state.Title.Length > 0)
         {
-            segments.Add((state.Title, new ShellSidebarHit(ShellSidebarZone.Session, 0, state.Title, 0), true));
+            segments.Add(new HeaderSegment(
+                state.Title,
+                new ShellSidebarHit(ShellSidebarZone.Session, 0, state.Title, 0),
+                true));
             return segments;
         }
 
@@ -808,19 +949,28 @@ public static class ShellSidebarView
         {
             ShellSessionRow tab = tabs[i];
             string label = tab.Title.Length > 15 ? tab.Title[..14] + "…" : tab.Title;
-            string text = (tab.IsActive ? "▌ " : "  ") + label;
+            string text = (tab.IsActive ? "▌ " : "  ") + label + " ×";
             if (i > 0)
             {
                 text = " " + text;
             }
 
-            segments.Add((text, new ShellSidebarHit(ShellSidebarZone.Session, i, tab.Id, i), true));
+            int closeOffset = UnicodeWidth.Width(text) - 1;
+            segments.Add(new HeaderSegment(
+                text,
+                new ShellSidebarHit(ShellSidebarZone.Session, i, tab.Id, i),
+                true,
+                new ShellSidebarHit(ShellSidebarZone.SessionClose, i, tab.Id, i),
+                closeOffset));
         }
 
         int hidden = tabs.Count - shown;
         if (hidden > 0)
         {
-            segments.Add(($" +{hidden} ▾", new ShellSidebarHit(ShellSidebarZone.Overflow, hidden, "overflow"), true));
+            segments.Add(new HeaderSegment(
+                $" +{hidden} ▾",
+                new ShellSidebarHit(ShellSidebarZone.Overflow, hidden, "overflow"),
+                true));
         }
 
         return segments;

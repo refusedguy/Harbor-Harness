@@ -117,6 +117,8 @@ public sealed record UiSettings(
     WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus,
     ShellSessionsStyle Sessions = ShellSessionsStyle.List,
     ShellPanelsPlacement Panels = ShellPanelsPlacement.Dock,
+    SidebarSide PanelSide = SidebarSide.Right,
+    int PanelWidth = 0,
     bool Hints = true,
     int ContextSidebarWidth = ShellChromeConfig.ContextSidebarWidth,
     bool ContextSidebarCollapsed = false,
@@ -226,6 +228,9 @@ public sealed record UiSettings(
 
     /// <summary>Human labels matching <see cref="PanelsPlacementChoices" />.</summary>
     public static readonly IReadOnlyList<string> PanelsPlacementLabels = ["Right dock", "Full page"];
+
+    /// <summary>Panel dock side choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> PanelSideChoices = ["left", "right"];
 
     /// <summary>Mascot choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
@@ -460,6 +465,17 @@ public sealed record UiSettings(
         _ => "Right dock",
     };
 
+    /// <summary>Placement label naming the configured panel dock side.</summary>
+    public static string PanelsPlacementLabel(string? value, SidebarSide side) => value?.Trim().ToLowerInvariant() switch
+    {
+        "page" => "Full page",
+        _ => side == SidebarSide.Left ? "Left dock" : "Right dock",
+    };
+
+    /// <summary>Parses a persisted panel dock side; unknown values keep the right dock.</summary>
+    public static SidebarSide ParsePanelSide(string? value) =>
+        value?.Trim().ToLowerInvariant() == "left" ? SidebarSide.Left : SidebarSide.Right;
+
     /// <summary>
     ///     Keeps session presentation in step with the sidebar mode: List for
     ///     an expanded/rail sidebar, Strip for Top, Overlay for Off. Auto keeps
@@ -494,6 +510,8 @@ public sealed record UiSettings(
             ShowHints = normalized.Hints,
             ContextWidth = ShellChromeConfig.ClampWidth(normalized.ContextSidebarWidth),
             ContextCollapsed = normalized.ContextSidebarCollapsed,
+            PanelsSide = normalized.PanelSide,
+            PanelWidth = normalized.PanelWidth <= 0 ? 0 : ShellChromeConfig.ClampPanelWidth(normalized.PanelWidth),
         };
     }
 

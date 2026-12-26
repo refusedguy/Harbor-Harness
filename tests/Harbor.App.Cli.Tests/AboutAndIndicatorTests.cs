@@ -322,7 +322,7 @@ public class AboutAndIndicatorTests
             Sessions = Array.Empty<ShellSessionRow>(),
             Panels = Array.Empty<ShellPanelRow>(),
         };
-        var rect = new Rect(0, 0, ShellChromeConfig.RailWidth, 10);
+        var rect = new Rect(0, 0, ShellChromeConfig.RailWidth, 24);
         var buffer = TestRender.Buffer(rect.Width, rect.Height);
         ShellSidebarView.Paint(buffer, rect, ShellSidebarDisplayMode.Rail, state, ShellHeaderState.Empty, ShellChromeConfig.Default);
         string art = TestRender.Art(buffer);

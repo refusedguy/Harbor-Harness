@@ -368,9 +368,57 @@ public class ShellLayoutContractTests
     }
 
     [Test]
-    public async Task RailView_PaintsCenteredSingleCellIcons_AndHitTestsEveryAction()
+    public async Task ExpandedSidebar_SessionRows_PaintCloseX_AndHitTestCloseZone()
     {
-        string[] glyphs = ["⌂", "≣", "+", "⌕", "⊞", "⚙"];
+        var state = new ShellSidebarState(
+            Sessions:
+            [
+                new ShellSessionRow("s1", "First session", "1h", IsActive: true, IsOpenTab: true),
+                new ShellSessionRow("s2", "Second session", "2h"),
+            ]);
+        var rect = new Rect(0, 0, 28, 12);
+        var buffer = TestRender.Buffer(rect.Width, rect.Height);
+        ShellSidebarView.Paint(
+            buffer,
+            rect,
+            ShellSidebarDisplayMode.Expanded,
+            state,
+            ShellHeaderState.Empty,
+            ShellChromeConfig.Default);
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("×");
+        int closeCol = rect.Right - 2;
+        await Assert.That(buffer.Get(closeCol, 4).Rune).IsEqualTo('×');
+        ShellSidebarHit closeHit = ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Expanded, state, closeCol, 4);
+        await Assert.That(closeHit.Zone).IsEqualTo(ShellSidebarZone.SessionClose);
+        await Assert.That(closeHit.Id).IsEqualTo("s1");
+        ShellSidebarHit rowHit = ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Expanded, state, 4, 4);
+        await Assert.That(rowHit.Zone).IsEqualTo(ShellSidebarZone.Session);
+        await Assert.That(rowHit.Id).IsEqualTo("s1");
+
+        // A session that is not an open tab has no close affordance.
+        await Assert.That(buffer.Get(closeCol, 5).Rune).IsEqualTo((int)' ');
+        ShellSidebarHit closedRowClose = ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Expanded, state, closeCol, 5);
+        await Assert.That(closedRowClose.Zone).IsEqualTo(ShellSidebarZone.Session);
+        await Assert.That(closedRowClose.Id).IsEqualTo("s2");
+    }
+
+    [Test]
+    public async Task RailView_PaintsCustomSharpCellIcons_StatesFocusAndHitTargets()
+    {
+        string[][] icons =
+        [
+            ["█ █", "█▀█"],
+            ["▛▀▜", "▙▄▟"],
+            ["▄█▄", "▀█▀"],
+            ["▄▀▄", "▀▄█"],
+            ["█▐█", "█▐█"],
+            ["█▄█", "▀█▀"],
+        ];
         ShellSidebarZone[] zones =
         [
             ShellSidebarZone.Brand,
@@ -386,54 +434,80 @@ public class ShellLayoutContractTests
             Sessions = Array.Empty<ShellSessionRow>(),
             Panels = Array.Empty<ShellPanelRow>(),
         };
-        var rect = new Rect(0, 0, ShellChromeConfig.RailWidth, 10);
+        var rect = new Rect(0, 0, ShellChromeConfig.RailWidth, 24);
         var buffer = TestRender.Buffer(rect.Width, rect.Height);
         ShellSidebarView.Paint(buffer, rect, ShellSidebarDisplayMode.Rail, state, ShellHeaderState.Empty, ShellChromeConfig.Default);
-        string art = TestRender.Art(buffer);
-        int centerX = (rect.Width - 1) / 2;
-        for (int i = 0; i < glyphs.Length; i++)
+        const int iconX = 1;
+        const int centerX = 2;
+        const int rowHeight = 3;
+        for (int i = 0; i < icons.Length; i++)
         {
-            string glyph = glyphs[i];
-            int y = rect.Y + i;
-            await Assert.That(art).Contains(glyph);
-            await Assert.That(glyph.Length).IsEqualTo(1);
-            await Assert.That(UnicodeWidth.Width(glyph)).IsEqualTo(1);
-
-            Cell cell = buffer.Get(centerX, y);
-            await Assert.That(cell.Rune).IsEqualTo(glyph[0]);
-            await Assert.That(cell.Width).IsEqualTo(Cell.Narrow);
-
-            for (int x = rect.X; x < rect.Right - 1; x++)
+            int bandY = rect.Y + (i * rowHeight);
+            for (int row = 0; row < 2; row++)
             {
-                if (x != centerX)
+                string line = icons[i][row];
+                await Assert.That(line.Length).IsEqualTo(3);
+                for (int col = 0; col < line.Length; col++)
                 {
-                    await Assert.That(buffer.Get(x, y).Rune).IsEqualTo((int)' ');
+                    char glyph = line[col];
+                    await Assert.That(UnicodeWidth.Width(glyph.ToString())).IsEqualTo(1);
+                    Cell cell = buffer.Get(iconX + col, bandY + row);
+                    if (glyph == ' ')
+                    {
+                        await Assert.That(cell.Rune).IsEqualTo((int)' ');
+                    }
+                    else
+                    {
+                        await Assert.That(cell.Rune).IsEqualTo(glyph);
+                        await Assert.That(cell.Width).IsEqualTo(Cell.Narrow);
+                    }
                 }
             }
 
-            Cell border = buffer.Get(rect.Right - 1, y);
+            Cell border = buffer.Get(rect.Right - 1, bandY);
             await Assert.That(border.Rune).IsEqualTo('│');
             await Assert.That(border.Width).IsEqualTo(Cell.Narrow);
 
             ShellSidebarHit hit = ShellSidebarView.HitTest(
-                rect, ShellSidebarDisplayMode.Rail, state, centerX, y);
+                rect, ShellSidebarDisplayMode.Rail, state, centerX, bandY);
             await Assert.That(hit.Zone).IsEqualTo(zones[i]);
             await Assert.That(hit.Index).IsEqualTo(i);
             await Assert.That(hit.Id).IsEqualTo(ids[i]);
             await Assert.That(hit.NavIndex).IsEqualTo(i);
+            ShellSidebarHit lowerBandHit = ShellSidebarView.HitTest(
+                rect, ShellSidebarDisplayMode.Rail, state, iconX, bandY + 2);
+            await Assert.That(lowerBandHit.Zone).IsEqualTo(zones[i]);
             ShellSidebarHit leftHit = ShellSidebarView.HitTest(
-                rect, ShellSidebarDisplayMode.Rail, state, rect.X, y);
+                rect, ShellSidebarDisplayMode.Rail, state, rect.X, bandY);
             await Assert.That(leftHit.Zone).IsEqualTo(zones[i]);
         }
 
-        Cell active = buffer.Get(centerX, 4);
-        await Assert.That(active.Style.Fg).IsEqualTo(ChatPalette.Accent);
-        await Assert.That((active.Style.Attrs & StyleAttr.Bold) != 0).IsTrue();
-        Cell inactive = buffer.Get(centerX, 1);
+        // Active icon: accent tile with a sharp left indicator bar.
+        int activeY = 4 * rowHeight;
+        Cell activeTile = buffer.Get(centerX, activeY + 1);
+        await Assert.That(activeTile.Style.Fg).IsEqualTo(ChatPalette.Accent);
+        await Assert.That(activeTile.Style.Bg).IsEqualTo(ChatPalette.Surface2);
+        await Assert.That((activeTile.Style.Attrs & StyleAttr.Bold) != 0).IsTrue();
+        Cell indicator = buffer.Get(0, activeY);
+        await Assert.That(indicator.Rune).IsEqualTo((int)'▌');
+        await Assert.That(indicator.Style.Fg).IsEqualTo(ChatPalette.Accent);
+
+        Cell inactive = buffer.Get(centerX, rowHeight + 1);
         await Assert.That(inactive.Style.Fg).IsEqualTo(ChatPalette.Text);
+        await Assert.That(inactive.Style.Bg).IsEqualTo(ChatPalette.Panel);
         await Assert.That((inactive.Style.Attrs & StyleAttr.Bold) == 0).IsTrue();
+
+        // Keyboard focus accent the border and the selected item tile.
+        var focused = state with { IsFocused = true, SelectedIndex = 1 };
+        var focusBuffer = TestRender.Buffer(rect.Width, rect.Height);
+        ShellSidebarView.Paint(focusBuffer, rect, ShellSidebarDisplayMode.Rail, focused, ShellHeaderState.Empty, ShellChromeConfig.Default);
+        Cell focusedBorder = focusBuffer.Get(rect.Right - 1, 1);
+        await Assert.That(focusedBorder.Style.Fg).IsEqualTo(ChatPalette.Accent);
+        Cell selected = focusBuffer.Get(centerX, rowHeight + 1);
+        await Assert.That(selected.Style.Bg).IsEqualTo(ChatPalette.Surface2);
+
         await Assert.That(ShellSidebarView.HitTest(
-            rect, ShellSidebarDisplayMode.Rail, state, centerX, glyphs.Length).Zone)
+            rect, ShellSidebarDisplayMode.Rail, state, centerX, icons.Length * rowHeight).Zone)
             .IsEqualTo(ShellSidebarZone.None);
         await Assert.That(ShellSidebarView.HitTest(
             rect, ShellSidebarDisplayMode.Rail, state, rect.Right - 1, 1).Zone)
@@ -503,6 +577,20 @@ public class ShellLayoutContractTests
 
         ShellSidebarHit newHit = ShellSidebarView.HitTestHeader(rect, header, 16, 0);
         await Assert.That(newHit.Zone).IsEqualTo(ShellSidebarZone.NewSession);
+
+        // Every visible tab carries a close × hit zone.
+        bool sawTabClose = false;
+        for (int col = rect.X; col < rect.Right; col++)
+        {
+            ShellSidebarHit hit = ShellSidebarView.HitTestHeader(rect, header, col, 0);
+            if (hit.Zone == ShellSidebarZone.SessionClose && hit.Id == "s1")
+            {
+                sawTabClose = true;
+                break;
+            }
+        }
+
+        await Assert.That(sawTabClose).IsTrue();
     }
     [Test]
     public async Task ShellMode_Workspace_PaintsRightContextSidebarStateAndPluginSlots()
@@ -706,6 +794,85 @@ public class ShellLayoutContractTests
             await Assert.That(page.Width).IsEqualTo(67);
             await Assert.That(Overlaps(page, screen.Sidebar.Rect)).IsFalse();
         }
+    }
+
+    [Test]
+    public async Task ShellMode_PanelDock_LeftSidePlacesDockBeforeChat_AndKeepsReservations()
+    {
+        const int cols = 140, rows = 40;
+        ShellChromeConfig config = ShellChromeConfig.Default with { PanelsSide = SidebarSide.Left };
+        ChatScreen screen = BuildShell(config, ChatScreenMode.Workspace);
+        screen.ApplyShellLayout(cols, rows);
+        screen.Tree.Solve(cols, rows);
+        OpenDiagnostics(screen, cols, rows);
+
+        CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.LeftId);
+        await Assert.That(dock.Placement).IsEqualTo(TuiPanelPlacement.Left);
+        await Assert.That(dock.Rect.X).IsEqualTo(ShellChromeConfig.DefaultWidth);
+        await Assert.That(dock.Rect.Width).IsEqualTo(ShellChromeConfig.ResolveDockWidth(cols));
+        Rect chat = screen.ShellChatRect;
+        await Assert.That(chat.X).IsEqualTo(ShellChromeConfig.DefaultWidth + dock.Rect.Width);
+        await Assert.That(chat.Width).IsEqualTo(cols - ShellChromeConfig.DefaultWidth - dock.Rect.Width);
+        await Assert.That(Overlaps(dock.Rect, screen.ShellSidebar!.Rect)).IsFalse();
+        await Assert.That(Overlaps(dock.Rect, chat)).IsFalse();
+        await Assert.That(screen.Sidebar!.IsVisible).IsFalse();
+        Rect mascot = screen.ShellWelcomeMascotRect;
+        AssertInside(mascot, chat);
+        await Assert.That(Overlaps(mascot, dock.Rect)).IsFalse();
+        await Assert.That(Overlaps(mascot, screen.ShellSidebar.Rect)).IsFalse();
+
+        // Right preset with a left dock keeps the dock at the left edge and
+        // the sessions sidebar at the right edge.
+        ShellChromeConfig rightConfig = ShellChromeConfig.Default.WithPreset("right")
+            with { PanelsSide = SidebarSide.Left };
+        ChatScreen right = BuildShell(rightConfig, ChatScreenMode.Workspace);
+        right.ApplyShellLayout(cols, rows);
+        right.Tree.Solve(cols, rows);
+        OpenDiagnostics(right, cols, rows);
+        CellForgeDockPanel rightDock = right.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(rightDock.Rect.X).IsEqualTo(0);
+        await Assert.That(rightDock.Rect.Width).IsEqualTo(ShellChromeConfig.ResolveDockWidth(cols));
+        await Assert.That(right.ShellChatRect.X).IsEqualTo(rightDock.Rect.Width);
+        await Assert.That(right.ShellChatRect.Width).IsEqualTo(cols - rightDock.Rect.Width - ShellChromeConfig.DefaultWidth);
+        await Assert.That(right.ShellSidebar!.Rect.X).IsEqualTo(cols - ShellChromeConfig.DefaultWidth);
+    }
+
+    [Test]
+    public async Task ShellMode_PanelDock_CustomWidthClampsToResizeRangeAndChatFloor()
+    {
+        // Explicit width 48 at 140 leaves 64 chat columns beside the 28 sidebar.
+        {
+            const int cols = 140, rows = 40;
+            ShellChromeConfig config = ShellChromeConfig.Default with { PanelWidth = 48 };
+            ChatScreen screen = BuildShell(config, ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(cols, rows);
+            screen.Tree.Solve(cols, rows);
+            OpenDiagnostics(screen, cols, rows);
+            CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+            await Assert.That(dock.Rect.Width).IsEqualTo(48);
+            await Assert.That(screen.ShellChatRect.Width).IsEqualTo(cols - ShellChromeConfig.DefaultWidth - 48);
+        }
+
+        // At 108 the same 48 would leave 32 chat columns, so the dock clamps
+        // to 40 and keeps the 40-column chat floor.
+        {
+            const int cols = 108, rows = 34;
+            ShellChromeConfig config = ShellChromeConfig.Default with { PanelWidth = 48 };
+            ChatScreen screen = BuildShell(config, ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(cols, rows);
+            screen.Tree.Solve(cols, rows);
+            OpenDiagnostics(screen, cols, rows);
+            CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+            await Assert.That(dock.Rect.Width).IsEqualTo(40);
+            await Assert.That(screen.ShellChatRect.Width).IsEqualTo(ShellChromeConfig.MinChatColumns);
+        }
+
+        // Out-of-range explicit widths clamp to the 22..80 range.
+        await Assert.That((ShellChromeConfig.Default with { PanelWidth = 5 }).ResolvePanelDockWidth(140))
+            .IsEqualTo(ShellChromeConfig.MinPanelWidth);
+        await Assert.That((ShellChromeConfig.Default with { PanelWidth = 200 }).ResolvePanelDockColumns(200, false))
+            .IsEqualTo(ShellChromeConfig.MaxPanelWidth);
     }
 
     [Test]

@@ -32,7 +32,7 @@ public class KeybindingsCommandTests
         await Assert.That(palette.CurrentBreadcrumb).IsEqualTo("keybindings");
 
         IReadOnlyList<CommandItem> results = palette.Results;
-        await Assert.That(results.Count).IsEqualTo(20);
+        await Assert.That(results.Count).IsEqualTo(22);
         var groups = new List<string>();
         foreach (CommandItem item in results)
         {
