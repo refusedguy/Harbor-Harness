@@ -224,8 +224,8 @@ public sealed class SettingsWindow
     /// <summary>True when the selected row differs from its default.</summary>
     public bool SelectedIsModified => SelectedControl() is { } control && IsModified(control);
 
-    /// <summary>Staged theme preview waiting for Enter, or null when none is staged.</summary>
-    public string? ThemePreview => _themePreview;
+    /// <summary>Staged theme preview waiting for Enter, or empty when none is staged.</summary>
+    public string ThemePreview => _themePreview ?? string.Empty;
 
     /// <summary>Updates discovered mascot packs and locales after a catalog reload.</summary>
     public void UpdateContext(SettingsContext context)
@@ -1093,10 +1093,15 @@ public sealed class SettingsWindow
         }
 
         var compatible = new List<string>();
-        string prefix = _context.Provider + "/";
         foreach (string choice in all)
         {
-            if (!string.IsNullOrWhiteSpace(choice) && choice.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(choice)
+                || ModelRef.TryParse(choice) is not { IsSuccess: true, Value: var reference })
+            {
+                continue;
+            }
+
+            if (string.Equals(reference.ProviderId.Value, _context.Provider, StringComparison.OrdinalIgnoreCase))
             {
                 compatible.Add(choice);
             }
@@ -1353,14 +1358,11 @@ public sealed class SettingsWindow
             }
         }
 
-        if (trimmed.IndexOf('/') < 0)
+        if (!string.IsNullOrWhiteSpace(_context.Provider)
+            && ModelRef.Qualify(_context.Provider, trimmed) is { IsSuccess: true, Value: var qualified }
+            && ContainsChoice(_context.ModelChoices, qualified.ToString()))
         {
-            string? provider = string.IsNullOrWhiteSpace(_context.Provider) ? null : _context.Provider;
-            if (provider is not null
-                && ContainsChoice(_context.ModelChoices, provider + "/" + trimmed))
-            {
-                return true;
-            }
+            return true;
         }
 
         return false;
@@ -1740,7 +1742,9 @@ public sealed class SettingsWindow
             }
         }
 
-        string hints = _searchActive ? SearchHints : NormalHints;
+        string hints = _searchActive
+            ? SearchHints
+            : _editingId is not null ? EditHints : NormalHints;
         PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError, hints);
     }
 

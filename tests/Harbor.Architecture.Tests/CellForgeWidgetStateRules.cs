@@ -123,6 +123,8 @@ public sealed class CellForgeWidgetStateRules
         ["MascotPackSpec.SdfModel"] = "optional bounded custom SDF model from the adapter; null for built-in or 2D packs",
         ["SessionTabStripPanel.Dispatch"] = "host callback — nothing to branch on, only to invoke",
         ["SideBarPanel.Slots"] = "plugin-contributed slots; null means no plugin contributed any",
+        ["SettingsContext.OpenModelPicker"] = "host callback — optional PR3 model picker hook; null falls back to the inline model selector",
+        ["SettingsContext.OpenProviderAuth"] = "host callback — optional PR4 provider auth hook; null falls back to the inline provider selector",
         ["StatusPanel.AnimationClock"] = "host-injected clock driving transitions",
         ["StatusPanel.ProjectedElapsed"] = "optional value type; projection opt-in alongside ProjectedState",
         ["StatusPanel.ProjectedRetry"] = "precomputed retry text; null when no retry is pending",

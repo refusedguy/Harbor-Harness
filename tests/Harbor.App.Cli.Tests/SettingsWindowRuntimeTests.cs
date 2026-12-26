@@ -273,6 +273,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
         await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
 
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarWidth
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sessionsStyle
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // list -> strip
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");

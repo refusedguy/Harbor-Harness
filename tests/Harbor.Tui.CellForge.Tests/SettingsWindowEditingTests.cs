@@ -487,7 +487,7 @@ public class SettingsWindowEditingTests
 
         // Moving away discards an uncommitted preview.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(window.ThemePreview).IsNull();
+        await Assert.That(window.ThemePreview).IsEqualTo(string.Empty);
         await Assert.That(store.Saves).IsEqualTo(0);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
@@ -504,7 +504,7 @@ public class SettingsWindowEditingTests
         FocusAppearance(window);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.ThemePreview).IsNull();
+        await Assert.That(window.ThemePreview).IsEqualTo(string.Empty);
         await Assert.That(controller.Current.Theme).IsEqualTo("harbor-dark");
         await Assert.That(store.Saves).IsEqualTo(1);
         await Assert.That(store.Value.Theme).IsEqualTo("harbor-dark");
