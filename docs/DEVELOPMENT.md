@@ -139,6 +139,17 @@ Release builds with `-p:HarborReleaseSymbols=true` ignore the dev
 diagnostics opt-in, strip the binary and PDBs, and turn the diagnostic
 features off.
 
+For steady-state interactive TUI resource numbers, run
+[`tools/ui-perf/ui_perf.py`](../tools/ui-perf/ui_perf.py) against the installed
+binary or a dev-diagnostics/release artifact. It opens the CellForge TUI in a
+real PTY with a throwaway home, focuses the welcome screen and reports CPU,
+RSS/HWM, PTY bytes, synchronized-frame markers and Kitty APC/delete rates. It
+is report-only and complements `tools/measure-tui-ttff.sh` (first-frame
+latency), `tools/acceptance/measure-memory.sh` (daemon/attach memory),
+`tools/acceptance/dump-heap.sh` (CoreCLR heap), `tools/startup-budget.sh`, and
+the in-process `Harbor.Tui.PerfTests` suite described in
+[docs/BENCHMARKS.md](./BENCHMARKS.md) §4.6.
+
 ## Memory tuning and AOT size
 
 `dist/systemd/harbor.service` sets two GC variables for `harbor serve`:
