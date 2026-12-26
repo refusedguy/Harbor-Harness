@@ -2,6 +2,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
