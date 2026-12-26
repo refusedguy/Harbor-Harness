@@ -194,6 +194,7 @@ internal static class CliInfrastructure
         services.GetService<Harbor.Abstractions.Git.IGitQuery>())
     {
         TurnChanges = services.GetService<Harbor.Application.Observability.TurnChangeOracle>(),
+        UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
     };
 
     /// <summary>

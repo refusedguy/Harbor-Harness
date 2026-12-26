@@ -249,13 +249,26 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         // falls back to per-paint ticks when it is stopped.
         using var animationClock = new AnimationClock();
         host.Screen.Status.AnimationClock = animationClock;
+        bool updateWired = false;
 
         try
         {
+            if (!host.Update.Options.Inert)
+            {
+                host.Update.Changed += host.OnUpdateChanged;
+                updateWired = true;
+                host.Update.StartAutomaticCheck();
+            }
+
             await LoopAsync(inputTask, spinnerTimer, animationClock, ct).ConfigureAwait(false);
         }
         finally
         {
+            if (updateWired)
+            {
+                host.Update.Changed -= host.OnUpdateChanged;
+            }
+
             host.Screen.Status.AnimationClock = null;
             host.DisposePipeline();
             host._themeWatcher?.Dispose();
@@ -458,6 +471,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                     await frameAction(ct).ConfigureAwait(false);
                 }
             }
+
+            host.SyncAboutPalette();
 
             // Inline images (issue #387): the hand-off queue is DRAINED, not
             // written. It started life as an out-of-band emit path (a separate

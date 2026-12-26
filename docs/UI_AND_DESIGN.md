@@ -110,7 +110,10 @@ screen solver stays free of shell branches.
   placement choice. The 5-column rail paints one centered, single-cell Unicode
   glyph per row (`⌂ ≣ + ⌕ ⊞ ⚙`) with no Nerd Font or ambiguous-width glyphs,
   and the expanded sidebar has no permanent footer hint strip; its focus hint
-  appears only while focused.
+  appears only while focused. When a newer release is available, the
+  expanded sidebar pins a `↑ Update available vX.Y.Z` row at the bottom and
+  the 5-column rail pins a centered `↑` glyph at the bottom-left; both stay
+  visible with `hints: false` and open the About view on click or Enter.
 - **Right context sidebar**: a second right-side `SideBarPanel` in Context
   mode spans the main height below the header and paints the shared
   `SideBarView` state (session/project, directory, model/agent,
@@ -152,7 +155,8 @@ screen solver stays free of shell branches.
   unfocused dock stays open. Closing returns focus to the composer. `Ctrl+B`
   toggles the left sidebar/rail and `Ctrl+Shift+B` toggles the right context
   sidebar/rail; `Ctrl+P` then `Keybindings` opens the task-grouped, compact
-  key/action shortcut reference.
+  key/action shortcut reference, and `Ctrl+P` → `About` (palette only) opens
+  the compact app/install/update screen with Check now and Install actions.
   `mascot: off` removes the mascot panel and footer glyph, and `hints: false`
   removes keyboard hints across the shell and overlays. Reduced motion still
   freezes animations and welcome transitions.

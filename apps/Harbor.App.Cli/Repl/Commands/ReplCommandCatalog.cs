@@ -106,6 +106,7 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new SettingsCommand());
         catalog.Register(new ThemeCommand());
         catalog.Register(new KeybindingsCommand());
+        catalog.Register(new AboutCommand());
         catalog.Register(new ToggleSidebarCommand());
         catalog.Register(new DiagnosticsCommand());
         catalog.Register(new ExitCommand());

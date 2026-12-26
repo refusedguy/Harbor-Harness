@@ -173,6 +173,7 @@ public enum ShellSidebarZone : byte
     Settings = 7,
     Brand = 8,
     Overflow = 9,
+    Update = 10,
 }
 
 /// <summary>One clickable shell chrome target.</summary>
@@ -210,7 +211,8 @@ public sealed record ShellSidebarState(
     bool IsFocused = false,
     bool SearchFocused = false,
     string ActiveIcon = "sessions",
-    string Hint = "")
+    string Hint = "",
+    string? UpdateVersion = null)
 {
     /// <summary>Static empty snapshot.</summary>
     public static readonly ShellSidebarState Empty = new(
@@ -224,6 +226,9 @@ public sealed record ShellSidebarState(
     /// <summary>Panel rows.</summary>
     public IReadOnlyList<ShellPanelRow> PanelRows =>
         Panels ?? Array.Empty<ShellPanelRow>();
+
+    /// <summary>True when a newer release with a matching asset is waiting (indicator visible).</summary>
+    public bool HasUpdate => !string.IsNullOrWhiteSpace(UpdateVersion);
 }
 
 /// <summary>Immutable snapshot painted by the top strip/header.</summary>
@@ -329,6 +334,7 @@ public static class ContextSidebarRailView
 public static class ShellSidebarView
 {
     private const int RailRowHeight = 1;
+    private const string UpdateGlyph = "\u2191";
 
     private sealed record RailItem(ShellSidebarZone Zone, string Id, string Glyph);
 
@@ -349,6 +355,7 @@ public static class ShellSidebarView
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
     private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle SelectedStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static readonly CellStyle UpdateStyle = new(ChatPalette.Warning, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle HeaderStyle = new(ChatPalette.Text, ChatPalette.Panel);
 
     private sealed record Row(int Y, string Text, CellStyle Style, ShellSidebarHit Hit, bool Selected, bool RightHint);
@@ -390,7 +397,8 @@ public static class ShellSidebarView
         ShellSidebarDisplayMode mode,
         ShellSidebarState state,
         int col,
-        int row)
+        int row,
+        bool showHints = true)
     {
         if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(col, row))
         {
@@ -402,6 +410,11 @@ public static class ShellSidebarView
             if (rect.Width < 2 || col >= rect.Right - 1)
             {
                 return default;
+            }
+
+            if (state.HasUpdate && row == rect.Bottom - 1)
+            {
+                return new ShellSidebarHit(ShellSidebarZone.Update, 0, "update");
             }
 
             int offset = row - rect.Y;
@@ -425,7 +438,7 @@ public static class ShellSidebarView
             return default;
         }
 
-        foreach (Row entry in BuildExpandedRows(rect, state))
+        foreach (Row entry in BuildExpandedRows(rect, state, showHints))
         {
             if (entry.Y == row && entry.Hit.Zone != ShellSidebarZone.None)
             {
@@ -530,6 +543,11 @@ public static class ShellSidebarView
             bool active = string.Equals(state.ActiveIcon, item.Id, StringComparison.Ordinal);
             buffer.SetText(x, y, item.Glyph, active ? ActiveStyle : TextStyle);
         }
+
+        if (state.HasUpdate)
+        {
+            buffer.SetText(x, rect.Bottom - 1, UpdateGlyph, UpdateStyle);
+        }
     }
 
     private static int RailRowY(Rect rect, int index) => rect.Y + (index * RailRowHeight);
@@ -570,7 +588,7 @@ public static class ShellSidebarView
         int y = rect.Y;
         int bottom = rect.Bottom;
         bool footer = HasFooterHint(rect, state, showHints);
-        int bottomLimit = footer ? bottom - 1 : bottom;
+        int bottomLimit = bottom - (footer ? 1 : 0) - (state.HasUpdate ? 1 : 0);
         int nav = 0;
 
         if (y < bottomLimit)
@@ -632,6 +650,26 @@ public static class ShellSidebarView
         {
             rows.Add(new Row(y, "(no sessions)", DimStyle, default, false, false));
             y++;
+        }
+
+        if (state.HasUpdate)
+        {
+            int updateY = bottom - 1 - (footer ? 1 : 0);
+            if (updateY >= rect.Y && updateY >= y)
+            {
+                int updateNav = 2 + state.SessionRows.Count;
+                string version = state.UpdateVersion ?? string.Empty;
+                string label = version.StartsWith('v') || version.StartsWith('V')
+                    ? "↑ Update available " + version
+                    : "↑ Update available v" + version;
+                rows.Add(new Row(
+                    updateY,
+                    label,
+                    UpdateStyle,
+                    new ShellSidebarHit(ShellSidebarZone.Update, 0, "update", updateNav),
+                    state.SelectedIndex == updateNav,
+                    false));
+            }
         }
 
         if (footer)

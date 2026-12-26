@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Configuration;
+using Harbor.App.Cli.Update;
 using Harbor.Hosting.Rendering;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
@@ -94,4 +95,11 @@ internal interface IReplHost
     Task ExecuteInfoAsync(string text, CancellationToken ct);
     Task SyncSessionsToStoreAsync(CancellationToken ct);
     Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct);
+}
+
+/// <summary>Narrow host seam for the About command and update indicator.</summary>
+internal interface IUpdateHost
+{
+    /// <summary>Release check/install state behind About and the update indicator.</summary>
+    UpdateService Update { get; }
 }

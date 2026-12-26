@@ -35,6 +35,13 @@ internal sealed class ReplTestRig : IDisposable
 
     private readonly IEventBus _bus;
 
+    internal static ReplTestRig CreateWithUpdateService(
+        Harbor.App.Cli.Update.UpdateService updateService,
+        int cols = Cols,
+        int rows = Rows,
+        ShellChromeConfig? shell = null) =>
+        Create(cols: cols, rows: rows, shell: shell, updateService: updateService);
+
     private ReplTestRig(
         IEventBus bus,
         Session sessionModel,
@@ -50,7 +57,8 @@ internal sealed class ReplTestRig : IDisposable
         ChatScreen screen,
         ChatScreenBridge bridge,
         TerminalInputSource input,
-        ISessionStore? sessionStore)
+        ISessionStore? sessionStore,
+        Harbor.App.Cli.Update.UpdateService? updateService)
     {
         _bus = bus;
         SessionStore = sessionStore;
@@ -90,7 +98,10 @@ internal sealed class ReplTestRig : IDisposable
                 agent,
                 legacySlash,
                 NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(SessionStore, null, null, null, null, null, null, null),
+            new CellForgeOptionalServices(SessionStore, null, null, null, null, null, null, null)
+            {
+                UpdateService = updateService,
+            },
             new CellForgeScreens(
                 screenSession,
                 screen,
@@ -145,7 +156,8 @@ internal sealed class ReplTestRig : IDisposable
         IConfigStore? configStore = null,
         IProviderRegistry? providerRegistry = null,
         IAgentRegistry? agentRegistry = null,
-        ShellChromeConfig? shell = null)
+        ShellChromeConfig? shell = null,
+        Harbor.App.Cli.Update.UpdateService? updateService = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
@@ -181,7 +193,8 @@ internal sealed class ReplTestRig : IDisposable
             screen,
             bridge,
             input,
-            sessionStore);
+            sessionStore,
+            updateService);
         rig.Agent.Initialize(rig.SessionModel, rig.AgentDef);
         return rig;
     }
