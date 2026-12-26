@@ -205,7 +205,7 @@ public static class ShellSidebarView
     ];
     private static readonly string[] RailIds = ["brand", "sessions", "new", "search", "panels", "settings"];
     private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
-    private static readonly CellStyle DimStyle = new(ChatPalette.Dim, ChatPalette.Panel);
+    private static readonly CellStyle DimStyle = new(ChatPalette.Muted, ChatPalette.Panel);
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
     private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle OpenStyle = new(ChatPalette.Success, ChatPalette.Panel);
