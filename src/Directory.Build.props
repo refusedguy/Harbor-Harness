@@ -100,10 +100,10 @@
                       Result<T>. The root props NoWarn it in tests/ and
                       samples/, so it produced nothing there.
 
-    Sonar is NOT turned on here: measured on this tree, all 324 of its
-    findings are under tests/ and the product tree produces none. See
-    docs/ANALYZERS.md §Analyzer scope for the measurement and for what the
-    narrowing costs.
+    Sonar is NOT turned on here either: it is off by default in every
+    tree and runs only in the nightly advisory job with
+    `-p:HarborAnalyzerSonar=on`; see docs/ANALYZERS.md §Analyzer scope for
+    the measurement and the lane.
   -->
   <PropertyGroup>
     <HarborAnalyzerAsyncFixer>on</HarborAnalyzerAsyncFixer>

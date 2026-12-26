@@ -33,7 +33,7 @@ measured in [docs/REFERENCE-TRIMMER.md](./CI_AND_GATES.md).
 | Package | Scope | Rule IDs |
 |---------|-------|----------|
 | `Roslynator.Analyzers` | solution-wide | RCS0xxx |
-| **`SonarAnalyzer.CSharp`** | **`tests/` only** | S0xxx (see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs)) |
+| **`SonarAnalyzer.CSharp`** | **nightly advisory (`sonar-advisory`), off by default** | S0xxx (see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs)) |
 | `Microsoft.CodeAnalysis.NetAnalyzers` | solution-wide | CA0xxx |
 | **`AsyncFixer`** | **`src/` + `apps/`** | AsyncFixer01–05 |
 | `ReflectionAnalyzers` | solution-wide | REFL001–REFL046 |
@@ -91,7 +91,7 @@ declares it; the numbers are the harness's own table,
 
 | family | analyzer seconds | share | on by default? | decision |
 |--------|------------------|-------|----------------|----------|
-| `SonarAnalyzer.CSharp` | 249.5 | 48.1 % | `tests/` only | KEPT — the 324 findings are all in the test tree, and they are the reason the package is worth its cost |
+| `SonarAnalyzer.CSharp` | 249.5 | 48.1 % | `tests/` only (now off by default) | NIGHTLY ADVISORY: default off everywhere and off in the PR/build lane; the dedicated nightly `sonar-advisory` job turns it on with `-p:HarborAnalyzerSonar=on` on schedule/workflow_dispatch only, and reports the 324 measured test-tree findings without blocking |
 | `DependencyInjection.Lifetime.Analyzers` | 67.8 | 13.1 % | `src/` + `apps/` | KEPT — DI003/DI015/DI017/DI019 are errors on the composition root's registrations |
 | `ILLink.RoslynAnalyzer` (the SDK's own) | 48.2 | 9.3 % | 7 projects | NARROWED — was 302.2 s in 105 projects before this change; see [§The ILLink analyzer](#the-illink-analyzer) |
 | `Meziantou.Analyzer` | 48.0 | 9.3 % | solution-wide | KEPT |
@@ -137,11 +137,41 @@ own report, and it is what the table above is read from. The full arm
 table is in
 [docs/BENCHMARKS.md §6.7.1](./BENCHMARKS.md#671-the-analyzer-profile-what-each-family-costs-the-compile).
 
-**The largest single analyzer cost in this tree is Sonar, and it is
-deliberate**: it is the only family that produces findings the repository
-reads (324 of them, all in the test tree), and it is narrowed to the tree
-that produces them. The two families this change removed were the two
-that produced nothing the build could act on.
+**The largest single analyzer cost measured in this tree was Sonar, and it
+now runs only in the nightly advisory lane.** It is the only family that
+produces findings the repository reads (324 of them, all in the test tree).
+The package stays pinned and configured, but its cost is out of the
+pull-request and build lanes: `HarborAnalyzerSonar` defaults to `off` in
+every tree, `tests/` and `contrib/tests/` no longer override it, and
+`ci.yml` sets `HarborAnalyzerSonar=off` for every CI lane. The separate
+`sonar-advisory` job in `.github/workflows/nightly.yml` runs on `schedule`
+and `workflow_dispatch` only, builds the tree with
+`-p:HarborAnalyzerSonar=on`, publishes a compact summary grouped by rule
+and project/file with caps, uploads the full build log for 14 days, and is
+`continue-on-error: true` so findings never fail the lane. The two families
+this change removed earlier were the two that produced nothing the build
+could act on.
+
+#### Sonar is nightly advisory, not a pull-request gate
+
+The nightly advisory path is the one place Sonar runs:
+
+| where | what happens | why |
+|-------|--------------|-----|
+| every ordinary build (`dotnet build`, `./build.sh Compile`, local dev) | Sonar is off (`HarborAnalyzerSonar=off` is the root default; no tree turns it on) | the 324 findings are report-only and the analyzer cost stays out of the compile |
+| `ci.yml` (`build`, `pack`, `test-packages`, `affected-tests-shadow`, every job through the workflow env) | Sonar is explicitly off | the pull-request and push lanes pay zero Sonar analyzer seconds while every other analyzer and the zero-warning gate stay unchanged |
+| `nightly.yml` `coverage` and `measurement` | Sonar is explicitly off | the coverage build and the build measurement are not an advisory analyzer lane |
+| `nightly.yml` `sonar-advisory` | Sonar is on with `-p:HarborAnalyzerSonar=on` on `schedule` and `workflow_dispatch` only; `continue-on-error: true`; full log uploaded as `sonar-advisory-log` for 14 days | the one allowed Sonar compile; findings are grouped by rule and project/file with caps into the job summary and never fail the job |
+
+The parser and its self-test live in
+[`tools/sonar-advisory/sonar_advisory.py`](../tools/sonar-advisory/sonar_advisory.py).
+The self-test covers parsing, deduplication, path normalization, rule and
+project/file grouping, the summary caps, the non-blocking missing-log path,
+and the workflow properties that keep the pull-request lane off. The
+analyzer-scope table records the empty ordinary tree scope
+(`scopes: []`), so a later props edit that turns Sonar back on in a build
+tree fails `check-analyzer-scope` until the decision is made explicitly
+again.
 
 #### The ILLink analyzer
 
@@ -277,7 +307,7 @@ so "0 findings" in the product tree means "the gate has never fired", not
 
 | family | was | is | why |
 |--------|-----|-----|-----|
-| `SonarAnalyzer.CSharp` | everywhere | `tests/` | 204.1 s, the most expensive family in the tree, and all 324 of its findings are under `tests/`. The product tree has produced none since the licence decision (#2030 measured the same split a month earlier). |
+| `SonarAnalyzer.CSharp` | everywhere | `tests/` only, then off by default | 204.1 s, the most expensive family in the tree, and all 324 of its findings are under `tests/`. The product tree has produced none since the licence decision (#2030 measured the same split a month earlier). Its cost is now confined to the nightly `sonar-advisory` job (see above). |
 | `DependencyInjection.Lifetime.Analyzers` | everywhere | `src/` + `apps/` | The DI rules are the **composition root's** gate: DI003, DI013, DI015, DI017 and DI019 are errors, and the registrations they are about live in `src/Harbor.Hosting/Modules` and the two `apps/` roots. A test project has no registration of its own to be wrong about. |
 | `AsyncFixer` | everywhere | `src/` + `apps/` | All five of its rules are at `suggestion`, which `TreatWarningsAsErrors` does not promote: the package **cannot fail a build in any tree**, and it produced no finding in any of them. It is kept where the shipped code is. |
 
@@ -364,23 +394,26 @@ above are read from.
 
 #### What the narrowing costs, stated plainly
 
-**Narrowing Sonar to `tests/` removes Sonar's 447 preventive rules from the
-product tree, and with them the six rules that #2030 demoted under `tests/`
-"because they are noise in a test tree and are worth something in a product
-tree"** (S5443, S1215, S1313, S5332, S3878, S3220). With the family running
-only under `tests/`, those six are now off in the whole tree. The
-`.editorconfig` path section that carries them stays — the gate
-`AnalyzerSeverityScopeRules` holds its shape, and removing it is another
-change — but it no longer buys the product tree anything. The product tree produced none of them, so no finding is
-lost — but a rule that would have caught a new defect in product code will
-not catch it any more. That is a change to the build contract, and it is
-written down as one. It is one row in
+**Narrowing Sonar to `tests/` removed Sonar's 447 preventive rules from the
+ordinary product build, and with them the six rules that #2030 demoted
+under `tests/` "because they are noise in a test tree and are worth
+something in a product tree"** (S5443, S1215, S1313, S5332, S3878, S3220).
+In an ordinary build the family is now off everywhere, so those six are
+off in the whole tree; the `.editorconfig` path section that carries them
+stays because `AnalyzerSeverityScopeRules` holds its shape, and removing it
+is another change. The nightly `sonar-advisory` job passes a global
+`-p:HarborAnalyzerSonar=on`, so it sees the product tree again as
+advisory-only output; the ordinary build contract still has none of these
+rules as gates. The product tree produced none of them, so no finding is
+lost. That is a change to the build contract, and it is written down as
+one. It is one row in
 [`tools/analyzer-scope.json`](../tools/analyzer-scope.json), so it is one
 line to revert.
 
-The alternative — narrowing Sonar to the product tree instead — would have
-saved less and would have thrown away all 324 findings, which are the
-reason the package is worth its cost in the first place.
+The alternative at the narrowing decision, keeping Sonar on the product
+tree as a build analyzer instead, would have saved less and would have
+thrown away all 324 findings, which are the reason the package is worth
+keeping in the nightly advisory lane.
 
 #### The gate
 
@@ -426,7 +459,7 @@ API.
 |---------|-----------------|---------|---------|--------|
 | `Microsoft.CodeAnalysis.NetAnalyzers` | 10.0.402 | MIT | ADOPT, solution-wide | The base layer every other package is judged against. 40 of its rules carry a Harbor severity of their own (4 `none`, 33 `suggestion`, 3 `error`); the rest keep the severity they ship with. The 10.0.302 → 10.0.402 move adds zero ids (329 `CA####` ids in both builds) and changes no severity (#1897). The duplication the SDK's own bundled copy might have caused is not there: the package ships `buildTransitive/DisableNETAnalyzersForNuGetPackage.props`, which sets `EnableNETAnalyzers=false`, and the SDK adds its bundled `Microsoft.CodeAnalysis.NetAnalyzers.dll` under `Condition="$(EnableNETAnalyzers)"` in `Microsoft.NET.Sdk.Analyzers.targets` (read from the SDK on disk, release/10.0.4xx). The package therefore REPLACES the SDK's copy rather than adding to it, which is why a `-p:ReportAnalyzer=true` run is not needed to settle it. What the pin does decide is the rule set: the SDK's bundled copy follows the SDK, this one does not, so the pin is what freezes the CA rules at 10.0.402 until it is moved by hand. |
 | `Roslynator.Analyzers` | 5.0.1 | Apache-2.0 | ADOPT, solution-wide | 284 RCS ids and no severity rows at all: the 4.15.0 to 5.0.1 gap introduced zero new ids and removed twenty obsolete implementations (#1851). |
-| `SonarAnalyzer.CSharp` | 10.29.0.143774 | source-available, not SPDX (a `LICENSE` file in the package) | ADOPT, `tests/` only — see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | 447 rule ids ship in the package. 23 are configured in `.editorconfig` (22 `none`, 1 `suggestion`), 4 more are NoWarn'd in `Directory.Build.props`, and 6 more are off under `tests/` only; each carries its own reason. Measured on `dev@086ef777` (CI run 39472959027, the Release build of `Harbor.slnx`): 476 sites in 40 rules, every one of them under `tests/`, and 0 under `src/` or `apps/`. The licence is the "SONAR Source-Available License v1.0", not LGPL: its grant covers "any Non-competitive Purpose", and the three carve-outs (SonarQube's own functionality, competition with it, and AI engaging with the Program or the data it provides) do not reach Harbor's product, because the package is build-time (`PrivateAssets=all`, `ExcludeAssets="runtime"`), so no Sonar code or data reaches a binary and the Harbor runtime never consumes a diagnostic. The one reading that does reach Harbor is the dev workflow, where an AI agent reads the analyzer's diagnostics in the build log; that is the owner's call and it is stated as the residual in [`docs/DEVELOPMENT.md §Analyzer licences`](./DEVELOPMENT.md#analyzer-licences). The pin stays at 10.29.0.143774: 10.35.0.4138 is the current release and was measured (10 new rule ids, none removed, the licence file byte-identical, every configured id still present), and taking it needs the #1851 baseline, which is a build this change cannot run. |
+| `SonarAnalyzer.CSharp` | 10.29.0.143774 | source-available, not SPDX (a `LICENSE` file in the package) | ADOPT, nightly advisory (`tests/` findings; off by default in every tree), see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | 447 rule ids ship in the package. 23 are configured in `.editorconfig` (22 `none`, 1 `suggestion`), 4 more are NoWarn'd in `Directory.Build.props`, and 6 more are off under `tests/` only; each carries its own reason. Measured on `dev@086ef777` (CI run 39472959027, the Release build of `Harbor.slnx`): 476 sites in 40 rules, every one of them under `tests/`, and 0 under `src/` or `apps/`. The licence is the "SONAR Source-Available License v1.0", not LGPL: its grant covers "any Non-competitive Purpose", and the three carve-outs (SonarQube's own functionality, competition with it, and AI engaging with the Program or the data it provides) do not reach Harbor's product, because the package is build-time (`PrivateAssets=all`, `ExcludeAssets="runtime"`), so no Sonar code or data reaches a binary and the Harbor runtime never consumes a diagnostic. The one reading that does reach Harbor is the dev workflow, where an AI agent reads the analyzer's diagnostics in the build log; that is the owner's call and it is stated as the residual in [`docs/DEVELOPMENT.md §Analyzer licences`](./DEVELOPMENT.md#analyzer-licences). The pin stays at 10.29.0.143774: 10.35.0.4138 is the current release and was measured (10 new rule ids, none removed, the licence file byte-identical, every configured id still present), and taking it needs the #1851 baseline, which is a build this change cannot run. |
 | `Meziantou.Analyzer` | 3.0.315 | MIT | ADOPT, solution-wide | 207 MA rows. The 3.0.123 to 3.0.315 gap added 31 ids, each baselined at the severity the package ships it with (#1851). |
 | `AsyncFixer` | 2.1.0 | Apache-2.0 | ADOPT, `src/` + `apps/` — see [§Analyzer scope](#analyzer-scope-where-each-family-runs-and-what-it-costs) | Five rules, AsyncFixer01 to AsyncFixer05, all at `suggestion`. |
 | `ReflectionAnalyzers` | 0.3.1 | MIT | ADOPT, solution-wide | 46 REFL ids, each configured with its own reason (#1905): 32 correctness rules at `warning` and 14 spelling rules at `suggestion`, with the four correctness rules that have findings demoted to `suggestion` under `tests/` only. Measured on `dev@86b52adc` (CI run 39421864352): 41 findings in 9 rules, 18 files, every one of them in `tests/`, where `TreatWarningsAsErrors` is off; the per-rule table is [§Reflection rules](#reflection-rules-reflectionanalyzers-031). The dynamic-code ban is not this package, it is RS0030 (#1844). |
