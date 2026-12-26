@@ -1,0 +1,58 @@
+name: harbor-insights
+
+on:
+  pull_request:
+    paths:
+      - "tools/harbor-insights/**"
+      - "docs/AGENT_OBSERVABILITY.md"
+      - ".github/workflows/harbor-insights.yml"
+  push:
+    branches: [dev]
+    paths:
+      - "tools/harbor-insights/**"
+      - "docs/AGENT_OBSERVABILITY.md"
+      - ".github/workflows/harbor-insights.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: harbor-insights-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-build:
+    name: go test, vet, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/harbor-insights/go.mod
+          cache: true
+          cache-dependency-path: tools/harbor-insights/go.mod
+      - name: Run tests
+        working-directory: tools/harbor-insights
+        run: go test ./...
+      - name: Run vet
+        working-directory: tools/harbor-insights
+        run: go vet ./...
+      - name: Build package
+        working-directory: tools/harbor-insights
+        run: go build ./...
+      - name: Build linux-x64 binary
+        working-directory: tools/harbor-insights
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/harbor-insights-linux-x64 .
+      - name: Smoke list tools
+        working-directory: tools/harbor-insights
+        run: ./dist/harbor-insights-linux-x64 --list-tools
+      - name: Upload linux-x64 binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: harbor-insights-linux-x64
+          path: tools/harbor-insights/dist/harbor-insights-linux-x64
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,99 @@
+name: agent-map
+
+# Static project and test graph for Harbor. This workflow never runs dotnet:
+# it tests the Go helper, generates the graph twice to prove deterministic
+# output, and uploads the graph artifact on pushes to dev.
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'Harbor.slnx'
+      - 'src/**'
+      - 'apps/**'
+      - 'tests/**'
+      - 'samples/**'
+      - 'Directory.*'
+      - 'global.json'
+      - 'tools/agent-map/**'
+      - '.github/workflows/agent-map.yml'
+  pull_request:
+    paths:
+      - 'tools/agent-map/**'
+      - 'docs/AGENT_MAP.md'
+      - 'AGENTS.md'
+      - '.github/workflows/agent-map.yml'
+
+permissions: {}
+
+concurrency:
+  group: agent-map-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-map:
+    name: project graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/agent-map/go.mod
+          cache: true
+          cache-dependency-path: tools/agent-map/go.mod
+      - name: Test and vet the Go helper
+        working-directory: tools/agent-map
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Generate the graph twice and compare
+        working-directory: tools/agent-map
+        run: |
+          set -eu
+          bin="$RUNNER_TEMP/agent-map"
+          go build -o "$bin" .
+          first="$RUNNER_TEMP/agent-map-first"
+          second="$RUNNER_TEMP/agent-map-second"
+          "$bin" generate --repo ../.. --out "$first"
+          "$bin" generate --repo ../.. --out "$second"
+          diff -u "$first/project-graph.json" "$second/project-graph.json"
+          diff -u "$first/test-projects.json" "$second/test-projects.json"
+          mkdir -p ../../graph
+          cp "$first/project-graph.json" "$first/test-projects.json" ../../graph/
+      - name: Upload project-graph artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: project-graph
+          path: |
+            graph/project-graph.json
+            graph/test-projects.json
+          retention-days: 14
+          if-no-files-found: error
+      - name: Write job summary
+        run: |
+          {
+            echo "## Agent map"
+            echo
+            echo '```'
+            "$RUNNER_TEMP/agent-map" stats --graph graph/project-graph.json --top 10
+            echo '```'
+            echo
+            echo "Artifact: \`project-graph\` (\`project-graph.json\`, \`test-projects.json\`, retention 14 days). Uploaded on pushes to \`dev\`."
+            echo
+            echo "Download latest dev artifact:"
+            echo
+            echo '```bash'
+            echo 'go -C tools/agent-map run . fetch'
+            echo "gh run download ${{ github.run_id }} --name project-graph --dir /tmp/opencode/harbor-agent-map"
+            echo '```'
+            echo
+            echo "Query affected projects and tests:"
+            echo
+            echo '```bash'
+            echo 'go -C tools/agent-map run . affected --graph /tmp/opencode/harbor-agent-map/project-graph.json --file <changed-file>'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

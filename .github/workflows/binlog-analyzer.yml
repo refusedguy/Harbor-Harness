@@ -1,0 +1,60 @@
+# The MSBuild binary log analyzer (tools/binlog-analyzer).
+#
+# Cheap Go-only lane: tests, vet and build of the read-only binlog parser.
+# It triggers only for its own sources and workflow so it never adds work to
+# the .NET build path, and it uploads the linux-x64 binary for manual runs.
+
+name: binlog-analyzer
+
+on:
+  push:
+    branches: [dev, master]
+    paths:
+      - 'tools/binlog-analyzer/**'
+      - '.github/workflows/binlog-analyzer.yml'
+  pull_request:
+    paths:
+      - 'tools/binlog-analyzer/**'
+      - '.github/workflows/binlog-analyzer.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: binlog-analyzer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/binlog-analyzer/go.mod
+          cache: true
+          cache-dependency-path: tools/binlog-analyzer/go.mod
+      - name: Test
+        working-directory: tools/binlog-analyzer
+        run: go test ./...
+      - name: Vet
+        working-directory: tools/binlog-analyzer
+        run: go vet ./...
+      - name: Build
+        working-directory: tools/binlog-analyzer
+        run: go build ./...
+      - name: Build linux-x64 binary
+        working-directory: tools/binlog-analyzer
+        run: |
+          mkdir -p ../../dist
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-buildid= -s -w" -o ../../dist/binlog-analyzer-linux-x64 .
+      - name: Upload linux-x64 binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: binlog-analyzer-linux-x64
+          path: dist/binlog-analyzer-linux-x64
+          retention-days: 14
+          if-no-files-found: error
