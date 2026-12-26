@@ -107,7 +107,10 @@ screen solver stays free of shell branches.
   sidebar shows sessions only (no permanent panel list) and uses the context
   sidebar visual language: panel surface, bordered title rule, accent dot
   section headings, and a chat-facing hairline. Sessions live in the sidebar
-  or the top strip, never above the composer. The sidebar drags between 22 and
+  or the top strip, never above the composer. Focused sidebar rows support
+  `p` pin, `r` inline rename, and `d` twice to delete (active session
+  guarded); active and pinned rows are marked and pinned rows sort first. The
+  sidebar drags between 22 and
   40 columns; below 22 or on `Ctrl+B` it folds to the icon rail; double-click
   toggles it back. Settings edits apply live because the preset maps onto
   persisted `settings` fields; presets keep the global panel placement choice.

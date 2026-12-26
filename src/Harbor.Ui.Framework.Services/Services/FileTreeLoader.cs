@@ -222,7 +222,6 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
         TaskFireAndForget.Forget(
             LoadAsync(panelId, directory, started, store),
             ex => _logger.LogError(ex, "File-tree load failed for {Dir}", directory));
-
     }
 
     /// <summary>
@@ -433,7 +432,13 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
                 var visited = new HashSet<string>(StringComparer.Ordinal) { NormalizePath(directory) };
                 var budget = new NodeBudget(MaxTreeNodes);
                 ImmutableArray<FileTreeEntry> entries = await BuildLevelAsync(
-                    root.Entries, 1, visited, budget, expanded, isRoot: true, cancellationToken).ConfigureAwait(false);
+                    root.Entries,
+                    1,
+                    visited,
+                    budget,
+                    expanded,
+                    isRoot: true,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Result.Success(new TreeResult(entries, root.Truncated, root.TotalCount));
             })
             .ConfigureAwait(false);
@@ -482,7 +487,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
                             budget,
                             expanded,
                             isRoot: false,
-                            cancellationToken).ConfigureAwait(false));
+                            cancellationToken: cancellationToken).ConfigureAwait(false));
                     }
                 }
                 catch (OperationCanceledException)

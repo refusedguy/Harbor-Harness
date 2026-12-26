@@ -92,7 +92,7 @@ public abstract record ChatAppMsg : AppMsg
 
     /// <summary>
     ///     Host-side session list sync (CellForge REPL): recent sessions with the
-    ///     active mark, so the session-sidebar panel renders from the store
+    ///     active mark, so the shell sidebar renders from the store
     ///     instead of staying empty. Dispatched on startup/switch/new/fork.
     /// </summary>
     public sealed record SyncSessions(
