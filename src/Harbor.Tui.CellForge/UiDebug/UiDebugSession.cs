@@ -2779,14 +2779,14 @@ public sealed partial class UiDebugSession : IDisposable
         if (_providerAuth.Visible)
         {
             _ = _providerAuth.HandleKey(key);
-            if (_providerAuth.TakePendingSave() is { } save)
+            if (_providerAuth.StateMachine.TakePendingSave() is { } save)
             {
-                _providerAuth.CompleteSave(save.ProviderId, save.Key);
+                _providerAuth.StateMachine.CompleteSave(save.ProviderId, save.Key);
             }
 
-            if (_providerAuth.TakePendingRemove() is { } remove)
+            if (_providerAuth.StateMachine.TakePendingRemove() is { } remove)
             {
-                _providerAuth.CompleteRemove(remove.ProviderId);
+                _providerAuth.StateMachine.CompleteRemove(remove.ProviderId);
             }
 
             return;

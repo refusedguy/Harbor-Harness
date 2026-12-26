@@ -361,15 +361,15 @@ public sealed partial class UiDebugSession
         _providerAuth.Show(UiDebugFixtures.ProviderAuthProviders, providerId);
         if (state == "saved")
         {
-            _providerAuth.CompleteSave(providerId, "sk-demo-1234567890abcdef");
+            _providerAuth.StateMachine.CompleteSave(providerId, "sk-demo-1234567890abcdef");
         }
         else if (state is "error" or "failed")
         {
-            _providerAuth.FailSave(string.IsNullOrWhiteSpace(step.Text) ? "invalid API key (401)" : step.Text!);
+            _providerAuth.StateMachine.FailSave(string.IsNullOrWhiteSpace(step.Text) ? "invalid API key (401)" : step.Text!);
         }
         else if (state == "removeerror")
         {
-            _providerAuth.FailRemove(providerId, string.IsNullOrWhiteSpace(step.Text) ? "could not remove stored key" : step.Text!);
+            _providerAuth.StateMachine.FailRemove(providerId, string.IsNullOrWhiteSpace(step.Text) ? "could not remove stored key" : step.Text!);
         }
 
         return Result.Success();

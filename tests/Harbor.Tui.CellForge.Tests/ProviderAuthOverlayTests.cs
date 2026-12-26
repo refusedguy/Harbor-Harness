@@ -74,14 +74,14 @@ public sealed class ProviderAuthOverlayTests
         overlay.Show([Kilocode(), OpenRouter()], "openrouter");
 
         await Assert.That(overlay.Visible).IsTrue();
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
-        await Assert.That(overlay.SelectedProviderId).IsEqualTo("openrouter");
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.SelectedProviderId).IsEqualTo("openrouter");
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
         await Assert.That(overlay.Method).IsEqualTo(ProviderAuthMethod.ApiKey);
 
         Type(overlay, "sk-secret-4f2c");
-        await Assert.That(overlay.KeyLength).IsEqualTo("sk-secret-4f2c".Length);
-        await Assert.That(overlay.KeyFieldMask).IsEqualTo(new string('•', overlay.KeyLength));
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-secret-4f2c".Length);
+        await Assert.That(overlay.StateMachine.KeyFieldMask).IsEqualTo(new string('•', overlay.StateMachine.KeyLength));
 
         string entryArt = Art(overlay);
         await Assert.That(entryArt.Contains("sk-secret", StringComparison.Ordinal)).IsFalse()
@@ -92,17 +92,17 @@ public sealed class ProviderAuthOverlayTests
         await Assert.That(entryArt.Contains("apiKeys.openrouter", StringComparison.Ordinal)).IsTrue();
 
         _ = overlay.HandleKey(Enter());
-        ProviderAuthSaveRequest? pending = overlay.TakePendingSave();
+        ProviderAuthSaveRequest? pending = overlay.StateMachine.TakePendingSave();
         await Assert.That(pending).IsNotNull();
         ProviderAuthSaveRequest request = pending!;
         await Assert.That(request).IsEqualTo(new ProviderAuthSaveRequest("openrouter", "sk-secret-4f2c"));
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saving);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saving);
         await Assert.That(Art(overlay).Contains("Saving key…", StringComparison.Ordinal)).IsTrue();
 
-        overlay.CompleteSave(request.ProviderId, request.Key);
+        overlay.StateMachine.CompleteSave(request.ProviderId, request.Key);
 
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saved);
-        await Assert.That(overlay.Providers.Single(p => p.Id == "openrouter").Status).IsEqualTo(ProviderAuthStatus.Ok);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saved);
+        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "openrouter").Status).IsEqualTo(ProviderAuthStatus.Ok);
         string savedArt = Art(overlay);
         await Assert.That(savedArt.Contains("✓ Key saved", StringComparison.Ordinal)).IsTrue();
         await Assert.That(savedArt.Contains("fingerprint: length 14 · last4 4f2c", StringComparison.Ordinal)).IsTrue();
@@ -121,9 +121,9 @@ public sealed class ProviderAuthOverlayTests
 
         _ = overlay.HandleKey(Enter());
 
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
-        await Assert.That(overlay.TakePendingSave()).IsNull();
-        await Assert.That(overlay.ErrorMessage).Contains("empty");
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.TakePendingSave()).IsNull();
+        await Assert.That(overlay.StateMachine.ErrorMessage).Contains("empty");
         await Assert.That(Art(overlay)).Contains("API key cannot be empty");
     }
 
@@ -139,13 +139,13 @@ public sealed class ProviderAuthOverlayTests
 
         _ = overlay.HandlePaste("  sk-o,c,q\nstill-here\r\n  ");
 
-        await Assert.That(overlay.KeyLength).IsEqualTo("sk-o,c,qstill-here".Length);
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-o,c,qstill-here".Length);
         await Assert.That(copied).Count().IsEqualTo(0);
         await Assert.That(launcher.Urls).Count().IsEqualTo(0);
         await Assert.That(Art(overlay).Contains("sk-o,c,q", StringComparison.Ordinal)).IsFalse();
 
         _ = overlay.HandleKey(Enter());
-        ProviderAuthSaveRequest? pending = overlay.TakePendingSave();
+        ProviderAuthSaveRequest? pending = overlay.StateMachine.TakePendingSave();
         await Assert.That(pending).IsNotNull();
         ProviderAuthSaveRequest request = pending!;
         await Assert.That(request.Key).IsEqualTo("sk-o,c,qstill-here");
@@ -155,12 +155,12 @@ public sealed class ProviderAuthOverlayTests
         pasteAfterSave.Show([OpenRouter()]);
         Type(pasteAfterSave, "sk-first");
         _ = pasteAfterSave.HandleKey(Enter());
-        ProviderAuthSaveRequest? first = pasteAfterSave.TakePendingSave();
+        ProviderAuthSaveRequest? first = pasteAfterSave.StateMachine.TakePendingSave();
         ProviderAuthSaveRequest firstRequest = first!;
-        pasteAfterSave.CompleteSave(firstRequest.ProviderId, firstRequest.Key);
+        pasteAfterSave.StateMachine.CompleteSave(firstRequest.ProviderId, firstRequest.Key);
         _ = pasteAfterSave.HandlePaste("sk-second\n");
-        await Assert.That(pasteAfterSave.TakePendingSave()).IsNull();
-        await Assert.That(pasteAfterSave.State).IsEqualTo(ProviderAuthState.Saved);
+        await Assert.That(pasteAfterSave.StateMachine.TakePendingSave()).IsNull();
+        await Assert.That(pasteAfterSave.StateMachine.State).IsEqualTo(ProviderAuthState.Saved);
     }
 
     [Test]
@@ -175,7 +175,7 @@ public sealed class ProviderAuthOverlayTests
 
         Type(overlay, "ocq");
 
-        await Assert.That(overlay.KeyLength).IsEqualTo(3);
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo(3);
         await Assert.That(launcher.Urls).Count().IsEqualTo(0);
         await Assert.That(copied).Count().IsEqualTo(0);
 
@@ -195,8 +195,8 @@ public sealed class ProviderAuthOverlayTests
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
 
         _ = overlay.HandleKey(KeyEvent.Char(new Rune('\n')));
-        await Assert.That(overlay.TakePendingSave()).IsNull();
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.TakePendingSave()).IsNull();
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
 
         _ = overlay.HandleKey(Esc());
         await Assert.That(overlay.Visible).IsFalse();
@@ -212,10 +212,10 @@ public sealed class ProviderAuthOverlayTests
 
         _ = overlay.HandleKey(new KeyEvent(KeyCode.Char, new Rune('o'), KeyModifiers.Ctrl, KeyEventType.Press, false));
 
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
-        await Assert.That(overlay.InlineNotice).Contains("Couldn't open browser");
-        await Assert.That(overlay.InlineNotice).Contains("xdg-open is not installed");
+        await Assert.That(overlay.StateMachine.InlineNotice).Contains("Couldn't open browser");
+        await Assert.That(overlay.StateMachine.InlineNotice).Contains("xdg-open is not installed");
         string art = Art(overlay);
         await Assert.That(art.Contains("Couldn't open browser", StringComparison.Ordinal)).IsTrue();
         await Assert.That(art.Contains("https://openrouter.ai/keys", StringComparison.Ordinal)).IsTrue();
@@ -243,7 +243,7 @@ public sealed class ProviderAuthOverlayTests
         overlay.Show([none]);
         _ = overlay.HandleKey(new KeyEvent(KeyCode.Char, new Rune('o'), KeyModifiers.Ctrl, KeyEventType.Press, false));
         await Assert.That(launcher.Urls).Count().IsEqualTo(0);
-        await Assert.That(overlay.InlineNotice).Contains("No key page URL");
+        await Assert.That(overlay.StateMachine.InlineNotice).Contains("No key page URL");
     }
 
     [Test]
@@ -255,15 +255,15 @@ public sealed class ProviderAuthOverlayTests
         overlay.Show([OpenRouter()]);
         Type(overlay, "sk-bad");
         _ = overlay.HandleKey(Enter());
-        ProviderAuthSaveRequest? first = overlay.TakePendingSave();
+        ProviderAuthSaveRequest? first = overlay.StateMachine.TakePendingSave();
         await Assert.That(first).IsNotNull();
 
-        overlay.FailSave("~/.harbor/config.json is read-only");
+        overlay.StateMachine.FailSave("~/.harbor/config.json is read-only");
 
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Error);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Error);
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
-        await Assert.That(overlay.KeyLength).IsEqualTo("sk-bad".Length);
-        await Assert.That(overlay.ErrorMessage).Contains("read-only");
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-bad".Length);
+        await Assert.That(overlay.StateMachine.ErrorMessage).Contains("read-only");
         string errorArt = Art(overlay);
         await Assert.That(errorArt.Contains("Couldn't save key", StringComparison.Ordinal)).IsTrue();
         await Assert.That(errorArt.Contains("~/.harbor/config.json is read-only", StringComparison.Ordinal)).IsTrue();
@@ -273,27 +273,27 @@ public sealed class ProviderAuthOverlayTests
         await Assert.That(errorArt.Contains("sk-bad", StringComparison.Ordinal)).IsFalse();
 
         _ = overlay.HandleKey(Enter());
-        ProviderAuthSaveRequest? retry = overlay.TakePendingSave();
+        ProviderAuthSaveRequest? retry = overlay.StateMachine.TakePendingSave();
         await Assert.That(retry).IsNotNull();
         ProviderAuthSaveRequest retryRequest = retry!;
         await Assert.That(retryRequest.Key).IsEqualTo("sk-bad");
-        overlay.FailSave("still read-only");
+        overlay.StateMachine.FailSave("still read-only");
 
         _ = overlay.HandleKey(Tab()); // RetrySave
         _ = overlay.HandleKey(Tab()); // CopyError
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.CopyError);
         _ = overlay.HandleKey(Enter());
         await Assert.That(copied).Contains("still read-only");
-        await Assert.That(overlay.InlineNotice).Contains("copied");
+        await Assert.That(overlay.StateMachine.InlineNotice).Contains("copied");
 
         _ = overlay.HandleKey(Tab()); // Cancel
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.Cancel);
         _ = overlay.HandleKey(Enter());
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
         await Assert.That(overlay.Visible).IsTrue();
-        await Assert.That(overlay.KeyLength).IsEqualTo("sk-bad".Length);
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-bad".Length);
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
-        await Assert.That(overlay.ErrorMessage).IsEqualTo(string.Empty);
+        await Assert.That(overlay.StateMachine.ErrorMessage).IsEqualTo(string.Empty);
     }
 
     [Test]
@@ -316,7 +316,7 @@ public sealed class ProviderAuthOverlayTests
         (col, row) = FindText(art, "[ copy URL ]");
         _ = overlay.TryHandleMouse(col, row);
         await Assert.That(copied).Contains("https://openrouter.ai/keys");
-        await Assert.That(overlay.InlineNotice).IsEqualTo("URL copied.");
+        await Assert.That(overlay.StateMachine.InlineNotice).IsEqualTo("URL copied.");
     }
 
     [Test]
@@ -326,41 +326,41 @@ public sealed class ProviderAuthOverlayTests
         overlay.Show([OpenRouter()]);
         Type(overlay, "sk-first-1111");
         _ = overlay.HandleKey(Enter());
-        ProviderAuthSaveRequest? first = overlay.TakePendingSave();
+        ProviderAuthSaveRequest? first = overlay.StateMachine.TakePendingSave();
         ProviderAuthSaveRequest firstRequest = first!;
-        overlay.CompleteSave(firstRequest.ProviderId, firstRequest.Key);
+        overlay.StateMachine.CompleteSave(firstRequest.ProviderId, firstRequest.Key);
 
         string art = Art(overlay);
         (int col, int row) = FindText(art, "[ Replace key ]");
         _ = overlay.TryHandleMouse(col, row);
-        await Assert.That(overlay.Confirmation).IsEqualTo(ProviderAuthConfirm.ReplaceKey);
+        await Assert.That(overlay.StateMachine.Confirmation).IsEqualTo(ProviderAuthConfirm.ReplaceKey);
 
         art = Art(overlay);
         (col, row) = FindText(art, "Confirm replace");
         _ = overlay.TryHandleMouse(col, row);
-        await Assert.That(overlay.Confirmation).IsEqualTo(ProviderAuthConfirm.None);
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
-        await Assert.That(overlay.KeyLength).IsEqualTo(0);
+        await Assert.That(overlay.StateMachine.Confirmation).IsEqualTo(ProviderAuthConfirm.None);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo(0);
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
 
         Type(overlay, "sk-second-2222");
         _ = overlay.HandleKey(Enter());
-        ProviderAuthSaveRequest? second = overlay.TakePendingSave();
+        ProviderAuthSaveRequest? second = overlay.StateMachine.TakePendingSave();
         ProviderAuthSaveRequest secondRequest = second!;
-        overlay.CompleteSave(secondRequest.ProviderId, secondRequest.Key);
-        await Assert.That(overlay.Providers.Single(p => p.Id == "openrouter").Fingerprint)
+        overlay.StateMachine.CompleteSave(secondRequest.ProviderId, secondRequest.Key);
+        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "openrouter").Fingerprint)
             .IsEqualTo(new ProviderKeyFingerprint(14, "2222"));
 
         art = Art(overlay);
         (col, row) = FindText(art, "[ Remove key ]");
         _ = overlay.TryHandleMouse(col, row);
-        await Assert.That(overlay.Confirmation).IsEqualTo(ProviderAuthConfirm.RemoveKey);
+        await Assert.That(overlay.StateMachine.Confirmation).IsEqualTo(ProviderAuthConfirm.RemoveKey);
 
         art = Art(overlay);
         (col, row) = FindText(art, "[ Cancel ]");
         _ = overlay.TryHandleMouse(col, row);
-        await Assert.That(overlay.Confirmation).IsEqualTo(ProviderAuthConfirm.None);
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saved);
+        await Assert.That(overlay.StateMachine.Confirmation).IsEqualTo(ProviderAuthConfirm.None);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saved);
 
         art = Art(overlay);
         (col, row) = FindText(art, "[ Remove key ]");
@@ -368,16 +368,16 @@ public sealed class ProviderAuthOverlayTests
         art = Art(overlay);
         (col, row) = FindText(art, "Confirm remove");
         _ = overlay.TryHandleMouse(col, row);
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saving);
-        ProviderAuthRemoveRequest? remove = overlay.TakePendingRemove();
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saving);
+        ProviderAuthRemoveRequest? remove = overlay.StateMachine.TakePendingRemove();
         await Assert.That(remove).IsNotNull();
         ProviderAuthRemoveRequest removeRequest = remove!;
         await Assert.That(removeRequest.ProviderId).IsEqualTo("openrouter");
-        overlay.CompleteRemove(removeRequest.ProviderId);
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
-        await Assert.That(overlay.Providers.Single(p => p.Id == "openrouter").Status)
+        overlay.StateMachine.CompleteRemove(removeRequest.ProviderId);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "openrouter").Status)
             .IsEqualTo(ProviderAuthStatus.Key);
-        await Assert.That(overlay.Providers.Single(p => p.Id == "openrouter").HasKey).IsFalse();
+        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "openrouter").HasKey).IsFalse();
     }
 
     [Test]
@@ -394,8 +394,8 @@ public sealed class ProviderAuthOverlayTests
         var overlay = new ProviderAuthOverlay();
         overlay.Show(all);
 
-        await Assert.That(overlay.FilteredProviders).Count().IsEqualTo(5);
-        await Assert.That(overlay.Providers.Select(p => p.Status).ToArray()).IsEquivalentTo(new[]
+        await Assert.That(overlay.StateMachine.FilteredProviders).Count().IsEqualTo(5);
+        await Assert.That(overlay.StateMachine.Providers.Select(p => p.Status).ToArray()).IsEquivalentTo(new[]
         {
             ProviderAuthStatus.Key, ProviderAuthStatus.Key, ProviderAuthStatus.Key,
             ProviderAuthStatus.Off, ProviderAuthStatus.Local,
@@ -406,13 +406,13 @@ public sealed class ProviderAuthOverlayTests
         _ = overlay.TryHandleMouse(col, row);
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.ProviderList);
         Type(overlay, "groq");
-        await Assert.That(overlay.FilteredProviders).Count().IsEqualTo(1);
-        await Assert.That(overlay.SelectedProviderId).IsEqualTo("groq");
+        await Assert.That(overlay.StateMachine.FilteredProviders).Count().IsEqualTo(1);
+        await Assert.That(overlay.StateMachine.SelectedProviderId).IsEqualTo("groq");
 
         // Selecting the local provider shows its setup hint, no key field.
         _ = overlay.HandleKey(Esc());
         overlay.Show(all, "ollama");
-        await Assert.That(overlay.Providers.Single(p => p.Id == "ollama").Status).IsEqualTo(ProviderAuthStatus.Local);
+        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "ollama").Status).IsEqualTo(ProviderAuthStatus.Local);
         string localArt = Art(overlay);
         await Assert.That(localArt.Contains("No API key required for this local provider.", StringComparison.Ordinal)).IsTrue();
         await Assert.That(localArt.Contains("Stored by AuthStore", StringComparison.Ordinal)).IsFalse();

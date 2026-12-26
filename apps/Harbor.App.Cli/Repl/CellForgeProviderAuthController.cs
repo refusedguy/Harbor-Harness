@@ -144,7 +144,7 @@ internal sealed class CellForgeProviderAuthController
 
         while (_pendingLiveChecks.TryDequeue(out (string ProviderId, string Text) update))
         {
-            _overlay.SetLiveCheck(update.ProviderId, update.Text);
+            _overlay.StateMachine.SetLiveCheck(update.ProviderId, update.Text);
         }
     }
 
@@ -158,34 +158,34 @@ internal sealed class CellForgeProviderAuthController
 
     private async Task DrainPendingAsync(CancellationToken ct)
     {
-        ProviderAuthSaveRequest? save = Overlay.TakePendingSave();
+        ProviderAuthSaveRequest? save = Overlay.StateMachine.TakePendingSave();
         if (save is not null)
         {
             var result = await _host.AuthStore.SetApiKeyAsync(save.ProviderId, save.Key, ct).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                Overlay.CompleteSave(save.ProviderId, save.Key);
+                Overlay.StateMachine.CompleteSave(save.ProviderId, save.Key);
                 StartHealthCheck(_host.HealthCheck, save.ProviderId);
             }
             else
             {
-                Overlay.FailSave(result.Error);
+                Overlay.StateMachine.FailSave(result.Error);
             }
 
             return;
         }
 
-        ProviderAuthRemoveRequest? remove = Overlay.TakePendingRemove();
+        ProviderAuthRemoveRequest? remove = Overlay.StateMachine.TakePendingRemove();
         if (remove is not null)
         {
             var result = await _host.AuthStore.RemoveApiKeyAsync(remove.ProviderId, ct).ConfigureAwait(false);
             if (result.IsSuccess)
             {
-                Overlay.CompleteRemove(remove.ProviderId);
+                Overlay.StateMachine.CompleteRemove(remove.ProviderId);
             }
             else
             {
-                Overlay.FailRemove(remove.ProviderId, result.Error);
+                Overlay.StateMachine.FailRemove(remove.ProviderId, result.Error);
             }
         }
     }
@@ -194,11 +194,11 @@ internal sealed class CellForgeProviderAuthController
     {
         if (healthCheck is null)
         {
-            Overlay.SetLiveCheck(providerId, "skipped (no health probe configured)");
+            Overlay.StateMachine.SetLiveCheck(providerId, "skipped (no health probe configured)");
             return;
         }
 
-        Overlay.SetLiveCheck(providerId, "checking…");
+        Overlay.StateMachine.SetLiveCheck(providerId, "checking…");
         TaskFireAndForget.Forget(
             RunHealthCheckAsync(healthCheck, providerId),
             ex => CellForgeReplRunnerLog.ProviderAuthBackgroundFailed(_host.Log, ex));
