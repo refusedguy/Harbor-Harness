@@ -69,13 +69,13 @@ public sealed class ModelPickerOverlayTests
         picker.Show(Catalog(), Providers, "openrouter", "anthropic/claude-sonnet-4.5");
 
         await Assert.That(picker.Visible).IsTrue();
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
-        await Assert.That(picker.FreeOnly).IsFalse();
-        await Assert.That(picker.VisibleCount).IsEqualTo(5);
-        await Assert.That(picker.ScopeTotalCount).IsEqualTo(5);
-        await Assert.That(picker.ScopeFreeCount).IsEqualTo(4);
-        await Assert.That(picker.SummaryText).IsEqualTo("5 models · 4 free");
-        await Assert.That(picker.PositionText).IsEqualTo("1 / 5");
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(picker.State.FreeOnly).IsFalse();
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(5);
+        await Assert.That(picker.State.ScopeTotalCount).IsEqualTo(5);
+        await Assert.That(picker.State.ScopeFreeCount).IsEqualTo(4);
+        await Assert.That(picker.State.SummaryText).IsEqualTo("5 models · 4 free");
+        await Assert.That(picker.State.PositionText).IsEqualTo("1 / 5");
 
         string art = Paint(picker);
         await Assert.That(art).Contains("PROVIDERS");
@@ -102,26 +102,26 @@ public sealed class ModelPickerOverlayTests
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Recent
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Favorites
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // openrouter
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.Provider);
-        await Assert.That(picker.ActiveProviderId).IsEqualTo("openrouter");
-        await Assert.That(picker.VisibleCount).IsEqualTo(3);
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.Provider);
+        await Assert.That(picker.State.ActiveProviderId).IsEqualTo("openrouter");
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(3);
 
         _ = picker.HandleKey(Char('F', KeyModifiers.Shift));
-        await Assert.That(picker.FreeOnly).IsTrue();
-        await Assert.That(picker.VisibleCount).IsEqualTo(2);
-        await Assert.That(picker.SummaryText).IsEqualTo("2 free of 3");
+        await Assert.That(picker.State.FreeOnly).IsTrue();
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(2);
+        await Assert.That(picker.State.SummaryText).IsEqualTo("2 free of 3");
         string art = Paint(picker);
         await Assert.That(art).Contains("[x] Free only");
         await Assert.That(art).Contains("2 free of 3");
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(picker.FreeOnly).IsFalse();
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.Provider);
-        await Assert.That(picker.VisibleCount).IsEqualTo(3);
+        await Assert.That(picker.State.FreeOnly).IsFalse();
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.Provider);
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(3);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
-        await Assert.That(picker.VisibleCount).IsEqualTo(5);
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(5);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(picker.Visible).IsFalse();
@@ -138,10 +138,10 @@ public sealed class ModelPickerOverlayTests
         // Full-page box at 80 cols: rail 19 + separator + gap -> table starts at 23;
         // toggle text follows the 8-cell "Filter  " prefix on the filter row (y=2).
         await Assert.That(picker.TryHandleMouse(35, 2)).IsTrue();
-        await Assert.That(picker.FreeOnly).IsTrue();
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
-        await Assert.That(picker.VisibleCount).IsEqualTo(4);
-        await Assert.That(picker.SummaryText).IsEqualTo("4 free of 5");
+        await Assert.That(picker.State.FreeOnly).IsTrue();
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(4);
+        await Assert.That(picker.State.SummaryText).IsEqualTo("4 free of 5");
     }
 
     [Test]
@@ -154,29 +154,29 @@ public sealed class ModelPickerOverlayTests
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = picker.HandleKey(Char('F', KeyModifiers.Shift));
 
-        await Assert.That(picker.ActiveProviderId).IsEqualTo("openrouter");
-        await Assert.That(picker.VisibleCount).IsEqualTo(0);
-        await Assert.That(picker.EmptyTitle).IsEqualTo("No free models in openrouter");
-        await Assert.That(picker.EmptyHint).Contains("Free only");
+        await Assert.That(picker.State.ActiveProviderId).IsEqualTo("openrouter");
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(0);
+        await Assert.That(picker.State.EmptyTitle).IsEqualTo("No free models in openrouter");
+        await Assert.That(picker.State.EmptyHint).Contains("Free only");
         await Assert.That(Paint(picker)).Contains("No free models in openrouter");
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(picker.VisibleCount).IsEqualTo(2);
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(2);
 
         var noKey = new ModelPickerOverlay();
         noKey.Show([], [new ModelPickerProviderInfo("anthropic", "Anthropic", true, false, false)]);
         _ = noKey.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = noKey.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = noKey.HandleKey(KeyEvent.Simple(KeyCode.Right));
-        await Assert.That(noKey.Scope).IsEqualTo(ModelPickerScope.Provider);
-        await Assert.That(noKey.ActiveProviderId).IsEqualTo("anthropic");
-        await Assert.That(noKey.EmptyTitle).IsEqualTo("No API key for anthropic");
-        await Assert.That(noKey.EmptyHint).Contains("/providers");
+        await Assert.That(noKey.State.Scope).IsEqualTo(ModelPickerScope.Provider);
+        await Assert.That(noKey.State.ActiveProviderId).IsEqualTo("anthropic");
+        await Assert.That(noKey.State.EmptyTitle).IsEqualTo("No API key for anthropic");
+        await Assert.That(noKey.State.EmptyHint).Contains("/providers");
 
         var empty = new ModelPickerOverlay();
         empty.Show([], []);
-        await Assert.That(empty.EmptyTitle).IsEqualTo("No providers connected");
-        await Assert.That(empty.EmptyHint).Contains("/providers");
+        await Assert.That(empty.State.EmptyTitle).IsEqualTo("No providers connected");
+        await Assert.That(empty.State.EmptyHint).Contains("/providers");
     }
 
     [Test]
@@ -185,18 +185,18 @@ public sealed class ModelPickerOverlayTests
         var picker = new ModelPickerOverlay();
         picker.Show(Catalog(), Providers);
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(picker.SelectedIndex).IsEqualTo(1);
+        await Assert.That(picker.State.SelectedIndex).IsEqualTo(1);
 
         foreach (char c in "claude")
         {
             _ = picker.HandleKey(Char(c));
         }
 
-        await Assert.That(picker.SelectedIndex).IsEqualTo(0);
-        await Assert.That(picker.Query).IsEqualTo("claude");
-        await Assert.That(picker.VisibleCount).IsEqualTo(1);
-        await Assert.That(picker.SelectedModel.Value.ProviderId).IsEqualTo("openrouter");
-        await Assert.That(picker.SummaryText).IsEqualTo("1 of 5 models");
+        await Assert.That(picker.State.SelectedIndex).IsEqualTo(0);
+        await Assert.That(picker.State.Query).IsEqualTo("claude");
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(1);
+        await Assert.That(picker.State.SelectedModel.Value.ProviderId).IsEqualTo("openrouter");
+        await Assert.That(picker.State.SummaryText).IsEqualTo("1 of 5 models");
         string art = Paint(picker);
         await Assert.That(art).Contains("Claude Sonnet 4.5");
         await Assert.That(art).Contains("openrouter");
@@ -206,11 +206,11 @@ public sealed class ModelPickerOverlayTests
             _ = picker.HandleKey(Char(c));
         }
 
-        await Assert.That(picker.VisibleCount).IsEqualTo(0);
-        await Assert.That(picker.EmptyTitle).Contains("No models match");
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(0);
+        await Assert.That(picker.State.EmptyTitle).Contains("No models match");
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(picker.Query).IsEmpty();
-        await Assert.That(picker.VisibleCount).IsEqualTo(5);
+        await Assert.That(picker.State.Query).IsEmpty();
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(5);
     }
 
     [Test]
@@ -238,31 +238,31 @@ public sealed class ModelPickerOverlayTests
         // Recent populates after a selection and survives the next open.
         picker.Show(Catalog(), Providers);
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right));
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.Recent);
-        await Assert.That(picker.VisibleCount).IsEqualTo(3);
-        await Assert.That(picker.SelectedModel.Value.ProviderId).IsEqualTo("openrouter");
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.Recent);
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(3);
+        await Assert.That(picker.State.SelectedModel.Value.ProviderId).IsEqualTo("openrouter");
     }
 
     [Test]
     public async Task Recent_AndFavorites_ScopesUseCatalogCounts()
     {
         var picker = new ModelPickerOverlay();
-        picker.SetFavoriteProviders(["kilocode"]);
+        picker.State.SetFavoriteProviders(["kilocode"]);
         picker.Show(Catalog(), Providers);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Recent
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.Recent);
-        await Assert.That(picker.VisibleCount).IsEqualTo(0);
-        await Assert.That(picker.EmptyTitle).IsEqualTo("No recent models");
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.Recent);
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(0);
+        await Assert.That(picker.State.EmptyTitle).IsEqualTo("No recent models");
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Favorites
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.Favorites);
-        await Assert.That(picker.VisibleCount).IsEqualTo(1);
-        await Assert.That(picker.SelectedModel.Value.ProviderId).IsEqualTo("kilocode");
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.Favorites);
+        await Assert.That(picker.State.VisibleCount).IsEqualTo(1);
+        await Assert.That(picker.State.SelectedModel.Value.ProviderId).IsEqualTo("kilocode");
 
         // Esc leaves the scope, not the picker.
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(picker.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(picker.Visible).IsTrue();
     }
 
@@ -280,16 +280,16 @@ public sealed class ModelPickerOverlayTests
         picker.Paint(TestRender.Buffer(108, 34), new Rect(0, 0, 108, 34));
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.PageDown));
-        await Assert.That(picker.SelectedIndex).IsGreaterThan(0);
+        await Assert.That(picker.State.SelectedIndex).IsGreaterThan(0);
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.End));
-        await Assert.That(picker.SelectedIndex).IsEqualTo(599);
-        await Assert.That(picker.PositionText).IsEqualTo("600 / 600");
+        await Assert.That(picker.State.SelectedIndex).IsEqualTo(599);
+        await Assert.That(picker.State.PositionText).IsEqualTo("600 / 600");
         string endArt = Paint(picker);
         await Assert.That(endArt).Contains("Model 599");
         await Assert.That(endArt).Contains("600 / 600");
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Home));
-        await Assert.That(picker.SelectedIndex).IsEqualTo(0);
+        await Assert.That(picker.State.SelectedIndex).IsEqualTo(0);
         await Assert.That(Paint(picker)).Contains("Model 000");
     }
 
@@ -298,8 +298,8 @@ public sealed class ModelPickerOverlayTests
     {
         var picker = new ModelPickerOverlay();
         picker.ShowLoading(Providers);
-        await Assert.That(picker.Phase).IsEqualTo(ModelPickerPhase.Loading);
-        await Assert.That(picker.EmptyTitle).IsEqualTo("Loading models…");
+        await Assert.That(picker.State.Phase).IsEqualTo(ModelPickerPhase.Loading);
+        await Assert.That(picker.State.EmptyTitle).IsEqualTo("Loading models…");
         await Assert.That(Paint(picker)).Contains("Loading models");
         bool closed = false;
         picker.OnClose = () => closed = true;
@@ -310,9 +310,9 @@ public sealed class ModelPickerOverlayTests
         int retries = 0;
         picker.OnRetry = () => retries++;
         picker.ShowError("network down", Providers);
-        await Assert.That(picker.Phase).IsEqualTo(ModelPickerPhase.Error);
-        await Assert.That(picker.EmptyTitle).IsEqualTo("Failed to load models");
-        await Assert.That(picker.EmptyHint).Contains("network down");
+        await Assert.That(picker.State.Phase).IsEqualTo(ModelPickerPhase.Error);
+        await Assert.That(picker.State.EmptyTitle).IsEqualTo("Failed to load models");
+        await Assert.That(picker.State.EmptyHint).Contains("network down");
         await Assert.That(Paint(picker)).Contains("Enter or R retry");
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(retries).IsEqualTo(1);

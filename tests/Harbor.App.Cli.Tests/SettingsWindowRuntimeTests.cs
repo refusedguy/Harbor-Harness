@@ -125,13 +125,13 @@ public class SettingsWindowRuntimeTests
 
         // Model row opens the shared model picker; selection returns to the same row.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        for (int i = 0; i < 50 && rig.Runner.Overlays.ModelPicker.Overlay.Phase != ModelPickerPhase.Ready; i++)
+        for (int i = 0; i < 50 && rig.Runner.Overlays.ModelPicker.Overlay.State.Phase != ModelPickerPhase.Ready; i++)
         {
             await Task.Delay(10);
         }
 
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsTrue();
-        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.State.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(window.Editor.IsEditing).IsFalse();
         _ = rig.Runner.Overlays.ModelPicker.Overlay.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = rig.Runner.Overlays.ModelPicker.Overlay.HandleKey(KeyEvent.Simple(KeyCode.Enter));

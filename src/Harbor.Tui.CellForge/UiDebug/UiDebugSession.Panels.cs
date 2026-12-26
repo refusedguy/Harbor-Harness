@@ -281,7 +281,7 @@ public sealed partial class UiDebugSession
     private Result ApplyModelPickerStep(UiDebugStep step)
     {
         string state = Normalize(step.Name ?? step.Kind ?? string.Empty);
-        _modelPicker.SetFavoriteProviders(["openrouter", "kilocode"]);
+        _modelPicker.State.SetFavoriteProviders(["openrouter", "kilocode"]);
         if (state == "loading")
         {
             _modelPicker.ShowLoading(UiDebugFixtures.ModelProviders, _scenario.Provider, _scenario.Model);
