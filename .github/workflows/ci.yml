@@ -3096,10 +3096,29 @@ jobs:
       - name: Ensure ripgrep installed
         if: matrix.shard == 'platform'
         run: |
-          if ! command -v rg &> /dev/null; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+          set -euo pipefail
+          if ! command -v rg >/dev/null 2>&1; then
+            case "$(uname -m)" in
+              aarch64|arm64) rg_arch=aarch64-unknown-linux-gnu ;;
+              x86_64|amd64) rg_arch=x86_64-unknown-linux-gnu ;;
+              *) rg_arch="" ;;
+            esac
+            rg_version=14.1.1
+            tmp="$RUNNER_TEMP/ripgrep"
+            mkdir -p "$tmp"
+            if [ -n "$rg_arch" ] && curl -fsSL --retry 3 --max-time 60 \
+              "https://github.com/BurntSushi/ripgrep/releases/download/${rg_version}/ripgrep-${rg_version}-${rg_arch}.tar.gz" \
+              | tar -xz -C "$tmp" --strip-components=1; then
+              echo "$tmp" >> "$GITHUB_PATH"
+              rg_path="$tmp/rg"
+            else
+              sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+              rg_path="$(command -v rg)"
+            fi
+          else
+            rg_path="$(command -v rg)"
           fi
-          rg --version | head -1
+          "$rg_path" --version | head -1
 
       - name: Run shard ${{ matrix.shard }}
         timeout-minutes: 15
