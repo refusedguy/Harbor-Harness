@@ -81,9 +81,9 @@ public sealed class ProviderAuthModalTests
 
         await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsTrue();
         ProviderAuthOverlay overlay = rig.Runner.Overlays.ProviderAuth.Overlay;
-        await Assert.That(overlay.Providers).Count().IsEqualTo(ProviderPresets.All.Count);
-        await Assert.That(overlay.SelectedProviderId).IsEqualTo("kilocode");
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.StateMachine.Providers).Count().IsEqualTo(ProviderPresets.All.Count);
+        await Assert.That(overlay.StateMachine.SelectedProviderId).IsEqualTo("kilocode");
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
 
         await rig.Runner.Input.HandleInputAsync(
             InputEvent.FromPaste(new PasteEvent("  sk-o,c,q\n  ", false)),
@@ -91,17 +91,17 @@ public sealed class ProviderAuthModalTests
 
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty)
             .Because("paste while the auth modal is visible must never reach the composer");
-        await Assert.That(overlay.KeyLength).IsEqualTo("sk-o,c,q".Length);
-        await Assert.That(overlay.KeyFieldMask.Contains("sk", StringComparison.Ordinal)).IsFalse();
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-o,c,q".Length);
+        await Assert.That(overlay.StateMachine.KeyFieldMask.Contains("sk", StringComparison.Ordinal)).IsFalse();
 
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saved);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saved);
         await Assert.That(store.Current.ApiKeys.TryGetValue("kilocode", out string? saved)).IsTrue();
         await Assert.That(saved).IsEqualTo("sk-o,c,q");
-        await Assert.That(overlay.Providers.Single(p => p.Id == "kilocode").Status)
+        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "kilocode").Status)
             .IsEqualTo(ProviderAuthStatus.Ok);
-        await Assert.That(overlay.Providers.Single(p => p.Id == "kilocode").Fingerprint)
+        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "kilocode").Fingerprint)
             .IsEqualTo(new ProviderKeyFingerprint(8, ",c,q"));
     }
 
@@ -119,16 +119,16 @@ public sealed class ProviderAuthModalTests
             CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Error);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Error);
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
-        await Assert.That(overlay.KeyLength).IsEqualTo("sk-retry-key".Length);
-        await Assert.That(overlay.ErrorMessage).Contains("read-only");
+        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-retry-key".Length);
+        await Assert.That(overlay.StateMachine.ErrorMessage).Contains("read-only");
         await Assert.That(store.Current.ApiKeys.ContainsKey("kilocode")).IsFalse();
 
         store.FailWrites = false;
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(overlay.State).IsEqualTo(ProviderAuthState.Saved);
+        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saved);
         await Assert.That(store.Current.ApiKeys["kilocode"]).IsEqualTo("sk-retry-key");
     }
 
