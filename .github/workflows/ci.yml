@@ -1021,16 +1021,14 @@ jobs:
       # CoreCompile in Release (Directory.Build.props sets DebugType=none
       # there), so excluding it changes nothing but the payload.
       HARBOR_BUILD_OUTPUT_CACHE_PATHS: |
-        **/obj/**/*.[A-Za-z]*
-        **/bin/**/*.[A-Za-z]*
-        **/obj/**/apphost
+        **/obj
+        **/bin
         !**/runtimes/**
         !**/*.resources.dll
         !tools/bin
         !tools/bin/**
         !**/bin/**/*.xml
-        !**/Generated/**
-        !**/native/**
+        !**/obj/Generated/**
       # `tools/bin` IS EXCLUDED, and it is the reason the exclusion is here.
       # The glob `**/bin` matches `tools/bin` as well as every project's own
       # output directory, so the cache carried the COMMITTED gate binary, and

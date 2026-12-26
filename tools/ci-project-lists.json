@@ -149,15 +149,13 @@
     }
   ],
   "cache_output_paths": [
-    "**/obj/**/*.[A-Za-z]*",
-    "**/bin/**/*.[A-Za-z]*",
-    "**/obj/**/apphost",
+    "**/obj",
+    "**/bin",
     "!**/runtimes/**",
     "!**/*.resources.dll",
     "!tools/bin",
     "!tools/bin/**",
     "!**/bin/**/*.xml",
-    "!**/Generated/**",
-    "!**/native/**"
+    "!**/obj/Generated/**"
   ]
 }
