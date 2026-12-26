@@ -113,20 +113,20 @@ public class SettingsWindowEditingTests
 
         // Enter from the category column moves focus into the controls.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.FocusOnControls).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsTrue();
 
         // Provider: Enter opens the selector, Down picks the next registered provider.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
-        await Assert.That(window.EditDraft).IsEqualTo("kilocode");
+        await Assert.That(window.Editor.IsEditing).IsTrue();
+        await Assert.That(window.Editor.EditDraft).IsEqualTo("kilocode");
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Edit Provider");
         await Assert.That(TestRender.Art(buffer)).Contains("Providers");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(window.EditDraft).IsEqualTo("openai");
+        await Assert.That(window.Editor.EditDraft).IsEqualTo("openai");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(state.Provider).IsEqualTo("openai");
         await Assert.That(applied.Count).IsEqualTo(1);
         await Assert.That(applied[0].Id).IsEqualTo("provider");
@@ -135,15 +135,15 @@ public class SettingsWindowEditingTests
         // Model: type to filter the model list, pick a suggestion, and commit.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // model
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
-        Backspaces(window, window.EditDraft.Length);
+        await Assert.That(window.Editor.IsEditing).IsTrue();
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "gpt");
         window.Paint(buffer, viewport);
         string filtered = TestRender.Art(buffer);
         await Assert.That(filtered).Contains("openai/gpt-4o");
         await Assert.That(filtered).DoesNotContain("kilocode/hy3:free");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(window.EditDraft).IsEqualTo("openai/gpt-4o");
+        await Assert.That(window.Editor.EditDraft).IsEqualTo("openai/gpt-4o");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(state.Provider).IsEqualTo("openai");
         await Assert.That(state.Model).IsEqualTo("gpt-4o");
@@ -154,16 +154,16 @@ public class SettingsWindowEditingTests
         string committedArt = TestRender.Art(buffer);
         await Assert.That(committedArt).Contains("gpt-4o ›");
         await Assert.That(committedArt).Contains("openai ›");
-        await Assert.That(window.ControlIndex).IsEqualTo(0);
+        await Assert.That(window.Editor.ControlIndex).IsEqualTo(0);
 
         // Agent: invalid value keeps the editor open and reports the error in the footer.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // agent
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "bad");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         await Assert.That(state.Agent).IsEqualTo("code");
         window.Paint(buffer, viewport);
         string errorArt = TestRender.Art(buffer);
@@ -172,15 +172,15 @@ public class SettingsWindowEditingTests
 
         // Esc cancels the editor without closing the settings window.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(window.Visible).IsTrue();
 
         // A valid agent commits immediately.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "plan");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(state.Agent).IsEqualTo("plan");
         await Assert.That(applied[^1].Id).IsEqualTo("agent");
         await Assert.That(applied[^1].Value).IsEqualTo("plan");
@@ -203,13 +203,13 @@ public class SettingsWindowEditingTests
 
         // General rows: Session header 0, model 1, provider 2, agent 3.
         await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 2)).IsTrue();
-        await Assert.That(window.IsEditing).IsTrue();
-        await Assert.That(window.EditDraft).IsEqualTo("kilocode");
+        await Assert.That(window.Editor.IsEditing).IsTrue();
+        await Assert.That(window.Editor.EditDraft).IsEqualTo("kilocode");
 
         window.Paint(buffer, viewport);
         // Editor suggestions start at box.Y + 4; second row is openai.
         await Assert.That(window.TryHandleMouse(rightX + 6, box.Y + 5)).IsTrue();
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(state.Provider).IsEqualTo("openai");
         await Assert.That(applied.Count).IsEqualTo(1);
         await Assert.That(applied[0].Id).IsEqualTo("provider");
@@ -218,10 +218,10 @@ public class SettingsWindowEditingTests
         // Clicking a category while editing cancels the editor and switches category.
         window.Paint(buffer, viewport);
         await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 1)).IsTrue();
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         await Assert.That(window.TryHandleMouse(box.X + 4, box.Y + 3)).IsTrue();
-        await Assert.That(window.IsEditing).IsFalse();
-        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        await Assert.That(window.Editor.IsEditing).IsFalse();
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Appearance");
     }
 
     [Test]
@@ -258,7 +258,7 @@ public class SettingsWindowEditingTests
         rightX = box.X + 2 + 19 + 2;
         int rightW = box.Right - 2 - rightX;
         await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 1)).IsTrue(); // theme >>
-        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo("harbor-dark");
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.Theme).IsEqualTo("harbor-dark");
@@ -278,9 +278,9 @@ public class SettingsWindowEditingTests
         box = window.ComputeBox(viewport);
         rightX = box.X + 2 + 19 + 2;
         await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 3)).IsTrue(); // agent
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(window.Visible).IsTrue();
     }
 
@@ -298,10 +298,10 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // focus controls
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "bad provider");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
 
         var buffer = TestRender.Buffer(100, 30);
         window.Paint(buffer, new Rect(0, 0, 100, 30));
@@ -310,19 +310,19 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // model
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "next-model");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         window.Paint(buffer, new Rect(0, 0, 100, 30));
         await Assert.That(TestRender.Art(buffer)).Contains("next-model ›");
 
         // Explicit reference to a known provider switches both fields.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "openai/gpt-4o");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         window.Paint(buffer, new Rect(0, 0, 100, 30));
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("openai ›");
@@ -433,7 +433,7 @@ public class SettingsWindowEditingTests
         await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Right);
         await Assert.That(controller.Current.Sessions).IsEqualTo(ShellSessionsStyle.List);
         await Assert.That(store.Saves).IsEqualTo(1);
-        await Assert.That(window.SelectedIsModified).IsTrue();
+        await Assert.That(window.Editor.SelectedIsModified).IsTrue();
 
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);
@@ -445,21 +445,21 @@ public class SettingsWindowEditingTests
 
         // r arms a reset confirmation; Esc cancels it without closing.
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
-        await Assert.That(window.IsResetPending).IsTrue();
+        await Assert.That(window.Editor.IsResetPending).IsTrue();
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Reset Sidebar position to default");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(window.IsResetPending).IsFalse();
+        await Assert.That(window.Editor.IsResetPending).IsFalse();
         await Assert.That(window.Visible).IsTrue();
         await Assert.That(controller.Current.ShellPreset).IsEqualTo("right");
 
         // second r confirms and resets the row to its default.
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
-        await Assert.That(window.IsResetPending).IsFalse();
+        await Assert.That(window.Editor.IsResetPending).IsFalse();
         await Assert.That(controller.Current.ShellPreset).IsEqualTo("left");
         await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Left);
-        await Assert.That(window.SelectedIsModified).IsFalse();
+        await Assert.That(window.Editor.SelectedIsModified).IsFalse();
 
         // Esc closes and keeps committed authentication-free changes.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // tokenDetail
@@ -483,17 +483,17 @@ public class SettingsWindowEditingTests
         FocusAppearance(window);
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // preview harbor-dark
-        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo("harbor-dark");
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
         await Assert.That(store.Saves).IsEqualTo(0);
 
         // Moving away discards an uncommitted preview.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(window.ThemePreview).IsEqualTo(string.Empty);
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo(string.Empty);
         await Assert.That(store.Saves).IsEqualTo(0);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
-        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo("harbor-dark");
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("preview harbor-dark");
 
@@ -506,7 +506,7 @@ public class SettingsWindowEditingTests
         FocusAppearance(window);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.ThemePreview).IsEqualTo(string.Empty);
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo(string.Empty);
         await Assert.That(controller.Current.Theme).IsEqualTo("harbor-dark");
         await Assert.That(store.Saves).IsEqualTo(1);
         await Assert.That(store.Value.Theme).IsEqualTo("harbor-dark");
@@ -528,11 +528,11 @@ public class SettingsWindowEditingTests
         }
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
-        await Assert.That(window.EditDraft).IsEqualTo("28");
+        await Assert.That(window.Editor.IsEditing).IsTrue();
+        await Assert.That(window.Editor.EditDraft).IsEqualTo("28");
         TypeText(window, "5");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(28);
         window.Paint(buffer, viewport);
         string invalidArt = TestRender.Art(buffer);
@@ -542,7 +542,7 @@ public class SettingsWindowEditingTests
         Backspaces(window, 3);
         TypeText(window, "36");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(36);
         await Assert.That(store.Value.SidebarWidth).IsEqualTo(36);
         window.Paint(buffer, viewport);
@@ -552,7 +552,7 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         TypeText(window, "9");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(window.Visible).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(36);
     }
@@ -568,9 +568,9 @@ public class SettingsWindowEditingTests
         var buffer = TestRender.Buffer(100, 34);
 
         _ = window.HandleKey(KeyEvent.Char(new Rune('/')));
-        await Assert.That(window.IsSearching).IsTrue();
+        await Assert.That(window.Editor.IsSearching).IsTrue();
         TypeText(window, "sidebar");
-        await Assert.That(window.SearchQuery).IsEqualTo("sidebar");
+        await Assert.That(window.Editor.SearchQuery).IsEqualTo("sidebar");
         window.Paint(buffer, viewport);
         string filtered = TestRender.Art(buffer);
         await Assert.That(filtered).Contains("Search: sidebar");
@@ -580,10 +580,10 @@ public class SettingsWindowEditingTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(window.IsSearching).IsTrue();
+        await Assert.That(window.Editor.IsSearching).IsTrue();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(window.IsSearching).IsFalse();
-        await Assert.That(window.SearchQuery).IsEqualTo(string.Empty);
+        await Assert.That(window.Editor.IsSearching).IsFalse();
+        await Assert.That(window.Editor.SearchQuery).IsEqualTo(string.Empty);
         await Assert.That(window.Visible).IsTrue();
         window.Paint(buffer, viewport);
         string backToCategory = TestRender.Art(buffer);
@@ -592,7 +592,7 @@ public class SettingsWindowEditingTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Tab));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Appearance");
 
         _ = window.HandleKey(KeyEvent.Char(new Rune('/')));
         TypeText(window, "zzzz");
@@ -618,21 +618,21 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // focus model row
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         window.Paint(buffer, viewport);
         string modelOptions = TestRender.Art(buffer);
         await Assert.That(modelOptions).Contains("kilocode/hy3:free");
         await Assert.That(modelOptions).DoesNotContain("openai/gpt-4o");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(window.ControlIndex).IsEqualTo(0);
+        await Assert.That(window.Editor.ControlIndex).IsEqualTo(0);
 
         // Change provider to openai; the model sub-picker now offers only its models.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // openai
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsFalse();
-        await Assert.That(window.ControlIndex).IsEqualTo(1);
+        await Assert.That(window.Editor.IsEditing).IsFalse();
+        await Assert.That(window.Editor.ControlIndex).IsEqualTo(1);
         await Assert.That(state.Provider).IsEqualTo("openai");
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // model
@@ -643,8 +643,8 @@ public class SettingsWindowEditingTests
         await Assert.That(openaiOptions).DoesNotContain("kilocode/hy3:free");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // select suggestion
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsFalse();
-        await Assert.That(window.ControlIndex).IsEqualTo(0);
+        await Assert.That(window.Editor.IsEditing).IsFalse();
+        await Assert.That(window.Editor.ControlIndex).IsEqualTo(0);
         await Assert.That(state.Provider).IsEqualTo("openai");
         await Assert.That(state.Model).IsEqualTo("gpt-4o");
         window.Paint(buffer, viewport);
@@ -652,10 +652,10 @@ public class SettingsWindowEditingTests
 
         // Invalid model is refused while choices are known.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "nope");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Unknown model 'nope'");
     }
@@ -687,14 +687,14 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // focus model
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(modelCalls).IsEqualTo(1);
-        await Assert.That(window.IsEditing).IsFalse();
-        await Assert.That(window.ControlIndex).IsEqualTo(0);
+        await Assert.That(window.Editor.IsEditing).IsFalse();
+        await Assert.That(window.Editor.ControlIndex).IsEqualTo(0);
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(providerCalls).IsEqualTo(1);
-        await Assert.That(window.IsEditing).IsFalse();
-        await Assert.That(window.ControlIndex).IsEqualTo(1);
+        await Assert.That(window.Editor.IsEditing).IsFalse();
+        await Assert.That(window.Editor.ControlIndex).IsEqualTo(1);
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Tab)); // category column
         for (int i = 0; i < 5; i++)
@@ -702,7 +702,7 @@ public class SettingsWindowEditingTests
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // General -> Keys
         }
 
-        await Assert.That(window.CategoryTitle).IsEqualTo("Keys");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Keys");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(providerCalls).IsEqualTo(2);
@@ -753,9 +753,9 @@ public class SettingsWindowEditingTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
-        await Assert.That(window.CategoryTitle).IsEqualTo("Panels");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Panels");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: placement
-        await Assert.That(window.FocusOnControls).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsTrue();
 
         window.Paint(buffer, viewport);
         string dockArt = TestRender.Art(buffer);
@@ -853,7 +853,7 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Char(new Rune('1')));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.PanelWidth).IsEqualTo(48);
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
     }
 
@@ -877,33 +877,33 @@ public class SettingsWindowEditingTests
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Alt+T");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsTrue();
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("press chord");
 
         // Conflict with another panel's default is refused with a clear reason.
         _ = window.HandleKey(KeyEvent.Char(new Rune('1'), KeyModifiers.Alt));
-        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsTrue();
         await Assert.That(controller.Current.ShortcutForPanel("tools")).IsEqualTo("Alt+T");
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("already used by Help");
 
         // Reserved shell chord is refused too.
         _ = window.HandleKey(KeyEvent.Char(new Rune('p'), KeyModifiers.Ctrl));
-        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsTrue();
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("reserved");
 
         // Valid chord persists immediately.
         _ = window.HandleKey(KeyEvent.Char(new Rune('h'), KeyModifiers.Ctrl | KeyModifiers.Shift));
-        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsFalse();
         await Assert.That(controller.Current.ShortcutForPanel("tools")).IsEqualTo("Ctrl+Shift+H");
         await Assert.That(store.Value.PanelShortcuts!["tools"]).IsEqualTo("Ctrl+Shift+H");
 
         // Esc cancels a capture without changing the binding.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsFalse();
         await Assert.That(controller.Current.ShortcutForPanel("tools")).IsEqualTo("Ctrl+Shift+H");
         await Assert.That(window.Visible).IsTrue();
 
@@ -944,7 +944,7 @@ public class SettingsWindowEditingTests
         }
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsFalse();
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Enable Help before assigning a shortcut");
 

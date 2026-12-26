@@ -358,9 +358,10 @@ public class KeyGateFamilyRules
         // families by state, the same split QuestionFormView documents.
         new("SettingsPanel(navigation)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
         new("SettingsPanel(editing)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
-        // SettingsWindow routes navigation commands and, while a model/provider/
-        // agent value editor is open, types into its draft with AcceptsTypedChar.
-        new("SettingsWindow", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SettingsWindow.cs"),
+        // SettingsEditorState routes the Settings window's navigation commands
+        // and, while a model/provider/agent value editor is open, types into its
+        // draft with AcceptsTypedChar.
+        new("SettingsEditorState", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SettingsEditorState.cs"),
         // Sessions picker: typed runes filter the header search or the inline
         // rename draft (AcceptsTypedChar admits Shift, refuses Ctrl/Alt/Meta);
         // command chords are handled explicitly above the buffer gate.

@@ -103,7 +103,7 @@ internal static class UiDebugGallery
         RequireValues(errors, tags, "mascot-state", MascotStateNames);
         RequireValues(errors, tags, "palette", RequiredPaletteModes);
         RequireValues(errors, tags, "overlay", RequiredOverlays);
-        RequireValues(errors, tags, "settings", SettingsWindow.CategoryTitles.Select(static c => c.ToLowerInvariant()));
+        RequireValues(errors, tags, "settings", SettingsCatalog.CategoryTitles.Select(static c => c.ToLowerInvariant()));
 
         CellForgePanelRegistry preview = CellForgePanelRegistry.CreateDefault();
         RequireValues(errors, tags, "panel", preview.Registry.All.Select(static p => p.Id));
@@ -541,7 +541,7 @@ internal static class UiDebugGallery
 
     private static void AddSettings(List<UiDebugGalleryScenario> list)
     {
-        foreach (string category in SettingsWindow.CategoryTitles)
+        foreach (string category in SettingsCatalog.CategoryTitles)
         {
             string slug = Slug(category);
             Add(list, "settings-category-" + slug, "settings", "Settings category: " + category,
@@ -1400,7 +1400,7 @@ internal static class UiDebugGallery
             ]));
 
         List<UiDebugStep> namingSteps = [new UiDebugStep("opensettings")];
-        foreach (string category in SettingsWindow.CategoryTitles)
+        foreach (string category in SettingsCatalog.CategoryTitles)
         {
             namingSteps.Add(new UiDebugStep("settingscategory", Name: category));
             namingSteps.Add(Frame());

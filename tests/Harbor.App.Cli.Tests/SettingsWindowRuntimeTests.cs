@@ -132,7 +132,7 @@ public class SettingsWindowRuntimeTests
 
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsTrue();
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Scope).IsEqualTo(ModelPickerScope.All);
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         _ = rig.Runner.Overlays.ModelPicker.Overlay.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = rig.Runner.Overlays.ModelPicker.Overlay.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         for (int i = 0; i < 50 && configStore.Current.Provider != "prov-b"; i++)
@@ -141,8 +141,8 @@ public class SettingsWindowRuntimeTests
         }
 
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsFalse();
-        await Assert.That(window.ControlIndex).IsEqualTo(0);
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.ControlIndex).IsEqualTo(0);
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(configStore.Current.Provider).IsEqualTo("prov-b");
         await Assert.That(configStore.Current.Model).IsEqualTo("prov-b/model-b");
         await Assert.That(rig.Runner.SessionModel.ProviderId).IsEqualTo("prov-b");
@@ -159,11 +159,11 @@ public class SettingsWindowRuntimeTests
         // Provider edit: validates and re-qualifies the model under the new provider.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "prov-a");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(configStore.Current.Provider).IsEqualTo("prov-a");
         await Assert.That(configStore.Current.Model).IsEqualTo("prov-a/model-b");
         await Assert.That(rig.Runner.SessionModel.ProviderId).IsEqualTo("prov-a");
@@ -176,10 +176,10 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // agent
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // code -> plan
-        await Assert.That(window.EditDraft).IsEqualTo("plan");
+        await Assert.That(window.Editor.EditDraft).IsEqualTo("plan");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
-        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Editor.IsEditing).IsFalse();
         await Assert.That(configStore.Current.Agent).IsEqualTo("plan");
         await Assert.That(rig.Runner.SessionModel.Agent).IsEqualTo("plan");
         await Assert.That(rig.Screen.Sidebar.State.Agent).IsEqualTo("plan");
@@ -208,11 +208,11 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // agent
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
+        Backspaces(window, window.Editor.EditDraft.Length);
         TypeText(window, "missing");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         await Assert.That(configStore.Current.Agent).IsEqualTo("code");
         var buffer = TestRender.Buffer(100, 30);
         window.Paint(buffer, new Rect(0, 0, 100, 30));
@@ -224,7 +224,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.Editor.IsEditing).IsTrue();
         await Assert.That(rig.Runner.SessionModel.Agent).IsEqualTo("code");
         window.Paint(buffer, new Rect(0, 0, 100, 30));
         await Assert.That(TestRender.Art(buffer)).Contains("busy");
@@ -337,7 +337,7 @@ public class SettingsWindowRuntimeTests
         SettingsWindow window = OpenSettings(rig);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
-        await Assert.That(window.CategoryTitle).IsEqualTo("Panels");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Panels");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: placement
         await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][CHAT 44][DOCK 36]");
         await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][CHAT 72][DOCK 40]");
@@ -471,9 +471,9 @@ public class SettingsWindowRuntimeTests
         }
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsTrue();
         _ = window.HandleKey(KeyEvent.Char(new Rune('y'), KeyModifiers.Ctrl | KeyModifiers.Shift));
-        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        await Assert.That(window.Editor.IsCapturingShortcut).IsFalse();
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.ShortcutForPanel("diff-preview"))
             .IsEqualTo("Ctrl+Shift+Y");
         await Assert.That(configStore.Current.Settings.PanelShortcuts!["diff-preview"])

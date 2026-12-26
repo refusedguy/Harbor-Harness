@@ -77,7 +77,7 @@ public sealed class SettingsWelcomeSceneTests
         window.Paint(buffer, viewport);
         Rect initialBox = window.ComputeBox(viewport);
         await Assert.That(window.TryHandleMouse(initialBox.X + 4, initialBox.Y + 3)).IsTrue();
-        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Appearance");
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Welcome scene");
@@ -114,7 +114,7 @@ public sealed class SettingsWelcomeSceneTests
         Rect box = window.ComputeBox(viewport);
         window.Paint(buffer, viewport);
         await Assert.That(window.TryHandleMouse(box.X + 4, box.Y + 3)).IsTrue();
-        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Appearance");
         box = window.ComputeBox(viewport);
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);

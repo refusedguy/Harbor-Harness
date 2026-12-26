@@ -140,9 +140,9 @@ public sealed partial class UiDebugSession
         }
 
         int targetIndex = -1;
-        for (int i = 0; i < SettingsWindow.CategoryTitles.Count; i++)
+        for (int i = 0; i < SettingsCatalog.CategoryTitles.Count; i++)
         {
-            if (string.Equals(SettingsWindow.CategoryTitles[i], target, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(SettingsCatalog.CategoryTitles[i], target, StringComparison.OrdinalIgnoreCase))
             {
                 targetIndex = i;
                 break;
@@ -160,7 +160,7 @@ public sealed partial class UiDebugSession
         }
 
         _ = _settingsWindow.HandleKey(KeyEvent.Simple(KeyCode.Home));
-        for (int i = 0; i < SettingsWindow.CategoryTitles.Count && _settingsWindow.CategoryIndex < targetIndex; i++)
+        for (int i = 0; i < SettingsCatalog.CategoryTitles.Count && _settingsWindow.Editor.CategoryIndex < targetIndex; i++)
         {
             _ = _settingsWindow.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }

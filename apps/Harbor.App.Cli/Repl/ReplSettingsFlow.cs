@@ -72,7 +72,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
     {
         if (_window is not null)
         {
-            _window.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
+            _window.Editor.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
         }
     }
 
@@ -202,7 +202,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         _modelChoices = models;
         if (_window is not null)
         {
-            _window.UpdateModelChoices(models);
+            _window.Editor.UpdateModelChoices(models);
             host._replStore.DamageAll();
             host._wake.Writer.TryWrite(null);
         }
@@ -402,14 +402,14 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         MascotPackCatalog catalog = LoadMascotCatalog();
         if (_window is not null)
         {
-            _window.UpdateContext(BuildMascotSettingsContext(catalog));
+            _window.Editor.UpdateContext(BuildMascotSettingsContext(catalog));
         }
 
         // A live agent may rewrite config.json (for example to select
         // custom:<slug>) along with the pack file; reload the persisted
         // settings before applying so the new mascot appears without restart.
-        _ = Window.Controller.Reload();
-        ApplyMascotSettings(Window.Controller.Current);
+        _ = Controller.Reload();
+        ApplyMascotSettings(Controller.Current);
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
     }
