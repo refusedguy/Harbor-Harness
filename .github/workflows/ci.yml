@@ -1093,6 +1093,7 @@ jobs:
           # (dotnet/release-metadata/11.0: latest-sdk 11.0.101, released
           # 2026-12-08).
           dotnet-version: "11.0.101"
+          skip-lts-prepass: true
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -2678,6 +2679,7 @@ jobs:
           # pack resolves the same package graph the build resolved, and a
           # different SDK band would resolve a different graph.
           dotnet-version: "11.0.101"
+          skip-lts-prepass: true
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -3031,6 +3033,7 @@ jobs:
           # cache is deliberately NOT restored here (see the comment above):
           # the shards run prebuilt binaries and never restore into it.
           dotnet-version: "11.0.101"
+          skip-lts-prepass: true
 
       # The shard's OWN slice, not the whole solution: the build job uploads
       # one artifact per consumer (see the build job). A shard's projects
@@ -3310,6 +3313,7 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.101"
+          skip-lts-prepass: true
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -4206,6 +4210,7 @@ jobs:
           # cache is deliberately NOT restored here (see the comment above):
           # this job runs prebuilt binaries and never restores into it.
           dotnet-version: "11.0.101"
+          skip-lts-prepass: true
       - name: Download build outputs (renderer perf only)
         uses: actions/download-artifact@v8
         with:

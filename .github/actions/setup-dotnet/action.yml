@@ -22,6 +22,7 @@ runs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: ${{ inputs.dotnet-version }}
+        skip-lts-prepass: true
         cache: true
         cache-dependency-path: ${{ inputs.cache-dependency-path }}
     - name: Setup .NET without cache
@@ -29,3 +30,4 @@ runs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: ${{ inputs.dotnet-version }}
+        skip-lts-prepass: true
