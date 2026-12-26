@@ -1635,7 +1635,7 @@ jobs:
             base="${key##*-}"
             if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
               changed="$(git diff --name-only "$base" HEAD)"
-              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|bench/gates/|tools/gates/|tools/bin/|build/[^/]+\.py$|tools/ci-project-lists\.json$|[^/]+\.md$)' >/dev/null; then
+              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|bench/gates/|tools/gates/|tools/bin/|build/[^/]+\.py$|tools/ci-[^/]+\.(json|py)$|[^/]+\.md$)' >/dev/null; then
                 run=false
               fi
             fi
