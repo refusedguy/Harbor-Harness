@@ -350,15 +350,16 @@ internal static class MascotScenes
     private static readonly Vector3 BosunFootLeftCenter = new(-0.105f, -0.335f, 0.115f);
     private static readonly Vector3 BosunFootRightCenter = new(0.105f, -0.335f, 0.115f);
     private static readonly Vector3 BosunCapEllipsoidCenter = new(0f, -0.038f, 0.105f);
-    private static readonly Vector3 BosunAnchorTorusCenter = new(0f, 0.011f, 0.252f);
+    private static readonly Vector3 BosunAnchorOrigin = new(0f, -0.005f, 0.252f);
+    private static readonly Vector3 BosunAnchorTorusCenter = BosunAnchorOrigin + new Vector3(0f, 0.016f, 0f);
     private static readonly CapsuleShape BosunAnchorStem =
-        new(new Vector3(0f, 0.005f, 0.252f), new Vector3(0f, -0.127f, 0.252f), 0.016f);
+        new(BosunAnchorOrigin + new Vector3(0f, 0.010f, 0f), BosunAnchorOrigin + new Vector3(0f, -0.122f, 0f), 0.016f);
     private static readonly CapsuleShape BosunAnchorBar =
-        new(new Vector3(-0.070f, -0.055f, 0.252f), new Vector3(0.070f, -0.055f, 0.252f), 0.015f);
+        new(BosunAnchorOrigin + new Vector3(-0.070f, -0.050f, 0f), BosunAnchorOrigin + new Vector3(0.070f, -0.050f, 0f), 0.015f);
     private static readonly CapsuleShape BosunAnchorLeft =
-        new(new Vector3(0f, -0.127f, 0.252f), new Vector3(-0.078f, -0.071f, 0.252f), 0.016f);
+        new(BosunAnchorOrigin + new Vector3(0f, -0.122f, 0f), BosunAnchorOrigin + new Vector3(-0.078f, -0.066f, 0f), 0.016f);
     private static readonly CapsuleShape BosunAnchorRight =
-        new(new Vector3(0f, -0.127f, 0.252f), new Vector3(0.078f, -0.071f, 0.252f), 0.016f);
+        new(BosunAnchorOrigin + new Vector3(0f, -0.122f, 0f), BosunAnchorOrigin + new Vector3(0.078f, -0.066f, 0f), 0.016f);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float EvalEllipsoid(Vector3 p, Vector3 center, in EllipsoidRadii radii)
