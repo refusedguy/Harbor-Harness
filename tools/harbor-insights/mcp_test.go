@@ -101,7 +101,7 @@ func TestMCPInitializeListAndCall(t *testing.T) {
 	for _, raw := range tools {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	for _, want := range []string{"sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
+	for _, want := range []string{"session_notes", "subagent_activity", "worktree_status", "pr_status", "sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
 		if !names[want] {
 			t.Fatalf("tools/list missing %s: %v", want, names)
 		}
@@ -127,6 +127,33 @@ func TestMCPInitializeListAndCall(t *testing.T) {
 	}
 	if affected.AffectedTests[0].Name != "B.Tests" {
 		t.Fatalf("unexpected affected tests: %+v", affected.AffectedTests)
+	}
+}
+
+func TestMCPWorktreeStatusCall(t *testing.T) {
+	repo, _, _, _ := createWorktreeFixture(t)
+	input := strings.Join([]string{
+		rpcLine(t, "tools/call", 1, map[string]any{"name": "worktree_status", "arguments": map[string]any{"repo": repo}}),
+	}, "")
+	var out bytes.Buffer
+	if err := serveMCP(context.Background(), strings.NewReader(input), &out, EnvConfig{}); err != nil {
+		t.Fatalf("serveMCP: %v", err)
+	}
+	responses := parseResponses(t, out.String())
+	if len(responses) != 1 {
+		t.Fatalf("expected 1 response, got %d", len(responses))
+	}
+	callResult := responses[0]["result"].(map[string]any)
+	if _, isErr := callResult["isError"]; isErr {
+		t.Fatalf("worktree_status MCP call returned isError: %v", callResult)
+	}
+	content := callResult["content"].([]any)[0].(map[string]any)
+	var res WorktreeStatusResult
+	if err := json.Unmarshal([]byte(content["text"].(string)), &res); err != nil {
+		t.Fatalf("decode worktree_status: %v", err)
+	}
+	if !samePath(res.RepoRoot, repo) || res.Count != 3 {
+		t.Fatalf("unexpected MCP worktree result: %+v", res)
 	}
 }
 
@@ -189,9 +216,19 @@ func TestMainListToolsAndHelp(t *testing.T) {
 	if code := run([]string{"--list-tools"}, strings.NewReader(""), &out, &errOut); code != 0 {
 		t.Fatalf("list-tools exit %d: %s", code, errOut.String())
 	}
-	for _, want := range []string{"sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
+	for _, want := range []string{"session_notes", "subagent_activity", "worktree_status", "pr_status", "sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("list-tools missing %s: %s", want, out.String())
+		}
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run([]string{"--help"}, strings.NewReader(""), &out, &errOut); code != 0 {
+		t.Fatalf("help exit %d", code)
+	}
+	for _, want := range []string{"harbor-insights notes", "harbor-insights subagents", "harbor-insights worktrees", "harbor-insights prs", "HARBOR_REPO_ROOT"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("help missing %q: %s", want, out.String())
 		}
 	}
 	out.Reset()
