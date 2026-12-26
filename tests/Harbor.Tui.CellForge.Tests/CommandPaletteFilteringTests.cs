@@ -92,18 +92,19 @@ public class CommandPaletteFilteringTests
     }
 
     [Test]
-    public async Task FilteredQuery_MatchingMultipleCategories_KeepsOneHeaderPerCategoryInCatalogOrder()
+    public async Task FilteredQuery_OrdersGroupsByBestMatch_KeepsOneHeaderPerCategory()
     {
         CommandItem[] mixed =
         [
-            new("settings", "Settings", "preferences", "Ctrl+,", "App"),
-            new("tools", "Tools", "panel", "Space", "Workspace"),
+            new("settings", "Settings", "diagnostic preferences", "Ctrl+,", "App"),
+            new("tools", "Tools", "diagnostic", "Space", "Workspace"),
             new("diagnostics", "Diagnostics", "panel", "Space", "Workspace"),
         ];
         var palette = Open(mixed);
-        Type(palette, "p");
+        Type(palette, "diag");
 
         await Assert.That(palette.Results.Count).IsEqualTo(3);
+        await Assert.That(palette.Results[0].Id).IsEqualTo("diagnostics");
         var buffer = TestRender.Buffer(80, 12);
         palette.Paint(buffer, new Rect(0, 0, 80, 10));
         string art = TestRender.Art(buffer);
@@ -113,40 +114,14 @@ public class CommandPaletteFilteringTests
         int workspaceHeader = Array.FindIndex(rows, r => r.Contains("Workspace", StringComparison.Ordinal));
         int settingsRow = Array.FindIndex(rows, r => r.Contains("Settings", StringComparison.Ordinal));
         int toolsRow = Array.FindIndex(rows, r => r.Contains("Tools", StringComparison.Ordinal));
-        await Assert.That(appHeader).IsGreaterThan(0);
-        await Assert.That(workspaceHeader).IsGreaterThan(appHeader);
-        await Assert.That(settingsRow).IsGreaterThan(appHeader);
-        await Assert.That(settingsRow).IsLessThan(workspaceHeader);
+        await Assert.That(workspaceHeader).IsGreaterThan(0);
+        await Assert.That(appHeader).IsGreaterThan(workspaceHeader);
         await Assert.That(toolsRow).IsGreaterThan(workspaceHeader);
+        await Assert.That(settingsRow).IsGreaterThan(appHeader);
         await Assert.That((art.Split("App").Length - 1)).IsEqualTo(1);
         await Assert.That((art.Split("Workspace").Length - 1)).IsEqualTo(1);
         await Assert.That(rows[settingsRow]).DoesNotContain("App");
         await Assert.That(rows[toolsRow]).DoesNotContain("Workspace");
-    }
-
-    [Test]
-    public async Task FilteredQuery_RanksMatchingGroupsByBestHit_NotCatalogOrder()
-    {
-        CommandItem[] mixed =
-        [
-            new("help", "Help", "panel", "Space", "Panels"),
-            new("panels", "Panels", "list panels, toggle visible/hidden", "Space", "Workspace"),
-            new("settings", "Settings", "preferences", "Ctrl+,", "App"),
-        ];
-        var palette = Open(mixed);
-        Type(palette, "panels");
-
-        await Assert.That(palette.Results.Count).IsGreaterThan(1);
-        await Assert.That(palette.Results[0].Id).IsEqualTo("panels");
-
-        var buffer = TestRender.Buffer(80, 12);
-        palette.Paint(buffer, new Rect(0, 0, 80, 10));
-        string[] rows = TestRender.Art(buffer).Split('\n');
-        int workspaceHeader = Array.FindIndex(rows, r => r.Contains("Workspace", StringComparison.Ordinal));
-        int panelsHeader = Array.FindIndex(rows, r => r.Contains("Panels", StringComparison.Ordinal));
-        await Assert.That(workspaceHeader).IsGreaterThan(0);
-        await Assert.That(panelsHeader).IsGreaterThan(workspaceHeader);
-        await Assert.That(rows[workspaceHeader + 1]).Contains("Panels");
     }
 
     [Test]

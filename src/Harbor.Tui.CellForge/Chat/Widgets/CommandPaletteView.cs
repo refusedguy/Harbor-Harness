@@ -675,15 +675,35 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 ranked.Add((item, score, i));
             }
 
-            // Keep sections but order them by their best-ranked match: an
-            // exact title hit must stay selectable above rows that only match
-            // through a group name.
-            _results = ranked
+            // Keep sections contiguous but order them by their best-ranked
+            // match: an exact title hit must stay selectable above rows that
+            // only match through a group name. Items within a section keep
+            // their usage/score order.
+            List<CommandItem> rankedItems = ranked
                 .OrderByDescending(e => _policies.InvocationCount(e.Item.Group, e.Item.Title))
                 .ThenByDescending(e => e.Score)
                 .ThenBy(e => e.Index)
                 .Select(e => e.Item)
                 .ToList();
+            var filteredBuckets = new Dictionary<string, List<CommandItem>>(StringComparer.Ordinal);
+            var filteredGroups = new List<string>();
+            foreach (CommandItem item in rankedItems)
+            {
+                if (!filteredBuckets.TryGetValue(item.Group, out var bucket))
+                {
+                    bucket = new List<CommandItem>();
+                    filteredBuckets.Add(item.Group, bucket);
+                    filteredGroups.Add(item.Group);
+                }
+
+                bucket.Add(item);
+            }
+
+            _results = new List<CommandItem>(rankedItems.Count);
+            foreach (string group in filteredGroups)
+            {
+                _results.AddRange(filteredBuckets[group]);
+            }
         }
         else
         {
