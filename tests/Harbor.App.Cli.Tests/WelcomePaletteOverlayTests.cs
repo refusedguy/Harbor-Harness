@@ -42,7 +42,6 @@ public class WelcomePaletteOverlayTests
             // also has a 3D Kitty mascot wired to the same image sink.
             rig.Screen.Timeline.Welcome.Pack = MascotPack.ForCandidate(MascotCandidateId.Portopus);
             rig.Screen.Timeline.Welcome.Quips = MascotQuips.Disabled;
-            rig.Screen.Timeline.Welcome.ColorModeOverride = MascotColorMode.TrueColor;
             rig.Screen.Timeline.Welcome.Images = rig.ScreenSession.Images;
             rig.Screen.Timeline.Welcome.KittyMode = true;
             var renderer = new ReplFrameRenderer(rig.Runner);
