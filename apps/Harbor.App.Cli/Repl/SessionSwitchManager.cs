@@ -520,16 +520,17 @@ internal sealed class SessionSwitchManager(
         }
 
         var listed = await store.ListAsync(ct: ct).ConfigureAwait(false);
-        if (listed.IsFailure)
+        if (listed.IsSuccess)
+        {
+            PublishSessions(listed.Value);
+            if (runner.SessionPicker.Visible)
+            {
+                runner.UpdateSessionPickerEntries(BuildPickerEntries(listed.Value));
+            }
+        }
+        else
         {
             runner.SetSessionPickerNotice("! " + listed.Error);
-            return;
-        }
-
-        PublishSessions(listed.Value);
-        if (runner.SessionPicker.Visible)
-        {
-            runner.UpdateSessionPickerEntries(BuildPickerEntries(listed.Value));
         }
     }
 
