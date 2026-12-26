@@ -1,9 +1,10 @@
 using System.Collections.Immutable;
+using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Services;
+using Harbor.Ui.Framework.Overlays;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl;
