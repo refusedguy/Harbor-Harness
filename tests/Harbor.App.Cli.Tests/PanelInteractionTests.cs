@@ -118,7 +118,7 @@ public class PanelInteractionTests
     {
         const int cols = 108, rows = 34;
         var diagnostics = new InMemoryDiagnosticsPanel();
-        diagnostics.Log(LogLevel.Warning, "Harbor.Test", "wired-log-entry");
+        diagnostics.Log(LogLevel.Warning, "Harbor.Test", "wired");
         var loader = new RecordingFileTreeLoader();
         using var rig = ReplTestRig.Create(
             cols: cols, rows: rows, shell: ShellChromeConfig.Default,
@@ -129,7 +129,7 @@ public class PanelInteractionTests
         rig.Runner.OpenShellPanel("logs", toggle: true);
         Sync(rig, cols, rows);
         await renderer.RenderFrameAsync(CancellationToken.None);
-        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("wired-log-entry");
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("wired");
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).DoesNotContain("not registered");
 
         rig.Runner.OpenShellPanel("file-tree", toggle: true);
