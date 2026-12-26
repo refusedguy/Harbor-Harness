@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.App.Cli.Repl;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Panels;
