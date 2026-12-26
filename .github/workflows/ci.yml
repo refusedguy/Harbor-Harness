@@ -1605,6 +1605,20 @@ jobs:
       # such as Harbor.Abstractions).
       # On a refs=false lane no source changes, so CoreCompile is skipped and
       # the analyzer runs in no project; the cache stays reusable either way.
+      #
+      # The sample project outside Harbor.slnx needs its own assets file. The
+      # cache carries it once the sample has been built; when it is missing
+      # (first cold run, or after a cache-key change) restore it HERE, before
+      # the solution compile, so any generated file the restore rewrites is
+      # followed by a compile that stamps outputs newer than it.
+      - name: Restore the sample project outside Harbor.slnx when its assets are missing
+        shell: bash
+        run: |
+          if [ ! -f samples/designsystem-consumer/obj/project.assets.json ]; then
+            dotnet restore samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj \
+              -p:SolutionDir="$GITHUB_WORKSPACE/"
+          fi
+
       - name: Build solution via Fallout (Release, zero warnings, docs, deterministic)
         id: compile
         env:
@@ -1644,14 +1658,23 @@ jobs:
       # editorconfig of DesignSystem and Arch.Analyzers after the solution
       # compile, and recompiles both. The analyzer assembly then carries a new
       # timestamp when the cache is saved, so the next solution compile
-      # rebuilds every project that uses it. Pass the solution's own value so
-      # the sample build sees the same editorconfig and CoreCompile inputs.
+      # rebuilds every project that uses it. Pass the solution's own value.
+      #
+      # Even with the same properties, a plain `dotnet build` of the sample
+      # ran its implicit restore and rebuilt DesignSystem and Arch.Analyzers
+      # AFTER the solution compile (measured on run 51933193886: compile
+      # 2m37s with only 3 changed projects; the sample step wrote both DLLs
+      # one second after the compile ended). That rewrote the analyzer DLL
+      # timestamp again and poisoned the next cache. Build the sample with
+      # its own outputs only: assets were restored above when missing, no
+      # implicit restore here, and project references are not rebuilt.
       - name: Compile the sample project outside Harbor.slnx (#2540)
         env:
           HarborReferenceTrimmer: 'true'
         run: >-
           dotnet build samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj
-          -c Release -p:SolutionDir="$GITHUB_WORKSPACE/"
+          -c Release --no-restore -p:SolutionDir="$GITHUB_WORKSPACE/"
+          -p:BuildProjectReferences=false
 
       # ── DIAGNOSTIC (issue #2107): how many projects did the compile rebuild? ──
       #
