@@ -48,7 +48,7 @@ public class SlashScopeRejectionTests
     public async Task CommandPalette_PanelRows_ShowState_AndSpaceTogglesSelectedPanel()
     {
         using var rig = ReplTestRig.Create();
-        _ = rig.Runner.Panels;
+        _ = rig.Runner.Panels.Registry;
         rig.Runner.Commands.OpenCommandPalette();
 
         CommandItem diagnostics = rig.Runner._palette.Results.Single(i => i.Id == "panel:diagnostics");
@@ -98,7 +98,7 @@ public class SlashScopeRejectionTests
     public async Task CommandPalette_EnterOnPanelRow_OpensAndFocusesDiagnostics()
     {
         using var rig = ReplTestRig.Create();
-        _ = rig.Runner.Panels;
+        _ = rig.Runner.Panels.Registry;
         rig.Runner.Commands.OpenCommandPalette();
 
         int target = -1;

@@ -168,7 +168,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         }
 
         if (mouse.Button == MouseButton.Left
-            && host.TryHandlePanelChromeClick(mouse.Column, mouse.Row))
+            && host.Panels.TryHandlePanelChromeClick(mouse.Column, mouse.Row))
         {
             host._selection.Clear();
             host._wake.Writer.TryWrite(null);
@@ -199,7 +199,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         }
 
         if (host.Screen.Shell.SupportsShell
-            && (host.ShellPanelFocused || host.ShellSidebarFocused || host.ShellSearchFocused))
+            && (host.Panels.ShellPanelFocused || host.ShellSidebarFocused || host.ShellSearchFocused))
         {
             host.ReturnFocusToComposer();
         }

@@ -35,7 +35,7 @@ public class PanelInteractionTests
     private static void Sync(ReplTestRig rig, int cols, int rows)
     {
         rig.Runner.SyncShellChrome(cols, rows);
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(cols, rows);
     }
 
@@ -95,20 +95,20 @@ public class PanelInteractionTests
         await Assert.That(rig.Runner.Panels.Registry.Get("tools")).IsNotNull();
         await Assert.That(rig.Runner.Panels.Registry.Get("terminal")).IsNotNull();
 
-        rig.Runner.OpenShellPanel("tools", toggle: true);
+        rig.Runner.Panels.OpenShellPanel("tools", toggle: true);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["tools"]).IsEqualTo(TuiPanelState.Focused);
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("No tool calls yet.");
 
-        rig.Runner.OpenShellPanel("terminal", toggle: true);
+        rig.Runner.Panels.OpenShellPanel("terminal", toggle: true);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["terminal"]).IsEqualTo(TuiPanelState.Focused);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("No live terminal session.");
 
-        rig.Runner.OpenShellPanel("terminal", toggle: true);
+        rig.Runner.Panels.OpenShellPanel("terminal", toggle: true);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["terminal"]).IsEqualTo(TuiPanelState.Hidden);
     }
@@ -126,13 +126,13 @@ public class PanelInteractionTests
         Sync(rig, cols, rows);
         var renderer = new ReplFrameRenderer(rig.Runner);
 
-        rig.Runner.OpenShellPanel("logs", toggle: true);
+        rig.Runner.Panels.OpenShellPanel("logs", toggle: true);
         Sync(rig, cols, rows);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("wired");
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).DoesNotContain("not registered");
 
-        rig.Runner.OpenShellPanel("file-tree", toggle: true);
+        rig.Runner.Panels.OpenShellPanel("file-tree", toggle: true);
         Sync(rig, cols, rows);
         await renderer.RenderFrameAsync(CancellationToken.None);
         string art = TestRender.Art(rig.ScreenSession.PaintBuffer);
@@ -165,7 +165,7 @@ public class PanelInteractionTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await Assert.That(rig.Screen.Status.ShellHint).Contains("Panel focused: Diagnostics");
         await Assert.That(rig.Screen.Status.ShellHint).Contains("Esc close");
 
@@ -174,7 +174,7 @@ public class PanelInteractionTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
-        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.ShouldQuit).IsFalse();
 
         // Closing leaves the composer as the input owner.
@@ -183,14 +183,14 @@ public class PanelInteractionTests
 
         // While the panel owns key focus, plain text does not leak into the composer.
         await rig.Runner.Input.HandleKeyAsync(toggle, CancellationToken.None);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(Key('y'), CancellationToken.None);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("x");
 
         // Ctrl+Shift+D closes from any focus owner, including after focus left the panel.
-        rig.Runner.ExitShellPanelFocus();
+        rig.Runner.Panels.ExitShellPanelFocus();
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
         await rig.Runner.Input.HandleKeyAsync(toggle, CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
@@ -217,7 +217,7 @@ public class PanelInteractionTests
             Sync(rig, cols, rows);
             await Assert.That(rig.Runner._replStore.State.Ui.PanelStates[panel])
                 .IsEqualTo(TuiPanelState.Focused).Because(panel);
-            await Assert.That(rig.Runner.ShellPanelFocused).IsTrue().Because(panel);
+            await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue().Because(panel);
             await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo(panel).Because(panel);
 
             await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
@@ -250,7 +250,7 @@ public class PanelInteractionTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await FeedAsync("\u001b[27u"); // kitty Escape
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
@@ -262,14 +262,14 @@ public class PanelInteractionTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["tools"])
             .IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await FeedAsync("\u001b[96;5u");
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["terminal"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["tools"])
             .IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
     }
 
     [Test]
@@ -278,7 +278,7 @@ public class PanelInteractionTests
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         Sync(rig, cols, rows);
-        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
         Sync(rig, cols, rows);
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         int closeCol = dock.Rect.Right - 1;
@@ -301,13 +301,13 @@ public class PanelInteractionTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
 
         // Clicking outside an unfocused-open panel returns input to the composer
         // without closing the panel.
-        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await rig.Runner.Input.HandleInputAsync(
             Harbor.Tui.CellForge.Input.InputEvent.FromMouse(new Harbor.Tui.CellForge.Input.MouseEvent(
                 Harbor.Tui.CellForge.Input.MouseEventType.Press,
@@ -316,7 +316,7 @@ public class PanelInteractionTests
                 closeRow,
                 Harbor.Tui.CellForge.Input.KeyModifiers.None)),
             CancellationToken.None);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Visible);
         await rig.Runner.Input.HandleKeyAsync(Key('z'), CancellationToken.None);
@@ -329,18 +329,18 @@ public class PanelInteractionTests
         const int cols = 140, rows = 40;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         Sync(rig, cols, rows);
-        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
-        rig.Runner.ExitShellPanelFocus();
+        rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.Panels.ExitShellPanelFocus();
         Sync(rig, cols, rows);
 
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
         await Assert.That(rig.Runner.ShellSidebarFocused).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
         await Assert.That(rig.Runner.ShellSidebarFocused).IsFalse();
-        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
 
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
-        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Visible);
     }
 }

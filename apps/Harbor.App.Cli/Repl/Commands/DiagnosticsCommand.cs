@@ -26,7 +26,7 @@ internal sealed class DiagnosticsCommand : IReplCommand
             return Task.CompletedTask;
         }
 
-        if (host is CellForgeReplRunner runner && !runner.IsPanelEnabled("diagnostics"))
+        if (host is CellForgeReplRunner runner && !runner.Panels.IsPanelEnabled("diagnostics"))
         {
             host.Bridge.AppendSystemLine("! diagnostics panel is disabled (enable it in Settings → Panels)");
             host.Palette.Hide();

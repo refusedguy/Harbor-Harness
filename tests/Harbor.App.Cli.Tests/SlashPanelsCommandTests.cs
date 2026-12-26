@@ -291,7 +291,7 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.SyncPanelDock();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
     }
 
@@ -594,8 +594,8 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Focused);
-        rig.Runner.ToggleShellDockPanel();
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.ToggleShellDockPanel();
+        rig.Runner.Panels.SyncPanelDock();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
@@ -650,8 +650,8 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Focused);
-        rig.Runner.ToggleShellDockPanel();
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.ToggleShellDockPanel();
+        rig.Runner.Panels.SyncPanelDock();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();

@@ -94,7 +94,7 @@ internal sealed class PanelsCommand : IReplCommand
             host.Store.Dispatch(new AppMsg.FocusPanel(selected.Id));
             if (host is CellForgeReplRunner runner)
             {
-                _ = runner.TryFocusShellPanel();
+                _ = runner.Panels.TryFocusShellPanel();
             }
         }
 

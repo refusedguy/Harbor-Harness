@@ -71,7 +71,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             if (key.Key == KeyCode.Tab
                 && key.Modifiers == KeyModifiers.None
                 && host._composer.Buffer.IsEmpty
-                && !host.ShellPanelFocused)
+                && !host.Panels.ShellPanelFocused)
             {
                 if (host.Screen.ShellSidebar is { IsVisible: true } side && side.Rect.Width > 0)
                 {
@@ -79,7 +79,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     return true;
                 }
 
-                if (host.TryFocusShellPanel())
+                if (host.Panels.TryFocusShellPanel())
                 {
                     return true;
                 }
@@ -159,7 +159,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 _ = await host.ActivateShellSidebarSelectionAsync(ct).ConfigureAwait(false);
                 return true;
             case KeyCode.Tab:
-                if (host.TryFocusShellPanel())
+                if (host.Panels.TryFocusShellPanel())
                 {
                     return true;
                 }
@@ -648,7 +648,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && (key.Modifiers & KeyModifiers.Shift) != 0
             && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
         {
-            host.ToggleShellDockPanel();
+            host.Panels.ToggleShellDockPanel();
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -709,9 +709,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Tab
             && key.Modifiers == KeyModifiers.None
-            && host.ShellPanelFocused)
+            && host.Panels.ShellPanelFocused)
         {
-            host.ExitShellPanelFocus();
+            host.Panels.ExitShellPanelFocus();
             return;
         }
 
@@ -721,16 +721,16 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (host.Screen.Shell.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Escape
-            && host.ShellPanelFocused
-            && host.TryCloseShellPanel())
+            && host.Panels.ShellPanelFocused
+            && host.Panels.TryCloseShellPanel())
         {
             return;
         }
 
-        if (host.Screen.Shell.SupportsShell && host.ShellPanelFocused)
+        if (host.Screen.Shell.SupportsShell && host.Panels.ShellPanelFocused)
         {
             if (KeyEventMapper.TryMap(key, out var panelShortcutDto)
-                && host.TryTogglePanelShortcut(KeyEventAdapter.ToUiKey(panelShortcutDto)))
+                && host.Panels.TryTogglePanelShortcut(KeyEventAdapter.ToUiKey(panelShortcutDto)))
             {
                 host._wake.Writer.TryWrite(null);
                 return;
@@ -741,13 +741,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 && key.Character.Value is 'q' or 'Q'
                 && !key.Modifiers.IsCommandModifier())
             {
-                _ = host.TryCloseShellPanel();
+                _ = host.Panels.TryCloseShellPanel();
                 host._wake.Writer.TryWrite(null);
                 return;
             }
 
             if (KeyEventMapper.TryMap(key, out var panelDto)
-                && host.RouteFocusedPanelKey(KeyEventAdapter.ToUiKey(panelDto)))
+                && host.Panels.RouteFocusedPanelKey(KeyEventAdapter.ToUiKey(panelDto)))
             {
                 host._wake.Writer.TryWrite(null);
                 return;
@@ -845,7 +845,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (KeyEventMapper.TryMap(key, out var dto))
         {
             var uiKey = KeyEventAdapter.ToUiKey(dto);
-            if (host.TryTogglePanelShortcut(uiKey))
+            if (host.Panels.TryTogglePanelShortcut(uiKey))
             {
                 host._wake.Writer.TryWrite(null);
                 return;
@@ -929,9 +929,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 {
                     int tabsBefore = host._replStore.State.Chat.TabStrip.Tabs.Length;
                     var effect = host._replStore.Dispatch(new AppMsg.KeyInput(resolved, uiKey));
-                    if (host.Screen.Shell.SupportsShell && host.ShellPanelFocused)
+                    if (host.Screen.Shell.SupportsShell && host.Panels.ShellPanelFocused)
                     {
-                        host.SyncFocusedPanelHint();
+                        host.Panels.SyncFocusedPanelHint();
                     }
 
                     // The one exception to the sink-the-effect rule above: the strip
@@ -949,7 +949,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // A focused panel owns text input: global chords, approvals, cards and
         // the keymap above ran first, but plain text must never edit the
         // composer underneath.
-        if (host.Screen.Shell.SupportsShell && host.ShellPanelFocused)
+        if (host.Screen.Shell.SupportsShell && host.Panels.ShellPanelFocused)
         {
             host._wake.Writer.TryWrite(null);
             return;

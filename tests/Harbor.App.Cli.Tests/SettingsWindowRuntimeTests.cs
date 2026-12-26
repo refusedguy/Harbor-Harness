@@ -381,8 +381,8 @@ public class SettingsWindowRuntimeTests
             shell: ShellChromeConfig.Default);
         rig.Runner.SyncShellChrome(140, 40);
         rig.Screen.Tree.Solve(140, 40);
-        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(140, 40);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
@@ -401,10 +401,10 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.DisabledPanels).IsEquivalentTo(new[] { "diagnostics" });
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(140, 40);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
-        await Assert.That(rig.Runner.ShellPanelFocused).IsFalse();
+        await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
@@ -498,8 +498,8 @@ public class SettingsWindowRuntimeTests
         using var rig = ReplTestRig.Create(cols: 140, rows: 40, shell: ShellChromeConfig.Default);
         rig.Runner.SyncShellChrome(140, 40);
         rig.Screen.Tree.Solve(140, 40);
-        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
-        rig.Runner.SyncPanelDock();
+        rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
+        rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(140, 40);
         await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
