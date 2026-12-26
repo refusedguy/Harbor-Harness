@@ -203,7 +203,11 @@ jobs:
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
+      # Pull requests read the changed files from the REST API through the
+      # action's default token and need no checkout. Pushes and dispatches
+      # compare git refs, so they keep the shallow checkout.
       - uses: actions/checkout@v7
+        if: github.event_name != 'pull_request'
       - uses: dorny/paths-filter@v4
         id: filter
         with:
@@ -565,10 +569,13 @@ jobs:
       contents: read
       actions: read
     steps:
+      # No `submodules: recursive`: the vendored ConsoleEx submodule left the
+      # product (ADR-019); the re-signing gate and the non-vacuity script read
+      # only src/, the API baselines and .editorconfig. Full history is still
+      # required to read the PR's commit range.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          submodules: recursive
 
       # The floors are ratchets on the ROWS of the frozen baselines: 1896 for
       # the contract assembly, 1269 for the facade. They are set AT the
