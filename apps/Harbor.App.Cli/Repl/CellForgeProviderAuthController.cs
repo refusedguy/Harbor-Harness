@@ -58,9 +58,13 @@ internal sealed class CellForgeProviderAuthController
                 var keyResult = await _host.AuthStore.GetApiKeyAsync(preset.Id, ct).ConfigureAwait(false);
                 hasKey = keyResult.IsSuccess;
                 var configKey = await _host.ConfigStore.GetApiKeyAsync(preset.Id, ct).ConfigureAwait(false);
-                if (configKey.IsSuccess && !string.IsNullOrWhiteSpace(configKey.Value))
+                if (configKey.IsSuccess)
                 {
-                    fingerprint = ProviderKeyFingerprint.FromKey(configKey.Value);
+                    string configValue = configKey.Value;
+                    if (!string.IsNullOrWhiteSpace(configValue))
+                    {
+                        fingerprint = ProviderKeyFingerprint.FromKey(configValue);
+                    }
                 }
             }
 
@@ -193,17 +197,23 @@ internal sealed class CellForgeProviderAuthController
         try
         {
             var parsed = ProviderId.TryCreate(providerId);
-            if (parsed.IsFailure)
-            {
-                text = $"failed — {parsed.Error} (key stays saved)";
-            }
-            else
+            if (parsed.IsSuccess)
             {
                 using var timeout = new CancellationTokenSource(IProviderHealthCheck.DefaultTimeout);
                 var result = await healthCheck.CheckAsync(parsed.Value, timeout.Token).ConfigureAwait(false);
-                text = result.IsSuccess
-                    ? $"ok · {result.Value.ModelsCount} model(s) reachable ({result.Value.LatencyMs} ms)"
-                    : $"failed — {result.Error} (key stays saved)";
+                if (result.IsSuccess)
+                {
+                    ProviderHealth health = result.Value;
+                    text = $"ok · {health.ModelsCount} model(s) reachable ({health.LatencyMs} ms)";
+                }
+                else
+                {
+                    text = $"failed — {result.Error} (key stays saved)";
+                }
+            }
+            else
+            {
+                text = $"failed — {parsed.Error} (key stays saved)";
             }
         }
         catch (Exception ex)
