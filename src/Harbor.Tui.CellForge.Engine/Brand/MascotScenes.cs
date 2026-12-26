@@ -325,8 +325,7 @@ internal static class MascotScenes
             MinRadius = MathF.Min(rx, MathF.Min(ry, rz));
             MaxRadius = MathF.Max(rx, MathF.Max(ry, rz));
             MaxRadiusSq = MaxRadius * MaxRadius;
-            float minFactor = (MinRadius / MaxRadius) * (MinRadius / MaxRadius);
-            InvMinFactor = 1f / minFactor;
+            InvMinFactor = MaxRadius / MinRadius;
         }
     }
 
@@ -553,7 +552,7 @@ internal static class MascotScenes
         }
 
         // The ellipsoid formula scales the radial distance by at least
-        // (minRadius / maxRadius)^2, so this radius is a safe lower bound.
+        // minRadius / maxRadius, so this radius is a safe lower bound.
         float rhs = radii.MaxRadius + ((distance + 0.002f) * radii.InvMinFactor);
         return distSq < (rhs * rhs);
     }
@@ -1236,15 +1235,23 @@ internal static class MascotScenes
             }
 
             // Tilted captain cap; lifts and rocks while adjusting.
-            if (BoxBound(q, -0.200f, 0.200f, 0.110f, 0.390f, -0.130f, 0.230f) < d + 0.002f)
+            Vector3 cq = SdfMath.RotateZ(q, f.CapCenter, f.CapCos, f.CapSin);
+            if (BoxBound(cq, -0.132f, 0.132f, -0.036f, 0.036f, -0.132f, 0.132f) < d + 0.002f)
             {
-                Vector3 cq = SdfMath.RotateZ(q, f.CapCenter, f.CapCos, f.CapSin);
                 SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.132f, 0.036f), MascotMaterial.Cap);
+            }
+
+            if (EllipsoidMayBeat(cq, BosunCapEllipsoidCenter, BosunCapRadii, d))
+            {
                 SdfMath.Union(
                     ref d,
                     ref mat,
                     EvalEllipsoid(cq, BosunCapEllipsoidCenter, BosunCapRadii),
                     MascotMaterial.Cap);
+            }
+
+            if (BoxBound(cq, -0.136f, 0.136f, -0.040f, 0.028f, -0.136f, 0.160f) < d + 0.002f)
+            {
                 SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, new Vector3(0f, -0.030f, 0f), 0.136f, 0.010f), MascotMaterial.Gold);
                 SdfMath.Union(ref d, ref mat, SdfMath.Sphere(cq, new Vector3(0f, 0.004f, 0.136f), 0.024f), MascotMaterial.Gold);
             }
