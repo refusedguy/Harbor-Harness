@@ -183,6 +183,13 @@ on:
           short-lived artifacts for incremental-build diagnostics.
         type: boolean
         default: false
+      ui_artifacts:
+        description: >-
+          Run the interactive UI artifact capture job (real Ghostty under
+          Xvfb, scripted keys, PNG gallery + sticky PR comment). Pull requests
+          that touch UI paths run it automatically.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -209,6 +216,7 @@ jobs:
     outputs:
       dotnet: ${{ steps.filter.outputs.dotnet }}
       ui: ${{ steps.filter.outputs.ui }}
+      ui_artifacts: ${{ steps.filter.outputs.ui_artifacts }}
       packages: ${{ steps.filter.outputs.packages }}
       deps: ${{ steps.filter.outputs.deps }}
       refs: ${{ steps.filter.outputs.refs }}
@@ -271,6 +279,10 @@ jobs:
               # an edit to the script alone must not skip the job that
               # executes it.
               - 'tools/gates/test-skips/**'
+              # The interactive UI artifact scripts. The `ui-artifacts` job
+              # consumes the CLI slice from this build, and a script-only edit
+              # must still run the job that executes it (#618).
+              - 'tools/ui-artifacts/**'
               # The pack-validation gate's instrument (#429). Same #618
               # argument: editing the validator must run the build job that
               # executes it, or the edit lands unvalidated.
@@ -393,6 +405,19 @@ jobs:
               - 'tests/Harbor.Ui.Framework*/**'
               - 'tests/Harbor.Terminal.*/**'
               - 'tests/Harbor.DesignSystem.Tests/**'
+            # The interactive UI artifact job (real Ghostty under Xvfb):
+            # renderer, layout, keys, panels, sidebar, settings and CLI Repl
+            # paths, plus its own scripts and the workflow that runs it. A
+            # change here must produce a fresh PNG gallery, not just golden
+            # fixtures, so panels/sidebar regressions reach review.
+            ui_artifacts:
+              - 'src/Harbor.Tui*/**'
+              - 'src/Harbor.Ui.Framework*/**'
+              - 'src/Harbor.Terminal.*/**'
+              - 'src/Harbor.DesignSystem/**'
+              - 'apps/Harbor.App.Cli/**'
+              - 'tools/ui-artifacts/**'
+              - '.github/workflows/ci.yml'
             # The dependency graph, and nothing else. `dotnet package list
             # --vulnerable` reads the RESTORED graph, so its answer can only
             # change when the graph changes: a version bump in
@@ -4470,6 +4495,139 @@ jobs:
         with:
           job-name: perf-gate
 
+  # Interactive UI artifacts for review (workstream #4 of the no-local-build
+  # decisions). This is separate from the opt-in screen-preview workflow: it
+  # runs automatically on pull requests that touch UI renderer/layout/keys/
+  # panels/sidebar/settings/CLI Repl paths, drives the real built CLI inside a
+  # real Ghostty window under Xvfb with scripted keys, asserts visible TUI
+  # state, uploads a PNG gallery + logs, and updates a sticky PR comment.
+  #
+  # It consumes the `solution-binaries-ui` artifact that `build` already
+  # uploads for the ui shard, so it pays no second solution compile.
+  ui-artifacts:
+    name: ui artifacts
+    needs: [changes, build]
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (
+        (github.event_name == 'pull_request' && needs.changes.outputs.ui_artifacts == 'true' && needs.build.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.ui_artifacts == true && needs.build.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    env:
+      UI_ARTIFACT_NAME: ui-artifacts-pr${{ github.event.pull_request.number || 'dispatch' }}-run${{ github.run_id }}
+      UI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      UI_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+      UI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Same exact SDK as the build job (global.json). No NuGet cache: this
+      # job only runs a prebuilt CLI slice and never restores packages.
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.101"
+          skip-lts-prepass: true
+
+      - name: Download built CLI slice (ui shard)
+        uses: actions/download-artifact@v8
+        with:
+          name: solution-binaries-ui
+          path: ${{ runner.temp }}/harbor-ui-cli
+
+      - name: Install interactive capture toolchain (Xvfb, tmux, pinned Ghostty)
+        run: sudo env DEBIAN_FRONTEND=noninteractive bash tools/ui-artifacts/install-ci-deps.sh
+
+      - name: Capture interactive UI artifacts
+        id: capture
+        env:
+          UI_ARTIFACTS_OUT: ${{ runner.temp }}/ui-artifacts
+        run: |
+          set -euo pipefail
+          out="$UI_ARTIFACTS_OUT"
+          mkdir -p "$out"
+          python3 -m py_compile tools/ui-artifacts/ui_artifacts.py tools/ui-artifacts/mock_provider.py
+          python3 tools/ui-artifacts/ui_artifacts.py --self-test
+          cli="$RUNNER_TEMP/harbor-ui-cli/apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli.dll"
+          test -f "$cli"
+          dotnet exec "$cli" --version
+          tools/ui-artifacts/capture.sh \
+            --cli "$cli" \
+            --out "$out" \
+            --artifact-name "$UI_ARTIFACT_NAME" \
+            --run-url "$UI_RUN_URL" \
+            --pr-number "$UI_PR_NUMBER" \
+            --head-sha "$UI_HEAD_SHA" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verbose
+
+      # A report must exist even when capture failed before Python could write
+      # one, so the artifact upload, job summary and sticky PR comment always
+      # carry the explicit `UI artifacts: ... (missing: reason)` notification.
+      - name: Ensure UI artifact notification exists
+        if: always()
+        env:
+          UI_ARTIFACTS_OUT: ${{ runner.temp }}/ui-artifacts
+          CAPTURE_OUTCOME: ${{ steps.capture.outcome }}
+        run: |
+          set -euo pipefail
+          out="$UI_ARTIFACTS_OUT"
+          if [ ! -f "$out/comment.md" ]; then
+            mkdir -p "$out"
+            python3 tools/ui-artifacts/ui_artifacts.py --missing-report \
+              --out "$out" \
+              --artifact-name "$UI_ARTIFACT_NAME" \
+              --run-url "$UI_RUN_URL" \
+              --pr-number "$UI_PR_NUMBER" \
+              --head-sha "$UI_HEAD_SHA" \
+              --reason "capture step finished as '${CAPTURE_OUTCOME:-unknown}' before writing a report; see job log"
+          fi
+
+      - name: Upload UI artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.UI_ARTIFACT_NAME }}
+          path: ${{ runner.temp }}/ui-artifacts
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Publish UI artifacts summary
+        if: always()
+        env:
+          UI_ARTIFACTS_OUT: ${{ runner.temp }}/ui-artifacts
+        run: |
+          set -euo pipefail
+          out="$UI_ARTIFACTS_OUT"
+          if [ -f "$out/summary.md" ]; then
+            cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "## UI artifacts"
+              echo
+              echo "UI artifacts: $UI_RUN_URL (missing: job summary file was not produced)"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Sticky PR comment (UI artifacts)
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@v4
+        with:
+          header: ui-artifacts
+          path: ${{ runner.temp }}/ui-artifacts/comment.md
+
+      - name: Queue-wait measurement (#1782 step 4)
+        if: always()
+        uses: ./.github/actions/queue-wait
+        with:
+          job-name: ui artifacts
+
   # Task: the one always-reported check for the whole ci lane.
   #
   # #1804: a required status check is satisfied only when a check run with
@@ -4499,6 +4657,8 @@ jobs:
   #   - a diff that changes a package set must have passed the package-set
   #     gate.
   #   - a diff that touches the UI tree must have passed the perf gate.
+  #   - a diff that touches UI artifact paths must have produced passing real
+  #     terminal captures (or a requested dispatch must have run them).
   # The AOT publish has a filter of its own since #1923: on a pull request
   # it runs only when the diff touches the AOT closure, so a skip of it is
   # that filter working and the job says so instead of failing it.
@@ -4521,7 +4681,7 @@ jobs:
   # the expression language reads as a subtraction.
   gate:
     name: gate
-    needs: [changes, build, test, aot-publish, test-packages, perf-gate]
+    needs: [changes, build, test, aot-publish, test-packages, perf-gate, ui-artifacts]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -4529,6 +4689,7 @@ jobs:
       - name: The lane outcomes must agree with the path filter
         env:
           NEEDS: ${{ toJSON(needs) }}
+          UI_ARTIFACTS_INPUT: ${{ inputs.ui_artifacts }}
         run: |
           set -uo pipefail
           needs_json="$NEEDS"
@@ -4539,6 +4700,7 @@ jobs:
           dotnet="$(output changes dotnet)"
           packages="$(output changes packages)"
           ui="$(output changes ui)"
+          ui_artifacts_requested="$(output changes ui_artifacts)"
           aot_lane="$(output changes aot)"
           event="${GITHUB_EVENT_NAME:-}"
           changes_result="$(result changes)"
@@ -4547,9 +4709,10 @@ jobs:
           aot="$(result 'aot-publish')"
           package_gate="$(result 'test-packages')"
           perf="$(result 'perf-gate')"
+          ui_artifacts="$(result 'ui-artifacts')"
 
-          echo "gate: changes.dotnet=$dotnet changes.packages=$packages changes.ui=$ui changes.aot=$aot_lane"
-          echo "gate: build=$build test=$shards aot-publish=$aot test/sample package set=$package_gate perf-gate=$perf"
+          echo "gate: changes.dotnet=$dotnet changes.packages=$packages changes.ui=$ui changes.ui_artifacts=$ui_artifacts_requested changes.aot=$aot_lane"
+          echo "gate: build=$build test=$shards aot-publish=$aot test/sample package set=$package_gate perf-gate=$perf ui-artifacts=$ui_artifacts"
 
           # Cancellation accounting, before the lane assertions below. A
           # cancelled lane means the run was cancelled (a newer push
@@ -4559,7 +4722,7 @@ jobs:
           # cancellation, that failure is real, so fail and name it.
           cancelled_lanes=""
           failed_lanes=""
-          for spec in "changes=$changes_result" "build=$build" "test=$shards" "aot-publish=$aot" "test-packages=$package_gate" "perf-gate=$perf"; do
+          for spec in "changes=$changes_result" "build=$build" "test=$shards" "aot-publish=$aot" "test-packages=$package_gate" "perf-gate=$perf" "ui-artifacts=$ui_artifacts"; do
             lane_name="${spec%%=*}"
             lane_result="${spec#*=}"
             if [ "$lane_result" = "cancelled" ]; then
@@ -4606,6 +4769,10 @@ jobs:
                 [ "$perf" = "success" ] || fail "the diff touches the UI tree but 'perf-gate' finished as '$perf'."
               fi
             fi
+          fi
+
+          if [ "$GITHUB_ACTOR" != "dependabot[bot]" ] && { [ "$ui_artifacts_requested" = "true" ] || { [ "$event" = "workflow_dispatch" ] && [ "${UI_ARTIFACTS_INPUT:-}" = "true" ]; }; }; then
+            [ "$ui_artifacts" = "success" ] || fail "UI artifact paths changed but 'ui-artifacts' finished as '$ui_artifacts'."
           fi
 
           echo "gate: the lane outcomes agree with the path filter."
