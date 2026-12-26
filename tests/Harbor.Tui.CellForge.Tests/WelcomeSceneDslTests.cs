@@ -237,6 +237,25 @@ public sealed class WelcomeSceneDslTests
     }
 
     [Test]
+    public async Task Renderers_RenderBeaconHeartConcurrently_WithIndependentScratch()
+    {
+        Configure("""{"version":1,"scenes":{"beacon-heart":{"elements":[]}}}""");
+        Task[] tasks = Enumerable.Range(0, 6).Select(i => Task.Run(() =>
+        {
+            var renderer = new WelcomeSceneRenderer();
+            int width = i % 2 == 0 ? 320 : 1120;
+            int height = i % 2 == 0 ? 144 : 280;
+            var canvas = new Canvas(width, height);
+            for (int frame = 0; frame < 8; frame++)
+            {
+                renderer.Render(canvas, WelcomeSceneId.BeaconHeart, Frame(frame * 17, reducedMotion: false));
+            }
+        })).ToArray();
+
+        await Task.WhenAll(tasks);
+    }
+
+    [Test]
     public async Task Renderer_WithoutDsl_MatchesBuiltInScene()
     {
         var frame = Frame();

@@ -16,7 +16,7 @@ namespace Harbor.Tui.CellForge.Welcome;
 /// </summary>
 public sealed class WelcomeSceneRenderer : IWelcomeSceneRenderer
 {
-    private static readonly IWelcomeScene[] Scenes =
+    private readonly IWelcomeScene[] _scenes =
     [
         new BeaconHeartScene(),
         new SealNightTideScene(),
@@ -43,7 +43,7 @@ public sealed class WelcomeSceneRenderer : IWelcomeSceneRenderer
 
     /// <inheritdoc />
     public IWelcomeScene? GetScene(WelcomeSceneId id) =>
-        (uint)id < (uint)Scenes.Length ? Scenes[(int)id] : null;
+        (uint)id < (uint)_scenes.Length ? _scenes[(int)id] : null;
 
     /// <inheritdoc />
     public void Render(Canvas canvas, WelcomeSceneId id, WelcomeSceneFrame frame)
