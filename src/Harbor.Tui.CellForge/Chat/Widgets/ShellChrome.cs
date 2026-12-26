@@ -318,18 +318,22 @@ public static class ContextSidebarRailView
 /// </summary>
 public static class ShellSidebarView
 {
-    private const int RailHeight = 6;
-    private static readonly string[] RailIcons = ["◈", "▤", "+", "⌕", "▣", "⚙"];
-    private static readonly ShellSidebarZone[] RailZones =
+    private const int RailRowHeight = 1;
+
+    private sealed record RailItem(ShellSidebarZone Zone, string Id, string Glyph);
+
+    // EAW Neutral/Narrow single-cell glyphs: no Nerd Font/PUA dependency and
+    // no ambiguous-width block glyphs.
+    private static readonly RailItem[] RailItems =
     [
-        ShellSidebarZone.Brand,
-        ShellSidebarZone.SessionsPicker,
-        ShellSidebarZone.NewSession,
-        ShellSidebarZone.Search,
-        ShellSidebarZone.Panels,
-        ShellSidebarZone.Settings,
+        new(ShellSidebarZone.Brand, "brand", "⌂"),
+        new(ShellSidebarZone.SessionsPicker, "sessions", "≣"),
+        new(ShellSidebarZone.NewSession, "new", "+"),
+        new(ShellSidebarZone.Search, "search", "⌕"),
+        new(ShellSidebarZone.Panels, "panels", "⊞"),
+        new(ShellSidebarZone.Settings, "settings", "⚙"),
     ];
-    private static readonly string[] RailIds = ["brand", "sessions", "new", "search", "panels", "settings"];
+
     private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
     private static readonly CellStyle DimStyle = new(ChatPalette.Muted, ChatPalette.Panel);
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
@@ -386,13 +390,25 @@ public static class ShellSidebarView
 
         if (mode == ShellSidebarDisplayMode.Rail)
         {
-            int index = row - rect.Y;
-            if (index < 0 || index >= RailHeight || index >= RailIcons.Length)
+            if (rect.Width < 2 || col >= rect.Right - 1)
             {
                 return default;
             }
 
-            return new ShellSidebarHit(RailZones[index], index, RailIds[index], index);
+            int offset = row - rect.Y;
+            if (offset < 0 || offset % RailRowHeight != 0)
+            {
+                return default;
+            }
+
+            int index = offset / RailRowHeight;
+            if (index < 0 || index >= RailItems.Length || RailRowY(rect, index) >= rect.Bottom)
+            {
+                return default;
+            }
+
+            RailItem item = RailItems[index];
+            return new ShellSidebarHit(item.Zone, index, item.Id, index);
         }
 
         if (mode != ShellSidebarDisplayMode.Expanded)
@@ -477,13 +493,6 @@ public static class ShellSidebarView
                 }
             }
         }
-
-        if (showHints && rect.Height > 8)
-        {
-            int footerY = rect.Bottom - 1;
-            string footer = state.Hint.Length > 0 ? state.Hint : "Drag border · Ctrl+B";
-            buffer.SetText(x, footerY, PanelChrome.FitOverlayText(footer, width), DimStyle);
-        }
     }
 
     private static void PaintRail(ScreenBuffer buffer, Rect rect, ShellSidebarState state)
@@ -495,13 +504,37 @@ public static class ShellSidebarView
             buffer.SetRune(rect.Right - 1, y, new System.Text.Rune('│'), BorderStyle);
         }
 
-        for (int i = 0; i < RailIcons.Length && i < rect.Height; i++)
+        if (!TryRailGlyphX(rect, out int x))
         {
-            int y = rect.Y + i;
-            bool active = string.Equals(state.ActiveIcon, RailIds[i], StringComparison.Ordinal);
-            int x = rect.X + Math.Max(0, (rect.Width - 1 - 1) / 2);
-            buffer.SetText(x, y, RailIcons[i], active ? ActiveStyle : TextStyle);
+            return;
         }
+
+        for (int i = 0; i < RailItems.Length; i++)
+        {
+            int y = RailRowY(rect, i);
+            if (y >= rect.Bottom)
+            {
+                break;
+            }
+
+            RailItem item = RailItems[i];
+            bool active = string.Equals(state.ActiveIcon, item.Id, StringComparison.Ordinal);
+            buffer.SetText(x, y, item.Glyph, active ? ActiveStyle : TextStyle);
+        }
+    }
+
+    private static int RailRowY(Rect rect, int index) => rect.Y + (index * RailRowHeight);
+
+    private static bool TryRailGlyphX(Rect rect, out int x)
+    {
+        x = 0;
+        if (rect.Width < 2)
+        {
+            return false;
+        }
+
+        x = Math.Min(rect.X + Math.Max(0, (rect.Width - 1) / 2), rect.Right - 2);
+        return x >= rect.X;
     }
 
     private static void PaintHeader(ScreenBuffer buffer, Rect rect, ShellHeaderState state)
@@ -527,7 +560,7 @@ public static class ShellSidebarView
         var rows = new List<Row>();
         int y = rect.Y;
         int bottom = rect.Bottom;
-        bool footer = rect.Height > 8;
+        bool footer = HasFooterHint(rect, state, showHints);
         int bottomLimit = footer ? bottom - 1 : bottom;
         int nav = 0;
 
@@ -624,14 +657,19 @@ public static class ShellSidebarView
             y++;
         }
 
-        if (footer && showHints)
+        if (footer)
         {
-            string footerText = state.Hint.Length > 0 ? state.Hint : "Drag border · Ctrl+B";
-            rows.Add(new Row(bottom - 1, footerText, DimStyle, default, false, false));
+            rows.Add(new Row(bottom - 1, state.Hint, DimStyle, default, false, false));
         }
 
         return rows;
     }
+
+    private static bool HasFooterHint(Rect rect, ShellSidebarState state, bool showHints) =>
+        showHints
+        && rect.Height > 8
+        && state.Hint.Length > 0
+        && (state.IsFocused || state.SearchFocused);
 
     private static List<(string Text, ShellSidebarHit Hit, bool HasHit)> BuildHeaderSegments(ShellHeaderState state)
     {
