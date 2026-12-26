@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	defaultSubagentLimit = 20
+	defaultSubagentLimit = 10
 	maxSubagentLimit     = 200
 	activeWindowMs       = 5 * 60 * 1000
 	maxToolSummaryRunes  = 120

@@ -13,8 +13,8 @@ import (
 const (
 	defaultPRLimit  = 10
 	maxPRLimit      = 50
-	maxPRChecks     = 100
-	defaultPRFiles  = 50
+	maxPRChecks     = 50
+	defaultPRFiles  = 20
 	maxPRFiles      = 200
 	maxPRPatchRunes = 2000
 )

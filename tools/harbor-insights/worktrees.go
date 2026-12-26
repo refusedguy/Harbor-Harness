@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	maxWorktreeList    = 100
+	maxWorktreeList    = 20
 	gitReadOnlyTimeout = 20 * time.Second
 )
 

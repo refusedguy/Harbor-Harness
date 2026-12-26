@@ -9,12 +9,19 @@ import (
 	"time"
 )
 
+const (
+	defaultMaxOutputChars = 32000
+	maxMaxOutputChars     = 500000
+)
+
 type EnvConfig struct {
-	Repo            string
-	RepoRoot        string
-	GraphPath       string
-	DBPath          string
-	CallerSessionID string
+	Repo             string
+	RepoRoot         string
+	GraphPath        string
+	DBPath           string
+	NotesDBPath      string
+	NotesProjectsDir string
+	CallerSessionID  string
 }
 
 type ToolSpec struct {
@@ -34,7 +41,7 @@ type ToolContent struct {
 }
 
 func allToolSpecs() []ToolSpec {
-	return []ToolSpec{
+	specs := []ToolSpec{
 		{
 			Name:        "session_notes",
 			Description: "Read-only access to OpenCode session notes under ~/.local/share/opencode/projects/<cwd-slug>/<root-session-id>/. Caller is identified by MCP CallToolRequest _meta[\"ai.opencode/sessionID\"] when present, else the sessionId argument. A root/parent session may list/read its own session tree (own folder plus descendant subagent folders); a subagent may list/read only its own folder. Other project slug folders, path traversal, and symlink escapes are rejected. Actions: list files or read one bounded file with maxBytes/maxLines; secrets are redacted; no writes.",
@@ -67,7 +74,12 @@ func allToolSpecs() []ToolSpec {
 						"minimum":     1,
 						"maximum":     maxNoteMaxLines,
 						"default":     defaultNoteMaxLines,
-						"description": "Maximum lines returned from a note file (default 400, max 2000).",
+						"description": "Maximum lines returned from a note file (default 120, max 2000).",
+					},
+					"full": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Opt in to a larger read window (32KiB/2000 lines) unless maxBytes/maxLines are explicitly set.",
 					},
 				},
 				"additionalProperties": false,
@@ -102,6 +114,116 @@ func allToolSpecs() []ToolSpec {
 						"type":        "boolean",
 						"default":     false,
 						"description": "Only return non-archived child sessions updated within the last 5 minutes.",
+					},
+				},
+				"additionalProperties": false,
+			},
+		},
+		{
+			Name:        "subagent_trace",
+			Description: "Read-only action trace analyzer for an OpenCode session (child/subagent or root) from opencode.db. Returns session summary (metadata, wall time, cost, tokens/cache ratio, cost per minute/tool call, message/tool counts, tool durations, shell command categories, edit/write vs shell/python-edit counts, read/search output volume, output size buckets, wait/watch wall time, phase breakdown, milestones, commit count/dirty phase, CI metrics, PR/merge/cleanup and self-merge indicators, repeated commands/file reads), a bounded chronological tool timeline with redacted input summaries and conservative suspected-failure reasons, top outputs, top slow tools, and actionable flags. No message prose, reasoning content, full script bodies, or secrets. Defaults to newest matching child session when sessionId is omitted.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"sessionId": map[string]any{
+						"type":        "string",
+						"description": "Target session id to trace (child or root). Omit to select the most recently updated child session matching parentId/since.",
+					},
+					"parentId": map[string]any{
+						"type":        "string",
+						"description": "Optional parent session id filter used only when choosing a default child session.",
+					},
+					"since": map[string]any{
+						"type":        "string",
+						"description": "Optional time filter used only when choosing a default child session (RFC3339, YYYY-MM-DD, 24h, 7d, or unix seconds/ms).",
+					},
+					"limit": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxTraceLimit,
+						"default":     defaultTraceLimit,
+						"description": "Maximum candidate child sessions returned in selection.candidates when sessionId is omitted (default 20, max 200).",
+					},
+					"maxEvents": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxTraceMaxEvents,
+						"default":     defaultTraceMaxEvents,
+						"description": "Maximum chronological timeline events to return (default 80, max 1000).",
+					},
+					"maxTextChars": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxTraceMaxTextChars,
+						"default":     defaultTraceMaxTextChars,
+						"description": "Maximum characters per input summary, failure summary, or output preview (default 200, max 2000).",
+					},
+					"includeOutputPreview": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Include bounded, redacted tool output previews (default false).",
+					},
+				},
+				"additionalProperties": false,
+			},
+		},
+		{
+			Name:        "notes_search",
+			Description: "Search local OpenCode markdown session notes through a derived FTS5 SQLite cache (default ~/.cache/harbor-insights/notes.db, env HARBOR_NOTES_DB / CLI --notes-db). Read-only toward note files and opencode.db; auto-syncs idempotently (hash-keyed upsert, removes deleted/stale rows in scanned scope; rebuild flag) and validates optional simple frontmatter (title/status/tags/updated) or first-heading fallback, skipping malformed files with diagnostics. Default scope is the caller's project slug (from MCP _meta sessionID or sessionId/--session-id) and own session tree (root: tree; subagent: own folder); other project slugs require explicit allProjects/--all-projects. Returns bounded redacted snippets/paths/metadata, never whole files by default; filters: query, project, session, topic, status, tag, limit, maxSnippetChars, allProjects, rebuild.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"query": map[string]any{
+						"type":        "string",
+						"description": "FTS5 query terms (space-separated, implicit AND; wrap phrase in quotes or end term with * for prefix). Empty query lists recent notes matching filters.",
+					},
+					"sessionId": map[string]any{
+						"type":        "string",
+						"description": "Caller session id used only when MCP _meta[\"ai.opencode/sessionID\"] is absent.",
+					},
+					"project": map[string]any{
+						"type":        "string",
+						"description": "Optional project slug filter (must match caller project unless allProjects is true).",
+					},
+					"session": map[string]any{
+						"type":        "string",
+						"description": "Optional session id filter inside the allowed caller scope.",
+					},
+					"topic": map[string]any{
+						"type":        "string",
+						"description": "Optional case-insensitive substring filter on topic/path.",
+					},
+					"status": map[string]any{
+						"type":        "string",
+						"description": "Optional case-insensitive exact status filter (e.g. READY_FOR_MERGE).",
+					},
+					"tag": map[string]any{
+						"type":        "string",
+						"description": "Optional exact tag filter.",
+					},
+					"limit": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxNotesSearchLimit,
+						"default":     defaultNotesSearchLimit,
+						"description": "Maximum results (default 20, max 100).",
+					},
+					"maxSnippetChars": map[string]any{
+						"type":        "integer",
+						"minimum":     20,
+						"maximum":     maxNotesSnippet,
+						"default":     defaultNotesSnippet,
+						"description": "Maximum characters per returned snippet (default 240, max 2000).",
+					},
+					"allProjects": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Explicit owner opt-in to sync/search all project slugs (default false: caller project/session scope only).",
+					},
+					"rebuild": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Clear notes cache rows for the scanned scope and reinsert valid files.",
 					},
 				},
 				"additionalProperties": false,
@@ -196,6 +318,11 @@ func allToolSpecs() []ToolSpec {
 						"type":        "boolean",
 						"default":     true,
 						"description": "Aggregate descendant subagent sessions into their root parent (default true). Set false to list each session separately.",
+					},
+					"detail": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Include per-child breakdown detail (default false: compact summaries with childCount only).",
 					},
 				},
 				"additionalProperties": false,
@@ -301,11 +428,35 @@ func allToolSpecs() []ToolSpec {
 						"type":        "string",
 						"description": "Optional explicit path to project-graph.json. Defaults to --graph, HARBOR_PROJECT_GRAPH, then the user cache path.",
 					},
+					"limit": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxAffectedLimit,
+						"default":     defaultAffectedLimit,
+						"description": "Maximum items per result list (default 50, max 500); totals and truncated/hasMore flags are preserved.",
+					},
 				},
 				"additionalProperties": false,
 			},
 		},
 	}
+	for i := range specs {
+		props, _ := specs[i].InputSchema["properties"].(map[string]any)
+		if props == nil {
+			props = map[string]any{}
+			specs[i].InputSchema["properties"] = props
+		}
+		if _, exists := props["maxOutputChars"]; !exists {
+			props["maxOutputChars"] = map[string]any{
+				"type":        "integer",
+				"minimum":     1000,
+				"maximum":     maxMaxOutputChars,
+				"default":     defaultMaxOutputChars,
+				"description": "Server-side output cap in characters. If the encoded JSON exceeds this, the tool returns a bounded JSON envelope with truncated=true and a preview (default 32000, max 500000).",
+			}
+		}
+	}
+	return specs
 }
 
 func argString(args map[string]any, key string) string {
@@ -455,6 +606,14 @@ func handleSessionNotes(ctx context.Context, args map[string]any, env EnvConfig)
 		MaxLines:        argInt(args, "maxLines", defaultNoteMaxLines),
 		DBPath:          env.DBPath,
 	}
+	if argBool(args, "full", false) {
+		if _, ok := args["maxBytes"]; !ok {
+			opts.MaxBytes = 32 * 1024
+		}
+		if _, ok := args["maxLines"]; !ok {
+			opts.MaxLines = 2000
+		}
+	}
 	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	return sessionNotes(cctx, opts)
@@ -486,6 +645,65 @@ func handleSubagentActivity(ctx context.Context, args map[string]any, env EnvCon
 	cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	return subagentActivity(cctx, opts.DBPath, opts)
+}
+
+func handleSubagentTrace(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
+	sessionID := argString(args, "sessionId")
+	if sessionID == "" {
+		sessionID = argString(args, "session_id")
+	}
+	parentID := argString(args, "parentId")
+	if parentID == "" {
+		parentID = argString(args, "parent_id")
+	}
+	sinceLabel := argString(args, "since")
+	sinceMs, err := parseSince(sinceLabel, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	opts := TraceOptions{
+		SessionID:            sessionID,
+		ParentID:             parentID,
+		SinceMs:              sinceMs,
+		SinceLabel:           sinceLabel,
+		Limit:                argInt(args, "limit", defaultTraceLimit),
+		MaxEvents:            argInt(args, "maxEvents", defaultTraceMaxEvents),
+		MaxTextChars:         argInt(args, "maxTextChars", defaultTraceMaxTextChars),
+		IncludeOutputPreview: argBool(args, "includeOutputPreview", false),
+		DBPath:               env.DBPath,
+	}
+	cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	return subagentTrace(cctx, opts.DBPath, opts)
+}
+
+func handleNotesSearch(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
+	caller := strings.TrimSpace(env.CallerSessionID)
+	if caller == "" {
+		caller = argString(args, "sessionId")
+		if caller == "" {
+			caller = argString(args, "session_id")
+		}
+	}
+	opts := NotesSearchOptions{
+		Query:           argString(args, "query"),
+		CallerSessionID: caller,
+		ProjectFilter:   argString(args, "project"),
+		SessionFilter:   argString(args, "session"),
+		TopicFilter:     argString(args, "topic"),
+		StatusFilter:    argString(args, "status"),
+		TagFilter:       argString(args, "tag"),
+		Limit:           argInt(args, "limit", defaultNotesSearchLimit),
+		MaxSnippetChars: argInt(args, "maxSnippetChars", defaultNotesSnippet),
+		AllProjects:     argBool(args, "allProjects", false),
+		Rebuild:         argBool(args, "rebuild", false),
+		DBPath:          env.DBPath,
+		NotesDBPath:     env.NotesDBPath,
+		ProjectsDir:     env.NotesProjectsDir,
+	}
+	cctx, cancel := context.WithTimeout(ctx, 120*time.Second)
+	defer cancel()
+	return notesSearch(cctx, opts)
 }
 
 func handleWorktreeStatus(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
@@ -545,6 +763,7 @@ func handleSessionsStats(ctx context.Context, args map[string]any, env EnvConfig
 		Limit:             limit,
 		SessionID:         argString(args, "sessionId"),
 		AggregateChildren: aggregate,
+		Compact:           !argBool(args, "detail", false),
 		DBPath:            env.DBPath,
 	}
 	cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
@@ -593,15 +812,19 @@ func handleProjectAffected(args map[string]any, env EnvConfig) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return computeAffected(g, graphPath, files), nil
+	return capAffectedResult(computeAffected(g, graphPath, files), argInt(args, "limit", defaultAffectedLimit)), nil
 }
 
 func callTool(ctx context.Context, name string, args map[string]any, env EnvConfig) (any, error) {
 	switch name {
 	case "session_notes":
 		return handleSessionNotes(ctx, args, env)
+	case "notes_search":
+		return handleNotesSearch(ctx, args, env)
 	case "subagent_activity":
 		return handleSubagentActivity(ctx, args, env)
+	case "subagent_trace":
+		return handleSubagentTrace(ctx, args, env)
 	case "worktree_status":
 		return handleWorktreeStatus(ctx, args, env)
 	case "pr_status":
@@ -617,6 +840,43 @@ func callTool(ctx context.Context, name string, args map[string]any, env EnvConf
 	default:
 		return nil, fmt.Errorf("unknown tool %q", name)
 	}
+}
+
+func boundedToolResultText(v any, maxChars int) (ToolCallResult, error) {
+	if maxChars <= 0 {
+		maxChars = defaultMaxOutputChars
+	}
+	if maxChars > maxMaxOutputChars {
+		maxChars = maxMaxOutputChars
+	}
+	data, err := json.Marshal(v)
+	if err != nil {
+		return ToolCallResult{}, err
+	}
+	if len(data) <= maxChars {
+		return ToolCallResult{Content: []ToolContent{{Type: "text", Text: string(data)}}}, nil
+	}
+	previewLimit := maxChars - 250
+	if previewLimit < 200 {
+		previewLimit = maxChars / 2
+	}
+	raw := string(data)
+	if len(raw) > previewLimit*4 {
+		raw = raw[:previewLimit*4]
+	}
+	preview := redactSecrets(truncateRunes(raw, previewLimit))
+	envelope := map[string]any{
+		"truncated":      true,
+		"reason":         "tool output exceeded maxOutputChars",
+		"originalChars":  len(data),
+		"maxOutputChars": maxChars,
+		"preview":        preview,
+	}
+	enc, err := json.Marshal(envelope)
+	if err != nil {
+		return ToolCallResult{}, err
+	}
+	return ToolCallResult{Content: []ToolContent{{Type: "text", Text: string(enc)}}}, nil
 }
 
 func toolResultText(v any) (ToolCallResult, error) {

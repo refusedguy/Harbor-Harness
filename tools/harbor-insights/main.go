@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -50,8 +51,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdSessions(rest, stdout, stderr)
 	case "notes", "session-notes":
 		return cmdSessionNotes(rest, stdout, stderr)
+	case "notes-search", "notes_search":
+		return cmdNotesSearch(rest, stdout, stderr)
 	case "subagents", "subagent-activity":
 		return cmdSubagents(rest, stdout, stderr)
+	case "trace", "session-trace":
+		return cmdTrace(rest, stdout, stderr)
 	case "worktrees", "worktree-status":
 		return cmdWorktrees(rest, stdout, stderr)
 	case "prs", "pr-status":
@@ -80,19 +85,25 @@ func printUsage(w io.Writer) {
 
 MCP server (default, newline-delimited JSON-RPC over stdio):
   harbor-insights [mcp] [--graph <project-graph.json>] [--db <opencode.db>] [--repo <owner/name>] [--repo-root <path>]
+                  [--notes-db <notes.db>] [--projects-dir <opencode-projects>]
 
 CLI commands (print JSON):
   harbor-insights list-tools
-  harbor-insights sessions [--db <path>] [--since <time>] [--limit N] [--session-id ID] [--no-aggregate]
-  harbor-insights notes [list|read] --session-id ID [--path PATH] [--max-bytes N] [--max-lines N] [--db <path>]
+  harbor-insights sessions [--db <path>] [--since <time>] [--limit N] [--session-id ID] [--no-aggregate] [--detail]
+  harbor-insights notes [list|read] --session-id ID [--path PATH] [--max-bytes N] [--max-lines N] [--full] [--db <path>]
+  harbor-insights notes-search [--session-id ID] [--query Q] [--project P] [--session S] [--topic T]
+                               [--status S] [--tag T] [--limit N] [--max-snippet-chars N]
+                               [--all-projects] [--rebuild] [--db <path>] [--notes-db <path>] [--projects-dir <path>]
   harbor-insights subagents [--db <path>] [--since <time>] [--limit N] [--parent-id ID] [--session-id ID] [--active-only]
+  harbor-insights trace [--db <path>] [--session-id ID] [--parent-id ID] [--since <time>] [--limit N]
+                        [--max-events N] [--max-text-chars N] [--include-output-preview]
   harbor-insights worktrees [--repo <path>] [--repo-root <path>]
   harbor-insights prs [--repo owner/name] [--number N] [--branch BR | --head BR] [--include-closed] [--limit N]
                        [--max-files N] [--include-diff]
   harbor-insights ci-runs [--repo owner/name] [--workflow WF] [--branch BR] [--run-id N] [--limit N] [--no-jobs]
   harbor-insights ci-failures [--repo owner/name] [--run-id N] [--workflow WF] [--branch BR]
                                [--max-jobs N] [--max-lines N] [--max-chars N]
-  harbor-insights affected --file <path> [--file <path> ...] [--graph <project-graph.json>]
+  harbor-insights affected --file <path> [--file <path> ...] [--graph <project-graph.json>] [--limit N]
   harbor-insights version | help
 
 Environment:
@@ -100,6 +111,8 @@ Environment:
   HARBOR_GITHUB_REPO    GitHub repo for CI/PR tools (default refusedguy/Harbor-Harness)
   HARBOR_REPO_ROOT      Repository/worktree root for worktree_status (default git root from cwd)
   HARBOR_PROJECT_GRAPH  project-graph.json path (default user cache/harbor-insights/project-graph.json)
+  HARBOR_NOTES_DB       derived notes FTS cache path (default ~/.cache/harbor-insights/notes.db)
+  HARBOR_OPENCODE_PROJECTS_DIR  OpenCode projects notes directory (default ~/.local/share/opencode/projects)
 
 The server is read-only: SQLite is opened with -readonly, GitHub reads go through
 gh api GET, git runs read-only inspection commands with optional locks disabled,
@@ -108,8 +121,8 @@ no message contents and no secrets.
 `)
 }
 
-func envFromFlags(repo, repoRoot, graph, db string) EnvConfig {
-	return EnvConfig{Repo: repo, RepoRoot: repoRoot, GraphPath: graph, DBPath: db}
+func envFromFlags(repo, repoRoot, graph, db, notesDB, projectsDir string) EnvConfig {
+	return EnvConfig{Repo: repo, RepoRoot: repoRoot, GraphPath: graph, DBPath: db, NotesDBPath: notesDB, NotesProjectsDir: projectsDir}
 }
 
 func cmdMCP(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -119,6 +132,8 @@ func cmdMCP(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	repoRoot := fs.String("repo-root", "", "repository or worktree root path for worktree_status")
 	graph := fs.String("graph", "", "project-graph.json path")
 	db := fs.String("db", "", "OpenCode SQLite path")
+	notesDB := fs.String("notes-db", "", "derived notes FTS cache path")
+	projectsDir := fs.String("projects-dir", "", "OpenCode projects notes directory")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -126,7 +141,7 @@ func cmdMCP(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "mcp: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
 		return 2
 	}
-	env := envFromFlags(*repo, *repoRoot, *graph, *db)
+	env := envFromFlags(*repo, *repoRoot, *graph, *db, *notesDB, *projectsDir)
 	if err := serveMCP(context.Background(), stdin, stdout, env); err != nil {
 		fmt.Fprintf(stderr, "mcp: %v\n", err)
 		return 1
@@ -145,10 +160,53 @@ func cmdListTools(args []string, stdout io.Writer) int {
 }
 
 func writeJSON(stdout io.Writer, stderr io.Writer, value any) int {
+	maxChars := defaultMaxOutputChars
+	if raw := strings.TrimSpace(os.Getenv("HARBOR_MAX_OUTPUT_CHARS")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			maxChars = n
+			if maxChars > maxMaxOutputChars {
+				maxChars = maxMaxOutputChars
+			}
+		}
+	}
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")
 	enc.SetEscapeHTML(false)
+	var buf strings.Builder
+	enc = json.NewEncoder(&buf)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
 	if err := enc.Encode(value); err != nil {
+		fmt.Fprintf(stderr, "encode JSON: %v\n", err)
+		return 1
+	}
+	data := buf.String()
+	if len(data) > maxChars {
+		previewLimit := maxChars - 250
+		if previewLimit < 200 {
+			previewLimit = maxChars / 2
+		}
+		raw := data
+		if len(raw) > previewLimit*4 {
+			raw = raw[:previewLimit*4]
+		}
+		envelope := map[string]any{
+			"truncated":      true,
+			"reason":         "CLI output exceeded max output chars",
+			"originalChars":  len(data),
+			"maxOutputChars": maxChars,
+			"preview":        redactSecrets(truncateRunes(raw, previewLimit)),
+		}
+		enc2 := json.NewEncoder(stdout)
+		enc2.SetIndent("", "  ")
+		enc2.SetEscapeHTML(false)
+		if err := enc2.Encode(envelope); err != nil {
+			fmt.Fprintf(stderr, "encode JSON: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	if _, err := io.WriteString(stdout, data); err != nil {
 		fmt.Fprintf(stderr, "encode JSON: %v\n", err)
 		return 1
 	}
@@ -163,6 +221,7 @@ func cmdSessions(args []string, stdout, stderr io.Writer) int {
 	limit := fs.Int("limit", defaultSessionLimit, "maximum root sessions")
 	sessionID := fs.String("session-id", "", "session id")
 	noAggregate := fs.Bool("no-aggregate", false, "do not aggregate child sessions")
+	detail := fs.Bool("detail", false, "include child breakdown detail")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -187,6 +246,7 @@ func cmdSessions(args []string, stdout, stderr io.Writer) int {
 		Limit:             *limit,
 		SessionID:         *sessionID,
 		AggregateChildren: !*noAggregate,
+		Compact:           !*detail,
 		DBPath:            path,
 	})
 	if err != nil {
@@ -210,6 +270,7 @@ func cmdSessionNotes(args []string, stdout, stderr io.Writer) int {
 	fileArg := fs.String("file", "", "relative note path (alias for --path)")
 	maxBytes := fs.Int("max-bytes", defaultNoteMaxBytes, "maximum bytes read")
 	maxLines := fs.Int("max-lines", defaultNoteMaxLines, "maximum lines read")
+	full := fs.Bool("full", false, "request larger default read window (32KiB/2000 lines unless max flags set)")
 	db := fs.String("db", "", "OpenCode SQLite path")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -224,6 +285,16 @@ func cmdSessionNotes(args []string, stdout, stderr io.Writer) int {
 	relPath := *pathArg
 	if relPath == "" {
 		relPath = *fileArg
+	}
+	explicit := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	if *full {
+		if !explicit["max-bytes"] {
+			*maxBytes = 32 * 1024
+		}
+		if !explicit["max-lines"] {
+			*maxLines = 2000
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -280,6 +351,105 @@ func cmdSubagents(args []string, stdout, stderr io.Writer) int {
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "subagents: %v\n", err)
+		return 2
+	}
+	return writeJSON(stdout, stderr, result)
+}
+
+func cmdNotesSearch(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("notes-search", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	query := fs.String("query", "", "FTS5 search query (space-separated terms; trailing * for prefix)")
+	sessionID := fs.String("session-id", "", "caller session id for scoped search")
+	project := fs.String("project", "", "project slug filter")
+	session := fs.String("session", "", "session id filter within allowed scope")
+	topic := fs.String("topic", "", "topic/path substring filter")
+	status := fs.String("status", "", "status filter (case-insensitive exact)")
+	tag := fs.String("tag", "", "tag filter")
+	limit := fs.Int("limit", defaultNotesSearchLimit, "maximum results")
+	maxSnippet := fs.Int("max-snippet-chars", defaultNotesSnippet, "maximum snippet characters")
+	allProjects := fs.Bool("all-projects", false, "explicit cross-project search (owner opt-in)")
+	rebuild := fs.Bool("rebuild", false, "rebuild notes cache rows for the scanned scope")
+	db := fs.String("db", "", "OpenCode SQLite path for caller resolution")
+	notesDB := fs.String("notes-db", "", "derived notes FTS cache path")
+	projectsDir := fs.String("projects-dir", "", "OpenCode projects notes directory")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	q := *query
+	if strings.TrimSpace(q) == "" && fs.NArg() > 0 {
+		q = strings.Join(fs.Args(), " ")
+	} else if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "notes-search: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	result, err := notesSearch(ctx, NotesSearchOptions{
+		Query:           q,
+		CallerSessionID: *sessionID,
+		ProjectFilter:   *project,
+		SessionFilter:   *session,
+		TopicFilter:     *topic,
+		StatusFilter:    *status,
+		TagFilter:       *tag,
+		Limit:           *limit,
+		MaxSnippetChars: *maxSnippet,
+		AllProjects:     *allProjects,
+		Rebuild:         *rebuild,
+		DBPath:          *db,
+		NotesDBPath:     *notesDB,
+		ProjectsDir:     *projectsDir,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "notes-search: %v\n", err)
+		return 2
+	}
+	return writeJSON(stdout, stderr, result)
+}
+
+func cmdTrace(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("trace", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	db := fs.String("db", "", "OpenCode SQLite path")
+	sessionID := fs.String("session-id", "", "session id to trace (default: newest matching child session)")
+	parentID := fs.String("parent-id", "", "parent session id filter when choosing a default child")
+	since := fs.String("since", "", "time window start when choosing a default child")
+	limit := fs.Int("limit", defaultTraceLimit, "maximum candidate child sessions")
+	maxEvents := fs.Int("max-events", defaultTraceMaxEvents, "maximum timeline events")
+	maxTextChars := fs.Int("max-text-chars", defaultTraceMaxTextChars, "maximum characters per summary/snippet")
+	includePreview := fs.Bool("include-output-preview", false, "include bounded redacted tool output previews")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "trace: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	sinceMs, err := parseSince(*since, time.Now().UTC())
+	if err != nil {
+		fmt.Fprintf(stderr, "trace: %v\n", err)
+		return 2
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	path := *db
+	if path == "" {
+		path = defaultOpenCodeDB()
+	}
+	result, err := subagentTrace(ctx, path, TraceOptions{
+		SessionID:            *sessionID,
+		ParentID:             *parentID,
+		SinceMs:              sinceMs,
+		SinceLabel:           *since,
+		Limit:                *limit,
+		MaxEvents:            *maxEvents,
+		MaxTextChars:         *maxTextChars,
+		IncludeOutputPreview: *includePreview,
+		DBPath:               path,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "trace: %v\n", err)
 		return 2
 	}
 	return writeJSON(stdout, stderr, result)
@@ -408,6 +578,7 @@ func cmdAffected(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("affected", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	graph := fs.String("graph", "", "project-graph.json path")
+	limit := fs.Int("limit", defaultAffectedLimit, "maximum items per affected list")
 	var files stringList
 	fs.Var(&files, "file", "changed file path (repeatable)")
 	if err := fs.Parse(args); err != nil {
@@ -420,6 +591,6 @@ func cmdAffected(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "affected: %v\n", err)
 		return 2
 	}
-	result := computeAffected(g, graphPath, files)
+	result := capAffectedResult(computeAffected(g, graphPath, files), *limit)
 	return writeJSON(stdout, stderr, result)
 }

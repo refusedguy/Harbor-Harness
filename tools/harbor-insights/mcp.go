@@ -163,7 +163,7 @@ func mcpInitialize(params json.RawMessage) map[string]any {
 			"name":    serverName,
 			"version": serverVersion,
 		},
-		"instructions": "Read-only local observability for Harbor agents. Tools: sessions_stats (OpenCode SQLite usage), session_notes (read-only session-tree notes list/read with caller identity from _meta), subagent_activity (recent child sessions, activity signal, redacted last tool summary), worktree_status (read-only git worktree status/diffstat), pr_status (GitHub pull request, check, and changed-file status via GET), ci_run_status (GitHub Actions runs/jobs), ci_failure_findings (trimmed failed job error excerpts), project_affected (project-graph.json reverse-reference closure with conservative fallback). Successful tool output is JSON text; failures return isError with a message. No message contents or secrets are returned.",
+		"instructions": "Read-only local observability for Harbor agents. Tools: sessions_stats (OpenCode SQLite usage), session_notes (read-only session-tree notes list/read with caller identity from _meta), notes_search (FTS5 search over a derived local notes cache within caller project/session scope), subagent_activity (recent child sessions, activity signal, redacted last tool summary), subagent_trace (bounded read-only action trace with phases, CI/PR/cleanup signals, failures, flags), worktree_status (read-only git worktree status/diffstat), pr_status (GitHub pull request, check, and changed-file status via GET), ci_run_status (GitHub Actions runs/jobs), ci_failure_findings (trimmed failed job error excerpts), project_affected (project-graph.json reverse-reference closure with conservative fallback). Successful tool output is JSON text; failures return isError with a message. No message contents or secrets are returned.",
 	}
 }
 
@@ -194,7 +194,8 @@ func mcpToolsCall(ctx context.Context, params json.RawMessage, env EnvConfig) (a
 	if err != nil {
 		return toolErrorResult(err), nil
 	}
-	result, err := toolResultText(value)
+	maxChars := argInt(p.Arguments, "maxOutputChars", defaultMaxOutputChars)
+	result, err := boundedToolResultText(value, maxChars)
 	if err != nil {
 		return toolErrorResult(fmt.Errorf("encode tool result: %w", err)), nil
 	}
