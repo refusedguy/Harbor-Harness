@@ -428,16 +428,17 @@ public class SettingsWindowEditingTests
         }
 
         await Assert.That(store.Saves).IsEqualTo(0);
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> top preset
-        await Assert.That(controller.Current.ShellPreset).IsEqualTo("top");
-        await Assert.That(controller.Current.Sessions).IsEqualTo(ShellSessionsStyle.Strip);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> right preset
+        await Assert.That(controller.Current.ShellPreset).IsEqualTo("right");
+        await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Right);
+        await Assert.That(controller.Current.Sessions).IsEqualTo(ShellSessionsStyle.List);
         await Assert.That(store.Saves).IsEqualTo(1);
         await Assert.That(window.SelectedIsModified).IsTrue();
 
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("● autosaved");
-        await Assert.That(art).Contains("‹ top ›");
+        await Assert.That(art).Contains("‹ right ›");
         await Assert.That(art).Contains("Sidebar position*");
         await Assert.That(art).Contains("Scope");
         await Assert.That(art).Contains("User");
@@ -450,13 +451,14 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.IsResetPending).IsFalse();
         await Assert.That(window.Visible).IsTrue();
-        await Assert.That(controller.Current.ShellPreset).IsEqualTo("top");
+        await Assert.That(controller.Current.ShellPreset).IsEqualTo("right");
 
         // second r confirms and resets the row to its default.
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
         await Assert.That(window.IsResetPending).IsFalse();
         await Assert.That(controller.Current.ShellPreset).IsEqualTo("left");
+        await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Left);
         await Assert.That(window.SelectedIsModified).IsFalse();
 
         // Esc closes and keeps committed authentication-free changes.
@@ -762,7 +764,7 @@ public class SettingsWindowEditingTests
         await Assert.That(autoArt).Contains("Enable Help");
         await Assert.That(autoArt).Contains("Preview (active panel)");
         await Assert.That(autoArt).Contains("80x24 [HDR][PAGE 80]");
-        await Assert.That(autoArt).Contains("108x34 [SID 28][PAGE 80]");
+        await Assert.That(autoArt).Contains("108x34 [SID 28][PAGE 75][CTX 5]");
         await Assert.That(autoArt).Contains("140x40 [SID 28][CHAT 72][DOCK 40]");
 
         // Placement edit persists immediately and the preview updates on the same edit.
@@ -802,6 +804,19 @@ public class SettingsWindowEditingTests
 
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Alt+T (off)");
+    }
+
+    [Test]
+    public async Task SettingsWindow_PanelPreview_ReflectsRightSidebarAndContextRail()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller, PanelsContext());
+        controller.Update(controller.Current.WithShellPreset("right"));
+
+        await Assert.That(window.PanelPreviewLines[0]).IsEqualTo("80x24 [HDR][PAGE 80]");
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [PAGE 75][CTX 5][SID 28]");
+        await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [CHAT 72][DOCK 40][SID 28]");
     }
 
     [Test]

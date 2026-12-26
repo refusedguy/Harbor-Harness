@@ -67,7 +67,7 @@ public sealed class SettingsWindow
     private static readonly string[] ThemeChoices = [.. UiSettings.ThemeChoices];
     private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
     private static readonly string[] ShellPresetChoices = [.. UiSettings.ShellPresetChoices];
-    private static readonly string[] SessionsStyleChoices = [.. UiSettings.SessionsStyleChoices];
+    private static readonly string[] SidebarSideChoices = [.. UiSettings.SidebarSideChoices];
     private static readonly string[] PanelsPlacementChoices = [.. UiSettings.PanelsPlacementChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
     private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
@@ -104,9 +104,9 @@ public sealed class SettingsWindow
                 new("tokenDetail", "Tokens", ControlKind.Choice, "Token usage detail in the status footer", TokenChoices),
             ]),
             new ControlGroup("Sidebar", [
-                new("sidebarPreset", "Sidebar position", ControlKind.Choice, "Shell layout: Left rail, top strip, icon rail or off · applies live", ShellPresetChoices),
+                new("sidebarPreset", "Sidebar position", ControlKind.Choice, "Where sessions live: Left or Right sidebar, Top strip, icon Rail, or Off (sessions picker only) · applies live", ShellPresetChoices),
+                new("sidebarSide", "Sidebar side", ControlKind.Choice, "Dock the expanded sidebar on the left or right edge · applies live", SidebarSideChoices),
                 new("sidebarWidth", "Sidebar width", ControlKind.Number, "Expanded sidebar width in columns (22..40) · Enter edits inline"),
-                new("sessionsStyle", "Sessions style", ControlKind.Choice, "Where sessions live: list, top strip or overlay picker", SessionsStyleChoices),
                 new("contextSidebarWidth", "Context width", ControlKind.Number, "Right context sidebar width in columns (22..40) · Enter edits inline"),
                 new("contextSidebarCollapsed", "Context collapsed", ControlKind.Toggle, "Fold the right context sidebar into its compact rail"),
             ]),
@@ -1691,7 +1691,7 @@ public sealed class SettingsWindow
             "theme" => current with { Theme = value },
             "tokenDetail" => current with { TokenMode = UiSettings.ParseTokenMode(value) },
             "sidebarPreset" => current.WithShellPreset(value),
-            "sessionsStyle" => current with { Sessions = UiSettings.ParseSessionsStyle(value) },
+            "sidebarSide" => current with { SidebarSide = UiSettings.ParseSidebarSide(value) },
             "panelsPlacement" => current with { Panels = UiSettings.ParsePanelsPlacement(value) },
             "mascot" => current with { Mascot = UiSettings.ParseMascot(value) },
             "mascotCandidate" => ApplyCandidate(current, value),
@@ -1749,10 +1749,10 @@ public sealed class SettingsWindow
             "theme" => settings.Theme,
             "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
             "sidebarPreset" => settings.ShellPreset,
+            "sidebarSide" => UiSettings.ToWire(settings.SidebarSide),
             "sidebarWidth" => settings.SidebarWidth.ToString(CultureInfo.InvariantCulture),
             "contextSidebarWidth" => settings.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
             "contextSidebarCollapsed" => settings.ContextSidebarCollapsed ? "1" : "0",
-            "sessionsStyle" => UiSettings.ToWire(settings.Sessions),
             "panelsPlacement" => UiSettings.ToWire(settings.Panels),
             "mascot" => UiSettings.ToWire(settings.Mascot),
             "mascotCandidate" => NormalizeCandidate(settings.MascotCandidate),
@@ -1828,10 +1828,10 @@ public sealed class SettingsWindow
             "theme" => UiSettings.Default.Theme,
             "tokenDetail" => UiSettings.ToWire(UiSettings.Default.TokenMode),
             "sidebarPreset" => UiSettings.Default.ShellPreset,
+            "sidebarSide" => UiSettings.ToWire(UiSettings.Default.SidebarSide),
             "sidebarWidth" => UiSettings.Default.SidebarWidth.ToString(CultureInfo.InvariantCulture),
             "contextSidebarWidth" => UiSettings.Default.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
             "contextSidebarCollapsed" => UiSettings.Default.ContextSidebarCollapsed ? "1" : "0",
-            "sessionsStyle" => UiSettings.ToWire(UiSettings.Default.Sessions),
             "panelsPlacement" => UiSettings.ToWire(UiSettings.Default.Panels),
             "mascot" => UiSettings.ToWire(UiSettings.Default.Mascot),
             "mascotCandidate" => NormalizeCandidate(UiSettings.Default.MascotCandidate),

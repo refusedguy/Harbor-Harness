@@ -1978,9 +1978,29 @@ internal sealed class CellForgeReplRunner(
                 _shellCollapsed = !_shellCollapsed;
                 _shellHint = _shellCollapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
             }
+            else if (mode == SidebarMode.Hidden)
+            {
+                UiSettings current = Settings.Controller.Current;
+                UiSettings restored = (current with
+                {
+                    Sidebar = SidebarMode.Always,
+                    Sessions = ShellSessionsStyle.List,
+                }).NormalizeShell();
+                _shellCollapsed = false;
+                if (Settings.Controller.Update(restored))
+                {
+                    _shellHint = restored.SidebarSide == SidebarSide.Right
+                        ? "Sidebar: right"
+                        : "Sidebar: left";
+                }
+                else
+                {
+                    _shellHint = "Sidebar: off";
+                }
+            }
             else
             {
-                _shellHint = mode == SidebarMode.Top ? "Sidebar: top strip" : "Sidebar: off";
+                _shellHint = "Sidebar: top strip";
             }
 
             _replStore.DamageAll();
@@ -1991,7 +2011,8 @@ internal sealed class CellForgeReplRunner(
 
         UiSettings current = Settings.Controller.Current;
         SidebarMode next = current.Sidebar == SidebarMode.Hidden ? SidebarMode.Always : SidebarMode.Hidden;
-        Bridge.AppendSystemLine(Settings.Controller.Update(current with { Sidebar = next })
+        UiSettings updated = (current with { Sidebar = next }).NormalizeShell();
+        Bridge.AppendSystemLine(Settings.Controller.Update(updated)
             ? $"sidebar: {UiSettings.ToWire(next)}"
             : $"! sidebar: {Settings.Controller.LastError}");
         _replStore.DamageAll();
@@ -2016,9 +2037,58 @@ internal sealed class CellForgeReplRunner(
             return;
         }
 
-        bool next = !Screen.ShellConfig.ContextCollapsed;
-        SetContextSidebarCollapsed(next);
-        _shellHint = next ? "Context sidebar: rail" : "Context sidebar: expanded";
+        bool prefCollapsed = Screen.ShellConfig.ContextCollapsed;
+        bool autoCollapsed = Screen.ShellContextAutoCollapsed;
+        if (prefCollapsed || autoCollapsed)
+        {
+            int cols = ScreenSession.CurrentCols;
+            int rows = ScreenSession.CurrentRows;
+            int shellWidth = Screen.ShellSidebar is { IsVisible: true } shell ? shell.Rect.Width : 0;
+            int contextWidth = ShellChromeConfig.ClampWidth(Settings.Controller.Current.ContextSidebarWidth);
+            bool fits = ShellChromeConfig.ShouldShowContextSidebar(cols, rows, shellWidth, contextWidth, collapsed: false);
+            if (!fits
+                && !_shellCollapsed
+                && Screen.ShellConfig.Mode is SidebarMode.Always or SidebarMode.Rail)
+            {
+                bool fitsAfterRail = ShellChromeConfig.ShouldShowContextSidebar(
+                    cols, rows, ShellChromeConfig.RailWidth, contextWidth, collapsed: false);
+                if (!fitsAfterRail)
+                {
+                    _shellHint = "Context sidebar: rail · widen terminal to expand";
+                    _replStore.DamageAll();
+                    _frameDirtySeq++;
+                    _wake.Writer.TryWrite(null);
+                    return;
+                }
+
+                _shellCollapsed = true;
+                if (prefCollapsed)
+                {
+                    UiSettings current = Settings.Controller.Current;
+                    _ = Settings.Controller.Update(current with { ContextSidebarCollapsed = false });
+                }
+
+                _shellHint = "Context sidebar: expanded · sidebar: icon rail";
+                _replStore.DamageAll();
+                _frameDirtySeq++;
+                _wake.Writer.TryWrite(null);
+                return;
+            }
+
+            if (prefCollapsed)
+            {
+                SetContextSidebarCollapsed(false);
+            }
+
+            _shellHint = "Context sidebar: expanded";
+            _replStore.DamageAll();
+            _frameDirtySeq++;
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
+        SetContextSidebarCollapsed(true);
+        _shellHint = "Context sidebar: rail";
         _replStore.DamageAll();
         _frameDirtySeq++;
         _wake.Writer.TryWrite(null);

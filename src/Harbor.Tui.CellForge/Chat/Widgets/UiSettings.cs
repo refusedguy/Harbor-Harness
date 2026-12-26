@@ -215,8 +215,8 @@ public sealed record UiSettings(
     /// <summary>Sidebar dock side choices in cycle order (legacy side kept readable).</summary>
     public static readonly IReadOnlyList<string> SidebarSideChoices = ["left", "right"];
 
-    /// <summary>W16 shell preset choices in cycle order (no Right preset).</summary>
-    public static readonly IReadOnlyList<string> ShellPresetChoices = ["left", "top", "rail", "off"];
+    /// <summary>W16 shell preset choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> ShellPresetChoices = ["left", "right", "top", "rail", "off"];
 
     /// <summary>Session presentation choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> SessionsStyleChoices = ["list", "strip", "overlay"];
@@ -463,20 +463,44 @@ public sealed record UiSettings(
         _ => "Auto",
     };
 
-    /// <summary>Projects the persisted sidebar fields onto the shell chrome config.</summary>
-    public ShellChromeConfig ToShellChrome() => new(
-        Sidebar,
-        SidebarSide,
-        ShellChromeConfig.ClampWidth(SidebarWidth),
-        Sessions,
-        Panels)
+    /// <summary>
+    ///     Keeps session presentation in step with the sidebar mode: List for
+    ///     an expanded/rail sidebar, Strip for Top, Overlay for Off. Auto keeps
+    ///     the legacy value.
+    /// </summary>
+    public UiSettings NormalizeShell()
     {
-        ShowHints = Hints,
-        ContextWidth = ShellChromeConfig.ClampWidth(ContextSidebarWidth),
-        ContextCollapsed = ContextSidebarCollapsed,
+        ShellSessionsStyle sessions = ShellSessionsStyleFor(Sidebar, Sessions);
+        return sessions == Sessions ? this : this with { Sessions = sessions };
+    }
+
+    /// <summary>Sessions style paired with a sidebar mode; Auto keeps <paramref name="fallback" />.</summary>
+    public static ShellSessionsStyle ShellSessionsStyleFor(SidebarMode mode, ShellSessionsStyle fallback) => mode switch
+    {
+        SidebarMode.Always or SidebarMode.Rail => ShellSessionsStyle.List,
+        SidebarMode.Top => ShellSessionsStyle.Strip,
+        SidebarMode.Hidden => ShellSessionsStyle.Overlay,
+        _ => fallback,
     };
 
-    /// <summary>Applies one of the four W16 presets (left/top/rail/off) to a settings snapshot.</summary>
+    /// <summary>Projects the persisted sidebar fields onto the shell chrome config.</summary>
+    public ShellChromeConfig ToShellChrome()
+    {
+        UiSettings normalized = NormalizeShell();
+        return new(
+            normalized.Sidebar,
+            normalized.SidebarSide,
+            ShellChromeConfig.ClampWidth(normalized.SidebarWidth),
+            normalized.Sessions,
+            normalized.Panels)
+        {
+            ShowHints = normalized.Hints,
+            ContextWidth = ShellChromeConfig.ClampWidth(normalized.ContextSidebarWidth),
+            ContextCollapsed = normalized.ContextSidebarCollapsed,
+        };
+    }
+
+    /// <summary>Applies one of the W16 presets (left/right/top/rail/off) to a settings snapshot.</summary>
     public UiSettings WithShellPreset(string? preset)
     {
         int width = ShellChromeConfig.ClampWidth(SidebarWidth);
@@ -486,6 +510,13 @@ public sealed record UiSettings(
             {
                 Sidebar = SidebarMode.Always,
                 SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarWidth = width,
+                Sessions = ShellSessionsStyle.List,
+            },
+            "right" => this with
+            {
+                Sidebar = SidebarMode.Always,
+                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Right,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.List,
             },
@@ -519,8 +550,9 @@ public sealed record UiSettings(
     {
         SidebarMode.Top => "top",
         SidebarMode.Rail => "rail",
-        SidebarMode.Hidden when Sessions == ShellSessionsStyle.Overlay => "off",
-        SidebarMode.Always when SidebarSide == global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left && Sessions != ShellSessionsStyle.Overlay => "left",
+        SidebarMode.Hidden => "off",
+        SidebarMode.Always when SidebarSide == global::Harbor.Tui.CellForge.Widgets.SidebarSide.Right => "right",
+        SidebarMode.Always => "left",
         _ => "legacy",
     };
 

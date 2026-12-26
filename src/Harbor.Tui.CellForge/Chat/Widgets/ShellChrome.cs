@@ -119,9 +119,7 @@ public sealed record ShellChromeConfig(
 
     /// <summary>True when this configuration asks for the W16 shell layout.</summary>
     public bool UsesShellChrome =>
-        Mode is SidebarMode.Top or SidebarMode.Rail
-        || (Mode == SidebarMode.Always && Side == SidebarSide.Left && Sessions != ShellSessionsStyle.Overlay)
-        || (Mode == SidebarMode.Hidden && Sessions == ShellSessionsStyle.Overlay);
+        Mode != SidebarMode.Auto;
 
     /// <summary>Clamps a width to the W16 shell range (22..40).</summary>
     public static int ClampWidth(int width) => Math.Clamp(width, MinWidth, MaxWidth);
@@ -146,9 +144,10 @@ public sealed record ShellChromeConfig(
             return ShellPanelsPlacement.Dock;
         }
 
-        // Auto keeps the old L1 policy: page on the Left preset until a third
-        // column (sidebar + chat + dock) fits; right dock on Rail/Top/Off.
-        return Mode == SidebarMode.Always && Side == SidebarSide.Left && cols < 140
+        // Auto keeps the old L1 policy: page while an expanded sidebar is
+        // docked, until a third column (sidebar + chat + dock) fits; right
+        // dock on Rail/Top/Off.
+        return Mode == SidebarMode.Always && cols < 140
             ? ShellPanelsPlacement.Page
             : ShellPanelsPlacement.Dock;
     }
@@ -158,6 +157,50 @@ public sealed record ShellChromeConfig(
 
     /// <summary>True when the shell collapses to the compact header at this width.</summary>
     public static bool IsNarrow(int cols) => cols < 100;
+
+    /// <summary>
+    ///     Resolves the right context sidebar for the current viewport. An
+    ///     explicit compact preference keeps the 5-column rail; an expanded
+    ///     sidebar that would break the 60-column chat floor falls back to the
+    ///     compact rail at 100+ columns instead of vanishing, and stays hidden
+    ///     below 100 columns or when rows cannot host the rail.
+    /// </summary>
+    public ShellContextSidebarLayout ResolveContextSidebar(int cols, int rows, int shellSidebarWidth, bool rightDockOpen = false)
+    {
+        if (rightDockOpen)
+        {
+            return ShellContextSidebarLayout.Hidden;
+        }
+
+        if (ContextCollapsed)
+        {
+            return ShouldShowContextSidebar(cols, rows, shellSidebarWidth, ContextRailWidth, collapsed: true)
+                ? new ShellContextSidebarLayout(true, true, false, ContextRailWidth)
+                : ShellContextSidebarLayout.Hidden;
+        }
+
+        int expandedWidth = ClampWidth(ContextWidth);
+        if (ShouldShowContextSidebar(cols, rows, shellSidebarWidth, expandedWidth, collapsed: false))
+        {
+            return new ShellContextSidebarLayout(true, false, false, expandedWidth);
+        }
+
+        bool railFits = ShouldShowContextSidebar(cols, rows, shellSidebarWidth, ContextRailWidth, collapsed: true);
+        return cols >= 100 && railFits
+            ? new ShellContextSidebarLayout(true, true, true, ContextRailWidth)
+            : ShellContextSidebarLayout.Hidden;
+    }
+}
+
+/// <summary>Resolved right context sidebar geometry for one viewport.</summary>
+public readonly record struct ShellContextSidebarLayout(
+    bool Visible,
+    bool Collapsed,
+    bool AutoCollapsed,
+    int Width)
+{
+    /// <summary>No context sidebar slot.</summary>
+    public static readonly ShellContextSidebarLayout Hidden = new(false, false, false, 0);
 }
 
 /// <summary>Hit-test result for the shell sidebar/rail/header.</summary>
@@ -358,7 +401,14 @@ public static class ShellSidebarView
     private static readonly CellStyle UpdateStyle = new(ChatPalette.Warning, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle HeaderStyle = new(ChatPalette.Text, ChatPalette.Panel);
 
-    private sealed record Row(int Y, string Text, CellStyle Style, ShellSidebarHit Hit, bool Selected, bool RightHint);
+    private sealed record Row(
+        int Y,
+        string Text,
+        CellStyle Style,
+        ShellSidebarHit Hit,
+        bool Selected,
+        bool RightHint,
+        bool IsTitle = false);
 
     /// <summary>Paints the expanded sidebar, activity rail, or header into <paramref name="rect"/>.</summary>
     public static void Paint(
@@ -377,10 +427,10 @@ public static class ShellSidebarView
         switch (mode)
         {
             case ShellSidebarDisplayMode.Expanded:
-                PaintExpanded(buffer, rect, state, config.ShowHints);
+                PaintExpanded(buffer, rect, state, config.ShowHints, config.Side);
                 break;
             case ShellSidebarDisplayMode.Rail:
-                PaintRail(buffer, rect, state);
+                PaintRail(buffer, rect, state, config.Side);
                 break;
             case ShellSidebarDisplayMode.Header:
                 PaintHeader(buffer, rect, header);
@@ -398,7 +448,8 @@ public static class ShellSidebarView
         ShellSidebarState state,
         int col,
         int row,
-        bool showHints = true)
+        bool showHints = true,
+        SidebarSide side = SidebarSide.Left)
     {
         if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(col, row))
         {
@@ -407,7 +458,9 @@ public static class ShellSidebarView
 
         if (mode == ShellSidebarDisplayMode.Rail)
         {
-            if (rect.Width < 2 || col >= rect.Right - 1)
+            int innerStart = side == SidebarSide.Right ? rect.X + 1 : rect.X;
+            int innerEnd = side == SidebarSide.Right ? rect.Right : rect.Right - 1;
+            if (rect.Width < 2 || col < innerStart || col >= innerEnd)
             {
                 return default;
             }
@@ -476,21 +529,37 @@ public static class ShellSidebarView
         return default;
     }
 
-    private static void PaintExpanded(ScreenBuffer buffer, Rect rect, ShellSidebarState state, bool showHints)
+    private static void PaintExpanded(
+        ScreenBuffer buffer,
+        Rect rect,
+        ShellSidebarState state,
+        bool showHints,
+        SidebarSide side)
     {
         var fill = Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel));
         buffer.Fill(rect, fill);
+        int borderX = side == SidebarSide.Left ? rect.Right - 1 : rect.X;
         for (int y = rect.Y; y < rect.Bottom; y++)
         {
-            buffer.SetRune(rect.X, y, new System.Text.Rune('│'), BorderStyle);
+            buffer.SetRune(borderX, y, new System.Text.Rune('│'), BorderStyle);
         }
 
-        int width = Math.Max(1, rect.Width - 1);
-        int x = rect.X + 1;
+        // SideBarView language: border + one margin, title row with rules,
+        // dot section headings, then compact rows.
+        int contentX = side == SidebarSide.Right ? rect.X + 1 : rect.X;
+        int contentWidth = Math.Max(1, rect.Width - 1);
+        int x = contentX + 1;
+        int width = Math.Max(1, contentWidth - 2);
         foreach (Row entry in BuildExpandedRows(rect, state, showHints))
         {
             if (entry.Y < rect.Y || entry.Y >= rect.Bottom)
             {
+                continue;
+            }
+
+            if (entry.IsTitle)
+            {
+                PanelChrome.PaintTitleRow(buffer, contentX, entry.Y, Math.Max(0, contentWidth - 1), "HARBOR");
                 continue;
             }
 
@@ -517,16 +586,17 @@ public static class ShellSidebarView
         }
     }
 
-    private static void PaintRail(ScreenBuffer buffer, Rect rect, ShellSidebarState state)
+    private static void PaintRail(ScreenBuffer buffer, Rect rect, ShellSidebarState state, SidebarSide side)
     {
         var fill = Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel));
         buffer.Fill(rect, fill);
+        int borderX = side == SidebarSide.Left ? rect.Right - 1 : rect.X;
         for (int y = rect.Y; y < rect.Bottom; y++)
         {
-            buffer.SetRune(rect.Right - 1, y, new System.Text.Rune('│'), BorderStyle);
+            buffer.SetRune(borderX, y, new System.Text.Rune('│'), BorderStyle);
         }
 
-        if (!TryRailGlyphX(rect, out int x))
+        if (!TryRailGlyphX(rect, side, out int x))
         {
             return;
         }
@@ -552,7 +622,7 @@ public static class ShellSidebarView
 
     private static int RailRowY(Rect rect, int index) => rect.Y + (index * RailRowHeight);
 
-    private static bool TryRailGlyphX(Rect rect, out int x)
+    private static bool TryRailGlyphX(Rect rect, SidebarSide side, out int x)
     {
         x = 0;
         if (rect.Width < 2)
@@ -560,8 +630,10 @@ public static class ShellSidebarView
             return false;
         }
 
-        x = Math.Min(rect.X + Math.Max(0, (rect.Width - 1) / 2), rect.Right - 2);
-        return x >= rect.X;
+        int innerX = side == SidebarSide.Right ? rect.X + 1 : rect.X;
+        int innerWidth = Math.Max(1, rect.Width - 1);
+        x = Math.Min(innerX + Math.Max(0, (innerWidth - 1) / 2), innerX + innerWidth - 1);
+        return x >= innerX;
     }
 
     private static void PaintHeader(ScreenBuffer buffer, Rect rect, ShellHeaderState state)
@@ -593,6 +665,12 @@ public static class ShellSidebarView
 
         if (y < bottomLimit)
         {
+            rows.Add(new Row(y, string.Empty, BorderStyle, default, false, false, IsTitle: true));
+            y++;
+        }
+
+        if (y < bottomLimit)
+        {
             rows.Add(new Row(y, "+ New session", ActiveStyle, new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new", nav++), state.SelectedIndex == 0, showHints));
             y++;
         }
@@ -607,16 +685,11 @@ public static class ShellSidebarView
 
         if (y < bottomLimit)
         {
-            rows.Add(new Row(y, new string('─', Math.Max(1, rect.Width - 1)), BorderStyle, default, false, false));
+            rows.Add(new Row(y, "● SESSIONS", ActiveStyle, default, false, false));
             y++;
         }
 
-        if (y < bottomLimit)
-        {
-            rows.Add(new Row(y, "Sessions", ActiveStyle, default, false, false));
-            y++;
-        }
-
+        int contentWidth = Math.Max(1, rect.Width - 3);
         int maxSessions = Math.Max(0, bottomLimit - y);
         int sessionCount = Math.Min(state.SessionRows.Count, maxSessions);
         for (int i = 0; i < sessionCount && y < bottomLimit; i++)
@@ -634,7 +707,7 @@ public static class ShellSidebarView
                 tail = string.IsNullOrEmpty(tail) ? session.Status : tail + " " + session.Status;
             }
 
-            int bodyWidth = Math.Max(1, rect.Width - (selected ? 3 : 2));
+            int bodyWidth = Math.Max(1, contentWidth - (selected ? 1 : 0));
             string prefix = " " + markers + " ";
             int tailWidth = tail.Length > 0 ? UnicodeWidth.Width(tail) + 1 : 0;
             int titleWidth = Math.Max(1, bodyWidth - prefix.Length - tailWidth);
