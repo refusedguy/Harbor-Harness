@@ -108,16 +108,34 @@ internal static class CellForgeModule
                 WelcomeSceneDsls.Reset();
             }
 
-            SidebarSide sidebarSide = SidebarSide.Right;
-            int sidebarWidth = SideBarLayout.DefaultWidth;
+            ShellChromeConfig? shell = ShellChromeConfig.Default;
+            SidebarSide sidebarSide = SidebarSide.Left;
+            int sidebarWidth = ShellChromeConfig.DefaultWidth;
             MascotMode? mascotMode = null;
             if (sp.GetService<IConfigStore>() is { } configStore)
             {
                 var loaded = configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult();
                 if (loaded.IsSuccess && loaded.Value.Settings is { } stored)
                 {
-                    sidebarSide = UiSettings.ParseSidebarSide(stored.SidebarSide);
-                    sidebarWidth = SideBarLayout.ClampWidth(stored.SidebarWidth);
+                    ShellChromeConfig candidate = new(
+                        UiSettings.ParseSidebar(stored.SidebarMode),
+                        UiSettings.ParseSidebarSide(stored.SidebarSide),
+                        ShellChromeConfig.ClampWidth(stored.SidebarWidth),
+                        UiSettings.ParseSessionsStyle(stored.SessionsStyle),
+                        UiSettings.ParsePanelsPlacement(stored.PanelsPlacement));
+                    if (candidate.UsesShellChrome)
+                    {
+                        shell = candidate;
+                        sidebarSide = candidate.Side;
+                        sidebarWidth = candidate.Width;
+                    }
+                    else
+                    {
+                        shell = null;
+                        sidebarSide = UiSettings.ParseSidebarSide(stored.SidebarSide);
+                        sidebarWidth = SideBarLayout.ClampWidth(stored.SidebarWidth);
+                    }
+
                     mascotMode = ResolveMascotMode(stored.Mascot);
                 }
             }
@@ -128,7 +146,8 @@ internal static class CellForgeModule
                 minComposerRows: 5,
                 mascotMode: mascotMode,
                 sidebarSide: sidebarSide,
-                sidebarWidth: sidebarWidth);
+                sidebarWidth: sidebarWidth,
+                shell: shell);
 
             // Panel chrome (zone separation: feed⇄input⇄status borders, panel
             // titles, chrome surfaces, inter-message separators). Enabled here

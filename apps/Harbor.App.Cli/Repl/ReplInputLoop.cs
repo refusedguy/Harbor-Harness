@@ -73,6 +73,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     private bool _sidebarResizing;
     private bool _sidebarResizeRight;
+    private bool _sidebarResizeShell;
     private int _sidebarResizeStartCol;
     private int _sidebarResizeStartWidth;
     private int _sidebarResizeWidth;
@@ -114,7 +115,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     /// </summary>
     private SidebarHeader HitSidebarHeader(int col, int row)
     {
-        if (host.Screen.Sidebar is not { } sidebar
+        if (host.Screen.SupportsShell
+            || host.Screen.Sidebar is not { } sidebar
             || host.ScreenSession.CurrentCols < SideBarLayout.AutoShowMinWidth)
         {
             return SidebarHeader.None;
@@ -158,13 +160,32 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return false;
         }
 
-        bool right = host.Screen.SidebarSide == SidebarSide.Right;
+        bool shell = host.Screen.SupportsShell;
+        bool right = !shell && host.Screen.SidebarSide == SidebarSide.Right;
         int divider = right ? rect.X : rect.Right - 1;
         if (mouse.Column < divider - 1 || mouse.Column > divider + 1)
         {
             return false;
         }
 
+        if (shell)
+        {
+            if (host.ShellBorderDoubleClick(mouse.Column))
+            {
+                return true;
+            }
+
+            _sidebarResizeShell = true;
+            _sidebarResizing = true;
+            _sidebarResizeRight = false;
+            _sidebarResizeStartCol = divider;
+            int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.SidebarWidth);
+            _sidebarResizeStartWidth = host.Screen.ShellCollapsed ? expanded : rect.Width;
+            _sidebarResizeWidth = host.Screen.ShellCollapsed ? ShellChromeConfig.RailWidth : rect.Width;
+            return true;
+        }
+
+        _sidebarResizeShell = false;
         _sidebarResizing = true;
         _sidebarResizeRight = right;
         _sidebarResizeStartCol = mouse.Column;
@@ -175,30 +196,207 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     private void UpdateSidebarResize(in MouseEvent mouse)
     {
+        if (_sidebarResizeShell)
+        {
+            int raw = _sidebarResizeStartWidth + (mouse.Column - _sidebarResizeStartCol);
+            if (raw < ShellChromeConfig.MinWidth)
+            {
+                if (!host.Screen.ShellCollapsed)
+                {
+                    host.SetShellCollapsed(true);
+                    host.ClearShellWidthPreview();
+                    _sidebarResizeWidth = ShellChromeConfig.RailWidth;
+                    host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+                    host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+                }
+
+                return;
+            }
+
+            int width = ShellChromeConfig.ClampWidth(raw);
+            if (width == _sidebarResizeWidth && !host.Screen.ShellCollapsed)
+            {
+                return;
+            }
+
+            _sidebarResizeWidth = width;
+            host.SetShellCollapsed(false);
+            host.SetShellWidthPreview(width);
+            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            return;
+        }
+
         int delta = _sidebarResizeRight
             ? _sidebarResizeStartCol - mouse.Column
             : mouse.Column - _sidebarResizeStartCol;
-        int width = SideBarLayout.ClampWidth(_sidebarResizeStartWidth + delta);
-        if (width == _sidebarResizeWidth)
+        int legacyWidth = SideBarLayout.ClampWidth(_sidebarResizeStartWidth + delta);
+        if (legacyWidth == _sidebarResizeWidth)
         {
             return;
         }
 
-        _sidebarResizeWidth = width;
-        host.Screen.Sidebar?.SetWidthFloor(width);
-        host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, width, SplitDir.Horizontal);
+        _sidebarResizeWidth = legacyWidth;
+        host.Screen.Sidebar?.SetWidthFloor(legacyWidth);
+        host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, legacyWidth, SplitDir.Horizontal);
     }
 
     private void FinishSidebarResize()
     {
         _sidebarResizing = false;
-        UiSettings current = host.Settings.Controller.Current;
-        if (current.SidebarWidth != _sidebarResizeWidth)
+        if (_sidebarResizeShell)
         {
-            _ = host.Settings.Controller.Update(current with { SidebarWidth = _sidebarResizeWidth });
+            _sidebarResizeShell = false;
+            if (!host.Screen.ShellCollapsed)
+            {
+                UiSettings current = host.Settings.Controller.Current;
+                int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
+                if (current.SidebarWidth != width)
+                {
+                    _ = host.Settings.Controller.Update(current with { SidebarWidth = width });
+                }
+            }
+
+            host.ClearShellWidthPreview();
+            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        UiSettings legacyCurrent = host.Settings.Controller.Current;
+        if (legacyCurrent.SidebarWidth != _sidebarResizeWidth)
+        {
+            _ = host.Settings.Controller.Update(legacyCurrent with { SidebarWidth = _sidebarResizeWidth });
         }
 
         host._wake.Writer.TryWrite(null);
+    }
+
+    private async Task<bool> TryHandleShellSidebarKeyAsync(KeyEvent key, CancellationToken ct)
+    {
+        if (!host.Screen.SupportsShell || key.EventType != KeyEventType.Press)
+        {
+            return false;
+        }
+
+        bool sidebarFocused = host.ShellSidebarFocused || host.ShellSearchFocused;
+        if (!sidebarFocused)
+        {
+            if (key.Key == KeyCode.Tab
+                && key.Modifiers == KeyModifiers.None
+                && host._composer.Buffer.IsEmpty
+                && host.Screen.Sidebar is { IsVisible: true } side
+                && side.Rect.Width > 0)
+            {
+                host.FocusShellSidebar();
+                return true;
+            }
+
+            return false;
+        }
+
+        if (host.ShellSearchFocused)
+        {
+            switch (key.Key)
+            {
+                case KeyCode.Escape:
+                    host.ExitShellSidebarFocus();
+                    return true;
+                case KeyCode.Backspace:
+                    host.ShellSearchBackspace();
+                    return true;
+                case KeyCode.Enter:
+                    _ = await host.ActivateShellSidebarSelectionAsync(ct).ConfigureAwait(false);
+                    return true;
+                case KeyCode.Up:
+                    host.MoveShellSidebarSelection(-1);
+                    return true;
+                case KeyCode.Down:
+                    host.MoveShellSidebarSelection(1);
+                    return true;
+                case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
+                    host.ShellSearchAppend((char)key.Character.Value);
+                    return true;
+                default:
+                    return !key.Modifiers.IsCommandModifier();
+            }
+        }
+
+        switch (key.Key)
+        {
+            case KeyCode.Escape:
+                host.ExitShellSidebarFocus();
+                return true;
+            case KeyCode.Up:
+                host.MoveShellSidebarSelection(-1);
+                return true;
+            case KeyCode.Down:
+                host.MoveShellSidebarSelection(1);
+                return true;
+            case KeyCode.Enter:
+                _ = await host.ActivateShellSidebarSelectionAsync(ct).ConfigureAwait(false);
+                return true;
+            case KeyCode.Tab:
+                host.ExitShellSidebarFocus();
+                return true;
+            case KeyCode.Backspace:
+                return false;
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == ' ':
+                _ = host.ToggleShellSidebarSelection();
+                return true;
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == '/':
+                host.BeginShellSearch();
+                return true;
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
+                host.BeginShellSearch();
+                host.ShellSearchAppend((char)key.Character.Value);
+                return true;
+            default:
+                return !key.Modifiers.IsCommandModifier();
+        }
+    }
+
+    private async Task<bool> TryHandleShellClickAsync(in MouseEvent mouse, CancellationToken ct)
+    {
+        if (!host.Screen.SupportsShell)
+        {
+            return false;
+        }
+
+        if (host.Screen.Header is { IsVisible: true } header
+            && header.Rect.Width > 0
+            && header.Rect.Contains(mouse.Column, mouse.Row))
+        {
+            ShellSidebarHit hit = ShellSidebarView.HitTestHeader(header.Rect, header.HeaderState, mouse.Column, mouse.Row);
+            if (hit.Zone != ShellSidebarZone.None)
+            {
+                _ = await host.ActivateShellChromeHitAsync(hit, ct).ConfigureAwait(false);
+            }
+
+            return true;
+        }
+
+        if (host.Screen.Sidebar is { IsVisible: true } sidebar
+            && sidebar.Rect.Width > 0
+            && sidebar.Rect.Contains(mouse.Column, mouse.Row))
+        {
+            ShellSidebarHit hit = ShellSidebarView.HitTest(
+                sidebar.Rect, sidebar.DisplayMode, sidebar.ShellState, mouse.Column, mouse.Row);
+            host.FocusShellSidebar();
+            if (hit.NavIndex >= 0)
+            {
+                host.SetShellSidebarSelection(hit.NavIndex);
+            }
+
+            if (hit.Zone != ShellSidebarZone.None)
+            {
+                _ = await host.ActivateShellChromeHitAsync(hit, ct).ConfigureAwait(false);
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     private async Task<bool> TryHandleSidebarHeaderClickAsync(int col, int row, CancellationToken ct)
@@ -502,6 +700,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
                 if (evt.Mouse.Button == MouseButton.Left
                     && host.TryHandleMascotClick(evt.Mouse.Column, evt.Mouse.Row))
+                {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Left
+                    && await TryHandleShellClickAsync(evt.Mouse, ct).ConfigureAwait(false))
                 {
                     host._selection.Clear();
                     host._wake.Writer.TryWrite(null);
@@ -1043,6 +1249,42 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         {
             _ = host.Setup.HandleKey(key);
             host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (key.EventType == KeyEventType.Press
+            && key.Key == KeyCode.Char
+            && key.Character.Value == 'b'
+            && key.Modifiers == KeyModifiers.Ctrl)
+        {
+            host.ToggleSidebar();
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (host.Screen.SupportsShell
+            && key.EventType == KeyEventType.Press
+            && key.Key == KeyCode.Char
+            && key.Character.Value == 'n'
+            && key.Modifiers == KeyModifiers.Ctrl)
+        {
+            await new NewSessionCommand()
+                .ExecuteAsync(new ReplCommandContext(host, "new"), ct).ConfigureAwait(false);
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (await TryHandleShellSidebarKeyAsync(key, ct).ConfigureAwait(false))
+        {
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (host.Screen.SupportsShell
+            && key.EventType == KeyEventType.Press
+            && key.Key == KeyCode.Escape
+            && host.TryCloseShellPanel())
+        {
             return;
         }
 

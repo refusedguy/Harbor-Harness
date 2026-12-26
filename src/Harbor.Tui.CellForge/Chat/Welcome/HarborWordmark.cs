@@ -32,7 +32,7 @@ internal static class HarborWordmark
 {
     internal const int Width = 42;
     internal const int Height = 4;
-    internal const int MinimumWidth = 23;
+    internal const int MinimumWidth = 20;
     internal const int MinimumHeight = 3;
     internal const string VariantVariable = "HARBOR_LOGO_VARIANT";
 

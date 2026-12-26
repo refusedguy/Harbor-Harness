@@ -11,12 +11,14 @@ public enum TokenDetailMode : byte
     Detailed = 1,
 }
 
-/// <summary>Sidebar visibility preference.</summary>
+/// <summary>Sidebar visibility / shell preset preference.</summary>
 public enum SidebarMode : byte
 {
     Auto = 0,
     Always = 1,
     Hidden = 2,
+    Rail = 3,
+    Top = 4,
 }
 
 /// <summary>Which edge of the workspace docks the sidebar.</summary>
@@ -91,7 +93,7 @@ public enum WelcomeTransitionStyle : byte
 public sealed record UiSettings(
     string Theme = "system",
     TokenDetailMode TokenMode = TokenDetailMode.Compact,
-    SidebarMode Sidebar = SidebarMode.Auto,
+    SidebarMode Sidebar = SidebarMode.Always,
     MascotMode Mascot = MascotMode.Auto,
     bool ResumeCwd = false,
     bool VimEnabled = false,
@@ -109,9 +111,11 @@ public sealed record UiSettings(
     string WelcomeScene = "auto",
     string LastWelcomeScene = "",
     WelcomeEffectsMode WelcomeEffects = WelcomeEffectsMode.Full,
-    SidebarSide SidebarSide = SidebarSide.Right,
-    int SidebarWidth = 42,
-    WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus)
+    SidebarSide SidebarSide = SidebarSide.Left,
+    int SidebarWidth = ShellChromeConfig.DefaultWidth,
+    WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus,
+    ShellSessionsStyle Sessions = ShellSessionsStyle.List,
+    ShellPanelsPlacement Panels = ShellPanelsPlacement.Sidebar)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -124,10 +128,19 @@ public sealed record UiSettings(
     public static readonly IReadOnlyList<string> TokenModeChoices = ["compact", "detailed"];
 
     /// <summary>Sidebar choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden"];
+    public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden", "rail", "top"];
 
-    /// <summary>Sidebar dock side choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> SidebarSideChoices = ["right", "left"];
+    /// <summary>Sidebar dock side choices in cycle order (legacy side kept readable).</summary>
+    public static readonly IReadOnlyList<string> SidebarSideChoices = ["left", "right"];
+
+    /// <summary>W16 shell preset choices in cycle order (no Right preset).</summary>
+    public static readonly IReadOnlyList<string> ShellPresetChoices = ["left", "top", "rail", "off"];
+
+    /// <summary>Session presentation choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> SessionsStyleChoices = ["list", "strip", "overlay"];
+
+    /// <summary>Panel placement choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> PanelsPlacementChoices = ["sidebar", "dock", "page"];
 
     /// <summary>Mascot choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
@@ -303,6 +316,8 @@ public sealed record UiSettings(
     {
         SidebarMode.Always => "always",
         SidebarMode.Hidden => "hidden",
+        SidebarMode.Rail => "rail",
+        SidebarMode.Top => "top",
         _ => "auto",
     };
 
@@ -310,16 +325,110 @@ public sealed record UiSettings(
     public static SidebarMode ParseSidebar(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "always" => SidebarMode.Always,
-        "hidden" => SidebarMode.Hidden,
+        "hidden" or "off" => SidebarMode.Hidden,
+        "rail" => SidebarMode.Rail,
+        "top" => SidebarMode.Top,
         _ => SidebarMode.Auto,
     };
 
     /// <summary>Wire spelling of <see cref="SidebarSide"/>.</summary>
     public static string ToWire(SidebarSide side) => side == SidebarSide.Left ? "left" : "right";
 
-    /// <summary>Parses a persisted sidebar side; unknown values keep the right dock.</summary>
+    /// <summary>Parses a persisted sidebar side; unknown values keep the legacy right dock.</summary>
     public static SidebarSide ParseSidebarSide(string? value) =>
         value?.Trim().ToLowerInvariant() == "left" ? SidebarSide.Left : SidebarSide.Right;
+
+    /// <summary>Wire spelling of <see cref="Sessions"/>.</summary>
+    public static string ToWire(ShellSessionsStyle style) => style switch
+    {
+        ShellSessionsStyle.Strip => "strip",
+        ShellSessionsStyle.Overlay => "overlay",
+        _ => "list",
+    };
+
+    /// <summary>Parses a persisted sessions style; unknown values fall back to list.</summary>
+    public static ShellSessionsStyle ParseSessionsStyle(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "strip" => ShellSessionsStyle.Strip,
+        "overlay" => ShellSessionsStyle.Overlay,
+        _ => ShellSessionsStyle.List,
+    };
+
+    /// <summary>Wire spelling of <see cref="Panels"/>.</summary>
+    public static string ToWire(ShellPanelsPlacement placement) => placement switch
+    {
+        ShellPanelsPlacement.Dock => "dock",
+        ShellPanelsPlacement.Page => "page",
+        _ => "sidebar",
+    };
+
+    /// <summary>Parses a persisted panels placement; unknown values fall back to sidebar.</summary>
+    public static ShellPanelsPlacement ParsePanelsPlacement(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "dock" => ShellPanelsPlacement.Dock,
+        "page" => ShellPanelsPlacement.Page,
+        _ => ShellPanelsPlacement.Sidebar,
+    };
+
+    /// <summary>Projects the persisted sidebar fields onto the shell chrome config.</summary>
+    public ShellChromeConfig ToShellChrome() => new(
+        Sidebar,
+        SidebarSide,
+        ShellChromeConfig.ClampWidth(SidebarWidth),
+        Sessions,
+        Panels);
+
+    /// <summary>Applies one of the four W16 presets (left/top/rail/off) to a settings snapshot.</summary>
+    public UiSettings WithShellPreset(string? preset)
+    {
+        int width = ShellChromeConfig.ClampWidth(SidebarWidth);
+        return preset?.Trim().ToLowerInvariant() switch
+        {
+            "left" => this with
+            {
+                Sidebar = SidebarMode.Always,
+                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarWidth = width,
+                Sessions = ShellSessionsStyle.List,
+                Panels = ShellPanelsPlacement.Sidebar,
+            },
+            "top" => this with
+            {
+                Sidebar = SidebarMode.Top,
+                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarWidth = width,
+                Sessions = ShellSessionsStyle.Strip,
+                Panels = ShellPanelsPlacement.Dock,
+            },
+            "rail" => this with
+            {
+                Sidebar = SidebarMode.Rail,
+                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarWidth = width,
+                Sessions = ShellSessionsStyle.List,
+                Panels = ShellPanelsPlacement.Dock,
+            },
+            "off" => this with
+            {
+                Sidebar = SidebarMode.Hidden,
+                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarWidth = width,
+                Sessions = ShellSessionsStyle.Overlay,
+                Panels = ShellPanelsPlacement.Dock,
+            },
+            _ => this,
+        };
+    }
+
+    /// <summary>Canonical preset name derived from the persisted fields.</summary>
+    public string ShellPreset => Sidebar switch
+    {
+        SidebarMode.Top => "top",
+        SidebarMode.Rail => "rail",
+        SidebarMode.Hidden when Sessions == ShellSessionsStyle.Overlay => "off",
+        SidebarMode.Always when SidebarSide == global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left && Sessions != ShellSessionsStyle.Overlay => "left",
+        _ => "legacy",
+    };
 
     /// <summary>Parses a persisted mascot value; unknown values fall back to the footer default.</summary>
     public static MascotMode ParseMascot(string? value) => value?.Trim().ToLowerInvariant() switch

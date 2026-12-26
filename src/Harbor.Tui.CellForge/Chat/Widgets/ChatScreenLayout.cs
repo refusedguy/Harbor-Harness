@@ -585,6 +585,9 @@ public sealed class StatusPanel : Panel
     /// </summary>
     public bool FooterMascotEnabled { get; set; } = true;
 
+    /// <summary>Transient shell action hint (rail icon hover/focus), empty in legacy chrome.</summary>
+    public string ShellHint { get; set; } = string.Empty;
+
     /// <summary>Custom pack supplying footer glyphs; built-in keeps the cat frames.</summary>
     public MascotPack FooterPack { get; set; } = MascotPack.BuiltIn;
 
@@ -1053,8 +1056,22 @@ public sealed class StatusPanel : Panel
             }
         }
 
+        string shellHintText = string.Empty;
+        bool showShellHint = false;
+        if (ShellHint.Length > 0 && Rect.Width >= 28)
+        {
+            shellHintText = PanelChrome.FitOverlayText(ShellHint, Math.Max(1, Rect.Width / 3));
+            int hintCells = UnicodeWidth.Width(shellHintText) + 2;
+            if (hintCells < Rect.Width - 8)
+            {
+                showShellHint = true;
+                mascot = null;
+            }
+        }
+
         Span<StatusSeg> span = _compose;
-        int budget = Rect.Width - 1 - (mascot is null ? 0 : AmbientMascot.Width(mascot) + MascotGap);
+        int hintReserve = showShellHint ? UnicodeWidth.Width(shellHintText) + 2 : 0;
+        int budget = Rect.Width - 1 - hintReserve - (mascot is null ? 0 : AmbientMascot.Width(mascot) + MascotGap);
         TruncateModelSegment(span[..total], rhythm is null ? 0 : 1, budget);
         int kept = StatusBarLayout.Fit(span[..total], budget);
         StatusBarWidget.Paint(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1), span[..kept]);
@@ -1062,6 +1079,11 @@ public sealed class StatusPanel : Panel
         if (mascot is not null)
         {
             buffer.SetText(Rect.Right - mascot.Length, Rect.Y, mascot, mascotStyle);
+        }
+
+        if (showShellHint)
+        {
+            buffer.SetText(Rect.Right - hintReserve + 1, Rect.Y, shellHintText, ChatPalette.Dim);
         }
 
         if (ShowChrome)
@@ -1216,14 +1238,27 @@ public sealed class SideBarPanel : Panel
     {
     }
 
+    /// <summary>Which chrome surface this leaf paints (legacy context, shell sidebar, rail or header).</summary>
+    public ShellSidebarDisplayMode DisplayMode { get; set; } = ShellSidebarDisplayMode.Context;
+
+    /// <summary>W16 shell config used by the shell paint path.</summary>
+    public ShellChromeConfig Shell { get; set; } = ShellChromeConfig.None;
+
+    /// <summary>Latest W16 shell sidebar snapshot.</summary>
+    public ShellSidebarState ShellState { get; set; } = ShellSidebarState.Empty;
+
+    /// <summary>Latest W16 top strip/header snapshot.</summary>
+    public ShellHeaderState HeaderState { get; set; } = ShellHeaderState.Empty;
+
     /// <summary>Updates the solver minimum while the user drags the divider.</summary>
     public void SetWidthFloor(int minWidth)
     {
         SetMinWidth(SideBarLayout.ClampWidth(minWidth));
     }
 
-    /// <summary>Compact chrome hides the sidebar below the 120×30 breakpoint.</summary>
-    public override int CollapseBelowHeight => SideBarLayout.AutoShowMinHeight;
+    /// <summary>Compact chrome hides the legacy sidebar below the 120×30 breakpoint.</summary>
+    public override int CollapseBelowHeight =>
+        DisplayMode == ShellSidebarDisplayMode.Context ? SideBarLayout.AutoShowMinHeight : 0;
 
     /// <summary>Latest sidebar snapshot — replaced wholesale by the host.</summary>
     public SideBarState State
@@ -1250,7 +1285,13 @@ public sealed class SideBarPanel : Panel
             return;
         }
 
-        SideBarView.Paint(buffer, Rect, State, Slots);
+        if (DisplayMode == ShellSidebarDisplayMode.Context)
+        {
+            SideBarView.Paint(buffer, Rect, State, Slots);
+            return;
+        }
+
+        ShellSidebarView.Paint(buffer, Rect, DisplayMode, ShellState, HeaderState, Shell);
     }
 
     /// <summary>True when (col, row) lands on the sidebar header/title row.</summary>
@@ -1265,14 +1306,30 @@ public sealed record ChatScreen(
     StatusPanel Status,
     SideBarPanel? Sidebar = null,
     MascotPanel? Mascot = null,
-    SessionTabStripPanel? Tabs = null)
+    SessionTabStripPanel? Tabs = null,
+    SideBarPanel? Header = null)
 {
     public const string TimelineId = "chat.timeline";
     public const string ComposerId = "chat.composer";
     public const string StatusId = "chat.status";
     public const string SidebarId = SideBarPanel.DefaultId;
+    public const string HeaderId = "chat.shell.header";
     public const string MascotId = MascotPanel.DefaultId;
     public const string TabsId = SessionTabStripPanel.DefaultId;
+
+    private ShellChromeConfig _shell = ShellChromeConfig.None;
+
+    /// <summary>Active W16 shell config (<see cref="ShellChromeConfig.None"/> for the legacy layout).</summary>
+    public ShellChromeConfig ShellConfig => _shell;
+
+    /// <summary>True when this screen was built with (or switched to) the W16 shell chrome.</summary>
+    public bool SupportsShell => _shell.UsesShellChrome;
+
+    /// <summary>True while a panel page owns the main area.</summary>
+    public bool ShellPageActive { get; private set; }
+
+    /// <summary>True while the expanded sidebar is collapsed to the icon rail.</summary>
+    public bool ShellCollapsed { get; private set; }
 
     /// <summary>Active top-level screen mode; see <see cref="SetMode"/>.</summary>
     public ChatScreenMode Mode { get; private set; } = ChatScreenMode.Workspace;
@@ -1389,16 +1446,29 @@ public sealed record ChatScreen(
         long? fixedTick = null,
         ChatScreenMode mode = ChatScreenMode.Workspace,
         SidebarSide sidebarSide = SidebarSide.Right,
-        int sidebarWidth = SideBarLayout.DefaultWidth)
+        int sidebarWidth = SideBarLayout.DefaultWidth,
+        ShellChromeConfig? shell = null)
     {
         var tree = new LayoutTree();
-        sidebarWidth = SideBarLayout.ClampWidth(sidebarWidth);
+        bool shellMode = shell is not null && shell.UsesShellChrome && includeSidebar;
+        if (shellMode)
+        {
+            sidebarSide = shell!.Side;
+            sidebarWidth = ShellChromeConfig.ClampWidth(shell.Width);
+        }
+        else
+        {
+            sidebarWidth = SideBarLayout.ClampWidth(sidebarWidth);
+        }
+
         // Pin the auto-show policy (SideBarLayout.AutoShowMinWidth = 120):
-        // with the sidebar present the timeline keeps
+        // with the legacy sidebar present the timeline keeps
         // (AutoShowMinWidth − sidebar width − gap) columns minimum, so the
         // solver collapses the sidebar (priority 5) below 120 total columns
-        // in favor of the timeline (priority 10).
-        int timelineMinWidth = includeSidebar
+        // in favor of the timeline (priority 10). The W16 shell owns its own
+        // responsive visibility in ApplyShellLayout, so its timeline keeps the
+        // generic floor instead of the legacy auto-show reservation.
+        int timelineMinWidth = includeSidebar && !shellMode
             ? Math.Max(20, SideBarLayout.AutoShowMinWidth - sidebarWidth)
             : 20;
         var timeline = new ChatTimelinePanel(TimelineId, minWidth: timelineMinWidth, minHeight: 4, priority: int.MaxValue);
@@ -1423,12 +1493,31 @@ public sealed record ChatScreen(
         }
 
         SideBarPanel? sidebar = includeSidebar
-            ? new SideBarPanel(SidebarId, minWidth: sidebarWidth, priority: 5)
+            ? new SideBarPanel(SidebarId, minWidth: shellMode ? ShellChromeConfig.RailWidth : sidebarWidth, priority: 5)
+            : null;
+        SideBarPanel? header = shellMode
+            ? new SideBarPanel(HeaderId, minWidth: 1, priority: 5)
             : null;
 
         var tabStrip = includeTabStrip ? new SessionTabStripPanel() : null;
 
-        if (sidebar is not null)
+        if (shellMode)
+        {
+            // W16 shell topology: [header (1 row, hidden in L1/L3)]
+            // over horizontal [sidebar (left, hidden in L2/L4/narrow), chat].
+            // Both chrome leaves stay mounted so a live preset change only
+            // toggles visibility / fixed sizes.
+            sidebar!.Shell = shell!;
+            sidebar.DisplayMode = ShellSidebarDisplayMode.Expanded;
+            header!.Shell = shell!;
+            header.DisplayMode = ShellSidebarDisplayMode.Header;
+            tree.AddRoot(header);
+            tree.Split(HeaderId, SplitDir.Vertical, 0.05f, sidebar, gap: 0);
+            tree.Split(SidebarId, SplitDir.Horizontal, 0.26f, timeline, gap: 0);
+            tree.SetFixedSize(HeaderId, 1, SplitDir.Vertical);
+            tree.SetFixedSize(SidebarId, sidebarWidth, SplitDir.Horizontal);
+        }
+        else if (sidebar is not null)
         {
             // The sidebar is a fixed-width root column on the configured
             // edge; the main column owns tabs, timeline, composer and status.
@@ -1497,7 +1586,13 @@ public sealed record ChatScreen(
             }
 
             statusRow.FooterMascotEnabled = false;
-            if (sidebar is not null)
+            if (shellMode)
+            {
+                // W16 shell: the mascot lives in the chat column beside the
+                // composer, never inside the session/panels sidebar.
+                tree.Split(ComposerId, SplitDir.Horizontal, 0.88f, mascotPanel, gap: 0);
+            }
+            else if (sidebar is not null)
             {
                 mascotPanel.CollapseWithSidebar = true;
                 tree.Split(SidebarId, SplitDir.Vertical, 1f, mascotPanel, gap: 0);
@@ -1523,7 +1618,7 @@ public sealed record ChatScreen(
         composition.Add(new PanelNodeAdapter(composerPanel), composerPanel.Id, FlexTrack.Fill());
         composition.Add(new PanelNodeAdapter(statusRow), statusRow.Id, FlexTrack.Fill());
 
-        var screen = new ChatScreen(tree, timeline, composerPanel, statusRow, sidebar, mascotPanel, tabStrip)
+        var screen = new ChatScreen(tree, timeline, composerPanel, statusRow, sidebar, mascotPanel, tabStrip, header)
         {
             TimelineRatio = timelineRatio,
             TimelineMinRows = timeline.Min.Height,
@@ -1531,6 +1626,13 @@ public sealed record ChatScreen(
             SidebarSide = sidebarSide,
             CompositionRoot = composition
         };
+        if (shellMode)
+        {
+            screen._shell = shell!;
+            screen.ShellCollapsed = shell!.Mode == SidebarMode.Rail;
+            screen.ApplyShellLayout(120, 30);
+        }
+
         if (mode == ChatScreenMode.Welcome)
         {
             screen.SetMode(ChatScreenMode.Welcome);
@@ -1639,6 +1741,11 @@ public sealed record ChatScreen(
     /// </summary>
     public void SetWelcomeSidebarHidden(bool hidden)
     {
+        if (SupportsShell)
+        {
+            return;
+        }
+
         if (Sidebar is not null)
         {
             Tree.SetVisible(SidebarId, !hidden);
@@ -1667,6 +1774,7 @@ public sealed record ChatScreen(
     /// <summary>
     /// Switches the top-level mode. Welcome hides every workspace panel so the
     /// full-viewport stage owns the screen; Workspace restores the chrome.
+    /// The W16 shell keeps its sidebar/header/status around the welcome scene.
     /// </summary>
     public void SetMode(ChatScreenMode mode)
     {
@@ -1676,6 +1784,12 @@ public sealed record ChatScreen(
         }
 
         Mode = mode;
+        if (SupportsShell)
+        {
+            ApplyShellVisibility();
+            return;
+        }
+
         bool visible = mode == ChatScreenMode.Workspace;
         Tree.SetVisible(TimelineId, visible);
         Tree.SetVisible(ComposerId, visible);
@@ -1693,6 +1807,184 @@ public sealed record ChatScreen(
         if (Mascot is not null)
         {
             Tree.SetVisible(MascotId, visible);
+        }
+    }
+
+    /// <summary>Updates the live W16 shell config without rebuilding panels.</summary>
+    public void SetShellConfig(ShellChromeConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        if (_shell == config)
+        {
+            return;
+        }
+
+        bool wasShell = SupportsShell;
+        _shell = config;
+        if (Sidebar is { } sidebar && SupportsShell)
+        {
+            sidebar.Shell = config;
+        }
+
+        if (Header is { } header && SupportsShell)
+        {
+            header.Shell = config;
+        }
+
+        if (SupportsShell && !wasShell && ShellCollapsed == false && config.Mode == SidebarMode.Rail)
+        {
+            ShellCollapsed = true;
+        }
+    }
+
+    /// <summary>Sets whether the expanded sidebar is collapsed to the icon rail.</summary>
+    public void SetShellCollapsed(bool collapsed) => ShellCollapsed = collapsed;
+
+    /// <summary>Marks whether a panel page currently replaces the main area.</summary>
+    public void SetShellPageActive(bool active)
+    {
+        if (ShellPageActive == active)
+        {
+            return;
+        }
+
+        ShellPageActive = active;
+        if (SupportsShell)
+        {
+            ApplyShellVisibility();
+        }
+    }
+
+    /// <summary>
+    /// Applies the responsive W16 shell layout for the current viewport:
+    /// 80×24 collapses to the compact header, 108×34 shows the 28-col sidebar,
+    /// 140×40 leaves room for sidebar + chat + right dock.
+    /// </summary>
+    public void ApplyShellLayout(int cols, int rows)
+    {
+        if (!SupportsShell)
+        {
+            return;
+        }
+
+        bool narrow = ShellChromeConfig.IsNarrow(cols);
+        ShellChromeConfig config = _shell;
+        bool topStrip = config.Mode == SidebarMode.Top && !narrow;
+        bool offHeader = config.Mode == SidebarMode.Hidden && !narrow;
+        bool showHeader = narrow || topStrip || offHeader;
+        if (Header is { } header)
+        {
+            header.Shell = config;
+            header.DisplayMode = ShellSidebarDisplayMode.Header;
+            header.HeaderState = header.HeaderState with
+            {
+                Mode = config.Mode,
+                IsCompact = narrow,
+            };
+            Tree.SetVisible(HeaderId, showHeader);
+            if (showHeader)
+            {
+                Tree.SetFixedSize(HeaderId, 1, SplitDir.Vertical);
+            }
+        }
+
+        bool sidebarMode = config.Mode is SidebarMode.Always or SidebarMode.Rail;
+        bool showSidebar = sidebarMode && !narrow && Sidebar is not null;
+        if (Sidebar is { } sidebar)
+        {
+            sidebar.Shell = config;
+            if (showSidebar)
+            {
+                int width = ShellCollapsed
+                    ? ShellChromeConfig.RailWidth
+                    : ShellChromeConfig.ClampWidth(config.Width);
+                sidebar.DisplayMode = ShellCollapsed
+                    ? ShellSidebarDisplayMode.Rail
+                    : ShellSidebarDisplayMode.Expanded;
+                sidebar.SetMinWidth(width);
+                Tree.SetVisible(SidebarId, true);
+                Tree.SetFixedSize(SidebarId, width, SplitDir.Horizontal);
+            }
+            else
+            {
+                Tree.SetVisible(SidebarId, false);
+            }
+        }
+
+        ApplyShellVisibility();
+    }
+
+    /// <summary>Applies Workspace/Welcome/page visibility for the W16 shell panels.</summary>
+    public void ApplyShellVisibility()
+    {
+        if (!SupportsShell)
+        {
+            return;
+        }
+
+        bool page = ShellPageActive;
+        bool welcome = Mode == ChatScreenMode.Welcome;
+        bool workspaceContent = !welcome && !page;
+
+        // Timeline visible on Welcome reserves the chat column; the stage is
+        // painted over the chat rect (timeline + composer band) afterwards.
+        // In page mode the dock replaces the timeline band and the composer
+        // stays visible below so the status row keeps its exact 1-row geometry.
+        Tree.SetVisible(TimelineId, !page);
+        Tree.SetVisible(ComposerId, true);
+        Tree.SetVisible(StatusId, true);
+        if (Tabs is not null)
+        {
+            Tree.SetVisible(TabsId, false);
+        }
+
+        if (Mascot is not null)
+        {
+            Tree.SetVisible(MascotId, workspaceContent);
+        }
+    }
+
+    /// <summary>Chat-column rectangle used for the Welcome stage and mascot reservation.</summary>
+    public Rect ShellChatRect
+    {
+        get
+        {
+            if (!SupportsShell || ShellPageActive || !Timeline.IsVisible)
+            {
+                return default;
+            }
+
+            Rect timeline = Timeline.Rect;
+            if (timeline.Width <= 0 || timeline.Height <= 0)
+            {
+                return default;
+            }
+
+            int bottom = Status.Rect.Width > 0 && Status.Rect.Height > 0
+                ? Status.Rect.Y
+                : timeline.Bottom;
+            int height = Math.Max(0, bottom - timeline.Y);
+            return height > 0 ? new Rect(timeline.X, timeline.Y, timeline.Width, height) : timeline;
+        }
+    }
+
+    /// <summary>Mascot rectangle reserved by the Welcome scene, or empty when parked.</summary>
+    public Rect ShellWelcomeMascotRect
+    {
+        get
+        {
+            if (!SupportsShell || ShellPageActive)
+            {
+                return default;
+            }
+
+            Rect area = ShellChatRect;
+            if (area.Width <= 0 || area.Height <= 0)
+            {
+                return default;
+            }
+
+            return Timeline.Stage.ComputeMascotRect(area, Timeline.Stage.SceneId);
         }
     }
 }
@@ -1740,6 +2032,9 @@ public sealed class CellForgeDockPanel : Panel
 
     /// <summary>Latest UI snapshot (refreshed by <see cref="ChatScreenPanelDock"/>).</summary>
     public UiState State { get; set; } = new UiState();
+
+    /// <summary>W16 panel page: the provider fills the whole reserved main-area rect.</summary>
+    public bool Fill { get; set; }
 
     /// <summary>
     ///     Typed panel dependencies (help/logs/subagents/jump) — #470 replaced the
@@ -1822,7 +2117,9 @@ public sealed class CellForgeDockPanel : Panel
         var providers = Providers;
         for (int i = 0; i < providers.Count && remaining > 0; i++)
         {
-            int h = Math.Min(ChatScreenPanelDock.SizeOf(View, providers[i]), remaining);
+            int h = Fill
+                ? remaining
+                : Math.Min(ChatScreenPanelDock.SizeOf(View, providers[i]), remaining);
             var rows = CellForgePanelAdapter.RenderToRows(providers[i], State, content.Width, h, Services);
             Blit(buffer, content.X, y, content.Width, rows, h);
             y += h;
@@ -1933,6 +2230,12 @@ public static class ChatScreenPanelDock
             }
         }
 
+        if (screen.SupportsShell)
+        {
+            screen.SetShellPageActive(false);
+            screen.ApplyShellVisibility();
+        }
+
         var view = registry.View(state);
 
         bool timelinePresent = false;
@@ -1963,6 +2266,27 @@ public static class ChatScreenPanelDock
             // Center = modal overlay plane (#381): the provider is painted by its
             // own IOverlayLayer, never by a dock leaf — the dock slot it used to
             // occupy stays released.
+            if (screen.SupportsShell)
+            {
+                screen.SetShellPageActive(false);
+                screen.ApplyShellVisibility();
+            }
+
+            return;
+        }
+
+        if (screen.SupportsShell)
+        {
+            ShellPanelsPlacement placement = screen.ShellConfig.ResolvePanelsPlacement(viewportWidth);
+            if (placement == ShellPanelsPlacement.Page)
+            {
+                AttachShellPage(screen, view, active, state, services, viewportWidth, viewportHeight);
+            }
+            else
+            {
+                AttachShellDock(screen, view, active, state, services, viewportWidth, viewportHeight);
+            }
+
             return;
         }
 
@@ -1979,6 +2303,59 @@ public static class ChatScreenPanelDock
             AttachBottom(screen, view, active, state, services, viewportWidth, viewportHeight);
         }
 
+        if (viewportWidth > 0 && viewportHeight > 0)
+        {
+            screen.Tree.Solve(viewportWidth, viewportHeight);
+        }
+    }
+
+    private static void AttachShellPage(
+        ChatScreen screen,
+        PanelRegistryView view,
+        IPanelProvider active,
+        UiState state,
+        PanelServices? services,
+        int viewportWidth,
+        int viewportHeight)
+    {
+        var leaf = new CellForgeDockPanel(CellForgeDockPanel.BottomId, TuiPanelPlacement.Bottom, CellForgeDockPanel.BottomPriority)
+        {
+            Providers = new[] { active },
+            View = view,
+            State = state,
+            Services = services,
+            Fill = true,
+        };
+        int height = Math.Max(1, viewportHeight);
+        ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Vertical, leaf, height, gap: 0);
+        screen.SetShellPageActive(true);
+        if (viewportWidth > 0 && viewportHeight > 0)
+        {
+            screen.Tree.Solve(viewportWidth, viewportHeight);
+        }
+    }
+
+    private static void AttachShellDock(
+        ChatScreen screen,
+        PanelRegistryView view,
+        IPanelProvider active,
+        UiState state,
+        PanelServices? services,
+        int viewportWidth,
+        int viewportHeight)
+    {
+        screen.SetShellPageActive(false);
+        screen.ApplyShellVisibility();
+        var leaf = new CellForgeDockPanel(CellForgeDockPanel.RightId, TuiPanelPlacement.Right, CellForgeDockPanel.SidePriority)
+        {
+            Providers = new[] { active },
+            View = view,
+            State = state,
+            Services = services,
+        };
+        int width = ShellChromeConfig.ResolveDockWidth(viewportWidth);
+        ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Horizontal, leaf, width, gap: 0);
+        screen.ApplyShellVisibility();
         if (viewportWidth > 0 && viewportHeight > 0)
         {
             screen.Tree.Solve(viewportWidth, viewportHeight);

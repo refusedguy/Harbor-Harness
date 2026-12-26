@@ -24,7 +24,9 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
             : TokenDetailMode.Compact,
         Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
         SidebarSide: UiSettings.ParseSidebarSide(stored.SidebarSide),
-        SidebarWidth: Math.Clamp(stored.SidebarWidth, SideBarLayout.MinWidth, SideBarLayout.MaxWidth),
+        SidebarWidth: Math.Clamp(stored.SidebarWidth, ShellChromeConfig.MinWidth, SideBarLayout.MaxWidth),
+        Sessions: UiSettings.ParseSessionsStyle(stored.SessionsStyle),
+        Panels: UiSettings.ParsePanelsPlacement(stored.PanelsPlacement),
         Mascot: stored.Mascot switch
         {
             MascotDisplay.Auto => MascotMode.Auto,
@@ -71,7 +73,9 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 ShowSidebar = settings.Sidebar != SidebarMode.Hidden,
                 SidebarMode = UiSettings.ToWire(settings.Sidebar),
                 SidebarSide = UiSettings.ToWire(settings.SidebarSide),
-                SidebarWidth = Math.Clamp(settings.SidebarWidth, SideBarLayout.MinWidth, SideBarLayout.MaxWidth),
+                SidebarWidth = Math.Clamp(settings.SidebarWidth, ShellChromeConfig.MinWidth, SideBarLayout.MaxWidth),
+                SessionsStyle = UiSettings.ToWire(settings.Sessions),
+                PanelsPlacement = UiSettings.ToWire(settings.Panels),
                 Mascot = settings.Mascot switch
                 {
                     MascotMode.Auto => MascotDisplay.Auto,

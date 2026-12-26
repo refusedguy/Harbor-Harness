@@ -606,7 +606,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// </summary>
     internal void ApplySidebarResizePolicy(int cols)
     {
-        if (host.Screen.Sidebar is null)
+        if (host.Screen.Sidebar is null || host.Screen.SupportsShell)
         {
             return;
         }
@@ -615,6 +615,11 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         SidebarMode mode = current.Sidebar;
         int width = SideBarLayout.ClampWidth(current.SidebarWidth);
         SidebarSide side = current.SidebarSide;
+        if (mode == SidebarMode.Rail || mode == SidebarMode.Top)
+        {
+            // W16 presets are owned by the shell layout in SyncShellChrome.
+            return;
+        }
         if (cols == host._sidebarPolicyCols && mode == host._sidebarPolicyMode
             && width == host._sidebarPolicyWidth && side == host._sidebarPolicySide)
         {

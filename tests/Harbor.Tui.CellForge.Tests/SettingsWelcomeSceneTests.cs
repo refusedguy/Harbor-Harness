@@ -122,16 +122,17 @@ public sealed class SettingsWelcomeSceneTests
 
         int rightX = box.X + 2 + 19 + 2;
         // Appearance groups: Sidebar header 4, sidebar 5, side 6, width 7.
+        // W16 default is Left; the legacy side choice list is [left, right].
         await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 6)).IsTrue();
-        await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Left);
-        await Assert.That(store.Value.SidebarSide).IsEqualTo(SidebarSide.Left);
+        await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Right);
+        await Assert.That(store.Value.SidebarSide).IsEqualTo(SidebarSide.Right);
 
         await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 7)).IsTrue();
-        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth + SideBarLayout.ResizeStep);
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth + SideBarLayout.ResizeStep);
         await Assert.That(store.Value.SidebarWidth).IsEqualTo(controller.Current.SidebarWidth);
 
         await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 7)).IsTrue();
-        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth);
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Welcome transition");
