@@ -198,8 +198,8 @@ public class SessionDirectoryAndTabsTests
                 EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, sidebar.Rect.X + 6, sessionRow, EngineInput.KeyModifiers.None)),
             CancellationToken.None);
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
-        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Count).IsGreaterThanOrEqualTo(1);
-        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Any(
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.State.Entries.Count).IsGreaterThanOrEqualTo(1);
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.State.Entries.Any(
             e => e.SessionId == created.Id && e.IsActive)).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
     }

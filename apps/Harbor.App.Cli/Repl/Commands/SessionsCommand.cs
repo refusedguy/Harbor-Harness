@@ -144,7 +144,7 @@ internal sealed class SessionsCommand : IReplCommand
 
             bool isCurrent = string.Equals(s.Id, activeId, StringComparison.Ordinal);
             string shortId = s.Id[..Math.Min(8, s.Id.Length)];
-            string age = SessionPickerOverlay.FormatAge(s.UpdatedAt, now);
+            string age = SessionRowProjection.FormatAge(s.UpdatedAt, now);
             string directory = SideBarDirectory.TailTruncate(s.Directory, 24) ?? string.Empty;
             string title = isCurrent
                 ? "● " + TitleOrFallback(s.Title)

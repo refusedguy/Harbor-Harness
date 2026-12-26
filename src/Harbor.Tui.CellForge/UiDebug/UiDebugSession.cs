@@ -155,8 +155,8 @@ public sealed partial class UiDebugSession : IDisposable
         _settingsWindowLayer = new SettingsWindowLayer(_settingsWindow);
         _settingsController.Changed += OnSettingsChanged;
         _sessionPickerLayer = new SessionPickerOverlayLayer(_sessionPicker);
-        _sessionPicker.Clock = () => new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
-        _sessionPicker.CurrentProjectDirectory = "/work/harbor";
+        _sessionPicker.State.Clock = () => new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        _sessionPicker.State.CurrentProjectDirectory = "/work/harbor";
         _modelPickerLayer = new ModelPickerOverlayLayer(_modelPicker);
         _providerAuthLayer = new ProviderAuthOverlayLayer(_providerAuth);
         _contextBreakdownLayer = new ContextBreakdownLayer(_contextBreakdown);

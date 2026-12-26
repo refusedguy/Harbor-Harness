@@ -80,8 +80,8 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
     internal void ShowLoading()
     {
         host._palette.Hide();
-        Overlay.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
-        Overlay.AgentBusy = host.Agent.IsRunning();
+        Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
+        Overlay.State.AgentBusy = host.Agent.IsRunning();
         Overlay.ShowLoading();
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
@@ -90,8 +90,8 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
     internal void ShowError(string error)
     {
         host._palette.Hide();
-        Overlay.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
-        Overlay.AgentBusy = host.Agent.IsRunning();
+        Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
+        Overlay.State.AgentBusy = host.Agent.IsRunning();
         Overlay.ShowError(error);
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
@@ -100,11 +100,11 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
     internal void Show(IReadOnlyList<SessionPickerEntry> entries)
     {
         host._palette.Hide();
-        Overlay.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
-        Overlay.AgentBusy = host.Agent.IsRunning();
-        if (Overlay.Visible && !Overlay.IsLoading && !Overlay.IsError)
+        Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
+        Overlay.State.AgentBusy = host.Agent.IsRunning();
+        if (Overlay.Visible && !Overlay.State.IsLoading && !Overlay.State.IsError)
         {
-            Overlay.UpdateEntries(entries);
+            Overlay.State.UpdateEntries(entries);
         }
         else
         {
@@ -117,21 +117,21 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
 
     internal void UpdateEntries(IReadOnlyList<SessionPickerEntry> entries)
     {
-        Overlay.UpdateEntries(entries);
+        Overlay.State.UpdateEntries(entries);
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
     }
 
     internal void SetNotice(string notice)
     {
-        Overlay.SetNotice(notice);
+        Overlay.State.SetNotice(notice);
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
     }
 
     internal void UpdatePreview(string sessionId, int messageCount, string recentPrompt)
     {
-        Overlay.UpdateEntryPreview(sessionId, messageCount, recentPrompt);
+        Overlay.State.UpdateEntryPreview(sessionId, messageCount, recentPrompt);
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
     }

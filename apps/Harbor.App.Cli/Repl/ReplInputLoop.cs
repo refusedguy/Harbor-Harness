@@ -406,7 +406,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (host.Overlays.SessionPicker.Visible)
         {
-            host.Overlays.SessionPicker.Overlay.AgentBusy = host.Agent.IsRunning();
+            host.Overlays.SessionPicker.Overlay.State.AgentBusy = host.Agent.IsRunning();
             if (host.Overlays.SessionPicker.Overlay.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);

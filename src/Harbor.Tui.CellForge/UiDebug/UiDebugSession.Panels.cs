@@ -332,18 +332,18 @@ public sealed partial class UiDebugSession
         else if (state is "all" or "allprojects")
         {
             _sessionPicker.Show(UiDebugFixtures.SessionPickerEntries);
-            _sessionPicker.ToggleScope();
+            _sessionPicker.State.ToggleScope();
         }
         else
         {
             _sessionPicker.Show(UiDebugFixtures.SessionPickerEntries);
             if (!string.IsNullOrWhiteSpace(step.Text) && state == "query")
             {
-                _sessionPicker.SetQuery(step.Text!);
+                _sessionPicker.State.SetQuery(step.Text!);
             }
             else if (!string.IsNullOrWhiteSpace(step.Text))
             {
-                _sessionPicker.SetQuery(step.Text!);
+                _sessionPicker.State.SetQuery(step.Text!);
             }
             else if (state == "preview")
             {
