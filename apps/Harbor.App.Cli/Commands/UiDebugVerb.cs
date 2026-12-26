@@ -312,14 +312,18 @@ internal static class CafUiDebugCommands
         }
 
         using var session = new UiDebugSession(resolved, customPack);
-        var result = session.Run();
-        if (result.IsFailure)
+        CSharpFunctionalExtensions.Result<IReadOnlyList<UiDebugSnapshot>> result = session.Run();
+        IReadOnlyList<UiDebugSnapshot> frames;
+        if (result.IsSuccess)
+        {
+            frames = result.Value;
+        }
+        else
         {
             Console.Error.WriteLine("ui-debug: " + result.Error);
             return 1;
         }
 
-        IReadOnlyList<UiDebugSnapshot> frames = result.Value;
         var builder = new StringBuilder();
         for (int i = 0; i < frames.Count; i++)
         {
@@ -459,20 +463,25 @@ internal static class CafUiDebugCommands
             UiDebugScenario scenario = entry.Scenario;
             using var session = new UiDebugSession(scenario, customPack);
             CSharpFunctionalExtensions.Result<IReadOnlyList<UiDebugSnapshot>> result = session.Run();
-            if (result.IsFailure)
+            IReadOnlyList<UiDebugSnapshot> frames;
+            if (result.IsSuccess)
+            {
+                frames = result.Value;
+            }
+            else
             {
                 errors.Add(entry.Id + ": " + result.Error);
                 continue;
             }
 
-            if (result.Value.Count == 0)
+            if (frames.Count == 0)
             {
                 errors.Add(entry.Id + ": rendered no frames");
                 continue;
             }
 
-            totalFrames += result.Value.Count;
-            rendered.Add(new UiDebugRenderedScenario(entry, result.Value));
+            totalFrames += frames.Count;
+            rendered.Add(new UiDebugRenderedScenario(entry, frames));
         }
 
         if (rendered.Count != scenarios.Count)

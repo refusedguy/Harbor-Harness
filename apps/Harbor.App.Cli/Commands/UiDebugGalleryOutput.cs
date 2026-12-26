@@ -441,7 +441,7 @@ internal static class UiDebugGalleryOutput
     }
 
     private sealed record RenderedFrame(
-        int Frame,
+        long Frame,
         int Cols,
         int Rows,
         string Fingerprint,
