@@ -3366,7 +3366,7 @@ jobs:
   affected-tests-shadow:
     needs: [changes, build]
     if: >-
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && inputs.filter_base == '') ||
        (github.event_name == 'pull_request' &&
         contains(github.event.pull_request.labels.*.name, 'area: ci'))) &&
       needs.build.result == 'success' && github.actor != 'dependabot[bot]'
