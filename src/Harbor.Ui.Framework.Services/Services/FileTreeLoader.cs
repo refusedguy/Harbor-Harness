@@ -64,15 +64,21 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
 
     /// <summary>
     ///     How many levels of children the loader fetches for the in-place tree
-    ///     (#1487). The root's children are level 1, so the default shows a
-    ///     three-level tree. This is also the hard stop for a symlink cycle: a
-    ///     link that points back at an ancestor produces a fresh path string at
-    ///     every level, so the visited-path guard below cannot see it, but the
-    ///     walk still cannot descend past this cap.
+    ///     (#1487). Only directories the user has expanded are walked. The root
+    ///     listing is level 1, so expansion can show two nested levels below it.
+    ///     This is also the hard stop for a symlink cycle: a link that points
+    ///     back at an ancestor produces a fresh path string at every level, so
+    ///     the visited-path guard below cannot see it, but the walk still cannot
+    ///     descend past this cap.
     /// </summary>
     public const int MaxTreeDepth = 3;
 
-    /// <summary>Total nodes across all levels of one tree (#1487). Stops a wide tree from exploding.</summary>
+    /// <summary>
+    ///     Maximum descendant nodes walked below the root listing (#1487). The
+    ///     root listing itself is never cut by this budget: dropping root entries
+    ///     after a wide early directory consumed the budget made a repository look
+    ///     almost empty.
+    /// </summary>
     public const int MaxTreeNodes = 256;
 
     private readonly IDirectoryLister _lister;
@@ -82,9 +88,11 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     private bool _disposed;
 
     /// <summary>One walk in flight, identified so a late finisher can tell it lost the race.</summary>
-    private sealed class InFlight(string directory, CancellationTokenSource cts)
+    private sealed class InFlight(string directory, ImmutableHashSet<string> expanded, CancellationTokenSource cts)
     {
         public string Directory { get; } = directory;
+
+        public ImmutableHashSet<string> Expanded { get; } = expanded;
 
         public CancellationTokenSource Cts { get; } = cts;
     }
@@ -167,6 +175,11 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
             return;
         }
 
+        ImmutableHashSet<string> expanded = store.State.Ui.PanelExpandedDirs.TryGetValue(
+            panelId, out ImmutableHashSet<string>? expandedSet)
+            ? expandedSet
+            : ImmutableHashSet<string>.Empty;
+
         CancellationTokenSource? superseded = null;
         InFlight? started = null;
 
@@ -179,18 +192,19 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
 
             if (_inFlight.TryGetValue(panelId, out InFlight? existing))
             {
-                if (string.Equals(existing.Directory, directory, StringComparison.Ordinal))
+                if (string.Equals(existing.Directory, directory, StringComparison.Ordinal)
+                    && existing.Expanded.SetEquals(expanded))
                 {
                     return; // same walk, still running
                 }
 
                 superseded = existing.Cts;
-                started = new InFlight(directory, new CancellationTokenSource(Timeout));
+                started = new InFlight(directory, expanded, new CancellationTokenSource(Timeout));
                 _inFlight[panelId] = started;
             }
             else
             {
-                started = new InFlight(directory, new CancellationTokenSource(Timeout));
+                started = new InFlight(directory, expanded, new CancellationTokenSource(Timeout));
                 _inFlight[panelId] = started;
             }
         }
@@ -208,6 +222,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
         TaskFireAndForget.Forget(
             LoadAsync(panelId, directory, started, store),
             ex => _logger.LogError(ex, "File-tree load failed for {Dir}", directory));
+
     }
 
     /// <summary>
@@ -269,7 +284,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     {
         try
         {
-            Result<TreeResult> result = await LoadTreeAsync(directory, flight.Cts.Token)
+            Result<TreeResult> result = await LoadTreeAsync(directory, flight.Expanded, flight.Cts.Token)
                 .ConfigureAwait(false);
 
             if (!Publish(panelId, flight))
@@ -399,13 +414,17 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     ///     already on a worker. A child that fails is left with empty children —
     ///     a partial tree is still a true statement about what could be read.
     /// </summary>
-    private async Task<Result<TreeResult>> LoadTreeAsync(string directory, CancellationToken cancellationToken)
+    private async Task<Result<TreeResult>> LoadTreeAsync(
+        string directory,
+        ImmutableHashSet<string> expanded,
+        CancellationToken cancellationToken)
     {
         // Bind keeps a failed root listing as a failure without an IsFailure guard.
         // Exact repeats of a reported path are skipped (a symlink pointing at an
         // already-seen directory). Depth and node caps cover the case where a link
-        // produces a NEW path string at each level. All pure string handling: the
-        // port owns the filesystem, this class only decides what to ask it for.
+        // produces a NEW path string at each level. Only expanded directories are
+        // walked below the root, so an unexpanded repository stays one directory
+        // read and the root listing is never starved by descendant nodes.
         return await (await _lister
             .ListAsync(directory, cancellationToken)
             .ConfigureAwait(false))
@@ -414,25 +433,27 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
                 var visited = new HashSet<string>(StringComparer.Ordinal) { NormalizePath(directory) };
                 var budget = new NodeBudget(MaxTreeNodes);
                 ImmutableArray<FileTreeEntry> entries = await BuildLevelAsync(
-                    root.Entries, 1, visited, budget, cancellationToken).ConfigureAwait(false);
+                    root.Entries, 1, visited, budget, expanded, isRoot: true, cancellationToken).ConfigureAwait(false);
                 return Result.Success(new TreeResult(entries, root.Truncated, root.TotalCount));
             })
             .ConfigureAwait(false);
     }
 
-    /// <summary>Build one level, recursing into directory children while the caps allow.</summary>
+    /// <summary>Build one level, recursing only into expanded directory children while the caps allow.</summary>
     private async Task<ImmutableArray<FileTreeEntry>> BuildLevelAsync(
         IReadOnlyList<DirectoryEntry> listing,
         int depth,
         HashSet<string> visited,
         NodeBudget budget,
+        ImmutableHashSet<string> expanded,
+        bool isRoot,
         CancellationToken cancellationToken)
     {
         var builder = ImmutableArray.CreateBuilder<FileTreeEntry>(listing.Count);
         foreach (DirectoryEntry entry in listing)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!budget.Take())
+            if (!isRoot && !budget.Take())
             {
                 break;
             }
@@ -442,7 +463,10 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
             // can be reshaped without a state migration.
             FileTreeEntry view = FileTreeEntry.From(entry);
 
-            if (entry.IsDirectory && depth < MaxTreeDepth && visited.Add(NormalizePath(entry.FullPath)))
+            if (entry.IsDirectory
+                && depth < MaxTreeDepth
+                && expanded.Contains(entry.FullPath)
+                && visited.Add(NormalizePath(entry.FullPath)))
             {
                 try
                 {
@@ -456,6 +480,8 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
                             depth + 1,
                             visited,
                             budget,
+                            expanded,
+                            isRoot: false,
                             cancellationToken).ConfigureAwait(false));
                     }
                 }

@@ -893,6 +893,28 @@ public class CellForgeBuiltinPanelsTests
     }
 
     [Test]
+    public async Task FileTree_Enter_OnUnexpandedDirectory_InvalidatesListingForLazyChildren()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "harbor-667-lazy");
+        string child = Path.Combine(dir, "src");
+        var store = new UiStore();
+        store.Dispatch(new AppMsg.SetPanelDirectory("file-tree", dir));
+        store.Dispatch(new AppMsg.SetFileTreeLoaded(
+            "file-tree",
+            dir,
+            [new FileTreeEntry("src", child, true, false)]));
+
+        var panel = new CellForgeFileTreePanel();
+        var services = new PanelServices { Store = store, FileTrees = new RecordingLoader() };
+        var ctx = Ctx(store.State, services: services);
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
+
+        await Assert.That(store.State.Ui.IsFileTreeNodeExpanded("file-tree", child)).IsTrue();
+        await Assert.That(store.State.Ui.FileTreeFor("file-tree", dir).Status).IsEqualTo(AsyncStatus.Idle)
+            .Because("the expanded directory's children are fetched by the next loader demand");
+    }
+
+    [Test]
     public async Task FileTree_ExpandedChildRows_ShowGuides_AndSurviveRefresh()
     {
         // Golden frame of a three-level tree (#1487): the open nodes' loaded

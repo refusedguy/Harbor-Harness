@@ -420,10 +420,13 @@ public sealed class FileTreeLoaderTests
     [Test]
     public async Task Request_BuildsNestedChildren_ThroughTheSamePort()
     {
-        // The loader fetches a small nested tree off-thread; Build only flattens it.
+        // The loader fetches a small nested tree off-thread for expanded
+        // directories; Build only flattens it.
         var lister = new TreeLister();
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
         var store = PointedAt(DirA);
+        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub"));
+        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
 
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
@@ -433,6 +436,69 @@ public sealed class FileTreeLoaderTests
         await Assert.That(sub.ChildEntries.Length).IsEqualTo(1);
         await Assert.That(sub.ChildEntries[0].ChildEntries.Length).IsEqualTo(1);
         await Assert.That(sub.ChildEntries[0].ChildEntries[0].Name).IsEqualTo("leaf.txt");
+    }
+
+    [Test]
+    public async Task Request_WithoutExpansion_LoadsRootOnly_AndDoesNotWalkDirectories()
+    {
+        var lister = new TreeLister();
+        using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
+        var store = PointedAt(DirA);
+
+        loader.Request(PanelId, DirA, store);
+        await Settled(loader);
+
+        FileTreeSnapshot root = store.State.Ui.FileTreeFor(PanelId, DirA);
+        FileTreeEntry sub = root.Entries.Single(e => e.IsDirectory);
+        await Assert.That(lister.Calls).IsEqualTo(1);
+        await Assert.That(sub.ChildEntries.IsEmpty).IsTrue();
+    }
+
+    [Test]
+    public async Task Request_KeepsEveryRootEntry_WhenAnExpandedDirectoryHitsTheNodeBudget()
+    {
+        // Regression: the descendant budget used to be spent inside the first
+        // alphabetically sorted root directories (the dotfiles), after which the
+        // root loop broke and the repository looked almost empty.
+        var lister = new WideRootLister();
+        using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
+        var store = PointedAt(DirA);
+        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/.a"));
+
+        loader.Request(PanelId, DirA, store);
+        await Settled(loader);
+
+        FileTreeSnapshot root = store.State.Ui.FileTreeFor(PanelId, DirA);
+        await Assert.That(root.Entries.Length).IsEqualTo(WideRootLister.RootCount);
+        await Assert.That(root.Entries.Any(e => e.Name == "src")).IsTrue()
+            .Because("normal project directories after the wide dot directory must survive");
+        FileTreeEntry dotA = root.Entries.Single(e => e.Name == ".a");
+        await Assert.That(dotA.ChildEntries.Length).IsEqualTo(FileTreeLoader.MaxTreeNodes)
+            .Because("descendants stay bounded without cutting the root listing");
+    }
+
+    [Test]
+    public async Task ARootListingHit_KeepsRefreshingEntriesUntilTheNewWalkSettles()
+    {
+        var lister = new TreeLister();
+        using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
+        var store = PointedAt(DirA);
+        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub"));
+        loader.Request(PanelId, DirA, store);
+        await Settled(loader);
+
+        store.Dispatch(new AppMsg.InvalidateFileTree(PanelId));
+        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
+        loader.Request(PanelId, DirA, store);
+        FileTreeSnapshot pending = store.State.Ui.FileTreeFor(PanelId, DirA);
+        await Assert.That(pending.Status).IsEqualTo(AsyncStatus.Loading);
+        await Settled(loader);
+
+        store.Dispatch(new AppMsg.SetFileTreePending(PanelId, DirA));
+        FileTreeSnapshot refreshing = store.State.Ui.FileTreeFor(PanelId, DirA);
+        await Assert.That(refreshing.Status).IsEqualTo(AsyncStatus.Refreshing);
+        await Assert.That(refreshing.Entries.Length).IsEqualTo(1)
+            .Because("an expansion reload must keep the loaded root rows instead of blinking empty");
     }
 
     [Test]
@@ -478,9 +544,14 @@ public sealed class FileTreeLoaderTests
     /// <summary>A three-level tree for the nested-children test (#1487).</summary>
     private sealed class TreeLister : IDirectoryLister
     {
+        private int _calls;
+
+        public int Calls => Volatile.Read(ref _calls);
+
         public async Task<Result<DirectoryListing>> ListAsync(string directory, CancellationToken cancellationToken = default)
         {
             await Task.Yield();
+            Interlocked.Increment(ref _calls);
             IReadOnlyList<DirectoryEntry> entries = directory switch
             {
                 DirA => [new DirectoryEntry("sub", DirA + "/sub", true, false)],
@@ -491,6 +562,45 @@ public sealed class FileTreeLoaderTests
                 _ => [],
             };
             return Result.Success(new DirectoryListing(directory, entries));
+        }
+    }
+
+    /// <summary>Root with a wide first directory followed by normal project entries.</summary>
+    private sealed class WideRootLister : IDirectoryLister
+    {
+        public const int RootCount = 12;
+
+        public async Task<Result<DirectoryListing>> ListAsync(string directory, CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            if (directory == DirA)
+            {
+                var root = new List<DirectoryEntry>
+                {
+                    new(".a", DirA + "/.a", true, false),
+                    new(".git", DirA + "/.git", true, false),
+                    new("src", DirA + "/src", true, false),
+                };
+                for (int i = root.Count; i < RootCount; i++)
+                {
+                    root.Add(new DirectoryEntry($"dir{i:00}", DirA + $"/dir{i:00}", true, false));
+                }
+
+                return Result.Success(new DirectoryListing(directory, root));
+            }
+
+            if (directory == DirA + "/.a")
+            {
+                var children = new List<DirectoryEntry>(512);
+                for (int i = 0; i < 512; i++)
+                {
+                    children.Add(new DirectoryEntry($"f{i:000}.txt", DirA + $"/.a/f{i:000}.txt", false, false));
+                }
+
+                return Result.Success(new DirectoryListing(directory, children));
+            }
+
+            return Result.Success(new DirectoryListing(directory, []));
         }
     }
 

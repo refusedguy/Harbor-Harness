@@ -147,7 +147,8 @@ public static class AppReducer
             Ui = state.Ui.UpdatePanelField(
                 u => u.PrComments, (u, map) => u with { PrComments = map }, pc.Id, pc.Cards)
         }),
-        AppMsg.SetFileTreePending ft => ReduceResult.NoOp(SetFileTree(state, ft.Id, FileTreeSnapshot.Pending(ft.Directory))),
+        AppMsg.SetFileTreePending ft => ReduceResult.NoOp(SetFileTree(
+            state, ft.Id, PendingFileTree(state.Ui, ft.Id, ft.Directory))),
         AppMsg.SetFileTreeLoaded fl => ReduceResult.NoOp(SetFileTree(state, fl.Id, FileTreeSnapshot.Completed(
             fl.Directory,
             fl.Entries,
@@ -358,6 +359,18 @@ public static class AppReducer
     // contribution to the design: a load that finishes after the user has
     // already navigated must not repaint the tree, and "has the user navigated"
     // is exactly the kind of question only the state can answer.
+
+    /// <summary>
+    ///     A pending snapshot for <paramref name="directory"/>. A refresh or an
+    ///     expansion reload keeps the already-loaded entries on screen with
+    ///     <see cref="AsyncStatus.Refreshing"/> so the tree does not blink empty.
+    /// </summary>
+    private static FileTreeSnapshot PendingFileTree(TerminalUiState ui, string id, string directory) =>
+        ui.FileTrees.TryGetValue(id, out FileTreeSnapshot? current)
+        && current.Covers(directory)
+        && current.Entries.Length > 0
+            ? current with { Status = AsyncStatus.Refreshing, Error = null }
+            : FileTreeSnapshot.Pending(directory);
 
     /// <summary>
     ///     Store a file-tree snapshot (#667), dropping any result whose directory

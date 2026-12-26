@@ -77,7 +77,13 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
         }
 
         int cursor = _cursor.Clamped(ctx, nodes.Count);
-        int maxVisible = Math.Max(1, ctx.Height - 6);
+        int footerRows = 1 + (snapshot.Truncated ? 1 : 0);
+        int maxVisible = Math.Max(1, ctx.Height - 3 - footerRows);
+        if (nodes.Count > maxVisible)
+        {
+            maxVisible = Math.Max(1, maxVisible - 2);
+        }
+
         int start = Math.Max(0, Math.Min(cursor - maxVisible + 1, Math.Max(0, nodes.Count - maxVisible)));
         int end = Math.Min(nodes.Count, start + maxVisible);
         if (start > 0)
@@ -88,7 +94,9 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
         for (int i = start; i < end; i++)
         {
             VisibleNode node = nodes[i];
-            string icon = node.Expanded ? "▾" : node.Entry.IsDirectory ? "▸" : node.Entry.IsHidden ? "·" : " ";
+            bool hidden = node.Entry.IsHidden
+                || (node.Entry.Name.Length > 0 && node.Entry.Name[0] == '.');
+            string icon = node.Expanded ? "▾" : node.Entry.IsDirectory ? "▸" : hidden ? "·" : " ";
             string guide = node.Guide;
             int nameBudget = Math.Max(1, ctx.Width - 4 - guide.Length);
             PanelLine line = PanelView.Row(
@@ -99,7 +107,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
                 line = line with
                 {
                     Kind = node.Entry.IsDirectory ? PanelLineKind.Accent
-                        : node.Entry.IsHidden ? PanelLineKind.Muted
+                        : hidden ? PanelLineKind.Muted
                         : PanelLineKind.Value,
                 };
             }
@@ -112,7 +120,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
             rows.Add(PanelView.Hint($"↓ {nodes.Count - end} more below"));
         }
 
-        rows.Add(PanelView.Hint("j/k move · Enter expand/attach · h parent · r refresh"));
+        rows.Add(PanelView.Hint("j/k PgUp/PgDn move · Enter expand/attach · h parent · r refresh"));
         if (snapshot.Truncated)
         {
             rows.Add(PanelView.Label(snapshot.TotalCount > 0
@@ -137,7 +145,17 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
             {
                 if (current.Entry.IsDirectory)
                 {
+                    bool wasExpanded = ctx.State.Ui.IsFileTreeNodeExpanded(Id, current.Entry.FullPath);
                     _ = store.Dispatch(new AppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
+                    if (!wasExpanded
+                        && current.Entry.ChildEntries.IsEmpty
+                        && ctx.Deps.FileTrees is not null)
+                    {
+                        // The loader walks expanded directories on demand; drop
+                        // the settled snapshot so the next frame reloads with
+                        // the new expansion set and fills this node's children.
+                        _ = store.Dispatch(new AppMsg.InvalidateFileTree(Id));
+                    }
                 }
                 else
                 {
