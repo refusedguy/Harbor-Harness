@@ -327,6 +327,14 @@ public sealed class UiDebugInvariantMatrixTests
                     continue;
                 }
 
+                if (layer.Id == "settings")
+                {
+                    await Assert.That(layer.IsModal).IsTrue();
+                    await Assert.That(layer.Bounds.Width).IsGreaterThan(0);
+                    await Assert.That(layer.Bounds.Height).IsGreaterThan(0);
+                    continue;
+                }
+
                 await Assert.That(Intersects(layer.Bounds, sidebar.ContentRect)).IsFalse()
                     .Because($"overlay {layer.Id} overlaps sidebar text");
                 await Assert.That(Intersects(layer.Bounds, footer.ContentRect)).IsFalse()
@@ -446,19 +454,21 @@ public sealed class UiDebugInvariantMatrixTests
         await Assert.That(opened.Settings).IsNotNull();
         await Assert.That(opened.Settings!.Open).IsTrue();
         await Assert.That(opened.Settings.PageTitle).IsEqualTo("General");
+        await Assert.That(opened.Settings.PageCount).IsGreaterThan(1);
         await Assert.That(opened.Composer.Text).IsEqualTo(string.Empty);
         UiDebugNode overlay = Flatten(opened.Tree).Single(
             n => n.Path == "/overlay/settings" && n.Kind == "settings");
         await Assert.That(overlay.Modal).IsTrue();
-        await Assert.That(Flatten(opened.Tree).Any(n => n.Text is { } t && t.Contains("Theme", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(Flatten(opened.Tree).Any(n => n.Text is { } t && t.Contains("Model", StringComparison.Ordinal))).IsTrue();
 
         Step(session, new UiDebugStep("key", Key: "down"));
         UiDebugSnapshot moved = Frame(session);
-        await Assert.That(moved.Settings!.EntryIndex).IsEqualTo(1);
+        await Assert.That(moved.Settings!.PageIndex).IsEqualTo(1);
+        await Assert.That(moved.Settings.PageTitle).IsEqualTo("Appearance");
         Step(session, new UiDebugStep("key", Key: "right"));
         UiDebugSnapshot paged = Frame(session);
-        await Assert.That(paged.Settings!.PageIndex).IsEqualTo(1);
-        await Assert.That(paged.Settings.PageTitle).IsEqualTo("Session");
+        await Assert.That(paged.Settings!.FocusOnControls).IsTrue();
+        await Assert.That(paged.Settings.PageIndex).IsEqualTo(1);
         Step(session, new UiDebugStep("key", Key: "escape"));
         UiDebugSnapshot closed = Frame(session);
         await Assert.That(closed.Settings!.Open).IsFalse();

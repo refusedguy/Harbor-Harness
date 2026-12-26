@@ -31,7 +31,7 @@ The map is a static Go parser over `Harbor.slnx`, `*.csproj` and `Directory.Buil
 ## Repo map
 
 ```
-docs/ — 34 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
+docs/ — 35 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
 tests/ — 47 test/bench projects, one directory each
@@ -60,6 +60,47 @@ Dependency direction is inward only. The enforced source of truth is `FullLayerM
 - Work only in the worktree and branch you were assigned. Never edit the main checkout from a spawned stream, and never push or open a PR unless told to.
 - Read [CLAUDE.md](CLAUDE.md) for conventions and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the workflow before changing code.
 - `Harbor.Abstractions` is a frozen contract. Do not add dependencies to it; the compiled contract gate enforces the census.
+
+## UI debug and visual QA
+
+Do not poke the interactive TUI by hand for visual QA. Render every changed or
+affected screen, state, panel, modal, settings category, layout, theme, size and
+interaction flow with the headless gallery first, then inspect the PNG
+screenshots and contact sheets:
+
+```bash
+harbor ui-debug --list                              # scenarios, groups, matrix
+harbor ui-debug --all --out /tmp/harbor-ui-debug    # full matrix bundle
+harbor ui-debug --group panels --out /tmp/ui-panels # one group
+harbor ui-debug --scenario 'panel-*' --out /tmp/ui  # one id or glob
+harbor ui-debug --validate                          # matrix + render check, no output
+```
+
+The tool is also spelled `harbor ui` or `harbor ui debug`. Outputs under
+`--out`: `manifest.json`, `index.html`, `frames/<id>.jsonl|.txt|.ansi`,
+`screenshots/<id>-fNN.png`, `contact-sheets/<group>-NN.png`. The manifest is
+deterministic and carries coverage tags plus validation errors; `--all` and
+`--validate` fail on matrix gaps, duplicate ids, zero-frame scenarios or render
+failures. See [docs/UI_DEBUG.md](docs/UI_DEBUG.md) for the full matrix, JSON
+scenario fields, new panel/overlay ops and adding scenarios/tests.
+
+Add or adjust scenarios in `apps/Harbor.App.Cli/Commands/UiDebugGallery.cs`
+with dimension tags (`theme:`, `size:`, `shell:`, `panel:`, `settings:`,
+`welcome-scene:`, `welcome-backdrop:`, `welcome-effects:`,
+`mascot-candidate:`, `mascot-state:`, `palette:`, `overlay:`,
+`panels-placement:`, `regression:`, `flow:`), keep `UiDebugGallery.Validate`
+updated, and cover them in `tests/Harbor.App.Cli.Tests/UiDebugGalleryTests.cs`.
+Panel scenarios are generated from `CellForgePanelRegistry`, so they follow
+registry removals automatically.
+
+Real-terminal evidence and the PR sticky comment still come from the CI
+`ui-artifacts` job (display name `ui artifacts`, Ghostty under Xvfb/tmux). It
+validates `shots/*.png`, `index.html`, `results.json` and the scripted tmux
+assertions on every UI-changing PR. Reproduce locally with
+`tools/ui-artifacts/capture.sh --cli <binary> --out <dir>` or
+`tools/ui-artifacts/ui-gallery.sh --cli <binary> --out <dir>`. Copy the
+`UI artifacts: <run-url> (present | missing: reason)` line into the final
+answer and PR. See [docs/UI_ARTIFACTS.md](docs/UI_ARTIFACTS.md).
 
 ## Build and verify
 

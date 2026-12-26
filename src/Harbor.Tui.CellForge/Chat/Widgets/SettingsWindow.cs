@@ -183,6 +183,9 @@ public sealed class SettingsWindow
     ];
 
     private static readonly string[] Categories = [.. CategoryDefinitions.Select(category => category.Title)];
+
+    /// <summary>Category titles in sidebar order (used by UI debug scenarios and gallery validation).</summary>
+    public static IReadOnlyList<string> CategoryTitles => Categories;
     private static readonly int PanelsCategoryIndex = Array.IndexOf(Categories, "Panels");
     private static readonly Control[][] ControlsByCategory =
         [.. CategoryDefinitions.Select(category => category.Groups.SelectMany(group => group.Controls).ToArray())];

@@ -540,7 +540,7 @@ public sealed partial class UiDebugSession
                 ? "dialog"
                 : layer.Id == ToastOverlayLayer.LayerId
                     ? "toast-overlay"
-                    : layer.Id == UiDebugSession.DebugSettingsLayer.LayerId
+                    : layer.Id == SettingsWindowLayer.LayerId
                         ? "settings"
                         : layer.Id == UiDebugSession.DebugPaletteLayer.LayerId
                             ? "palette"

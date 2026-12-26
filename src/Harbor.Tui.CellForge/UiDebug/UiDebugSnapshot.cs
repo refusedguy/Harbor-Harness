@@ -258,7 +258,11 @@ public sealed record UiDebugSettings(
     int EntryCount,
     string? Value,
     string? Error,
-    bool Editing);
+    bool Editing,
+    bool FocusOnControls = false,
+    bool Searching = false,
+    string? SearchQuery = null,
+    string? EditDraft = null);
 
 /// <summary>Per-frame renderer measurements.</summary>
 public sealed record UiDebugRendererStats(
@@ -716,6 +720,10 @@ public static class UiDebugSnapshotJson
             WriteNullableString(writer, "value", settings.Value);
             WriteNullableString(writer, "error", settings.Error);
             writer.WriteBoolean("editing", settings.Editing);
+            writer.WriteBoolean("focusOnControls", settings.FocusOnControls);
+            writer.WriteBoolean("searching", settings.Searching);
+            WriteNullableString(writer, "searchQuery", settings.SearchQuery);
+            WriteNullableString(writer, "editDraft", settings.EditDraft);
             writer.WriteEndObject();
         }
 

@@ -11,11 +11,14 @@ using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Raster;
 using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
@@ -53,9 +56,24 @@ public sealed partial class UiDebugSession : IDisposable
     private readonly StringBuilder _streamText = new();
     private readonly CommandPaletteView _palette = new();
     private readonly DebugPaletteLayer _paletteLayer;
-    private readonly SettingsPanel _settings;
-    private readonly DebugSettingsLayer _settingsLayer;
-    private readonly Dictionary<string, string> _settingsValues = new(StringComparer.Ordinal);
+    private readonly CellForgePanelRegistry _panels;
+    private readonly PanelServices _panelServices;
+    private readonly UiDebugSessionStore _sessionStore;
+    private readonly UiDebugSettingsStore _settingsStore;
+    private readonly SettingsController _settingsController;
+    private readonly SettingsWindow _settingsWindow;
+    private readonly SettingsWindowLayer _settingsWindowLayer;
+    private readonly SessionPickerOverlay _sessionPicker = new();
+    private readonly SessionPickerOverlayLayer _sessionPickerLayer;
+    private readonly ModelPickerOverlay _modelPicker = new();
+    private readonly ModelPickerOverlayLayer _modelPickerLayer;
+    private readonly ProviderAuthOverlay _providerAuth = new();
+    private readonly ProviderAuthOverlayLayer _providerAuthLayer;
+    private readonly ContextBreakdownOverlay _contextBreakdown = new();
+    private readonly ContextBreakdownLayer _contextBreakdownLayer;
+    private readonly FilePickerView _filePicker = new();
+    private readonly FilePickerOverlayLayer _filePickerLayer;
+    private string _panelSignature = string.Empty;
     private readonly DebugClock _clock = new();
     private readonly List<CopyHit> _copyHits = [];
     private int _subAgentToolSeq;
@@ -76,7 +94,6 @@ public sealed partial class UiDebugSession : IDisposable
     private string _streamId = "stream-0";
     private int _lastTotal = -1;
     private int _lastViewport = -1;
-    private bool _settingsOpen;
     private string? _clipboardText;
     private string? _clipboardSource;
     private int _copyCount;
@@ -91,6 +108,7 @@ public sealed partial class UiDebugSession : IDisposable
     private readonly string _welcomeSceneSetting;
     private readonly WelcomeEffectsMode _welcomeEffects;
     private readonly long _welcomeFrameTimeMs;
+    private readonly bool _welcomeStage;
     private WelcomeSceneId _resolvedWelcomeScene;
 
     public UiDebugSession(
@@ -115,11 +133,34 @@ public sealed partial class UiDebugSession : IDisposable
         _welcomeSceneSetting = UiSettings.ParseWelcomeScene(scenario.WelcomeScene);
         _welcomeEffects = UiSettings.ParseWelcomeEffects(scenario.WelcomeEffects);
         _welcomeFrameTimeMs = scenario.WelcomeTimeMs ?? scenario.MascotTick ?? 0;
+        _welcomeStage = scenario.WelcomeStage;
         _resolvedWelcomeScene = ResolveWelcomeScene(_welcomeSceneSetting);
-        _settings = CreateSettingsPanel();
-        _settingsLayer = new DebugSettingsLayer(_settings);
         _contextWindow = scenario.ContextWindow;
         _activeSessionId = scenario.SessionId;
+        _sessionStore = new UiDebugSessionStore(_activeSessionId);
+        UiSettings initialSettings = BuildInitialSettings();
+        _settingsStore = new UiDebugSettingsStore(initialSettings);
+        _settingsController = new SettingsController(_settingsStore);
+        _panels = CellForgePanelRegistry.CreateDefault();
+        _panelServices = new PanelServices
+        {
+            Store = _store,
+            PanelRegistry = _panels.Registry,
+            FileTrees = new UiDebugFileTreeLoader(),
+            Diagnostics = new UiDebugDiagnosticsPanel(),
+            SessionStore = _sessionStore,
+        };
+        _ = _panels.EnsureSeeded(_store);
+        _settingsWindow = new SettingsWindow(_settingsController, BuildSettingsContext());
+        _settingsWindowLayer = new SettingsWindowLayer(_settingsWindow);
+        _settingsController.Changed += OnSettingsChanged;
+        _sessionPickerLayer = new SessionPickerOverlayLayer(_sessionPicker);
+        _sessionPicker.Clock = () => new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        _sessionPicker.CurrentProjectDirectory = "/work/harbor";
+        _modelPickerLayer = new ModelPickerOverlayLayer(_modelPicker);
+        _providerAuthLayer = new ProviderAuthOverlayLayer(_providerAuth);
+        _contextBreakdownLayer = new ContextBreakdownLayer(_contextBreakdown);
+        _filePickerLayer = new FilePickerOverlayLayer(_filePicker);
 
         _previousTheme = TerminalColorPalette.Current;
         TerminalColorPalette.Apply(HarborTheme.ByName(_themeName));
@@ -173,6 +214,9 @@ public sealed partial class UiDebugSession : IDisposable
             Mode = StatusBarMode.Idle,
             Phase = AgentPhase.Auto,
         };
+        ShellChromeConfig? shell = !string.IsNullOrWhiteSpace(scenario.ShellPreset)
+            ? initialSettings.ToShellChrome()
+            : null;
         _screen = ChatScreen.Build(
             _composer,
             _statusVm,
@@ -181,7 +225,9 @@ public sealed partial class UiDebugSession : IDisposable
             includeTabStrip: scenario.IncludeTabStrip,
             timeProvider: _clock,
             enableEntranceFx: false,
-            fixedTick: 0);
+            fixedTick: 0,
+            sidebarWidth: scenario.SidebarWidth > 0 ? scenario.SidebarWidth : SideBarLayout.DefaultWidth,
+            shell: shell);
         _screen.Composer.ShowChrome = scenario.Chrome;
         _screen.Composer.ShowFeedback = scenario.Chrome;
         _screen.Status.ShowChrome = scenario.Chrome;
@@ -227,6 +273,96 @@ public sealed partial class UiDebugSession : IDisposable
             scenario.Model,
             scenario.Provider,
             scenario.Agent));
+        if (!string.IsNullOrWhiteSpace(scenario.Panel))
+        {
+            _ = ApplyPanelOpen(scenario.Panel!.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(scenario.Overlay))
+        {
+            _ = ApplyOverlayOpen(scenario.Overlay!.Trim());
+        }
+
+        _store.DamageAll();
+    }
+
+    private UiSettings BuildInitialSettings()
+    {
+        UiSettings settings = UiSettings.Default with
+        {
+            Theme = _themeName,
+            Mascot = ParseMascot(_scenario.Mascot),
+            Quips = ParseQuips(_scenario.Quips),
+            QuipLocale = _scenario.QuipLocale,
+            MascotCandidate = string.IsNullOrWhiteSpace(_scenario.MascotCandidate)
+                ? UiSettings.Default.MascotCandidate
+                : _scenario.MascotCandidate,
+            MascotPack = _customPack is null ? MascotPack.BuiltInId : _customPack.Id,
+            MascotStyle = _mascotArtStyle,
+            WelcomeBackdrop = _welcomeBackdrop,
+            WelcomeScene = _welcomeSceneSetting,
+            LastWelcomeScene = UiSettings.ParseLastWelcomeScene(_scenario.LastWelcomeScene),
+            WelcomeEffects = _welcomeEffects,
+            SidebarWidth = _scenario.SidebarWidth > 0
+                ? _scenario.SidebarWidth
+                : UiSettings.Default.SidebarWidth,
+            ContextSidebarWidth = _scenario.ContextWidth > 0
+                ? _scenario.ContextWidth
+                : UiSettings.Default.ContextSidebarWidth,
+            ContextSidebarCollapsed = _scenario.ContextCollapsed
+                ?? UiSettings.Default.ContextSidebarCollapsed,
+            Panels = string.IsNullOrWhiteSpace(_scenario.PanelsPlacement)
+                ? UiSettings.Default.Panels
+                : UiSettings.ParsePanelsPlacement(_scenario.PanelsPlacement),
+        };
+        if (!string.IsNullOrWhiteSpace(_scenario.ShellPreset))
+        {
+            settings = settings.WithShellPreset(_scenario.ShellPreset);
+        }
+
+        return settings;
+    }
+
+    private SettingsContext BuildSettingsContext()
+    {
+        var panels = new List<SettingsPanelOption>(_panels.Registry.All.Count);
+        foreach (IPanelProvider provider in _panels.Registry.All)
+        {
+            panels.Add(new SettingsPanelOption(provider.Id, provider.Title));
+        }
+
+        return new SettingsContext(
+            _scenario.Model,
+            _scenario.Provider,
+            _scenario.Agent)
+        {
+            MascotPacks = [MascotPack.BuiltInId],
+            QuipLocales = UiSettings.QuipLocaleChoices,
+            ProviderChoices = ["kilocode", "openrouter", "anthropic", "openai", "ollama"],
+            ModelChoices = ["test/model", "kilocode/demo-model", "openrouter/demo-model"],
+            AgentChoices = ["code", "plan", "explore"],
+            Panels = panels,
+        };
+    }
+
+    private void OnSettingsChanged(object? sender, UiSettingsChangedEventArgs e)
+    {
+        if (!string.Equals(e.Previous.WelcomeScene, e.Current.WelcomeScene, StringComparison.OrdinalIgnoreCase))
+        {
+            _resolvedWelcomeScene = ResolveWelcomeScene(e.Current.WelcomeScene);
+        }
+
+        if (_screen.Timeline.Welcome is { } welcome)
+        {
+            welcome.Backdrop = e.Current.WelcomeBackdrop;
+        }
+
+        if (_screen.SupportsShell)
+        {
+            _screen.SetShellConfig(e.Current.ToShellChrome());
+            _screen.SetShellCollapsed(e.Current.Sidebar == SidebarMode.Rail);
+        }
+
         _store.DamageAll();
     }
 
@@ -263,7 +399,7 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Timeline.Welcome.KittyMode = kittyMode;
         _screen.Timeline.Welcome.StateOverride = _mascotState;
         _screen.Timeline.Welcome.ArtStyle = _mascotArtStyle;
-        _screen.Timeline.Welcome.Backdrop = _welcomeBackdrop;
+        _screen.Timeline.Welcome.Backdrop = _settingsController.Current.WelcomeBackdrop;
         _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
@@ -302,6 +438,7 @@ public sealed partial class UiDebugSession : IDisposable
 
     public void Dispose()
     {
+        _settingsController.Changed -= OnSettingsChanged;
         _bridge.Dispose();
         MascotModeEnv.SetOverrideForTests(null);
         MascotCandidateEnv.SetOverrideForTests(null);
@@ -323,7 +460,16 @@ public sealed partial class UiDebugSession : IDisposable
             or "toolread" or "tooledit" or "toolbash" or "compacting" or "dealwithit"
             or "cachehit" or "highcontext"
             or "mascotstate" or "mascotcandidate" or "mascotcolor"
-            or "subagentstart" or "subagenttool" or "subagentstats" or "subagenttranscript" or "subagentend")
+            or "subagentstart" or "subagenttool" or "subagentstats" or "subagenttranscript" or "subagentend"
+            or "openpanel" or "closepanel" or "resizepanel" or "paneldir"
+            or "demosessions" or "diagnostics"
+            or "settingscategory" or "settingssearch"
+            or "openmodelpicker" or "modelpicker" or "closemodelpicker"
+            or "opensessionpicker" or "sessionpicker" or "closesessionpicker"
+            or "openproviderauth" or "providerauth" or "closeproviderauth"
+            or "opencontext" or "contextbreakdown" or "closecontext"
+            or "openfilepicker" or "filepicker" or "closefilepicker"
+            or "closeoverlay" or "closemodal")
         {
             // Mirrors the host: input, chrome and sidebar/usage updates take
             // the conservative full-scan path; pure timeline events let the
@@ -631,24 +777,7 @@ public sealed partial class UiDebugSession : IDisposable
 
             case "palette":
             case "openpalette":
-            {
-                if (step.Options is { Count: > 0 } items)
-                {
-                    var commands = new List<CommandItem>(items.Count);
-                    for (int i = 0; i < items.Count; i++)
-                    {
-                        commands.Add(new CommandItem("cmd-" + i.ToString(CultureInfo.InvariantCulture), items[i]));
-                    }
-
-                    _palette.Show(commands);
-                }
-                else
-                {
-                    _palette.ShowDefaultCatalog();
-                }
-
-                return Result.Success();
-            }
+                return ApplyPaletteOpen(step);
 
             case "closepalette":
                 _palette.Hide();
@@ -746,13 +875,94 @@ public sealed partial class UiDebugSession : IDisposable
 
             case "settings":
             case "opensettings":
+            case "opensettingswindow":
                 _palette.Hide();
-                _settingsOpen = true;
+                _settingsWindow.Open();
                 return Result.Success();
 
             case "closesettings":
-                _settingsOpen = false;
+            case "closesettingswindow":
+                _settingsWindow.Close();
                 return Result.Success();
+
+            case "settingscategory":
+                return ApplySettingsCategoryStep(step);
+
+            case "settingssearch":
+                return ApplySettingsSearchStep(step);
+
+            case "openmodelpicker":
+            case "modelpicker":
+                return ApplyModelPickerStep(step);
+
+            case "closemodelpicker":
+                _modelPicker.Hide();
+                return Result.Success();
+
+            case "opensessionpicker":
+            case "sessionpicker":
+                return ApplySessionPickerStep(step);
+
+            case "closesessionpicker":
+                _sessionPicker.Hide();
+                return Result.Success();
+
+            case "openproviderauth":
+            case "providerauth":
+                return ApplyProviderAuthStep(step);
+
+            case "closeproviderauth":
+                _providerAuth.Hide();
+                return Result.Success();
+
+            case "opencontext":
+            case "contextbreakdown":
+                _contextBreakdown.Show(BuildContextBreakdownData(step));
+                return Result.Success();
+
+            case "closecontext":
+                _contextBreakdown.Hide();
+                return Result.Success();
+
+            case "openfilepicker":
+            case "filepicker":
+                _filePicker.Show(UiDebugFixtures.FilePickerItems);
+                if (!string.IsNullOrWhiteSpace(step.Text))
+                {
+                    foreach (System.Text.Rune rune in step.Text!.EnumerateRunes())
+                    {
+                        _ = _filePicker.HandleKey(KeyEvent.Char(rune));
+                    }
+                }
+
+                return Result.Success();
+
+            case "closefilepicker":
+                _filePicker.Hide();
+                return Result.Success();
+
+            case "closeoverlay":
+            case "closemodal":
+                CloseHostOverlays();
+                return Result.Success();
+
+            case "openpanel":
+                return ApplyPanelOpen(step.Name ?? step.Text ?? string.Empty);
+
+            case "closepanel":
+                return ApplyPanelClose(step.Name ?? step.Text);
+
+            case "resizepanel":
+                return ApplyPanelResize(step.Name ?? step.Text ?? string.Empty, step.Delta ?? 0);
+
+            case "paneldir":
+                return ApplyPanelDirectory(step.Name ?? string.Empty, step.Text ?? string.Empty);
+
+            case "demosessions":
+                return ApplyDemoSessions();
+
+            case "diagnostics":
+                return ApplyDemoDiagnostics();
 
             case "mascotpack":
             {
@@ -896,17 +1106,17 @@ public sealed partial class UiDebugSession : IDisposable
                     return Result.Failure("focusPanel requires 'name'");
                 }
 
-                if (!_screen.Tree.TryGetPanel(step.Name!, out Panel? target) || target is null)
+                if (_screen.Tree.TryGetPanel(step.Name!, out Panel? target) && target is not null)
                 {
-                    return Result.Failure($"unknown panel '{step.Name}'");
+                    foreach (Panel panel in _screen.Tree.Panels)
+                    {
+                        panel.Focused = ReferenceEquals(panel, target);
+                    }
+
+                    return Result.Success();
                 }
 
-                foreach (Panel panel in _screen.Tree.Panels)
-                {
-                    panel.Focused = ReferenceEquals(panel, target);
-                }
-
-                return Result.Success();
+                return ApplyPanelOpen(step.Name!);
             }
 
             case "panelvisible":
@@ -1098,6 +1308,7 @@ public sealed partial class UiDebugSession : IDisposable
 
         bool welcomeEmpty = _screen.Timeline.Timeline.Count == 0 && _screen.Timeline.Welcome.Enabled;
         _screen.SetWelcomeSidebarHidden(welcomeEmpty);
+        SyncPanelDock();
         _screen.SyncTabStrip(_store.State.Chat.TabStrip, _rows);
         _screen.SyncMarkup(_store.State.Chat.Markup);
         _screen.Tree.Solve(_cols, _rows);
@@ -1133,16 +1344,9 @@ public sealed partial class UiDebugSession : IDisposable
         using (ScreenSession.FrameScope frame = _session.BeginFrameScope())
         {
             Rect viewport = OverlayViewport();
+            Rect fullViewport = new(0, 0, _cols, _rows);
             _screen.SyncOverlays(viewport);
-            if (_settingsOpen)
-            {
-                _settingsLayer.Sync(viewport, viewport);
-                _screen.Tree.Overlays.Push(_settingsLayer);
-            }
-            else
-            {
-                _screen.Tree.Overlays.Remove(DebugSettingsLayer.LayerId);
-            }
+            SyncHostOverlays(viewport, fullViewport);
 
             if (_palette.Visible && _screen.Tree.Overlays.TopModal is not null)
             {
@@ -1169,7 +1373,18 @@ public sealed partial class UiDebugSession : IDisposable
             }
 
             _copyHits.Clear();
-            _screen.Tree.PaintAll(_session.PaintBuffer);
+            bool welcomeStageActive = _welcomeStage
+                && _screen.Timeline.Timeline.Count == 0
+                && _screen.Timeline.Welcome.Enabled
+                && !(_screen.SupportsShell && _screen.ShellPageActive);
+            _screen.Timeline.SuppressWelcomeSplash = welcomeStageActive;
+            _screen.Tree.PaintPanels(_session.PaintBuffer);
+            if (welcomeStageActive)
+            {
+                PaintWelcomeStage(HasNonInputOverlay());
+            }
+
+            _screen.Tree.Overlays.PaintOver(_session.PaintBuffer);
             changedCells = CountChangedCells(_session.PaintBuffer, _session.Back, _cols, _rows);
             damage = CaptureDamage();
             frame.Flush();
@@ -1185,10 +1400,45 @@ public sealed partial class UiDebugSession : IDisposable
             new UiDebugRendererStats(allocBytes, frameMs, changedCells, bytesWritten, backendWrites));
     }
 
+    private void PaintWelcomeStage(bool overlayUp)
+    {
+        WelcomeStagePanel stage = _screen.Timeline.Stage;
+        WelcomeSplashPanel legacy = _screen.Timeline.Welcome;
+        stage.InputCard.ModelLine = legacy.ModelLine;
+        stage.InputCard.Hints = _settingsController.Current.Hints ? WelcomeInputCard.DefaultHints : string.Empty;
+        stage.ArtStyle = legacy.ArtStyle;
+        stage.SceneId = _resolvedWelcomeScene;
+        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
+            _settingsController.Current.WelcomeEffects,
+            _reducedMotion));
+        stage.KittyAvailable = false;
+        Rect area = _screen.SupportsShell
+            ? _screen.ShellChatRect
+            : new Rect(0, 0, _cols, _rows);
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
+        var frame = new WelcomeStageFrame(
+            stage.SceneId,
+            _nowMs,
+            _reducedMotion,
+            CellFallbackMode.Quadrant,
+            TrueColor: true,
+            Focused: !overlayUp);
+        stage.PaintStage(_session.PaintBuffer, area, frame, _composer);
+    }
+
     private bool HasNonInputOverlay() =>
         AttachedSubAgentCard?.IsTranscriptOpen == true
-        || _settingsOpen
+        || _settingsWindow.Visible
         || _palette.Visible
+        || _modelPicker.Visible
+        || _sessionPicker.Visible
+        || _providerAuth.Visible
+        || _contextBreakdown.Visible
+        || _filePicker.Visible
         || _screen.Dialog.Visible
         || _screen.ImageViewer.Visible
         || _screen.Sheet.IsOpen
@@ -1539,12 +1789,8 @@ public sealed partial class UiDebugSession : IDisposable
             ToDebugRect(welcome.CheatSheetRect),
             UiSettings.ToWire(welcome.Backdrop),
             UiSettings.ToWire(welcome.ArtStyle),
-            _settingsValues.TryGetValue("welcomeScene", out string? sceneSetting)
-                ? sceneSetting
-                : _welcomeSceneSetting,
-            _settingsValues.TryGetValue("welcomeEffects", out string? effectsSetting)
-                ? effectsSetting
-                : UiSettings.ToWire(_welcomeEffects),
+            _settingsController.Current.WelcomeScene,
+            UiSettings.ToWire(_settingsController.Current.WelcomeEffects),
             WelcomeSceneCatalog.ToWire(_resolvedWelcomeScene),
             ResolvedWelcomeEffects(),
             _welcomeFrameTimeMs);
@@ -1570,9 +1816,7 @@ public sealed partial class UiDebugSession : IDisposable
 
     private string ResolvedWelcomeEffects()
     {
-        WelcomeEffectsMode mode = _settingsValues.TryGetValue("welcomeEffects", out string? raw)
-            ? UiSettings.ParseWelcomeEffects(raw)
-            : _welcomeEffects;
+        WelcomeEffectsMode mode = _settingsController.Current.WelcomeEffects;
         WelcomeLayerStack stack = WelcomeLayerStack.ForEffects(mode, _reducedMotion);
         var intensities = stack.ToSceneIntensities(_reducedMotion);
         if (intensities.Light <= 0f && intensities.Water <= 0f && intensities.Particles <= 0f && intensities.PostFx <= 0f)
@@ -2261,32 +2505,39 @@ public sealed partial class UiDebugSession : IDisposable
 
     private UiDebugSettings CaptureSettings()
     {
-        if (!_settingsOpen)
+        if (!_settingsWindow.Visible)
         {
             return new UiDebugSettings(
                 false,
-                _settings.Page?.Title,
-                _settings.PageIndex,
-                _settings.PageCount,
-                _settings.CurrentEntry?.Label,
-                _settings.Index,
-                _settings.Entries.Count,
-                _settings.CurrentValue,
-                _settings.Error,
-                _settings.IsEditing);
+                null,
+                0,
+                0,
+                null,
+                0,
+                0,
+                null,
+                null,
+                false);
         }
 
+        string? value = _settingsWindow.IsEditing
+            ? _settingsWindow.EditDraft
+            : _settingsWindow.ThemePreview.Length > 0 ? _settingsWindow.ThemePreview : null;
         return new UiDebugSettings(
             true,
-            _settings.Page?.Title,
-            _settings.PageIndex,
-            _settings.PageCount,
-            _settings.CurrentEntry?.Label,
-            _settings.Index,
-            _settings.Entries.Count,
-            _settings.CurrentValue,
-            _settings.Error,
-            _settings.IsEditing);
+            _settingsWindow.CategoryTitle,
+            _settingsWindow.CategoryIndex,
+            SettingsWindow.CategoryTitles.Count,
+            null,
+            _settingsWindow.ControlIndex,
+            0,
+            value,
+            string.IsNullOrEmpty(_settingsController.LastError) ? null : _settingsController.LastError,
+            _settingsWindow.IsEditing,
+            _settingsWindow.FocusOnControls,
+            _settingsWindow.IsSearching,
+            _settingsWindow.SearchQuery,
+            _settingsWindow.EditDraft);
     }
 
     private static List<UiDebugSidebarSection> ExtractSidebarSections(ScreenBuffer buffer, Rect rect)
@@ -2525,15 +2776,49 @@ public sealed partial class UiDebugSession : IDisposable
     {
         // The live host routes modal overlay keys directly (ReplInputLoop);
         // OverlayStack.RouteKey is the dead plane this host does not call.
-        if (_settingsOpen)
+        if (_providerAuth.Visible)
         {
-            if (key.Key == KeyCode.Escape && !_settings.IsEditing)
+            _ = _providerAuth.HandleKey(key);
+            if (_providerAuth.TakePendingSave() is { } save)
             {
-                _settingsOpen = false;
-                return;
+                _providerAuth.CompleteSave(save.ProviderId, save.Key);
             }
 
-            _ = _settings.HandleKey(key);
+            if (_providerAuth.TakePendingRemove() is { } remove)
+            {
+                _providerAuth.CompleteRemove(remove.ProviderId);
+            }
+
+            return;
+        }
+
+        if (_settingsWindow.Visible)
+        {
+            _ = _settingsWindow.HandleKey(key);
+            return;
+        }
+
+        if (_modelPicker.Visible)
+        {
+            _ = _modelPicker.HandleKey(key);
+            return;
+        }
+
+        if (_sessionPicker.Visible)
+        {
+            _ = _sessionPicker.HandleKey(key);
+            return;
+        }
+
+        if (_contextBreakdown.Visible)
+        {
+            _ = _contextBreakdown.HandleKey(key);
+            return;
+        }
+
+        if (_filePicker.Visible)
+        {
+            _ = _filePicker.HandleKey(key);
             return;
         }
 
@@ -2579,6 +2864,20 @@ public sealed partial class UiDebugSession : IDisposable
             return;
         }
 
+        if (!string.IsNullOrEmpty(_store.State.Ui.FocusedPanelId)
+            && KeyEventMapper.TryMap(key, out UiKeyDto panelDto)
+            && ChatScreenPanelDock.RoutePanelKey(
+                _panels.Registry,
+                _store.State,
+                KeyEventAdapter.ToUiKey(panelDto),
+                _panelServices,
+                _cols,
+                _rows,
+                _screen.SupportsShell ? _screen.ShellConfig : null))
+        {
+            return;
+        }
+
         if (_screen.Tabs is { } tabs && (key.Modifiers & KeyModifiers.Ctrl) != 0)
         {
             if (key.Key == KeyCode.Tab)
@@ -2619,7 +2918,7 @@ public sealed partial class UiDebugSession : IDisposable
             && string.Equals(_composer.Buffer.SnapshotText().Trim(), "/settings", StringComparison.Ordinal))
         {
             _composer.Buffer.Clear();
-            _settingsOpen = true;
+            _settingsWindow.Open();
         }
     }
 
@@ -3170,77 +3469,6 @@ public sealed partial class UiDebugSession : IDisposable
     private void RegisterCopyHit(int blockIndex, Rect rect) =>
         _copyHits.Add(new CopyHit(blockIndex, ToDebugRect(rect)));
 
-    private SettingsPanel CreateSettingsPanel()
-    {
-        _settingsValues["theme"] = _themeName;
-        _settingsValues["reducedMotion"] = _reducedMotion ? "1" : "0";
-        _settingsValues["model"] = _modelLabel;
-        _settingsValues["showTimestamps"] = "1";
-        _settingsValues["mascot"] = _scenario.Mascot;
-        _settingsValues["quips"] = _scenario.Quips;
-        _settingsValues["quipLocale"] = _scenario.QuipLocale;
-        _settingsValues["mascotCandidate"] = _scenario.MascotCandidate;
-        _settingsValues["mascotPack"] = _customPack is null ? MascotPack.BuiltInId : _customPack.Id;
-        _settingsValues["mascotStyle"] = UiSettings.ToWire(_mascotArtStyle);
-        _settingsValues["welcomeBackdrop"] = UiSettings.ToWire(_welcomeBackdrop);
-        _settingsValues["welcomeScene"] = _welcomeSceneSetting;
-        _settingsValues["welcomeEffects"] = UiSettings.ToWire(_welcomeEffects);
-        IReadOnlyList<string> packChoices = _customPack is null
-            ? new[] { MascotPack.BuiltInId }
-            : new[] { MascotPack.BuiltInId, _customPack.Id };
-
-        SettingsPage[] pages =
-        [
-            new SettingsPage(
-                "general",
-                "General",
-                [
-                    new SettingsGroup(
-                        "Appearance",
-                        [
-                            SettingEntry.Choice("theme", "Theme", ["harbor-dark", "harbor-light"]),
-                            SettingEntry.Toggle("reducedMotion", "Reduced motion"),
-                            SettingEntry.Choice("mascotStyle", "Mascot style", ["cel", "balatro", "mix"]),
-                            SettingEntry.Choice("welcomeBackdrop", "Welcome backdrop", [.. UiSettings.WelcomeBackdropChoices]),
-                            SettingEntry.Choice("welcomeScene", "Welcome scene", [.. UiSettings.WelcomeSceneChoices]),
-                            SettingEntry.Choice("welcomeEffects", "Welcome effects", [.. UiSettings.WelcomeEffectsChoices]),
-                        ]),
-                    new SettingsGroup(
-                        "Model",
-                        [
-                            SettingEntry.Text("model", "Model"),
-                        ]),
-                ]),
-            new SettingsPage(
-                "session",
-                "Session",
-                [
-                    new SettingsGroup(
-                        "Display",
-                        [
-                            SettingEntry.Toggle("showTimestamps", "Show timestamps"),
-                            SettingEntry.Choice("mascot", "Mascot", ["off", "auto", "footer", "compact", "3d", "kitty"]),
-                            SettingEntry.Choice("quips", "Quips", ["off", "en", "ru-memes"]),
-                            SettingEntry.Choice("quipLocale", "Quip language", ["auto", "en", "ru", "de", "es"]),
-                            SettingEntry.Choice("mascotPack", "Mascot pack", packChoices),
-                        ]),
-                ]),
-        ];
-
-        return new SettingsPanel(
-            "ui-debug.settings",
-            pages,
-            entry => _settingsValues.TryGetValue(entry.Id, out string? value) ? value : string.Empty,
-            (entry, value) =>
-            {
-                _settingsValues[entry.Id] = value;
-                if (entry.Id == "welcomeScene")
-                {
-                    _resolvedWelcomeScene = ResolveWelcomeScene(UiSettings.ParseWelcomeScene(value));
-                }
-            });
-    }
-
     private readonly record struct CopyHit(int BlockIndex, UiDebugRect Rect);
 
     private sealed class DebugClock : TimeProvider
@@ -3260,60 +3488,6 @@ public sealed partial class UiDebugSession : IDisposable
             {
                 _elapsedMs += milliseconds;
             }
-        }
-    }
-
-    private sealed class DebugSettingsLayer : IOverlayLayer
-    {
-        public const string LayerId = "settings";
-        private readonly SettingsPanel _panel;
-
-        public DebugSettingsLayer(SettingsPanel panel)
-        {
-            _panel = panel;
-        }
-
-        public string Id => LayerId;
-
-        public Rect Bounds { get; private set; }
-
-        public bool Visible => Bounds.Width > 0 && Bounds.Height > 0;
-
-        public bool Opaque => true;
-
-        public bool HitTransparent => false;
-
-        public bool IsModal => true;
-
-        public void Sync(Rect viewport, Rect safeArea)
-        {
-            Rect area = safeArea.Width > 8 && safeArea.Height > 4 ? safeArea : viewport;
-            int width = Math.Min(64, Math.Max(20, area.Width - 4));
-            int height = Math.Min(16, Math.Max(5, area.Height - 2));
-            width = Math.Min(width, Math.Max(1, area.Width));
-            height = Math.Min(height, Math.Max(1, area.Height));
-            int x = area.X + Math.Max(0, (area.Width - width) / 2);
-            int y = area.Y + Math.Max(0, (area.Height - height) / 2);
-            Bounds = new Rect(x, y, width, height);
-        }
-
-        public bool OnKey(in KeyEvent key) => _panel.HandleKey(key);
-
-        public void Paint(ScreenBuffer buffer, Rect clip)
-        {
-            if (!Visible)
-            {
-                return;
-            }
-
-            Rect box = Bounds.Intersect(clip);
-            if (box.Width != Bounds.Width || box.Height != Bounds.Height)
-            {
-                return;
-            }
-
-            buffer.Fill(Bounds, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
-            _panel.Paint(buffer, Bounds);
         }
     }
 
