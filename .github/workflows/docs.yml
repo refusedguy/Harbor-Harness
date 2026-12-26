@@ -400,6 +400,9 @@ jobs:
       - name: Mtime normaliser still tells a changed file from an unchanged one
         run: tools/bin/harbor-gates-linux-x64 normalize-mtimes --self-test
 
+      - name: Runtime relinker links the cached assets and reports a missing one
+        run: tools/bin/harbor-gates-linux-x64 restore-runtimes --self-test
+
       # #1558. The chain census tells apart the guard shapes and checks
       # the rewrite it promises. Its self-test plants every shape.
       - name: Chain census finds every planted guard shape and rewrites the one it promises
