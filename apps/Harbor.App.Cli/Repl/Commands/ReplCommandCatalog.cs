@@ -100,6 +100,11 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new AuthCommand());
         catalog.Register(new ConfigCommand());
         catalog.Register(new SettingsCommand());
+        catalog.Register(new ThemeCommand());
+        catalog.Register(new KeybindingsCommand());
+        catalog.Register(new ToggleSidebarCommand());
+        catalog.Register(new DiagnosticsCommand());
+        catalog.Register(new ExitCommand());
         catalog.Register(new RendererCommand());
         catalog.Register(new TuiCommand());
         catalog.Register(new StorageCommand());
@@ -116,6 +121,7 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new EditorCommand());
         catalog.Register(new UndoCommand());
         catalog.Register(new BoopCommand());
+        ReplCommandRegistry.EnsureCovers(catalog);
         return catalog;
     }
 }

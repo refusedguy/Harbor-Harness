@@ -1,8 +1,7 @@
-using System.Linq;
 using System.Text;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Commands;
+using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Repl;
@@ -17,186 +16,115 @@ namespace Harbor.App.Cli.Repl;
 /// </summary>
 internal sealed class ReplCommandHost(CellForgeReplRunner host)
 {
-    private SlashCommandDispatcher? _dispatcher;
+    internal const string PanelItemPrefix = "panel:";
 
-    private SlashCommandDispatcher GetDispatcher()
-    {
-        _dispatcher ??= host.LegacySlash.Dispatcher;
-        return _dispatcher;
-    }
+    private static readonly (string Id, string Title)[] PalettePanels =
+    [
+        ("diagnostics", "Diagnostics"),
+        ("tools", "Tools"),
+        ("terminal", "Terminal"),
+    ];
 
     // ── Command palette ────────────────────────────────────────────────────
 
-    private static readonly string[] CommandSurfaceOrder = ["Suggested", "Actions", "Settings", "Prompt", "Skills", "Session"];
-
-    private static readonly string[] SlashGroupOrder =
-    [
-        SlashCommandCatalog.GroupGeneral,
-        SlashCommandCatalog.GroupSessions,
-        SlashCommandCatalog.GroupConfig,
-        SlashCommandCatalog.GroupRuntime,
-        "Context",
-        SlashCommandCatalog.GroupOther,
-    ];
-
-    private static string CommandSurfaceGroup(string id) => id switch
+    private static bool TryParsePanelItemId(string id, out string panelId)
     {
-        "new" or "sessions" or "model" or "agent" or "settings" => "Suggested",
-        "config" or "providers" or "auth" or "setup" or "cost-alert" or "vim" or "tui" or "renderer"
-            or "storage" or "plugins" or "panels" or "permissions" => "Settings",
-        "queue" or "attach" or "copy" or "context" => "Prompt",
-        "skills" => "Skills",
-        "tree" or "fork" or "jump" or "cd" or "close-other-tabs" or "undo" => "Session",
-        _ => "Actions",
-    };
-
-    private static string SlashGroup(string group) => group switch
-    {
-        "Local" or "Fun" => SlashCommandCatalog.GroupGeneral,
-        _ => group,
-    };
-
-    private static int OrderIndex(IReadOnlyList<string> order, string group)
-    {
-        for (int i = 0; i < order.Count; i++)
+        if (id.StartsWith(PanelItemPrefix, StringComparison.Ordinal) && id.Length > PanelItemPrefix.Length)
         {
-            if (string.Equals(order[i], group, StringComparison.Ordinal))
-            {
-                return i;
-            }
+            panelId = id[PanelItemPrefix.Length..];
+            return true;
         }
 
-        return order.Count;
+        panelId = string.Empty;
+        return false;
     }
 
-    private void AddAliases(IReadOnlyList<string> aliases, string canonical)
+    private void AddAliases(CommandPaletteView palette, IReadOnlyList<string> aliases, string canonical)
     {
         foreach (string alias in aliases)
         {
             if (!string.IsNullOrWhiteSpace(alias))
             {
-                host._palette.AddAlias(alias, canonical);
+                palette.AddAlias(alias, canonical);
             }
         }
     }
 
+    private void AddAliases(IReadOnlyList<string> aliases, string canonical) =>
+        AddAliases(host._palette, aliases, canonical);
+
     /// <summary>
-    /// Ctrl+P / command launcher surface: actions, settings, prompt, skills
-    /// and session commands grouped under Suggested/Actions/Settings/Prompt/
-    /// Skills/Session with their shortcut hints in the palette's shortcut
-    /// column. Slash-only commands stay in the <c>/</c> palette.
+    /// Ctrl+P / command launcher surface: Workspace and App commands only.
+    /// Slash-only commands never appear here; panel rows carry live open/closed
+    /// status and the Space toggle hook.
     /// </summary>
     internal void OpenCommandPalette()
     {
-        var commands = GetDispatcher().GetRegisteredCommands();
-        var localCommands = host._catalog.GetAll();
-        var items = new List<CommandItem>(commands.Count + localCommands.Count);
-        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         host._palette.ClearAliases();
-
-        foreach (var command in localCommands)
-        {
-            if (!known.Add(command.Id))
-            {
-                continue;
-            }
-
-            items.Add(new CommandItem(
-                Id: command.Id,
-                Title: command.Title,
-                Detail: command.Description,
-                Shortcut: command.Shortcut ?? string.Empty,
-                Group: CommandSurfaceGroup(command.Id)));
-            AddAliases(command.Aliases, command.Id);
-        }
-
-        foreach (var cmd in commands)
-        {
-            if (!known.Add(cmd.Name))
-            {
-                continue;
-            }
-
-            items.Add(new CommandItem(
-                Id: cmd.Name,
-                Title: CommandNameHumanizer.Humanize(cmd.Name),
-                Detail: cmd.Description,
-                Shortcut: cmd.Name == "exit" ? "Ctrl+C ×2" : string.Empty,
-                Group: CommandSurfaceGroup(cmd.Name)));
-            AddAliases(cmd.Aliases, cmd.Name);
-        }
-
-        items = items
-            .OrderBy(i => OrderIndex(CommandSurfaceOrder, i.Group))
-            .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
-            .ToList();
         host._palette.PushFrame(new PaletteFrame(
             "Commands",
             "",
-            items,
+            BuildCommandPaletteItems(),
             OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt),
             PreserveOrder: true));
     }
 
+    internal IReadOnlyList<CommandItem> BuildCommandPaletteItems()
+    {
+        var items = new List<CommandItem>(ReplCommandRegistry.All.Count + PalettePanels.Length);
+        AddPalettePanelRows(items);
+        foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.PaletteSurface))
+        {
+            items.Add(new CommandItem(
+                descriptor.Id,
+                descriptor.Title,
+                $"{descriptor.Group} · {descriptor.Description}",
+                descriptor.Shortcut ?? string.Empty,
+                descriptor.Group));
+            AddAliases(descriptor.Aliases, descriptor.Id);
+        }
+
+        return items;
+    }
+
+    private void AddPalettePanelRows(List<CommandItem> items)
+    {
+        foreach ((string id, string title) in PalettePanels)
+        {
+            bool registered = host.Panels.Registry.Get(id) is not null;
+            TuiPanelState state = host._replStore.State.Ui.PanelStates.TryGetValue(id, out TuiPanelState panelState)
+                ? panelState
+                : TuiPanelState.Hidden;
+            bool open = registered && state != TuiPanelState.Hidden;
+            items.Add(new CommandItem(
+                PanelItemPrefix + id,
+                title,
+                $"Workspace · {(open ? "● open" : "○ closed")}",
+                "Space",
+                "Workspace"));
+        }
+    }
+
     /// <summary>
-    /// <c>/</c> slash palette: every runnable slash command as
-    /// <c>/name</c> plus one concise description, grouped by registry
-    /// section, with no shortcut column. It uses the compact anchored
-    /// presentation so the picker sits above the composer instead of
-    /// covering the screen.
+    /// <c>/</c> slash palette: Prompt and Session commands only, as
+    /// <c>/name</c> with scope + description, no shortcut column. Compact
+    /// anchored presentation above the composer.
     /// </summary>
     internal void OpenSlashPalette()
     {
-        var commands = GetDispatcher().GetRegisteredCommands();
-        var localCommands = host._catalog.GetAll();
-        var items = new List<CommandItem>(commands.Count + localCommands.Count);
-        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        // #3629: the same aliases the slash dispatcher accepts now resolve in
-        // the palette, so typing "quit" finds the /exit row instead of nothing.
         host._palette.ClearAliases();
-        foreach (var cmd in commands)
+        var items = new List<CommandItem>(ReplCommandRegistry.All.Count);
+        foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.SlashSurface))
         {
-            if (!known.Add(cmd.Name))
-            {
-                continue;
-            }
-
             items.Add(new CommandItem(
-                Id: cmd.Name,
-                Title: "/" + cmd.Name,
-                Detail: cmd.Description,
-                Shortcut: string.Empty,
-                // #462: the group comes from the shared registry, so this list cannot
-                // drift from the commands it groups.
-                Group: SlashCommandCatalog.Find(cmd.Name)?.Group ?? SlashCommandCatalog.GroupOther));
-            AddAliases(cmd.Aliases, cmd.Name);
+                descriptor.Id,
+                "/" + descriptor.Id,
+                $"{descriptor.Scope} · {descriptor.Description}",
+                string.Empty,
+                string.Empty));
+            AddAliases(descriptor.Aliases, descriptor.Id);
         }
 
-        // CellForge-local commands (/settings, /cd, /attach, …) live in
-        // ReplCommandCatalog and run on submit, so the palette must advertise
-        // them too; otherwise / on an empty composer opens a frontier that
-        // cannot reach the local commands.
-        foreach (var command in localCommands)
-        {
-            if (!known.Add(command.Id))
-            {
-                continue;
-            }
-
-            items.Add(new CommandItem(
-                Id: command.Id,
-                Title: "/" + command.Id,
-                Detail: command.Description,
-                Shortcut: string.Empty,
-                Group: SlashGroup(command.Group)));
-            AddAliases(command.Aliases, command.Id);
-        }
-
-        items = items
-            .OrderBy(i => OrderIndex(SlashGroupOrder, i.Group))
-            .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
-            .ToList();
         host._palette.PushFrame(new PaletteFrame(
             "Commands",
             "slash",
@@ -204,6 +132,76 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt),
             PreserveOrder: true,
             Compact: true));
+    }
+
+    private void OpenPanelRow(string panelId)
+    {
+        if (host.Panels.Registry.Get(panelId) is null)
+        {
+            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not available yet.");
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        bool wasHidden = !host._replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState state)
+            || state == TuiPanelState.Hidden;
+        if (wasHidden)
+        {
+            host._replStore.Dispatch(new AppMsg.TogglePanel(panelId));
+        }
+
+        host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
+        host._wake.Writer.TryWrite(null);
+    }
+
+    private void TogglePanelRow(string panelId)
+    {
+        if (host.Panels.Registry.Get(panelId) is null)
+        {
+            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not available yet.");
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        bool wasHidden = !host._replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState state)
+            || state == TuiPanelState.Hidden;
+        host._replStore.Dispatch(new AppMsg.TogglePanel(panelId));
+        if (wasHidden)
+        {
+            host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
+        }
+
+        host._wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>
+    /// Space on a focused panel row toggles its open/closed state without
+    /// closing the palette. Only the unfiltered root palette consumes Space;
+    /// with a query typed the character remains a filter keystroke.
+    /// </summary>
+    internal bool TryToggleSelectedPanelRow()
+    {
+        if (!host._palette.Visible || host._palette.IsCompact)
+        {
+            return false;
+        }
+
+        if (host._palette.CurrentBreadcrumb.Length != 0 || host._palette.Query.Length != 0)
+        {
+            return false;
+        }
+
+        IReadOnlyList<CommandItem> results = host._palette.Results;
+        int index = host._palette.SelectedIndex;
+        if (index < 0 || index >= results.Count
+            || !TryParsePanelItemId(results[index].Id, out string panelId))
+        {
+            return false;
+        }
+
+        TogglePanelRow(panelId);
+        host._palette.RefreshItems(BuildCommandPaletteItems());
+        return true;
     }
 
     internal void ToggleVimMode()
@@ -323,6 +321,12 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         // A committed command starts from a closed palette; the command that
         // wants a follow-up frame (picker, input prompt) pushes it itself.
         host._palette.Hide();
+
+        if (TryParsePanelItemId(item.Id, out string panelId))
+        {
+            OpenPanelRow(panelId);
+            return;
+        }
 
         // GoF Command: single catalog lookup; uncatalogued ids fall through
         // to the slash-dispatcher fallback below. New command = new file +

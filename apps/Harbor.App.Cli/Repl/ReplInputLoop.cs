@@ -970,19 +970,41 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (host._palette.Visible)
         {
+            if (key.EventType == KeyEventType.Press
+                && key.Key == KeyCode.Char
+                && key.Character.Value == ' '
+                && host.Commands.TryToggleSelectedPanelRow())
+            {
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
+
             // A slash palette query that already carries arguments (/cd /path,
             // /attach img.png, /cost-alert 1.50) is a complete slash line, not
             // a fuzzy row search: submit it instead of dropping the arguments.
             if (host._palette.CurrentBreadcrumb == "slash"
                 && key.Key == KeyCode.Enter
-                && key.EventType == KeyEventType.Press
-                && host._palette.Query.Contains(' '))
+                && key.EventType == KeyEventType.Press)
             {
-                string raw = "/" + host._palette.Query.Trim();
-                host._palette.Hide();
-                await host.Pipeline.SubmitSlashAsync(raw, ct).ConfigureAwait(false);
-                host._wake.Writer.TryWrite(null);
-                return;
+                if (host._palette.Query.Contains(' '))
+                {
+                    string raw = "/" + host._palette.Query.Trim();
+                    host._palette.Hide();
+                    await host.Pipeline.SubmitSlashAsync(raw, ct).ConfigureAwait(false);
+                    host._wake.Writer.TryWrite(null);
+                    return;
+                }
+
+                string trimmed = host._palette.Query.Trim();
+                if (ReplCommandRegistry.Find(trimmed) is { } descriptor
+                    && !descriptor.Allows(ReplCommandSurface.Slash))
+                {
+                    host._palette.Hide();
+                    host.Bridge.AppendSystemLine(
+                        $"/{trimmed} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.Title}.");
+                    host._wake.Writer.TryWrite(null);
+                    return;
+                }
             }
 
             if (host._palette.HandleKey(key))

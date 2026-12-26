@@ -1,3 +1,4 @@
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
@@ -7,15 +8,15 @@ using TUnit.Core;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
-/// Slash palette and Ctrl+P command surface stay separate: slash rows are
-/// /name + one concise description with no shortcut column, while the command
-/// surface groups Suggested/Actions/Settings/Prompt/Skills/Session and keeps
-/// shortcut hints in their own column.
+/// The slash surface and the Ctrl+P palette are strictly disjoint: slash owns
+/// Prompt/Session commands with scope + description and no shortcut column,
+/// while the palette owns Workspace/App commands grouped by scope, with
+/// shortcut hints and live panel rows.
 /// </summary>
 public class PaletteSurfaceTests
 {
     [Test]
-    public async Task SlashPalette_ShowsOnlySlashCommands_WithSlashNamesAndNoShortcuts()
+    public async Task SlashPalette_ShowsOnlySlashScopedCommands_WithScopeAndNoShortcuts()
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenSlashPalette();
@@ -26,40 +27,82 @@ public class PaletteSurfaceTests
         {
             await Assert.That(item.Title.StartsWith('/', StringComparison.Ordinal)).IsTrue();
             await Assert.That(item.Shortcut).IsEqualTo(string.Empty);
-            await Assert.That(item.Detail.Contains("alias:", StringComparison.Ordinal)).IsFalse();
+            await Assert.That(item.Detail.Contains(" · ", StringComparison.Ordinal)).IsTrue();
+            ReplCommandDescriptor? descriptor = ReplCommandRegistry.Find(item.Id);
+            await Assert.That(descriptor).IsNotNull();
+            await Assert.That(descriptor!.Allows(ReplCommandSurface.Slash)).IsTrue();
+            await Assert.That(descriptor.Scope is ReplCommandScope.Prompt or ReplCommandScope.Session).IsTrue();
         }
 
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "model")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "providers")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "sessions")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "agent")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "cost-alert")).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "settings")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "cd")).IsTrue();
+
+        foreach (string paletteOnly in new[] { "settings", "panels", "help", "config", "theme", "exit", "new" })
+        {
+            await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == paletteOnly)).IsFalse()
+                .Because($"/{paletteOnly} belongs to the Ctrl+P palette, not the slash surface.");
+        }
     }
 
     [Test]
-    public async Task CommandPalette_ShowsSuggestedSurfaceGroups_AndSeparateShortcutColumn()
+    public async Task CommandPalette_ShowsWorkspaceAndAppGroups_AndSeparateShortcutColumn()
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenCommandPalette();
 
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "model")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "settings")).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "skills")).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "queue")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "help")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "theme")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "keybindings")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "toggle-sidebar")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panels")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "new")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "exit")).IsTrue();
 
-        CommandItem model = rig.Runner._palette.Results.Single(i => i.Id == "model");
-        await Assert.That(model.Shortcut).IsEqualTo("Ctrl+X m");
-        await Assert.That(model.Detail.Contains("Ctrl+X m", StringComparison.Ordinal)).IsFalse();
-        await Assert.That(model.Group).IsEqualTo("Suggested");
-        await Assert.That(rig.Runner._palette.Results.Single(i => i.Id == "skills").Group).IsEqualTo("Skills");
+        foreach (string slashOnly in new[] { "model", "providers", "sessions", "agent", "skills", "queue", "undo", "clear" })
+        {
+            await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == slashOnly)).IsFalse()
+                .Because($"/{slashOnly} is slash-only and must not be duplicated in the palette.");
+        }
+
+        CommandItem settings = rig.Runner._palette.Results.Single(i => i.Id == "settings");
+        await Assert.That(settings.Shortcut).IsEqualTo(SettingsWindowShortcut);
+        await Assert.That(settings.Group).IsEqualTo("App");
+        await Assert.That(settings.Detail).Contains("App ·");
+        await Assert.That(settings.Detail.Contains(SettingsWindowShortcut, StringComparison.Ordinal)).IsFalse();
+
+        CommandItem toggle = rig.Runner._palette.Results.Single(i => i.Id == "toggle-sidebar");
+        await Assert.That(toggle.Shortcut).IsEqualTo("Ctrl+B");
+        await Assert.That(toggle.Group).IsEqualTo("Workspace");
+        await Assert.That(toggle.Detail).Contains("Workspace ·");
+
+        foreach (string panelTitle in new[] { "Diagnostics", "Tools", "Terminal" })
+        {
+            CommandItem panel = rig.Runner._palette.Results.Single(i => i.Title == panelTitle);
+            await Assert.That(panel.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal)).IsTrue();
+            await Assert.That(panel.Group).IsEqualTo("Workspace");
+            await Assert.That(panel.Shortcut).IsEqualTo("Space");
+            await Assert.That(panel.Detail).Contains("Workspace ·");
+            await Assert.That(panel.Detail.Contains("open", StringComparison.Ordinal)
+                || panel.Detail.Contains("closed", StringComparison.Ordinal)).IsTrue();
+        }
 
         string art = PaletteText(rig.Runner._palette);
-        await Assert.That(art).Contains("Suggested");
-        await Assert.That(art).Contains("Actions");
-        await Assert.That(art).Contains("Settings");
-        await Assert.That(art).Contains("Prompt");
-        await Assert.That(art).Contains("Skills");
-        await Assert.That(art).Contains("Session");
-        await Assert.That(art).Contains("Ctrl+X s");
+        await Assert.That(art).Contains("Workspace");
+        await Assert.That(art).Contains("App");
+        await Assert.That(art).Contains("Ctrl+,");
+        await Assert.That(art).Contains("Ctrl+B");
+        await Assert.That(art).Contains("Diagnostics");
+        await Assert.That(art).Contains("Tools");
+        await Assert.That(art).Contains("Terminal");
     }
+
+    private const string SettingsWindowShortcut = Harbor.Tui.CellForge.Widgets.SettingsWindow.Shortcut;
 
     private static string PaletteText(CommandPaletteView palette)
     {

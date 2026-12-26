@@ -230,10 +230,24 @@ public class SessionDirectoryAndTabsTests
     }
 
     [Test]
-    public async Task SlashPalette_TypedSettings_OpensWindow()
+    public async Task SlashPalette_TypedSettings_RedirectsToCtrlP()
     {
         using var rig = ReplTestRig.Create();
         await TypeLineAsync(rig, "/settings");
+
+        await Assert.That(rig.Runner.Settings.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(SystemLines(rig).Any(l => l.Contains("Ctrl+P", StringComparison.Ordinal))).IsTrue();
+    }
+
+    [Test]
+    public async Task CommandPalette_Settings_OpensWindow()
+    {
+        using var rig = ReplTestRig.Create();
+        rig.Runner.Commands.OpenCommandPalette();
+        CommandItem settings = rig.Runner._palette.Results.Single(i => i.Id == "settings");
+
+        await rig.Runner.Commands.ExecutePaletteItemAsync(settings, CancellationToken.None);
 
         await Assert.That(rig.Runner.Settings.Visible).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
@@ -288,11 +302,11 @@ public class SessionDirectoryAndTabsTests
     }
 
     [Test]
-    public async Task SlashPalette_ListsLocalCommands_AndBareCdOpensPathInput()
+    public async Task SlashPalette_ListsLocalSlashCommands_AndBareCdOpensPathInput()
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenSlashPalette();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "settings")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "settings")).IsFalse();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "cd")).IsTrue();
         rig.Runner._palette.Hide();
 
@@ -407,16 +421,19 @@ public class SessionDirectoryAndTabsTests
     }
 
     [Test]
-    public async Task CommandPalette_ShowsWorkingLeaderShortcutHints()
+    public async Task CommandPalette_ShowsWorkspaceAndAppShortcutHints()
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenCommandPalette();
 
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
         string text = PaletteText(rig.Runner._palette);
-        await Assert.That(text).Contains("Ctrl+X s");
         await Assert.That(text).Contains("Ctrl+X n");
-        await Assert.That(text).Contains("Ctrl+X o");
+        await Assert.That(text).Contains("Ctrl+X h");
+        await Assert.That(text).Contains("Ctrl+,");
+        await Assert.That(text).Contains("Ctrl+B");
+        await Assert.That(text).Contains("Space");
+        await Assert.That(text).DoesNotContain("Ctrl+X s");
     }
 
     private static RenderKeyEvent CtrlX() =>

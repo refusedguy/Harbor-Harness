@@ -98,7 +98,7 @@ public static class SlashCommandCatalog
         new("cost-alert", "Set the session cost warning threshold", [], ["off", "1.00", "5.00", "10.00"], Group: GroupConfig),
 
         new("model", "Switch the active LLM model", ["m"], Group: GroupRuntime),
-        new("agent", "Switch the active agent", ["mode", "a"], Group: GroupRuntime),
+        new("agent", "Switch the active agent", ["mode", "a", "agents"], Group: GroupRuntime),
         new("providers", "List configured providers", [], Group: GroupRuntime),
         new("plugins", "Reload plugins from disk", [], Group: GroupRuntime),
         new("tui", "List available TUI backends", [], ["ansi", "plain", "spectre", "consoleex", "notifications"], Group: GroupRuntime),

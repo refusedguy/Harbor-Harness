@@ -9,6 +9,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Abstractions.Tui;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Hosting;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Application.Skills;
 using Harbor.Hosting;
@@ -135,6 +136,7 @@ internal sealed class SlashCommandDispatcher
         _rendererPipeline = rendererPipeline;
         _skillRefresh = skillRefresh;
         _skillUpdate = skillUpdate;
+        ReplCommandRegistry.EnsureCovers(SlashCommandCatalog.All.Select(static d => d.Name));
         _byName = BuildRegistry();
     }
 
@@ -376,9 +378,17 @@ internal sealed class SlashCommandDispatcher
             // #2686 Q06: /help is derived from the one registry, and now says where
             // each command came from. A provider- or skill-sourced command is tagged
             // in the same line instead of being indistinguishable from a builtin.
-            ctx.Writer("Commands: " + string.Join(
-                " ",
-                SlashCommandCatalog.All.Select(d => $"{d.Invocation}[{CommandNameHumanizer.Humanize(d.SourceLabel)}]")));
+            var advertised = new List<string>(SlashCommandCatalog.All.Count);
+            foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
+            {
+                if (ReplCommandRegistry.Find(def.Name) is { } descriptor
+                    && descriptor.Allows(ReplCommandSurface.Slash))
+                {
+                    advertised.Add($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
+                }
+            }
+
+            ctx.Writer("Commands: " + string.Join(" ", advertised));
             return Task.FromResult(Result.Success());
         });
 

@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Tui;
 using Harbor.App.Cli.Repl;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.TestKit;
@@ -131,10 +132,10 @@ public class SlashCommandRegistryConsistencyTests
 
     /// <summary>
     /// <c>/help</c> is derived from the registry, so it can no longer advertise a command the
-    /// dispatcher cannot run — its hardcoded string once omitted <c>/new</c>.
+    /// dispatcher cannot run — and it now hides palette-only commands from the slash surface.
     /// </summary>
     [Test]
-    public async Task Help_ListsEveryCatalogCommand()
+    public async Task Help_ListsEverySlashScopedCatalogCommand()
     {
         var dispatcher = CreateDispatcher();
         var written = new List<string>();
@@ -152,9 +153,19 @@ public class SlashCommandRegistryConsistencyTests
 
         string help = string.Join(" ", written);
         await Assert.That(help).Contains("Commands:");
-        foreach (string invocation in SlashCommandCatalog.Invocations)
+        foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            await Assert.That(help).Contains(invocation);
+            ReplCommandDescriptor? descriptor = ReplCommandRegistry.Find(def.Name);
+            await Assert.That(descriptor).IsNotNull();
+            if (descriptor!.Allows(ReplCommandSurface.Slash))
+            {
+                await Assert.That(help).Contains(def.Invocation);
+            }
+            else
+            {
+                await Assert.That(help).DoesNotContain(def.Invocation)
+                    .Because($"/{def.Name} is palette-only and must not be advertised by slash /help.");
+            }
         }
     }
 
@@ -164,7 +175,7 @@ public class SlashCommandRegistryConsistencyTests
     /// a builtin. Every shipped command is a builtin today, hence the builtin tag.
     /// </summary>
     [Test]
-    public async Task Help_LabelsEveryCommandWithItsSource()
+    public async Task Help_LabelsEverySlashCommandWithItsSource()
     {
         var dispatcher = CreateDispatcher();
         var written = new List<string>();
@@ -183,7 +194,10 @@ public class SlashCommandRegistryConsistencyTests
         string help = string.Join(" ", written);
         foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            await Assert.That(help).Contains($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
+            if (ReplCommandRegistry.Find(def.Name)?.Allows(ReplCommandSurface.Slash) == true)
+            {
+                await Assert.That(help).Contains($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
+            }
         }
     }
 
