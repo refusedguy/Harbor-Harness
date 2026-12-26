@@ -16,6 +16,8 @@ using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
+using Harbor.Ui.Framework.Panels;
+
 namespace Harbor.App.Cli.Tests;
 
 public class ShellChromeTests
