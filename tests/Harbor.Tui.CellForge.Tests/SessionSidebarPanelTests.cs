@@ -110,7 +110,7 @@ public class SessionSidebarPanelTests
     [Test]
     public async Task Rename_PersistsUpdatedTitleToSessionStore()
     {
-        Session session = MakeSessionRow("aaa11111", "Beta");
+        Session session = MakeSession("aaa11111", "Beta");
         var store = new SessionStoreFake(session);
         var panel = new CellForgeSessionSidebarPanel();
         var baseCtx = new PanelContext(
@@ -138,8 +138,8 @@ public class SessionSidebarPanelTests
     [Test]
     public async Task Delete_ConfirmsAndDeletesThroughSessionStore()
     {
-        Session first = MakeSessionRow("aaa11111", "Beta");
-        Session second = MakeSessionRow("bbb22222", "Alpha");
+        Session first = MakeSession("aaa11111", "Beta");
+        Session second = MakeSession("bbb22222", "Alpha");
         var store = new SessionStoreFake(first, second);
         var panel = new CellForgeSessionSidebarPanel();
         var baseCtx = new PanelContext(
