@@ -93,6 +93,48 @@ Linux / macOS one-liner (detects the RID, verifies the download against
 curl -fsSL https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.sh | sh
 ```
 
+The same script installs, updates, and uninstalls. The installer keeps a
+copy of itself at `<install>/lib/harbor/install.sh` and the release archive
+ships `install.sh` beside the binary:
+
+```bash
+# update in place: verify, stage, stop harbor.service when active, swap with
+# backup/rollback, smoke-test, restart the service; ~/.harbor is preserved
+sh ~/.local/lib/harbor/install.sh --update
+
+# uninstall: remove the install dir, owned shim and owned harbor.service user
+# unit; keep ~/.harbor unless --purge is passed
+sh ~/.local/lib/harbor/install.sh --uninstall
+sh ~/.local/lib/harbor/install.sh --uninstall --purge
+```
+
+`--prefix DIR` and `--install-dir DIR` select the target; update and
+uninstall auto-detect `~/.local/lib/harbor` then `/usr/local/lib/harbor`
+when neither is passed. `--no-service` skips systemctl, and `--preserve-pid
+PID` keeps the calling process alive during an update (the app passes its
+own pid).
+
+Harbor checks GitHub Releases in the background on startup and compares the
+latest tag with the running version, selecting `harbor-<rid>.tar.gz` (or
+`.zip` on Windows). Ctrl+P → **About** shows the version, author, license,
+repository/releases links, install path, platform/RID, update state, last
+check, latest version, errors, and Check now / Install actions. When a newer
+release has a matching asset and the install directory is writable, Harbor
+runs the installed `install.sh --update` (or `install.ps1 -Update` on
+Windows) automatically, so the service is stopped, files replaced and the
+service restarted without manual steps; the open TUI keeps running and uses
+the new version on its next start. An available update also shows as
+`↑ Update available vX.Y.Z` at the bottom of the expanded left sidebar and
+as a pinned bottom-left `↑` glyph on the 5-column rail; clicking either (or
+pressing Enter on the sidebar row) opens About. Updates are non-fatal when
+offline or blocked; About reports the reason.
+
+Knobs: `HARBOR_UPDATE_DISABLED=1` disables automatic check and apply (manual
+Check now still works), `HARBOR_UPDATE_AUTO_APPLY=0` keeps checking but
+requires the About Install action, `HARBOR_UPDATE_API` overrides the latest
+release JSON URL, `HARBOR_INSTALL_DIR` sets the install root, and
+`HARBOR_UPDATE_SCRIPT` overrides the install script path.
+
 Manual install, Linux x64:
 
 ```bash
@@ -131,6 +173,13 @@ change applies:
 ```powershell
 Invoke-WebRequest https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.ps1 -OutFile .\install.ps1
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Tag v0.8.0
+
+# update an existing install in place (rolls back on failure)
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Update
+
+# uninstall the install dir, shim and User PATH entry; keep %USERPROFILE%\.harbor
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall -Purge
 ```
 
 Manual Windows install: download `harbor-win-x64.zip` (or `harbor-win-arm64.zip`),

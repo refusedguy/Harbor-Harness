@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Configuration;
+using Harbor.App.Cli.Update;
 using Harbor.Hosting.Rendering;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
@@ -76,6 +77,9 @@ internal interface IReplHost
     ///     itself (#666).
     /// </summary>
     IGitQuery? Git { get; }
+
+    /// <summary>Release check/install state behind About and the update indicator.</summary>
+    UpdateService Update { get; }
 
     void WakeUp();
     void OpenSlashPalette();

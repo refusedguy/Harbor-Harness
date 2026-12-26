@@ -275,12 +275,15 @@ jobs:
       # header): without a sibling providers/ directory a released binary
       # registers no openai-compatible provider. Ship the repo's JSON
       # configs beside the binary in every archive.
-      - name: Ship providers/ next to the binary
+      - name: Ship providers/ and the install/update scripts next to the binary
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "publish/${{ matrix.rid }}/providers"
           cp providers/*.json "publish/${{ matrix.rid }}/providers/"
+          cp dist/install.sh "publish/${{ matrix.rid }}/install.sh"
+          cp dist/install.ps1 "publish/${{ matrix.rid }}/install.ps1"
+          chmod 755 "publish/${{ matrix.rid }}/install.sh"
 
       # Archive BEFORE the smoke: extraction exercises the package the user
       # gets, not the build tree.

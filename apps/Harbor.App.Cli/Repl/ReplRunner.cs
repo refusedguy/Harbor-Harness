@@ -416,6 +416,7 @@ internal sealed class ReplRunner
                 // its constructor: a host that resolved it after the first turn
                 // would have missed that turn's changes.
                 TurnChanges = _rendererHost.GetService<TurnChangeOracle>(),
+                UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
             },
             screens,
             sessionResult.Value,

@@ -17,6 +17,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Configuration;
 using Harbor.App.Cli.Repl.Commands;
+using Harbor.App.Cli.Update;
 using Harbor.Application.Attachments;
 using Harbor.Application.Configuration;
 using Harbor.Application.Models;
@@ -140,6 +141,11 @@ internal sealed class CellForgeReplRunner(
     internal readonly ChatKeyMap _keyMap = new();
     internal readonly VimComposerMode _vim = new();
     internal readonly SelectionEngine _selection = new();
+    private int _aboutSnapshotRevision = -1;
+    private int _updateChangedFlag;
+
+    /// <summary>Release check/install state; inert unless the host wired a real service.</summary>
+    internal UpdateService Update => optional.UpdateService ?? UpdateService.Inert;
 
     private CellForgePanelRegistry? _panels;
     private PanelServices? _panelServices;
@@ -577,6 +583,7 @@ internal sealed class CellForgeReplRunner(
 
     ChatScreenBridge IReplHost.Bridge => screens.Bridge;
     UiStore IReplHost.Store => _replStore;
+    UpdateService IReplHost.Update => Update;
     CommandPaletteView IReplHost.Palette => _palette;
     StatusViewModel IReplHost.Status => _status;
     ChatScreen IReplHost.Screen => screens.Screen;
@@ -2050,6 +2057,39 @@ internal sealed class CellForgeReplRunner(
         return false;
     }
 
+    /// <summary>Wakes the frame loop when the background update state changes.</summary>
+    internal void OnUpdateChanged()
+    {
+        Interlocked.Exchange(ref _updateChangedFlag, 1);
+        Interlocked.Increment(ref _frameDirtySeq);
+        _wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>Refreshes an open About frame on the frame thread after state changes.</summary>
+    internal void SyncAboutPalette()
+    {
+        if (Interlocked.Exchange(ref _updateChangedFlag, 0) != 0)
+        {
+            _replStore.DamageAll();
+        }
+
+        if (!_palette.Visible
+            || !string.Equals(_palette.CurrentBreadcrumb, "about", StringComparison.Ordinal))
+        {
+            _aboutSnapshotRevision = -1;
+            return;
+        }
+
+        int revision = Update.Snapshot.Revision;
+        if (revision == _aboutSnapshotRevision)
+        {
+            return;
+        }
+
+        _aboutSnapshotRevision = revision;
+        AboutCommand.Refresh(this);
+    }
+
     internal void FocusShellSidebar()
     {
         _shellSidebarFocused = true;
@@ -2099,14 +2139,14 @@ internal sealed class CellForgeReplRunner(
     internal void SetShellSidebarSelection(int navIndex)
     {
         ShellSidebarState state = BuildShellSidebarState();
-        int count = 2 + state.SessionRows.Count;
+        int count = 2 + state.SessionRows.Count + (state.HasUpdate ? 1 : 0);
         _shellSelectedIndex = navIndex >= 0 && navIndex < count ? navIndex : -1;
     }
 
     internal void MoveShellSidebarSelection(int delta)
     {
         ShellSidebarState state = BuildShellSidebarState();
-        int count = 2 + state.SessionRows.Count;
+        int count = 2 + state.SessionRows.Count + (state.HasUpdate ? 1 : 0);
         if (count <= 0)
         {
             _shellSelectedIndex = -1;
@@ -2144,6 +2184,12 @@ internal sealed class CellForgeReplRunner(
             return await ActivateShellChromeHitAsync(
                 new ShellSidebarHit(ShellSidebarZone.Session, sessionIndex, state.SessionRows[sessionIndex].Id, index), ct)
                 .ConfigureAwait(false);
+        }
+
+        if (sessionIndex == state.SessionRows.Count && state.HasUpdate)
+        {
+            return await ActivateShellChromeHitAsync(
+                new ShellSidebarHit(ShellSidebarZone.Update, 0, "update", index), ct).ConfigureAwait(false);
         }
 
         return false;
@@ -2393,6 +2439,12 @@ internal sealed class CellForgeReplRunner(
                 _shellHint = "Harbor";
                 _wake.Writer.TryWrite(null);
                 return true;
+            case ShellSidebarZone.Update:
+                _shellActiveIcon = "update";
+                _shellHint = "About · update available";
+                await new AboutCommand()
+                    .ExecuteAsync(new ReplCommandContext(this, "about"), ct).ConfigureAwait(false);
+                return true;
             default:
                 return false;
         }
@@ -2528,7 +2580,8 @@ internal sealed class CellForgeReplRunner(
             IsFocused: _shellSidebarFocused,
             SearchFocused: _shellSearchFocused,
             ActiveIcon: _shellActiveIcon,
-            Hint: _shellHint);
+            Hint: _shellHint,
+            UpdateVersion: Update.Snapshot.IndicatorVersion);
     }
 
     internal ShellHeaderState BuildShellHeaderState(ShellChromeConfig config, int cols)

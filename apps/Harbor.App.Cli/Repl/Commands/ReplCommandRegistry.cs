@@ -149,6 +149,8 @@ internal static class ReplCommandRegistry
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", []),
         new("keybindings", "Keybindings", "show keyboard shortcuts", ReplCommandScope.App,
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", []),
+        new("about", "About", "version, install info, and updates", ReplCommandScope.App,
+            ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", ["updates"]),
         new("help", "Help", "slash commands reference", ReplCommandScope.App,
             ReplCommandSurface.Palette, ReplCommandSource.Builtin, "App", ["h"], "Ctrl+X h"),
         new("config", "Config", "view or change runtime configuration", ReplCommandScope.App,

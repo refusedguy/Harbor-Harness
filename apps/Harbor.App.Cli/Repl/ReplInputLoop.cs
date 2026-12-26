@@ -472,7 +472,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && sidebar.Rect.Contains(mouse.Column, mouse.Row))
         {
             ShellSidebarHit hit = ShellSidebarView.HitTest(
-                sidebar.Rect, sidebar.DisplayMode, sidebar.ShellState, mouse.Column, mouse.Row);
+                sidebar.Rect,
+                sidebar.DisplayMode,
+                sidebar.ShellState,
+                mouse.Column,
+                mouse.Row,
+                host.Screen.ShellConfig.ShowHints);
             host.FocusShellSidebar();
             if (hit.NavIndex >= 0)
             {

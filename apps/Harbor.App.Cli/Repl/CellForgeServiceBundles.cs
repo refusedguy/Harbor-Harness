@@ -53,4 +53,11 @@ internal sealed record CellForgeOptionalServices(
     ///     about what a turn changed, which is honest rather than empty.
     /// </summary>
     public TurnChangeOracle? TurnChanges { get; init; }
+
+    /// <summary>
+    ///     Release check/install state. Null in test doubles and minimal hosts:
+    ///     the runner falls back to <c>UpdateService.Inert</c>, which never
+    ///     touches the network or the install directory.
+    /// </summary>
+    public Harbor.App.Cli.Update.UpdateService? UpdateService { get; init; }
 }
