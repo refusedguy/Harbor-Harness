@@ -619,7 +619,7 @@ public sealed class WelcomeStageTests
         int contentX = box.X + 2;
         int contentY = box.Y + 1;
         await Assert.That(window.TryHandleMouse(contentX + 2, contentY + 2)).IsTrue();
-        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Appearance");
         window.Paint(buffer, viewport);
         box = window.ComputeBox(viewport);
         string art = TestRender.Art(buffer);

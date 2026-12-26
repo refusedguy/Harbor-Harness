@@ -29,7 +29,7 @@ public sealed class UiDebugGalleryTests : CafVerbTestBase
                 .Because("every registered builtin panel must have gallery scenarios");
         }
 
-        foreach (string category in SettingsWindow.CategoryTitles)
+        foreach (string category in SettingsCatalog.CategoryTitles)
         {
             await Assert.That(UiDebugGallery.All.Any(s => s.Tags.Contains("settings:" + category.ToLowerInvariant(), StringComparer.OrdinalIgnoreCase))).IsTrue()
                 .Because("every settings category must have a gallery scenario");

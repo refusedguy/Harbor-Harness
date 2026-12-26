@@ -93,7 +93,7 @@ public class ReplSettingsFlowTests
         ReplSettingsFlow flow = rig.Runner.SettingsFlow;
         await Assert.That(rig.Runner._settingsFlow).IsSameReferenceAs(flow);
         await Assert.That(flow.Window).IsSameReferenceAs(flow.Window);
-        await Assert.That(flow.Window.Controller).IsSameReferenceAs(flow.Controller);
+        await Assert.That(flow.Window.Editor.Controller).IsSameReferenceAs(flow.Controller);
         await Assert.That(flow.Layer).IsSameReferenceAs(flow.Layer);
 
         rig.Runner.Overlays.SessionPicker.ShowLoading();
@@ -162,11 +162,11 @@ public class ReplSettingsFlowTests
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: model
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-            Backspaces(window, window.EditDraft.Length);
+            Backspaces(window, window.Editor.EditDraft.Length);
             TypeText(window, "prov-b");
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
-            await Assert.That(window.IsEditing).IsFalse();
+            await Assert.That(window.Editor.IsEditing).IsFalse();
             Result<HarborConfig> loaded = await configStore.LoadAsync();
             await Assert.That(loaded.IsSuccess).IsTrue();
             await Assert.That(loaded.Value.Provider).IsEqualTo("prov-b");

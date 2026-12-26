@@ -2520,24 +2520,24 @@ public sealed partial class UiDebugSession : IDisposable
                 false);
         }
 
-        string? value = _settingsWindow.IsEditing
-            ? _settingsWindow.EditDraft
-            : _settingsWindow.ThemePreview.Length > 0 ? _settingsWindow.ThemePreview : null;
+        string? value = _settingsWindow.Editor.IsEditing
+            ? _settingsWindow.Editor.EditDraft
+            : _settingsWindow.Editor.ThemePreview.Length > 0 ? _settingsWindow.Editor.ThemePreview : null;
         return new UiDebugSettings(
             true,
-            _settingsWindow.CategoryTitle,
-            _settingsWindow.CategoryIndex,
-            SettingsWindow.CategoryTitles.Count,
+            _settingsWindow.Editor.CategoryTitle,
+            _settingsWindow.Editor.CategoryIndex,
+            SettingsCatalog.CategoryTitles.Count,
             null,
-            _settingsWindow.ControlIndex,
+            _settingsWindow.Editor.ControlIndex,
             0,
             value,
             string.IsNullOrEmpty(_settingsController.LastError) ? null : _settingsController.LastError,
-            _settingsWindow.IsEditing,
-            _settingsWindow.FocusOnControls,
-            _settingsWindow.IsSearching,
-            _settingsWindow.SearchQuery,
-            _settingsWindow.EditDraft);
+            _settingsWindow.Editor.IsEditing,
+            _settingsWindow.Editor.FocusOnControls,
+            _settingsWindow.Editor.IsSearching,
+            _settingsWindow.Editor.SearchQuery,
+            _settingsWindow.Editor.EditDraft);
     }
 
     private static List<UiDebugSidebarSection> ExtractSidebarSections(ScreenBuffer buffer, Rect rect)

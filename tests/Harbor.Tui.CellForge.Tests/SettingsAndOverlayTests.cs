@@ -107,15 +107,15 @@ public class SettingsAndOverlayTests
         var window = new SettingsWindow(controller, new SettingsContext("kilocode/hy3", "kilocode", "code"));
         window.Open();
 
-        await Assert.That(window.CategoryTitle).IsEqualTo("General");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("General");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Appearance");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
-        await Assert.That(window.FocusOnControls).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsTrue();
 
         // Theme is the first Appearance control: Right previews and Enter commits.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
-        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo("harbor-dark");
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
         await Assert.That(store.Saves).IsEqualTo(0);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
@@ -153,7 +153,7 @@ public class SettingsAndOverlayTests
         // Resume working directory lives under General > Behavior.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Tab));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // General
-        await Assert.That(window.CategoryTitle).IsEqualTo("General");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("General");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
         for (int i = 0; i < 3; i++)
         {

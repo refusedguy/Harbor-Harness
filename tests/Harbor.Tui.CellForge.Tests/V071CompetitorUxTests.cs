@@ -178,7 +178,7 @@ public class V071CompetitorUxTests
 
         // Appearance is the second category.
         await Assert.That(window.TryHandleMouse(contentX + 2, contentY + 2)).IsTrue();
-        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("Appearance");
         window.Paint(buffer, viewport);
         box = window.ComputeBox(viewport);
         contentX = box.X + 2;
@@ -189,7 +189,7 @@ public class V071CompetitorUxTests
         // Appearance rows: Theme header 0, theme 1.
         int themeRow = box.Y + 3 + 1;
         await Assert.That(window.TryHandleMouse(rightX + rightW - 3, themeRow)).IsTrue();
-        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo("harbor-dark");
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
         await Assert.That(store.Saves).IsEqualTo(0);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
@@ -203,7 +203,7 @@ public class V071CompetitorUxTests
 
         // Resume working directory lives under General > Behavior.
         await Assert.That(window.TryHandleMouse(contentX + 2, contentY + 1)).IsTrue();
-        await Assert.That(window.CategoryTitle).IsEqualTo("General");
+        await Assert.That(window.Editor.CategoryTitle).IsEqualTo("General");
         window.Paint(buffer, viewport);
         box = window.ComputeBox(viewport);
         rightX = box.X + 2 + 19 + 2;
