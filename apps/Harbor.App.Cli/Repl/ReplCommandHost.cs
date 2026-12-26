@@ -71,7 +71,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     internal IReadOnlyList<CommandItem> BuildCommandPaletteItems()
     {
         IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(
-            host.Panels.Registry, host._replStore.State, host.CurrentUiSettings);
+            host.Panels.Registry, host._replStore.State, host.SettingsFlow.Current);
         var items = new List<CommandItem>(ReplCommandRegistry.All.Count + panelRows.Count);
         AddPalettePanelRows(items, panelRows);
         foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.PaletteSurface))
@@ -139,7 +139,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             return false;
         }
 
-        if (!host.CurrentUiSettings.IsPanelEnabled(panelId))
+        if (!host.SettingsFlow.Current.IsPanelEnabled(panelId))
         {
             error = $"! panel '{panelId}' is disabled (enable it in Settings → Panels).";
             return false;

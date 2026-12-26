@@ -67,7 +67,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
                 _sidebarResizeStartCol = host.Screen.Shell.Config.Side == SidebarSide.Right
                     ? shellSidebar.Rect.X
                     : shellSidebar.Rect.Right - 1;
-                int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.SidebarWidth);
+                int expanded = ShellChromeConfig.ClampWidth(host.SettingsFlow.Current.SidebarWidth);
                 _sidebarResizeStartWidth = host.Screen.Shell.Collapsed ? expanded : shellSidebar.Rect.Width;
                 _sidebarResizeWidth = host.Screen.Shell.Collapsed ? ShellChromeConfig.RailWidth : shellSidebar.Rect.Width;
                 return true;
@@ -101,7 +101,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
                 }
 
                 bool collapsed = host.Screen.Shell.Config.ContextCollapsed;
-                int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.ContextSidebarWidth);
+                int expanded = ShellChromeConfig.ClampWidth(host.SettingsFlow.Current.ContextSidebarWidth);
                 _sidebarResizeShell = false;
                 _sidebarResizeContext = true;
                 _sidebarResizing = true;
@@ -271,11 +271,11 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
         if (_panelResizing)
         {
             _panelResizing = false;
-            UiSettings current = host.Settings.Controller.Current;
+            UiSettings current = host.SettingsFlow.Current;
             int width = ShellChromeConfig.ClampPanelWidth(_panelResizeWidth);
             if (current.PanelWidth != width)
             {
-                _ = host.Settings.Controller.Update(current with { PanelWidth = width });
+                _ = host.SettingsFlow.Controller.Update(current with { PanelWidth = width });
             }
 
             _panelPreviewWidth = 0;
@@ -290,11 +290,11 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             _sidebarResizeContext = false;
             if (!host.Screen.Shell.Config.ContextCollapsed)
             {
-                UiSettings current = host.Settings.Controller.Current;
+                UiSettings current = host.SettingsFlow.Current;
                 int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
                 if (current.ContextSidebarWidth != width)
                 {
-                    _ = host.Settings.Controller.Update(current with { ContextSidebarWidth = width });
+                    _ = host.SettingsFlow.Controller.Update(current with { ContextSidebarWidth = width });
                 }
             }
 
@@ -310,11 +310,11 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             _sidebarResizeShell = false;
             if (!host.Screen.Shell.Collapsed)
             {
-                UiSettings current = host.Settings.Controller.Current;
+                UiSettings current = host.SettingsFlow.Current;
                 int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
                 if (current.SidebarWidth != width)
                 {
-                    _ = host.Settings.Controller.Update(current with { SidebarWidth = width });
+                    _ = host.SettingsFlow.Controller.Update(current with { SidebarWidth = width });
                 }
             }
 
@@ -324,10 +324,10 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             return;
         }
 
-        UiSettings legacyCurrent = host.Settings.Controller.Current;
+        UiSettings legacyCurrent = host.SettingsFlow.Current;
         if (legacyCurrent.SidebarWidth != _sidebarResizeWidth)
         {
-            _ = host.Settings.Controller.Update(legacyCurrent with { SidebarWidth = _sidebarResizeWidth });
+            _ = host.SettingsFlow.Controller.Update(legacyCurrent with { SidebarWidth = _sidebarResizeWidth });
         }
 
         host._wake.Writer.TryWrite(null);

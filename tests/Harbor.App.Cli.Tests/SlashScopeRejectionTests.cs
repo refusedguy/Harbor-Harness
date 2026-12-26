@@ -28,7 +28,7 @@ public class SlashScopeRejectionTests
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        await Assert.That(rig.Runner.Settings.Visible).IsFalse();
+        await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsFalse();
         await Assert.That(HasSystemLine(rig, "Ctrl+P")).IsTrue();
     }
 
@@ -128,16 +128,16 @@ public class SlashScopeRejectionTests
     public async Task CommandPalette_ThemeAndSidebarRows_ExecutePaletteActions()
     {
         using var rig = ReplTestRig.Create();
-        string beforeTheme = rig.Runner.Settings.Controller.Current.Theme;
+        string beforeTheme = rig.Runner.SettingsFlow.Controller.Current.Theme;
         rig.Runner.Commands.OpenCommandPalette();
         CommandItem theme = rig.Runner._palette.Results.Single(i => i.Id == "theme");
         await rig.Runner.Commands.ExecutePaletteItemAsync(theme, CancellationToken.None);
-        await Assert.That(rig.Runner.Settings.Controller.Current.Theme).IsNotEqualTo(beforeTheme);
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.Theme).IsNotEqualTo(beforeTheme);
 
         rig.Runner.Commands.OpenCommandPalette();
         CommandItem sidebar = rig.Runner._palette.Results.Single(i => i.Id == "toggle-sidebar");
         await rig.Runner.Commands.ExecutePaletteItemAsync(sidebar, CancellationToken.None);
-        await Assert.That(rig.Runner.Settings.Controller.Current.Sidebar).IsEqualTo(SidebarMode.Hidden);
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.Sidebar).IsEqualTo(SidebarMode.Hidden);
     }
 
     private static RenderKeyEvent Enter() =>

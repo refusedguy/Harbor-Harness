@@ -107,10 +107,10 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Settings.Visible)
+        if (host.SettingsFlow.Window.Visible)
         {
             if (mouse.Button == MouseButton.Left
-                && host.Settings.TryHandleMouse(mouse.Column, mouse.Row))
+                && host.SettingsFlow.Window.TryHandleMouse(mouse.Column, mouse.Row))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -716,7 +716,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         || host._palette.Visible
         || host.Screen.SetupChecklist.Visible
         || host.Screen.Dialog.Visible
-        || host.Settings.Visible
+        || host.SettingsFlow.Window.Visible
         || host.ModelPicker.Visible
         || host.ProviderAuth.Visible
         || host.SessionPicker.Visible

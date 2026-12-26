@@ -159,7 +159,7 @@ public sealed class MascotCommandAndAdapterTests
 
         // Before the fix the default ResolvedWelcomeScene (beacon-heart) forced
         // the Beacon pack even though settings selected hermit-shell.
-        rig.Runner.ApplyMascotSettings(configured);
+        rig.Runner.SettingsFlow.ApplyMascotSettings(configured);
 
         await Assert.That(rig.Screen.Status.FooterPack.Id).IsEqualTo("hermit-shell");
         await Assert.That(rig.Screen.Timeline.Welcome.Pack.Id).IsEqualTo("hermit-shell");
@@ -188,24 +188,24 @@ public sealed class MascotCommandAndAdapterTests
                 Quips = MascotQuipMode.En,
                 QuipLocale = "en",
             };
-            rig.Runner.ApplyMascotSettings(settings);
+            rig.Runner.SettingsFlow.ApplyMascotSettings(settings);
 
             await Assert.That(rig.Screen.Status.FooterPack.Id).IsEqualTo("demo");
             await Assert.That(rig.Screen.Status.FooterPack.IsThreeD).IsTrue();
             await Assert.That(rig.Screen.Status.FooterPack.SdfModel).IsNotNull();
             await Assert.That(rig.Screen.Timeline.Welcome.Pack.Id).IsEqualTo("demo");
 
-            await Assert.That(rig.Runner.ResolveActiveMascotPack(settings with { MascotCandidate = "bosun-cat", MascotPack = "builtin" }).Id)
+            await Assert.That(rig.Runner.SettingsFlow.ResolveActiveMascotPack(settings with { MascotCandidate = "bosun-cat", MascotPack = "builtin" }).Id)
                 .IsEqualTo("bosun-cat");
-            await Assert.That(rig.Runner.ResolveActiveMascotPack(settings with { MascotCandidate = "hermit-shell", MascotPack = "builtin" }).Id)
+            await Assert.That(rig.Runner.SettingsFlow.ResolveActiveMascotPack(settings with { MascotCandidate = "hermit-shell", MascotPack = "builtin" }).Id)
                 .IsEqualTo("hermit-shell");
-            await Assert.That(rig.Runner.ResolveActiveMascotPack(settings with { MascotCandidate = "portopus" }).Id)
+            await Assert.That(rig.Runner.SettingsFlow.ResolveActiveMascotPack(settings with { MascotCandidate = "portopus" }).Id)
                 .IsEqualTo("portopus");
 
             await File.WriteAllTextAsync(packPath,
                 """{"schemaVersion":1,"name":"Demo Otter v2","sdfPrimitives":[{"kind":"sphere","r1":0.3,"color":"#3388FF"}]}""");
-            rig.Runner.InvalidateMascotCatalog();
-            rig.Runner.ApplyMascotSettings(settings);
+            rig.Runner.SettingsFlow.InvalidateMascotCatalog();
+            rig.Runner.SettingsFlow.ApplyMascotSettings(settings);
             await Assert.That(rig.Screen.Status.FooterPack.Name).IsEqualTo("Demo Otter v2");
             await Assert.That(rig.Screen.Timeline.Welcome.Pack.Name).IsEqualTo("Demo Otter v2");
         }

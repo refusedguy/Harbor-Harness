@@ -60,7 +60,7 @@ public sealed class ShellMouseInteractionTests
 
     private static SeedTabs SeedTopTabs(ReplTestRig rig, int cols, int rows, params string[] ids)
     {
-        _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("top"));
+        _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("top"));
         foreach (string id in ids)
         {
             _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
@@ -92,7 +92,7 @@ public sealed class ShellMouseInteractionTests
     {
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
-        _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("rail"));
+        _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("rail"));
         Sync(rig, cols, rows);
 
         var rail = rig.Screen.ShellSidebar!;
@@ -127,7 +127,7 @@ public sealed class ShellMouseInteractionTests
     {
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
-        _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("rail"));
+        _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("rail"));
         Sync(rig, cols, rows);
 
         var rail = rig.Screen.ShellSidebar!;
@@ -145,7 +145,7 @@ public sealed class ShellMouseInteractionTests
 
         await Assert.That(clickRow).IsGreaterThanOrEqualTo(0);
         await PhysicalClickAsync(rig, rail.Rect.X + 2, clickRow);
-        await Assert.That(rig.Runner.Settings.Visible).IsTrue()
+        await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsTrue()
             .Because("the release Click must not land on the freshly opened Settings modal");
     }
 
@@ -224,14 +224,14 @@ public sealed class ShellMouseInteractionTests
 
         dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Rect.Width).IsEqualTo(48);
-        await Assert.That(rig.Runner.Settings.Controller.Current.PanelWidth).IsEqualTo(48);
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.PanelWidth).IsEqualTo(48);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.Shell.ChatRect.Width).IsEqualTo(cols - 28 - 48);
 
         // A live side change reattaches the same panel on the left edge.
-        _ = rig.Runner.Settings.Controller.Update(
-            rig.Runner.Settings.Controller.Current with { PanelSide = SidebarSide.Left });
+        _ = rig.Runner.SettingsFlow.Controller.Update(
+            rig.Runner.SettingsFlow.Controller.Current with { PanelSide = SidebarSide.Left });
         Sync(rig, cols, rows);
         dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.LeftId);
@@ -249,7 +249,7 @@ public sealed class ShellMouseInteractionTests
         Sync(rig, cols, rows);
         dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Rect.Width).IsEqualTo(54);
-        await Assert.That(rig.Runner.Settings.Controller.Current.PanelWidth).IsEqualTo(54);
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.PanelWidth).IsEqualTo(54);
         await Assert.That(rig.Screen.Shell.ChatRect.Width).IsEqualTo(cols - 28 - 54);
     }
 
@@ -331,18 +331,18 @@ public sealed class ShellMouseInteractionTests
 
         await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, border, 5);
         await Assert.That(rig.Runner.Resize.IsResizing).IsTrue();
-        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
         await MouseAsync(rig, EngineInput.MouseEventType.Drag, EngineInput.MouseButton.Left, border + 8, 5);
         await Assert.That(rig.Runner.Resize.ShellWidthPreview).IsEqualTo(36);
-        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth)
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.SidebarWidth)
             .IsEqualTo(ShellChromeConfig.DefaultWidth)
             .Because("drag shows a preview; the width is persisted only on release");
 
         await MouseAsync(rig, EngineInput.MouseEventType.Release, EngineInput.MouseButton.Left, border + 8, 5);
         await Assert.That(rig.Runner.Resize.IsResizing).IsFalse();
         await Assert.That(rig.Runner.Resize.ShellWidthPreview).IsEqualTo(0);
-        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth).IsEqualTo(36);
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.SidebarWidth).IsEqualTo(36);
         Sync(rig, cols, rows);
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
     }
@@ -366,10 +366,10 @@ public sealed class ShellMouseInteractionTests
 
         await PhysicalClickAsync(rig, border, 5);
         await Assert.That(rig.Runner.Resize.IsResizing).IsFalse();
-        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth)
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.SidebarWidth)
             .IsEqualTo(ShellChromeConfig.DefaultWidth);
 
-        rig.Runner.OpenSettings();
+        rig.Runner.SettingsFlow.OpenSettings();
         Sync(rig, cols, rows);
         await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, border, 5);
         await Assert.That(rig.Runner.Resize.IsResizing).IsFalse()
@@ -430,7 +430,7 @@ public sealed class ShellMouseInteractionTests
         int labelCol = FindHeaderColumn(seed.Rect, seed.State, ShellSidebarZone.Session, "tab-b");
         await Assert.That(labelCol).IsGreaterThanOrEqualTo(0);
 
-        rig.Runner.OpenSettings();
+        rig.Runner.SettingsFlow.OpenSettings();
         Sync(rig, cols, rows);
         await rig.Runner.ClickRouter.HandleMouseAsync(
             new EngineInput.MouseEvent(

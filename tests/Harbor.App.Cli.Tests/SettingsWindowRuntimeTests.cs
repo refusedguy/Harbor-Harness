@@ -101,8 +101,8 @@ public class SettingsWindowRuntimeTests
 
     private static SettingsWindow OpenSettings(ReplTestRig rig)
     {
-        rig.Runner.OpenSettings();
-        return rig.Runner.Settings;
+        rig.Runner.SettingsFlow.OpenSettings();
+        return rig.Runner.SettingsFlow.Window;
     }
 
     [Test]
@@ -253,7 +253,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("right");
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("list");
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
-        await Assert.That(rig.Runner.Settings.Controller.Current.ShellPreset).IsEqualTo("right");
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.ShellPreset).IsEqualTo("right");
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Always);
         await Assert.That(rig.Screen.Shell.Config.Side).IsEqualTo(SidebarSide.Right);
         rig.Runner.SyncShellChrome(108, 34);
@@ -309,7 +309,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarSide
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> right
         await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("right");
-        await Assert.That(rig.Runner.Settings.Controller.Current.ShellPreset).IsEqualTo("right");
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.ShellPreset).IsEqualTo("right");
         await Assert.That(rig.Screen.Shell.Config.Side).IsEqualTo(SidebarSide.Right);
         rig.Runner.SyncShellChrome(108, 34);
         rig.Screen.Tree.Solve(108, 34);
@@ -344,7 +344,7 @@ public class SettingsWindowRuntimeTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Right dock -> Full page
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("page");
-        await Assert.That(rig.Runner.Settings.Controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Page);
         await Assert.That(rig.Screen.Shell.Config.Panels).IsEqualTo(ShellPanelsPlacement.Page);
         await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 80]");
 
@@ -357,8 +357,8 @@ public class SettingsWindowRuntimeTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // disable Logs
         await Assert.That(configStore.Current.Settings.DisabledPanels).IsEquivalentTo(new[] { "logs" });
-        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("logs")).IsFalse();
-        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("help")).IsTrue();
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.IsPanelEnabled("logs")).IsFalse();
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.IsPanelEnabled("help")).IsTrue();
 
         var buffer = TestRender.Buffer(100, 34);
         window.Paint(buffer, new Rect(0, 0, 100, 34));
@@ -397,7 +397,7 @@ public class SettingsWindowRuntimeTests
         }
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // disable
-        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("diagnostics")).IsFalse();
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.IsPanelEnabled("diagnostics")).IsFalse();
         await Assert.That(configStore.Current.Settings.DisabledPanels).IsEquivalentTo(new[] { "diagnostics" });
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
@@ -435,7 +435,7 @@ public class SettingsWindowRuntimeTests
         }
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // enable
-        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("diagnostics")).IsTrue();
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.IsPanelEnabled("diagnostics")).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsTrue();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
 
@@ -474,7 +474,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(window.IsCapturingShortcut).IsTrue();
         _ = window.HandleKey(KeyEvent.Char(new Rune('y'), KeyModifiers.Ctrl | KeyModifiers.Shift));
         await Assert.That(window.IsCapturingShortcut).IsFalse();
-        await Assert.That(rig.Runner.Settings.Controller.Current.ShortcutForPanel("diff-preview"))
+        await Assert.That(rig.Runner.SettingsFlow.Controller.Current.ShortcutForPanel("diff-preview"))
             .IsEqualTo("Ctrl+Shift+Y");
         await Assert.That(configStore.Current.Settings.PanelShortcuts!["diff-preview"])
             .IsEqualTo("Ctrl+Shift+Y");
