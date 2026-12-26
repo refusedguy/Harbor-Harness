@@ -167,6 +167,33 @@ internal sealed class CellForgeReplRunner(
 
     private void OnReplStoreChanged(object? sender, UiStateChangedEventArgs e) => SyncPanelDock();
 
+    private int _shellPanelDockCols = -1;
+    private int _shellPanelDockRows = -1;
+    private ShellChromeConfig _shellPanelDockConfig = ShellChromeConfig.None;
+
+    /// <summary>
+    /// Re-runs panel docking when the viewport or shell layout changed; the
+    /// per-frame path stays allocation-free on steady geometry.
+    /// </summary>
+    internal void SyncShellPanelDockIfNeeded(int cols, int rows)
+    {
+        if (!Screen.SupportsShell)
+        {
+            return;
+        }
+
+        ShellChromeConfig config = Screen.ShellConfig;
+        if (cols == _shellPanelDockCols && rows == _shellPanelDockRows && config == _shellPanelDockConfig)
+        {
+            return;
+        }
+
+        _shellPanelDockCols = cols;
+        _shellPanelDockRows = rows;
+        _shellPanelDockConfig = config;
+        SyncPanelDock();
+    }
+
     /// <summary>
     ///     Keeps the screen dock in sync with the panel arbiter winner: attach
     ///     surgery only when the active panel or its size changes, payload
@@ -181,11 +208,12 @@ internal sealed class CellForgeReplRunner(
 
         UiState state = _replStore.State;
         IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, state);
-        if (active is not null && Screen.Mode != ChatScreenMode.Workspace)
+        if (active is not null && Screen.Mode != ChatScreenMode.Workspace && !Screen.SupportsShell)
         {
-            // A visible panel belongs to the workspace layout: exit Welcome
-            // before AttachPanels solves the tree so the dock ratio is derived
-            // from the real timeline band, not a hidden zero-height anchor.
+            // Legacy layouts exit Welcome so the dock ratio is derived from
+            // the real timeline band. The W16 shell keeps Welcome alive for
+            // dock panels and parks the stage only when a panel page replaces
+            // the main area.
             Screen.SetMode(ChatScreenMode.Workspace);
             Screen.SetWelcomeSidebarHidden(false);
         }
@@ -196,7 +224,9 @@ internal sealed class CellForgeReplRunner(
             int size = state.Ui.PanelSizes.TryGetValue(active.Id, out int stored) && stored > 0
                 ? stored
                 : active.DefaultSize;
-            signature = $"{active.Id}:{size}";
+            signature = Screen.SupportsShell
+                ? $"{active.Id}:{size}:{Screen.ShellConfig.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.ShellConfig.Width}"
+                : $"{active.Id}:{size}";
         }
 
         if (!string.Equals(signature, _attachedPanelSignature, StringComparison.Ordinal))
@@ -1355,8 +1385,42 @@ internal sealed class CellForgeReplRunner(
         _wake.Writer.TryWrite(null);
     }
 
+    private bool _shellCollapsed;
+    private SidebarMode _shellLastMode = SidebarMode.Auto;
+    private bool _shellSidebarFocused;
+    private bool _shellSearchFocused;
+    private string _shellQuery = string.Empty;
+    private int _shellSelectedIndex = -1;
+    private string _shellHint = string.Empty;
+    private string _shellActiveIcon = "sessions";
+    private int _shellPreviewWidth;
+    private long _lastShellBorderPressMs = long.MinValue;
+    private int _lastShellBorderCol = -1;
+
+    internal bool ShellSidebarFocused => _shellSidebarFocused;
+    internal bool ShellSearchFocused => _shellSearchFocused;
+
     internal void ToggleSidebar()
     {
+        if (Screen.SupportsShell)
+        {
+            SidebarMode mode = Screen.ShellConfig.Mode;
+            if (mode is SidebarMode.Always or SidebarMode.Rail)
+            {
+                _shellCollapsed = !_shellCollapsed;
+                _shellHint = _shellCollapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
+            }
+            else
+            {
+                _shellHint = mode == SidebarMode.Top ? "Sidebar: top strip" : "Sidebar: off";
+            }
+
+            _replStore.DamageAll();
+            _frameDirtySeq++;
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
         UiSettings current = Settings.Controller.Current;
         SidebarMode next = current.Sidebar == SidebarMode.Hidden ? SidebarMode.Always : SidebarMode.Hidden;
         Bridge.AppendSystemLine(Settings.Controller.Update(current with { Sidebar = next })
@@ -1364,6 +1428,476 @@ internal sealed class CellForgeReplRunner(
             : $"! sidebar: {Settings.Controller.LastError}");
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
+    }
+
+    internal void SetShellCollapsed(bool collapsed) => _shellCollapsed = collapsed;
+
+    internal void SetShellWidthPreview(int width) => _shellPreviewWidth = width;
+
+    internal void ClearShellWidthPreview() => _shellPreviewWidth = 0;
+
+    internal void FocusShellSidebar()
+    {
+        _shellSidebarFocused = true;
+        _shellSearchFocused = false;
+        _shellHint = "Sidebar: ↑↓ move · Enter open · / search · Esc back";
+    }
+
+    internal void BeginShellSearch()
+    {
+        _shellSidebarFocused = true;
+        _shellSearchFocused = true;
+        _shellActiveIcon = "search";
+        _shellHint = "Search sessions: type to filter · Esc clear";
+    }
+
+    internal void ExitShellSidebarFocus()
+    {
+        _shellSidebarFocused = false;
+        _shellSearchFocused = false;
+        _shellQuery = string.Empty;
+        _shellSelectedIndex = -1;
+        _shellHint = string.Empty;
+        _shellActiveIcon = "sessions";
+    }
+
+    internal void ShellSearchAppend(char c)
+    {
+        if (_shellQuery.Length >= 128)
+        {
+            return;
+        }
+
+        _shellQuery += c;
+        _shellSelectedIndex = 2;
+    }
+
+    internal void ShellSearchBackspace()
+    {
+        if (_shellQuery.Length > 0)
+        {
+            _shellQuery = _shellQuery[..^1];
+        }
+
+        _shellSelectedIndex = 0;
+    }
+
+    internal void SetShellSidebarSelection(int navIndex)
+    {
+        ShellSidebarState state = BuildShellSidebarState();
+        int count = 2 + state.SessionRows.Count + state.PanelRows.Count;
+        _shellSelectedIndex = navIndex >= 0 && navIndex < count ? navIndex : -1;
+    }
+
+    internal void MoveShellSidebarSelection(int delta)
+    {
+        ShellSidebarState state = BuildShellSidebarState();
+        int count = 2 + state.SessionRows.Count + state.PanelRows.Count;
+        if (count <= 0)
+        {
+            _shellSelectedIndex = -1;
+            return;
+        }
+
+        int current = _shellSelectedIndex < 0 ? (delta > 0 ? -1 : 0) : _shellSelectedIndex;
+        _shellSelectedIndex = ((current + delta) % count + count) % count;
+    }
+
+    internal async Task<bool> ActivateShellSidebarSelectionAsync(CancellationToken ct)
+    {
+        ShellSidebarState state = BuildShellSidebarState();
+        int index = _shellSelectedIndex;
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        if (index == 0)
+        {
+            return await ActivateShellChromeHitAsync(
+                new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new", 0), ct).ConfigureAwait(false);
+        }
+
+        if (index == 1)
+        {
+            return await ActivateShellChromeHitAsync(
+                new ShellSidebarHit(ShellSidebarZone.Search, 0, "search", 1), ct).ConfigureAwait(false);
+        }
+
+        int sessionIndex = index - 2;
+        if (sessionIndex >= 0 && sessionIndex < state.SessionRows.Count)
+        {
+            return await ActivateShellChromeHitAsync(
+                new ShellSidebarHit(ShellSidebarZone.Session, sessionIndex, state.SessionRows[sessionIndex].Id, index), ct)
+                .ConfigureAwait(false);
+        }
+
+        int panelIndex = sessionIndex - state.SessionRows.Count;
+        if (panelIndex >= 0 && panelIndex < state.PanelRows.Count)
+        {
+            return await ActivateShellChromeHitAsync(
+                new ShellSidebarHit(ShellSidebarZone.Panel, panelIndex, state.PanelRows[panelIndex].Id, index), ct)
+                .ConfigureAwait(false);
+        }
+
+        return false;
+    }
+
+    internal bool ToggleShellSidebarSelection()
+    {
+        ShellSidebarState state = BuildShellSidebarState();
+        int index = _shellSelectedIndex;
+        if (index < 0)
+        {
+            return false;
+        }
+
+        int sessionIndex = index - 2;
+        int panelIndex = sessionIndex - state.SessionRows.Count;
+        if (panelIndex < 0 || panelIndex >= state.PanelRows.Count)
+        {
+            return false;
+        }
+
+        OpenShellPanel(state.PanelRows[panelIndex].Id, toggle: true);
+        return true;
+    }
+
+    internal void OpenShellPanel(string panelId, bool toggle)
+    {
+        if (Panels.Registry.Get(panelId) is null)
+        {
+            _shellHint = $"Panel '{panelId}' is not available yet";
+            Bridge.AppendSystemLine($"! panel '{panelId}' is not available yet.");
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
+        bool wasHidden = !_replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState panelState)
+            || panelState == TuiPanelState.Hidden;
+        if (toggle && !wasHidden)
+        {
+            _replStore.Dispatch(new AppMsg.TogglePanel(panelId));
+            _replStore.Dispatch(new AppMsg.FocusPanel(null));
+            _shellHint = "Panel closed";
+        }
+        else
+        {
+            if (wasHidden)
+            {
+                _replStore.Dispatch(new AppMsg.TogglePanel(panelId));
+            }
+
+            _replStore.Dispatch(new AppMsg.FocusPanel(panelId));
+            _shellHint = $"Panel focused: {panelId}";
+        }
+
+        _shellActiveIcon = "panels";
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void ToggleShellDockPanel()
+    {
+        IPanelProvider? active = _panels is null
+            ? null
+            : PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
+        if (active is not null)
+        {
+            _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
+            _replStore.Dispatch(new AppMsg.FocusPanel(null));
+            _shellHint = "Panel dock closed";
+        }
+        else
+        {
+            OpenShellPanel("diagnostics", toggle: false);
+            _shellHint = "Panel dock opened: Diagnostics";
+        }
+
+        _shellActiveIcon = "panels";
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal bool TryCloseShellPanel()
+    {
+        if (!Screen.SupportsShell || _panels is null)
+        {
+            return false;
+        }
+
+        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
+        if (active is null)
+        {
+            return false;
+        }
+
+        _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
+        _replStore.Dispatch(new AppMsg.FocusPanel(null));
+        _shellHint = "Panel closed · back to chat";
+        _wake.Writer.TryWrite(null);
+        return true;
+    }
+
+    internal async Task<bool> ActivateShellChromeHitAsync(ShellSidebarHit hit, CancellationToken ct)
+    {
+        switch (hit.Zone)
+        {
+            case ShellSidebarZone.NewSession:
+                _shellHint = "New session";
+                _shellActiveIcon = "new";
+                await new NewSessionCommand()
+                    .ExecuteAsync(new ReplCommandContext(this, "new"), ct).ConfigureAwait(false);
+                return true;
+            case ShellSidebarZone.Search:
+                _shellActiveIcon = "search";
+                if (Screen.Sidebar is { IsVisible: true } side && side.Rect.Width > 0
+                    && Screen.ShellConfig.Mode is SidebarMode.Always or SidebarMode.Rail
+                    && !ShellChromeConfig.IsNarrow(ScreenSession.CurrentCols))
+                {
+                    if (Screen.ShellCollapsed)
+                    {
+                        _shellCollapsed = false;
+                    }
+
+                    BeginShellSearch();
+                }
+                else if (!await Sessions.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
+                {
+                    _shellHint = "Search sessions";
+                    BeginShellSearch();
+                }
+
+                _wake.Writer.TryWrite(null);
+                return true;
+            case ShellSidebarZone.Session:
+                _shellHint = "Open session";
+                _shellActiveIcon = "sessions";
+                await Sessions.SwitchToSessionAsync(hit.Id, ct).ConfigureAwait(false);
+                return true;
+            case ShellSidebarZone.Panel:
+                _shellActiveIcon = "panels";
+                OpenShellPanel(hit.Id, toggle: false);
+                return true;
+            case ShellSidebarZone.SessionsPicker:
+            case ShellSidebarZone.Overflow:
+                _shellActiveIcon = "sessions";
+                _shellHint = "Sessions picker";
+                if (!await Sessions.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
+                {
+                    await SessionsCommand.ShowSwitchListAsync(this, ct).ConfigureAwait(false);
+                }
+
+                _wake.Writer.TryWrite(null);
+                return true;
+            case ShellSidebarZone.Panels:
+                ToggleShellDockPanel();
+                return true;
+            case ShellSidebarZone.Settings:
+                _shellActiveIcon = "settings";
+                _shellHint = "Settings";
+                OpenSettings();
+                return true;
+            case ShellSidebarZone.Brand:
+                _shellActiveIcon = "brand";
+                _shellHint = "Harbor";
+                _wake.Writer.TryWrite(null);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    internal ShellSidebarState BuildShellSidebarState()
+    {
+        SideBarState sidebar = Screen.Sidebar?.State ?? SideBarState.Empty;
+        string activeId = _replStore.State.Chat.ActiveSessionId?.Value
+            ?? sidebar.SessionId
+            ?? sessionModel.Id;
+        var sessions = new List<ShellSessionRow>();
+        ImmutableArray<SessionInfo> storeSessions = _replStore.State.Chat.Sessions;
+        IReadOnlyList<SessionInfo>? source = storeSessions.Length > 0
+            ? (IReadOnlyList<SessionInfo>)storeSessions
+            : sidebar.Sessions;
+        if (source is { Count: > 0 })
+        {
+            for (int i = 0; i < source.Count; i++)
+            {
+                SessionInfo session = source[i];
+                if (session.IsSubagent)
+                {
+                    continue;
+                }
+
+                sessions.Add(new ShellSessionRow(
+                    session.SessionId.Value,
+                    string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title,
+                    FormatShellAge(session.LastActivityAt),
+                    string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal) ? "●" : string.Empty,
+                    string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal)));
+            }
+        }
+
+        if (sessions.Count == 0 && !string.IsNullOrEmpty(activeId))
+        {
+            sessions.Add(new ShellSessionRow(
+                activeId,
+                string.IsNullOrWhiteSpace(sidebar.SessionTitle) ? sessionModel.Title : sidebar.SessionTitle,
+                "now",
+                "●",
+                IsActive: true));
+        }
+
+        if (_shellQuery.Length > 0)
+        {
+            string query = _shellQuery;
+            sessions = sessions
+                .Where(row => row.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        var panels = new List<ShellPanelRow>(3)
+        {
+            BuildShellPanelRow("diagnostics", "Diagnostics"),
+            BuildShellPanelRow("tools", "Tools"),
+            BuildShellPanelRow("terminal", "Terminal"),
+        };
+
+        return new ShellSidebarState(
+            Query: _shellQuery,
+            Sessions: sessions,
+            Panels: panels,
+            SelectedIndex: _shellSidebarFocused ? _shellSelectedIndex : -1,
+            IsFocused: _shellSidebarFocused,
+            SearchFocused: _shellSearchFocused,
+            ActiveIcon: _shellActiveIcon,
+            Hint: _shellHint);
+    }
+
+    private ShellPanelRow BuildShellPanelRow(string id, string title)
+    {
+        bool open = _replStore.State.Ui.PanelStates.TryGetValue(id, out TuiPanelState state)
+            && state != TuiPanelState.Hidden;
+        return new ShellPanelRow(id, title, open);
+    }
+
+    internal ShellHeaderState BuildShellHeaderState(ShellChromeConfig config, int cols)
+    {
+        var tabs = new List<ShellSessionRow>();
+        TabStripState strip = _replStore.State.Chat.TabStrip;
+        string activeTab = strip.ActiveTabId?.Value ?? string.Empty;
+        for (int i = 0; i < strip.Tabs.Length; i++)
+        {
+            SessionTab tab = strip.Tabs[i];
+            bool active = string.Equals(tab.SessionId.Value, activeTab, StringComparison.Ordinal);
+            tabs.Add(new ShellSessionRow(tab.SessionId.Value, tab.Title, Status: active ? "●" : string.Empty, IsActive: active));
+        }
+
+        string title = Screen.Sidebar?.State.SessionTitle ?? sessionModel.Title;
+        return new ShellHeaderState(
+            Mode: config.Mode,
+            Title: title,
+            Tabs: tabs,
+            IsCompact: ShellChromeConfig.IsNarrow(cols),
+            Hint: _shellHint);
+    }
+
+    private static string FormatShellAge(DateTimeOffset at)
+    {
+        if (at == default)
+        {
+            return string.Empty;
+        }
+
+        TimeSpan delta = DateTimeOffset.UtcNow - at;
+        if (delta < TimeSpan.Zero || delta.TotalMinutes < 1)
+        {
+            return "now";
+        }
+
+        if (delta.TotalHours < 1)
+        {
+            return $"{(int)delta.TotalMinutes}m";
+        }
+
+        if (delta.TotalDays < 1)
+        {
+            return $"{(int)delta.TotalHours}h";
+        }
+
+        return delta.TotalDays < 30
+            ? $"{(int)delta.TotalDays}d"
+            : at.ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    internal void SyncShellChrome(int cols, int rows)
+    {
+        if (!Screen.SupportsShell)
+        {
+            if (Screen.Status.ShellHint.Length > 0)
+            {
+                Screen.Status.ShellHint = string.Empty;
+            }
+
+            return;
+        }
+
+        UiSettings current = Settings.Controller.Current;
+        ShellChromeConfig config = current.ToShellChrome();
+        if (_shellLastMode != config.Mode)
+        {
+            _shellLastMode = config.Mode;
+            _shellCollapsed = config.Mode == SidebarMode.Rail;
+        }
+
+        if (_shellPreviewWidth > 0)
+        {
+            config = config with { Width = ShellChromeConfig.ClampWidth(_shellPreviewWidth) };
+        }
+
+        Screen.SetShellConfig(config);
+        Screen.SetShellCollapsed(_shellCollapsed);
+
+        ShellSidebarState sidebarState = BuildShellSidebarState();
+        ShellHeaderState headerState = BuildShellHeaderState(config, cols);
+        if (Screen.Sidebar is { } sidebar)
+        {
+            sidebar.ShellState = sidebarState;
+            sidebar.HeaderState = headerState;
+        }
+
+        if (Screen.Header is { } header)
+        {
+            header.ShellState = sidebarState;
+            header.HeaderState = headerState;
+        }
+
+        Screen.Status.ShellHint = _shellHint;
+        Screen.ApplyShellLayout(cols, rows);
+    }
+
+    internal bool ShellBorderDoubleClick(int col)
+    {
+        long now = Environment.TickCount64;
+        bool doubleClick = _lastShellBorderCol >= 0
+            && Math.Abs(col - _lastShellBorderCol) <= 1
+            && now - _lastShellBorderPressMs <= 400;
+        _lastShellBorderCol = col;
+        _lastShellBorderPressMs = now;
+        if (doubleClick)
+        {
+            _lastShellBorderCol = -1;
+            _lastShellBorderPressMs = long.MinValue;
+            if (Screen.SupportsShell && Screen.ShellConfig.Mode is SidebarMode.Always or SidebarMode.Rail)
+            {
+                _shellCollapsed = !_shellCollapsed;
+                _shellHint = _shellCollapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
+                _replStore.DamageAll();
+                _wake.Writer.TryWrite(null);
+            }
+
+            return true;
+        }
+
+        return false;
     }
 
     string ISessionPickerHost.CurrentSessionId => sessionModel.Id;
@@ -1414,6 +1948,14 @@ internal sealed class CellForgeReplRunner(
         UiSettings current = Settings.Controller.Current;
         _vim.Enabled = current.VimEnabled;
         UpdateSidebarTokenMode(current.TokenMode);
+        _shellLastMode = current.Sidebar;
+        _shellCollapsed = current.Sidebar == SidebarMode.Rail;
+        if (Screen.SupportsShell)
+        {
+            Screen.SetShellConfig(current.ToShellChrome());
+            Screen.SetShellCollapsed(_shellCollapsed);
+        }
+
         ApplyMascotSettings(current);
         ResolveAndPersistWelcomeScene(current);
         ArmMascotWatcher();
@@ -1452,8 +1994,24 @@ internal sealed class CellForgeReplRunner(
         }
 
         ApplyMascotSettings(next);
-        Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
+        if (Screen.SupportsShell)
+        {
+            if (_shellLastMode != next.Sidebar)
+            {
+                _shellLastMode = next.Sidebar;
+                _shellCollapsed = next.Sidebar == SidebarMode.Rail;
+            }
+
+            Screen.SetShellConfig(next.ToShellChrome());
+            Screen.SetShellCollapsed(_shellCollapsed);
+        }
+        else
+        {
+            Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
+        }
+
         _replStore.DamageAll();
+        _frameDirtySeq++;
         _wake.Writer.TryWrite(null);
     }
 

@@ -541,7 +541,7 @@ public sealed class SettingsWindow
         if (control.Kind == ControlKind.Number)
         {
             int currentWidth = _controller.Current.SidebarWidth;
-            int nextWidth = Math.Clamp(currentWidth + (delta * SideBarLayout.ResizeStep), SideBarLayout.MinWidth, SideBarLayout.MaxWidth);
+            int nextWidth = Math.Clamp(currentWidth + (delta * SideBarLayout.ResizeStep), ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth);
             return nextWidth != currentWidth && SetValue(control, nextWidth.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
@@ -886,7 +886,7 @@ public sealed class SettingsWindow
             {
                 SidebarWidth = int.TryParse(value, System.Globalization.NumberStyles.Integer,
                     System.Globalization.CultureInfo.InvariantCulture, out int parsed)
-                    ? Math.Clamp(parsed, SideBarLayout.MinWidth, SideBarLayout.MaxWidth)
+                    ? Math.Clamp(parsed, ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth)
                     : current.SidebarWidth,
             },
             "vim" => current with { VimEnabled = value == "1" },

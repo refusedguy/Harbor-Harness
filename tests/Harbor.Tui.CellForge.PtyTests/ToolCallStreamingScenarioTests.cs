@@ -35,7 +35,7 @@ public sealed class ToolCallStreamingScenarioTests : CellForgePtyScenarioBase
             """);
         Server.SetToolCallResponse("test-model", "read", new { path = probe });
 
-        await StartAppAsync(100, 30).ConfigureAwait(false);
+        await StartWideAppAsync().ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
 

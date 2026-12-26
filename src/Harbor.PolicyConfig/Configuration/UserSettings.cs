@@ -82,17 +82,25 @@ public sealed record UserSettings
     [JsonPropertyName("showSidebar")]
     public bool ShowSidebar { get; init; } = true;
 
-    /// <summary>Sidebar visibility mode: <c>auto</c>, <c>always</c> or <c>hidden</c>.</summary>
+    /// <summary>Sidebar mode / shell preset: <c>auto</c>, <c>always</c>, <c>hidden</c>, <c>rail</c> or <c>top</c>.</summary>
     [JsonPropertyName("sidebarMode")]
-    public string SidebarMode { get; init; } = "auto";
+    public string SidebarMode { get; init; } = "always";
 
-    /// <summary>Sidebar dock side: <c>right</c> (default) or <c>left</c>.</summary>
+    /// <summary>Sidebar dock side: <c>left</c> (W16 default) or legacy <c>right</c>.</summary>
     [JsonPropertyName("sidebarSide")]
-    public string SidebarSide { get; init; } = "right";
+    public string SidebarSide { get; init; } = "left";
 
-    /// <summary>Sidebar width in columns (24–70), used when the sidebar is shown.</summary>
+    /// <summary>Sidebar width in columns (W16 shell 22–40; legacy values up to 70 stay readable).</summary>
     [JsonPropertyName("sidebarWidth")]
-    public int SidebarWidth { get; init; } = 42;
+    public int SidebarWidth { get; init; } = 28;
+
+    /// <summary>Session chrome style: <c>list</c>, <c>strip</c> or <c>overlay</c>.</summary>
+    [JsonPropertyName("sessionsStyle")]
+    public string SessionsStyle { get; init; } = "list";
+
+    /// <summary>Panel placement: <c>sidebar</c>, <c>dock</c> or <c>page</c>.</summary>
+    [JsonPropertyName("panelsPlacement")]
+    public string PanelsPlacement { get; init; } = "sidebar";
 
     /// <summary>Auto (Kitty in Ghostty/Kitty, 3D fallback), footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")]
@@ -203,12 +211,16 @@ public sealed record UserSettings
         if (!string.IsNullOrWhiteSpace(MascotCandidate) && !IsValidMascotCandidate(MascotCandidate))
             (errors ??= new List<string>(2)).Add(
                 "settings.mascotCandidate must be portopus, beacon, bosun-cat, hermit-shell, seal or custom:<id>");
-        if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
-            (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
+        if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden" or "rail" or "top"))
+            (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always, hidden, rail or top");
         if (SidebarSide?.Trim().ToLowerInvariant() is not ("left" or "right"))
             (errors ??= new List<string>(2)).Add("settings.sidebarSide must be left or right");
-        if (SidebarWidth is < 24 or > 70)
-            (errors ??= new List<string>(2)).Add("settings.sidebarWidth must be between 24 and 70");
+        if (SidebarWidth is < 22 or > 70)
+            (errors ??= new List<string>(2)).Add("settings.sidebarWidth must be between 22 and 70");
+        if (SessionsStyle?.Trim().ToLowerInvariant() is not ("list" or "strip" or "overlay"))
+            (errors ??= new List<string>(2)).Add("settings.sessionsStyle must be list, strip or overlay");
+        if (PanelsPlacement?.Trim().ToLowerInvariant() is not ("sidebar" or "dock" or "page"))
+            (errors ??= new List<string>(2)).Add("settings.panelsPlacement must be sidebar, dock or page");
         if (MascotStyle?.Trim().ToLowerInvariant() is not ("cel" or "balatro" or "mix"))
             (errors ??= new List<string>(2)).Add("settings.mascotStyle must be cel, balatro or mix");
         if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "fireplace" or "doom-fire" or "matrix" or "confetti" or "off"))
@@ -294,6 +306,12 @@ public sealed class UserSettingsRaw
     /// <summary>Sidebar width in columns.</summary>
     [JsonPropertyName("sidebarWidth")] public int? SidebarWidth { get; set; }
 
+    /// <summary>Session chrome style.</summary>
+    [JsonPropertyName("sessionsStyle")] public string? SessionsStyle { get; set; }
+
+    /// <summary>Panel placement.</summary>
+    [JsonPropertyName("panelsPlacement")] public string? PanelsPlacement { get; set; }
+
     /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
 
@@ -366,9 +384,11 @@ public sealed class UserSettingsRaw
             Theme = Theme ?? defaults.Theme,
             TokenDisplay = TokenDisplayMode ?? defaults.TokenDisplay,
             ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
-            SidebarMode = SidebarMode ?? defaults.SidebarMode,
+            SidebarMode = string.IsNullOrWhiteSpace(SidebarMode) ? defaults.SidebarMode : SidebarMode.Trim().ToLowerInvariant(),
             SidebarSide = string.IsNullOrWhiteSpace(SidebarSide) ? defaults.SidebarSide : SidebarSide.Trim().ToLowerInvariant(),
             SidebarWidth = SidebarWidth ?? defaults.SidebarWidth,
+            SessionsStyle = string.IsNullOrWhiteSpace(SessionsStyle) ? defaults.SessionsStyle : SessionsStyle.Trim().ToLowerInvariant(),
+            PanelsPlacement = string.IsNullOrWhiteSpace(PanelsPlacement) ? defaults.PanelsPlacement : PanelsPlacement.Trim().ToLowerInvariant(),
             Mascot = Mascot ?? defaults.Mascot,
             Quips = Quips ?? defaults.Quips,
             QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
@@ -402,6 +422,8 @@ public sealed class UserSettingsRaw
         SidebarMode = settings.SidebarMode,
         SidebarSide = settings.SidebarSide,
         SidebarWidth = settings.SidebarWidth,
+        SessionsStyle = settings.SessionsStyle,
+        PanelsPlacement = settings.PanelsPlacement,
         Mascot = settings.Mascot,
         Quips = settings.Quips,
         QuipLocale = settings.QuipLocale,

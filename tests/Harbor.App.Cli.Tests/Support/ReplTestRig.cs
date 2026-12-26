@@ -144,7 +144,8 @@ internal sealed class ReplTestRig : IDisposable
         int rows = Rows,
         IConfigStore? configStore = null,
         IProviderRegistry? providerRegistry = null,
-        IAgentRegistry? agentRegistry = null)
+        IAgentRegistry? agentRegistry = null,
+        ShellChromeConfig? shell = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
@@ -157,7 +158,7 @@ internal sealed class ReplTestRig : IDisposable
         var screenSession = new ScreenSession(writer, cols, rows, sizeSource: () => (cols, rows));
         var composer = new ComposerController();
         var status = new StatusViewModel { Model = $"{sessionModel.ProviderId}/{sessionModel.Model}" };
-        ChatScreen screen = ChatScreen.Build(composer, status);
+        ChatScreen screen = ChatScreen.Build(composer, status, shell: shell);
         screen.Timeline.Timeline.DisableEntranceFx();
         IEventBus bus = eventBus ?? new InMemoryEventBus();
         var bridge = new ChatScreenBridge(bus, screen.Timeline, status, autoSubscribe: false);

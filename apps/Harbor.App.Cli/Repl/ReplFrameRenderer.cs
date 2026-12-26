@@ -73,10 +73,12 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         && host._replStore.State.Chat.Lines.Length == 0
         && host.Screen.Timeline.Welcome.Enabled;
 
-    private bool WelcomeActive => WelcomeEmpty && !host.HasActivePanel;
+    private bool WelcomeActive =>
+        WelcomeEmpty && (host.Screen.SupportsShell || !host.HasActivePanel);
 
     private bool WelcomeStageAnimating =>
         WelcomeActive
+        && !(host.Screen.SupportsShell && host.Screen.ShellPageActive)
         && host._windowFocused
         && !MotionPreference.ReducedMotion;
 
@@ -267,6 +269,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host.Screen.SetMode(ChatScreenMode.Workspace);
             host.Screen.SetWelcomeSidebarHidden(false);
         }
+
+        host.SyncShellChrome(cols, rows);
+        host.SyncShellPanelDockIfNeeded(cols, rows);
         // Issue #389: claim the strip's rows before the solve, so it is part of
         // this frame's layout rather than a post-paint overlay, and so a resize
         // re-derives the row count from the new height.
@@ -433,9 +438,12 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         bool welcomeOverlay = HasNonInputOverlay();
-        if (welcomeActive)
+        bool welcomeStageActive = welcomeActive
+            && !(host.Screen.SupportsShell && host.Screen.ShellPageActive);
+        if (welcomeActive && !welcomeStageActive)
         {
-            PaintWelcomeStage(cols, rows, nowMs, welcomeOverlay);
+            _welcomeStagePainted = false;
+            _welcomeTiles.Reset();
         }
 
         bool welcomeTransitionActive = _welcomeTransition.IsActive;
@@ -453,7 +461,13 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
                 : mascotOpacity;
         }
 
-        host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);
+        host.Screen.Tree.PaintPanels(host.ScreenSession.PaintBuffer);
+        if (welcomeStageActive)
+        {
+            PaintWelcomeStage(cols, rows, nowMs, welcomeOverlay);
+        }
+
+        host.Screen.Tree.Overlays.PaintOver(host.ScreenSession.PaintBuffer);
 
         // Copy-on-select highlight (P6.4): transient Reverse overlay — the
         // next repaint without an active selection clears it for free.
@@ -491,7 +505,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Lifecycle.ArmGateGlow();
 
         await frame.FlushAsync(ct).ConfigureAwait(false);
-        if (welcomeActive && host._windowFocused && !MotionPreference.ReducedMotion)
+        if (welcomeStageActive && host._windowFocused && !MotionPreference.ReducedMotion)
         {
             host._wake.Writer.TryWrite(null);
         }
@@ -516,7 +530,14 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         bool kitty = host._inlineImage == InlineImageKind.KittyApc && host.ScreenSession.Images.Enabled;
         stage.KittyAvailable = kitty;
-        var area = new Rect(0, 0, cols, rows);
+        Rect area = host.Screen.SupportsShell
+            ? host.Screen.ShellChatRect
+            : new Rect(0, 0, cols, rows);
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
         var frame = new WelcomeStageFrame(
             stage.SceneId,
             nowMs,

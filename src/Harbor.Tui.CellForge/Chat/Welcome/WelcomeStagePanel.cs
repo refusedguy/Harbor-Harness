@@ -89,11 +89,35 @@ public sealed class WelcomeStagePanel
     /// <summary>Layout from the last paint (default when nothing painted).</summary>
     public WelcomeOverlayLayout LastLayout { get; private set; }
 
+    /// <summary>Mascot keep-out rectangle from the last paint, clipped to the stage area.</summary>
+    public Rect LastMascotRect { get; private set; }
+
     /// <summary>Scene painted on the last frame.</summary>
     public WelcomeSceneId LastSceneId { get; private set; }
 
     /// <summary>True when the last paint produced a stage.</summary>
     public bool Visible { get; private set; }
+
+    /// <summary>
+    /// Computes the scene's mascot cell rectangle inside <paramref name="area"/>.
+    /// Used by the shell layout contract to assert mascot ∩ panel = ∅ without painting.
+    /// </summary>
+    public Rect ComputeMascotRect(Rect area, WelcomeSceneId sceneId)
+    {
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return default;
+        }
+
+        if (SceneRenderer.GetScene(sceneId) is not IWelcomeMascotProtection protection)
+        {
+            return default;
+        }
+
+        var cells = protection.GetMascotCellRect(area.Width, area.Height);
+        var rect = new Rect(area.X + cells.X, area.Y + cells.Y, cells.Width, cells.Height);
+        return rect.Intersect(area);
+    }
 
     /// <summary>Paints the stage with the panel <see cref="SceneId"/> and <see cref="NowMs"/>.</summary>
     public void Paint(ScreenBuffer buffer, Rect area, ComposerController composer) =>
@@ -114,6 +138,7 @@ public sealed class WelcomeStagePanel
         ArgumentNullException.ThrowIfNull(composer);
         Visible = false;
         LastLayout = default;
+        LastMascotRect = default;
         LastSceneId = frame.SceneId;
 
         Rect clipped = area.Intersect(new Rect(0, 0, buffer.Cols, buffer.Rows));
@@ -121,6 +146,8 @@ public sealed class WelcomeStagePanel
         {
             return;
         }
+
+        LastMascotRect = ComputeMascotRect(clipped, frame.SceneId);
 
         bool reduced = frame.ReducedMotion || MotionPreference.ReducedMotion;
         long effectiveTime = reduced ? 0 : frame.TimeMs;

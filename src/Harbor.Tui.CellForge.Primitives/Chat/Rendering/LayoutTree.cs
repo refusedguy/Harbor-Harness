@@ -332,6 +332,17 @@ public sealed class LayoutTree
     /// </summary>
     public void PaintAll(UIR.ScreenBuffer buffer)
     {
+        PaintPanels(buffer);
+        Overlays.PaintOver(buffer);
+    }
+
+    /// <summary>
+    /// Paints registered visible panels only (no overlay plane). Hosts that
+    /// interleave a stage/background layer before transient overlays call
+    /// this and then <see cref="Overlays"/>.<c>PaintOver</c> themselves.
+    /// </summary>
+    public void PaintPanels(UIR.ScreenBuffer buffer)
+    {
         foreach (var panel in _panels.Values)
         {
             if (!panel.IsVisible)
@@ -341,8 +352,6 @@ public sealed class LayoutTree
 
             panel.Paint(buffer);
         }
-
-        Overlays.PaintOver(buffer);
     }
 
     /// <summary>

@@ -262,9 +262,9 @@ public class SettingsWindowEditingTests
 
         // Sidebar width is row 7 in Appearance.
         await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 7)).IsTrue();
-        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth + SideBarLayout.ResizeStep);
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth + SideBarLayout.ResizeStep);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Left));
-        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth);
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
         // Value row via mouse opens the editor; editor Esc cancels.
         await Assert.That(window.TryHandleMouse(box.X + 4, box.Y + 2)).IsTrue(); // General

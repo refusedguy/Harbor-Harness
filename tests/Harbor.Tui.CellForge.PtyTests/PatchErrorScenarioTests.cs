@@ -58,7 +58,7 @@ public sealed class PatchErrorScenarioTests : CellForgePtyScenarioBase
             patch = "@@ -1,3 +1,3 @@\n alpha-423e\n-absent-context-423e\n+patched-line-423e\n omega-423e\n"
         });
 
-        await StartAppAsync(100, 30).ConfigureAwait(false);
+        await StartWideAppAsync().ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
 

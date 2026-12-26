@@ -94,7 +94,11 @@ public sealed class WelcomeInputCard
             return new WelcomeOverlayLayout(area, default, default, default, default, default);
         }
 
-        int cardWidth = Math.Clamp(Scale(area.Width, 42, ReferenceWidth), 12, area.Width);
+        // Round the card width up so the shell's narrower chat column (72 cols
+        // at 140×40 with sidebar + dock) still keeps the placeholder/caret
+        // inside the card: 72 → 21 cells (16 inner, 15 usable for the prompt).
+        int scaledCardWidth = ((area.Width * 42) + ReferenceWidth - 1) / ReferenceWidth;
+        int cardWidth = Math.Min(area.Width, Math.Max(12, scaledCardWidth));
         int logoWidth = cardWidth;
         int logoHeight = area.Height < 16
             ? 1

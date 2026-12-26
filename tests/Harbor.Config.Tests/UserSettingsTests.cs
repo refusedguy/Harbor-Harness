@@ -34,9 +34,11 @@ public class UserSettingsTests
         await Assert.That(settings.LastSettingsCategory).IsEqualTo("general");
         await Assert.That(settings.ShowTimestamps).IsFalse();
         await Assert.That(settings.CompactToolOutput).IsFalse();
-        await Assert.That(settings.SidebarMode).IsEqualTo("auto");
-        await Assert.That(settings.SidebarSide).IsEqualTo("right");
-        await Assert.That(settings.SidebarWidth).IsEqualTo(42);
+        await Assert.That(settings.SidebarMode).IsEqualTo("always");
+        await Assert.That(settings.SidebarSide).IsEqualTo("left");
+        await Assert.That(settings.SidebarWidth).IsEqualTo(28);
+        await Assert.That(settings.SessionsStyle).IsEqualTo("list");
+        await Assert.That(settings.PanelsPlacement).IsEqualTo("sidebar");
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
         await Assert.That(settings.MascotStyle).IsEqualTo("mix");
         await Assert.That(settings.WelcomeBackdrop).IsEqualTo("swirl");
@@ -64,21 +66,49 @@ public class UserSettingsTests
     public async Task SidebarSideAndWidth_ValidateAndRoundTrip()
     {
         await Assert.That(new UserSettings { SidebarSide = "left", SidebarWidth = 56 }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { SidebarMode = "rail" }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { SidebarMode = "top" }.Validate().IsSuccess).IsTrue();
         await Assert.That(new UserSettings { SidebarSide = "floating" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { SidebarWidth = 12 }.Validate().Error).Contains("settings.sidebarWidth");
         await Assert.That(new UserSettings { SidebarWidth = 99 }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { SessionsStyle = "strip", PanelsPlacement = "dock" }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { SessionsStyle = "wall" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { PanelsPlacement = "floating" }.Validate().IsFailure).IsTrue();
+
+        // Legacy values stay readable: old right-docked/42-col configs still validate.
+        UserSettings legacy = new UserSettingsRaw
+        {
+            SidebarMode = "auto",
+            SidebarSide = "right",
+            SidebarWidth = 42,
+        }.ToSettings();
+        await Assert.That(legacy.SidebarMode).IsEqualTo("auto");
+        await Assert.That(legacy.SidebarSide).IsEqualTo("right");
+        await Assert.That(legacy.SidebarWidth).IsEqualTo(42);
+        await Assert.That(legacy.Validate().IsSuccess).IsTrue();
 
         await Assert.That(new UserSettings { WelcomeTransition = "iris" }.Validate().IsSuccess).IsTrue();
         await Assert.That(new UserSettings { WelcomeTransition = "zoom" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { WelcomeTransition = "zoom" }.Validate().Error).Contains("settings.welcomeTransition");
 
-        UserSettings normalized = new UserSettingsRaw { SidebarSide = " LEFT ", SidebarWidth = 56, WelcomeTransition = " WIPE " }.ToSettings();
+        UserSettings normalized = new UserSettingsRaw
+        {
+            SidebarSide = " LEFT ",
+            SidebarWidth = 56,
+            SessionsStyle = " STRIP ",
+            PanelsPlacement = " DOCK ",
+            WelcomeTransition = " WIPE ",
+        }.ToSettings();
         await Assert.That(normalized.SidebarSide).IsEqualTo("left");
         await Assert.That(normalized.SidebarWidth).IsEqualTo(56);
+        await Assert.That(normalized.SessionsStyle).IsEqualTo("strip");
+        await Assert.That(normalized.PanelsPlacement).IsEqualTo("dock");
 
         UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
         await Assert.That(wire.SidebarSide).IsEqualTo("left");
         await Assert.That(wire.SidebarWidth).IsEqualTo(56);
+        await Assert.That(wire.SessionsStyle).IsEqualTo("strip");
+        await Assert.That(wire.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(wire.WelcomeTransition).IsEqualTo("wipe");
     }
 
@@ -239,7 +269,11 @@ public class UserSettingsTests
             await Assert.That(loaded.Value.Settings.Mascot).IsEqualTo(MascotDisplay.Off);
             await Assert.That(loaded.Value.Settings.Theme).IsEqualTo(UserSettings.Default.Theme);
             await Assert.That(loaded.Value.Settings.ShowSidebar).IsTrue();
-            await Assert.That(loaded.Value.Settings.SidebarMode).IsEqualTo("auto");
+            await Assert.That(loaded.Value.Settings.SidebarMode).IsEqualTo("always");
+            await Assert.That(loaded.Value.Settings.SidebarSide).IsEqualTo("left");
+            await Assert.That(loaded.Value.Settings.SidebarWidth).IsEqualTo(28);
+            await Assert.That(loaded.Value.Settings.SessionsStyle).IsEqualTo("list");
+            await Assert.That(loaded.Value.Settings.PanelsPlacement).IsEqualTo("sidebar");
             await Assert.That(loaded.Value.Settings.AutoReloadPlugins).IsTrue();
         }
         finally

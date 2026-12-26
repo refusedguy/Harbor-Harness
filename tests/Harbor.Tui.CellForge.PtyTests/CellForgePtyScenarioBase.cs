@@ -144,7 +144,12 @@ public abstract class CellForgePtyScenarioBase
     /// <summary>Spawn Harbor.App.Cli (interactive mode) inside a fresh PTY.</summary>
     /// <param name="tui">Backend id for the child's <c>HARBOR_TUI</c> — the canonical
     /// <c>cellforge</c> or its legacy alias <c>consoleex</c> (both must render identically).</param>
-    protected async Task StartAppAsync(int cols = 100, int rows = 30, string tui = "consoleex", int? screenRows = null)
+    protected async Task StartAppAsync(
+        int cols = 100,
+        int rows = 30,
+        string tui = "consoleex",
+        int? screenRows = null,
+        bool resetSessionStore = false)
     {
         // Relaunch support (alias-equivalence scenarios boot twice in one test):
         // reap the previous child and its pump before replacing them. The
@@ -162,6 +167,23 @@ public abstract class CellForgePtyScenarioBase
         {
             await Session.DisposeAsync().ConfigureAwait(false);
             Session = null!;
+        }
+
+        if (resetSessionStore)
+        {
+            // The shell sidebar lists persisted sessions; a relaunch must see
+            // the same empty store the first boot saw.
+            string sessionsDir = Path.Combine(TempHome, ".harbor", "sessions");
+            if (Directory.Exists(sessionsDir))
+            {
+                Directory.Delete(sessionsDir, recursive: true);
+            }
+
+            string sessionsDb = Path.Combine(TempHome, ".harbor", "sessions.db");
+            if (File.Exists(sessionsDb))
+            {
+                File.Delete(sessionsDb);
+            }
         }
 
         Cols = cols;
@@ -195,6 +217,13 @@ public abstract class CellForgePtyScenarioBase
         _pumpCts = new CancellationTokenSource();
         _ = Task.Run(() => PumpLoopAsync(generation, _pumpCts.Token));
     }
+
+    /// <summary>
+    ///     Starts at 140×40 so the default L1 shell sidebar (28 cols) still
+    ///     leaves a 112-column chat column where long probe paths stay on one
+    ///     unbroken row for the args/token assertions.
+    /// </summary>
+    protected Task StartWideAppAsync() => StartAppAsync(140, 40);
 
     /// <summary>Current visible grid as raw text (emulated terminal state).</summary>
     protected string ScreenText
