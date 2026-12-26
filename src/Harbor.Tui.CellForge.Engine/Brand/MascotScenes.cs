@@ -70,6 +70,14 @@ internal struct MascotSceneParams
 internal sealed class MascotFrameDerived
 {
     public BosunFrame Bosun { get; } = new();
+    public int IdleMicroScene;
+    public bool IdleBubbleVisible;
+    public float IdleBubbleX;
+    public float IdleBubbleY;
+    public float IdleBubbleRadius;
+    public float IdleBubblePop;
+    public float IdleGear;
+    public float IdleYawn;
 }
 
 /// <summary>Precomputed BosunCat frame values (same float expressions as MapBosunCat).</summary>
@@ -383,6 +391,30 @@ internal static class MascotScenes
         MascotFrameDerived derived = scene.Derived ?? new MascotFrameDerived();
         scene.Derived = derived;
         derived.Bosun.Update(scene);
+        derived.IdleMicroScene = scene.IdleMicroScene;
+        if (scene.State == MascotVisualState.Idle && !scene.ReducedMotion)
+        {
+            if (scene.IdleMicroScene == MascotBehavior.CatchBubbleScene)
+            {
+                MascotBehavior.CatchBubble(
+                    scene,
+                    out derived.IdleBubbleX,
+                    out derived.IdleBubbleY,
+                    out derived.IdleBubbleRadius,
+                    out derived.IdleBubblePop,
+                    out derived.IdleBubbleVisible);
+            }
+
+            derived.IdleGear = MascotBehavior.GearAdjust(scene);
+            derived.IdleYawn = MascotBehavior.YawnAmount(scene);
+        }
+        else
+        {
+            derived.IdleBubbleVisible = false;
+            derived.IdleBubblePop = 0f;
+            derived.IdleGear = 0f;
+            derived.IdleYawn = 0f;
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

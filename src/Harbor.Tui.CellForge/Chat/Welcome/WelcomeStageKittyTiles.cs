@@ -18,9 +18,8 @@ namespace Harbor.Tui.CellForge.Welcome;
 public sealed class WelcomeStageKittyTiles
 {
     private const int MaxTiles = 16;
-    // ~30 Hz bitmap cadence: enough for live scene motion without retransmitting
-    // a full-screen PNG every frame.
-    private const int RefreshBucketMs = 33;
+    /// <summary>Kitty scene refresh bucket in milliseconds (~30 Hz).</summary>
+    public const int RefreshBucketMs = 33;
 
     private readonly Canvas _sceneCanvas = new(1, 1);
     private readonly Rect[] _tileRects = new Rect[MaxTiles];

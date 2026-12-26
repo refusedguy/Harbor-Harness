@@ -65,6 +65,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     private DecscusrCursorShape.Shape? _lastCursorShape;
     private readonly WelcomeTransitionController _welcomeTransition = new();
     private readonly WelcomeStageKittyTiles _welcomeTiles = new();
+    private long _lastWelcomeSceneBucket = long.MinValue;
     private bool _welcomeStagePainted;
     private int _transitionCols = -1;
     private int _transitionRows = -1;
@@ -81,6 +82,15 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         && !(host.Screen.SupportsShell && host.Screen.ShellPageActive)
         && host._windowFocused
         && !MotionPreference.ReducedMotion;
+
+    private bool WelcomeKittyOwnsStage =>
+        WelcomeStageAnimating
+        && host._inlineImage == InlineImageKind.KittyApc
+        && host.ScreenSession.Images.Enabled
+        && !HasNonInputOverlay();
+
+    private static long WelcomeSceneBucket(long nowMs) =>
+        Math.Max(0, nowMs) / WelcomeStageKittyTiles.RefreshBucketMs;
 
     /// <summary>
     /// ENG7 (issue #278) gated frame — render on tick, not on event. A wake
@@ -105,13 +115,15 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         bool versionChanged = host._replStore.State.Revision != host._lastFrameStoreRevision
             || host._frameDirtySeq != host._lastFrameDirtySeq;
+        bool welcomeFrameDue = WelcomeStageAnimating
+            && (!WelcomeKittyOwnsStage || WelcomeSceneBucket(nowMs) != _lastWelcomeSceneBucket);
         bool force = animationClock.IsRunning
             || host.Screen.Tree.IsAnimating
             || host._timeline.HasActiveAnimation
             || host.Screen.Status.IsAnimating
             || host.Screen.Composer.IsAnimating
             || !host.Screen.Toasts.IsEmpty
-            || WelcomeStageAnimating
+            || welcomeFrameDue
             || _welcomeTransition.IsActive
             || cols != host._lastFrameCols
             || rows != host._lastFrameRows;
@@ -119,6 +131,14 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         if (!versionChanged && !force)
         {
             host._frameTicker.MarkSuppressed();
+            if (WelcomeStageAnimating && WelcomeKittyOwnsStage)
+            {
+                // Keep the 60 Hz wake cadence without repainting an identical
+                // Kitty frame between scene refresh buckets.
+                await Task.Delay(16, ct).ConfigureAwait(false);
+                host._wake.Writer.TryWrite(null);
+            }
+
             return;
         }
 
@@ -551,6 +571,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             Focused: host._windowFocused && !overlayUp);
         stage.PaintStage(host.ScreenSession.PaintBuffer, area, frame, host._composer);
         _welcomeTiles.Paint(host.ScreenSession.Images, stage, frame, area, kittyTiles);
+        _lastWelcomeSceneBucket = WelcomeSceneBucket(nowMs);
         _welcomeStagePainted = true;
     }
 
