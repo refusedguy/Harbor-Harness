@@ -243,7 +243,7 @@ public class SettingsAndOverlayTests
         SessionPickerEntry? opened = null;
         picker.OnOpen = entry => opened = entry;
         picker.Show([
-            new SessionPickerEntry("s1", "First", "/repo/a", "code", IsActive: true, LastActivityAt: now.AddHours(-1)),
+            new SessionPickerEntry("s1", "First", "/repo/a", "code", IsActive: true, LastActivityAt: now.AddMinutes(-1)),
             new SessionPickerEntry("s2", "Second", "/repo/b", "m", false, LastActivityAt: now.AddMinutes(-5)),
             new SessionPickerEntry("s3", "Pinned old", "/repo/a", "m", false, LastActivityAt: now.AddDays(-3), IsPinned: true),
             new SessionPickerEntry("s4", "Earlier", "/repo/a", "m", false, LastActivityAt: now.AddDays(-4)),

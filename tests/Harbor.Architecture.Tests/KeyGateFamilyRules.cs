@@ -360,6 +360,10 @@ public class KeyGateFamilyRules
         // SettingsWindow routes navigation commands and, while a model/provider/
         // agent value editor is open, types into its draft with AcceptsTypedChar.
         new("SettingsWindow", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SettingsWindow.cs"),
+        // Sessions picker: typed runes filter the header search or the inline
+        // rename draft (AcceptsTypedChar admits Shift, refuses Ctrl/Alt/Meta);
+        // command chords are handled explicitly above the buffer gate.
+        new("SessionPickerOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SessionPickerOverlay.cs"),
         // AnchoredMenu (#2377): arrows/vim keys navigate, Right/Left open and
         // close submenus, Enter activates, Alt+mnemonic fires a hotkey slot.
         // No text buffer, no fuzzy query, and Shift/chords are refused.

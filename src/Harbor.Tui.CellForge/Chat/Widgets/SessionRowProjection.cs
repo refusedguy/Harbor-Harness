@@ -110,6 +110,15 @@ public static class SessionRowProjection
         return hasUnread ? SessionPickerStatus.Unread : SessionPickerStatus.None;
     }
 
+    /// <summary>Resolves the gutter status directly from a stored session.</summary>
+    public static SessionPickerStatus ResolveStatus(
+        Session session,
+        bool isActive,
+        bool agentRunning,
+        bool awaitingApproval,
+        bool hasUnread) =>
+        ResolveStatus(session.Status, isActive, agentRunning, awaitingApproval, hasUnread);
+
     /// <summary>True when the row's title or metadata matches the search query.</summary>
     public static bool MatchesQuery(
         string? title,

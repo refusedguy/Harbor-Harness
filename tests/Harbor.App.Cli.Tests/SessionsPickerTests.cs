@@ -307,6 +307,7 @@ public class SessionsPickerTests
             shell: ShellChromeConfig.Default);
         rig.Runner.ToggleSessionPin(current.Id);
         rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(other.Id), other.Title)));
+        rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(current.Id), current.Title)));
         rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkTabUnread(SessionId.Create(other.Id)));
         await rig.Runner.Sessions.SyncSessionsToStoreAsync(CancellationToken.None);
         rig.Runner.SyncShellChrome(108, 34);

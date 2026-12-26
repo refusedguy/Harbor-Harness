@@ -154,7 +154,8 @@ public class SessionPickerOverlayTests
 
         _ = picker.HandleKey(Ctrl('r'));
         await Assert.That(picker.IsRenaming).IsTrue();
-        await Assert.That(picker.RenameDraft).IsEqualTo("Old");
+        await Assert.That(picker.RenameDraft.HasValue).IsTrue();
+        await Assert.That(picker.RenameDraft.Value).IsEqualTo("Old");
         await Assert.That(Paint(picker)).Contains("Old▏");
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
@@ -204,15 +205,17 @@ public class SessionPickerOverlayTests
         ]);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Delete));
-        await Assert.That(picker.DeleteArmedId).IsEqualTo("s1");
+        await Assert.That(picker.DeleteArmedId.HasValue).IsTrue();
+        await Assert.That(picker.DeleteArmedId.Value).IsEqualTo("s1");
         await Assert.That(Paint(picker)).Contains("Press Del again");
         await Assert.That(deleted.Count).IsEqualTo(0);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(picker.DeleteArmedId).IsNull();
+        await Assert.That(picker.DeleteArmedId.HasNoValue).IsTrue();
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Delete));
-        await Assert.That(picker.DeleteArmedId).IsEqualTo("s2");
+        await Assert.That(picker.DeleteArmedId.HasValue).IsTrue();
+        await Assert.That(picker.DeleteArmedId.Value).IsEqualTo("s2");
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Delete));
         await Assert.That(deleted.Count).IsEqualTo(1);
         await Assert.That(deleted[0]).IsEqualTo("s2");
@@ -236,7 +239,7 @@ public class SessionPickerOverlayTests
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Delete));
         await Assert.That(picker.Notice).Contains("busy");
-        await Assert.That(picker.DeleteArmedId).IsNull();
+        await Assert.That(picker.DeleteArmedId.HasNoValue).IsTrue();
         _ = picker.HandleKey(Ctrl('r'));
         await Assert.That(picker.IsRenaming).IsFalse();
         await Assert.That(picker.Notice).Contains("busy");

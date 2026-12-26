@@ -9,7 +9,6 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Overlays;
 using Harbor.Ui.Framework.Projection;
-using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Harbor.Registries.Agents;
@@ -433,7 +432,7 @@ internal sealed class SessionSwitchManager(
             return false;
         }
 
-        if (entry.IsBusy || (entry.IsActive && entry.Status == SessionPickerStatus.Running))
+        if (entry.IsBusy || (entry.IsActive && entry.IsRunning))
         {
             runner.SetSessionPickerNotice("Session is busy — wait for the turn to finish");
             await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
@@ -538,7 +537,7 @@ internal sealed class SessionSwitchManager(
     {
         CellForgeReplRunner? runner = host as CellForgeReplRunner;
         bool running = host.Agent.IsRunning();
-        bool awaiting = host.Status.Mode == StatusBarMode.AwaitingApproval;
+        bool awaiting = host is CellForgeReplRunner awaitingRunner && awaitingRunner.IsAwaitingApproval;
         TabStripState strip = host.Store.State.Chat.TabStrip;
         string activeId = host.SessionModel.Id;
         var entries = new List<SessionPickerEntry>(sessions.Count);
@@ -552,7 +551,7 @@ internal sealed class SessionSwitchManager(
             bool active = string.Equals(session.Id, activeId, StringComparison.Ordinal);
             bool unread = strip.Find(SessionId.Create(session.Id))?.HasUnread == true;
             SessionPickerStatus status = SessionRowProjection.ResolveStatus(
-                session.Status,
+                session,
                 active,
                 running,
                 awaiting,

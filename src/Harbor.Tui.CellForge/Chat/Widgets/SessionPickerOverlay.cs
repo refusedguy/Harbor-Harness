@@ -1,3 +1,4 @@
+using CSharpFunctionalExtensions;
 using Harbor.Ui.Framework.Overlays;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -44,7 +45,11 @@ public sealed record SessionPickerEntry(
     bool IsDirty = false,
     string Branch = "",
     string RecentPrompt = "",
-    int Tokens = 0);
+    int Tokens = 0)
+{
+    /// <summary>True while the agent is running in this session.</summary>
+    public bool IsRunning => Status == SessionPickerStatus.Running;
+}
 
 /// <summary>
 ///     Large sessions picker: search in the header, project scope toggle,
@@ -202,10 +207,12 @@ public sealed class SessionPickerOverlay
     public bool IsRenaming => _renameDraft is not null;
 
     /// <summary>Current inline rename draft.</summary>
-    public string? RenameDraft => _renameDraft;
+    public Maybe<string> RenameDraft =>
+        _renameDraft is { } draft ? Maybe<string>.From(draft) : Maybe<string>.None;
 
     /// <summary>Id of the row whose delete confirm is armed.</summary>
-    public string? DeleteArmedId => _deleteArmedId;
+    public Maybe<string> DeleteArmedId =>
+        _deleteArmedId is { } id ? Maybe<string>.From(id) : Maybe<string>.None;
 
     /// <summary>Formats a last-activity timestamp as a compact relative age.</summary>
     public static string FormatAge(DateTimeOffset lastActivityAt, DateTimeOffset now) =>
@@ -678,7 +685,7 @@ public sealed class SessionPickerOverlay
             return;
         }
 
-        if (entry.IsBusy || (entry.IsActive && entry.Status == SessionPickerStatus.Running))
+        if (entry.IsBusy || (entry.IsActive && entry.IsRunning))
         {
             _notice = "Session is busy — wait for the turn to finish";
             _deleteArmedId = null;
@@ -722,7 +729,7 @@ public sealed class SessionPickerOverlay
             return;
         }
 
-        if (entry.IsBusy || (entry.IsActive && entry.Status == SessionPickerStatus.Running))
+        if (entry.IsBusy || (entry.IsActive && entry.IsRunning))
         {
             _deleteArmedId = null;
             _notice = "Session is busy — wait for the turn to finish";
@@ -1308,16 +1315,17 @@ public sealed class SessionPickerOverlay
             string right = string.Empty;
             if (!IsLoading && IsError == false && !_searching && _filtered.Count > 0)
             {
+                string sessions = $"{_entries.Count} {(_entries.Count == 1 ? "session" : "sessions")}";
                 if (_rows.Count > available)
                 {
                     int firstShown = _scrollRow + 1;
                     int lastShown = Math.Min(_rows.Count, _scrollRow + available);
-                    right = $"{firstShown}-{lastShown} / {_rows.Count}";
+                    right = $"{firstShown}-{lastShown} / {_rows.Count} · {sessions}";
                 }
                 else
                 {
                     int projects = CountProjects();
-                    right = $"{_entries.Count} {(_entries.Count == 1 ? "session" : "sessions")} · {projects} {(projects == 1 ? "project" : "projects")}";
+                    right = $"{sessions} · {projects} {(projects == 1 ? "project" : "projects")}";
                 }
             }
 

@@ -1352,6 +1352,8 @@ internal sealed class CellForgeReplRunner(
         return picker;
     }
 
+    internal bool IsAwaitingApproval => _status.Mode == StatusBarMode.AwaitingApproval;
+
     internal bool IsSessionPinned(string sessionId) => _pinnedSessionIds.Contains(sessionId);
 
     internal void ToggleSessionPin(string sessionId)
