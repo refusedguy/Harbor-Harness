@@ -151,24 +151,15 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Release check/install state; inert unless the host wired a real service.</summary>
     internal UpdateService Update => optional.UpdateService ?? UpdateService.Inert;
 
-    /// <summary>Current persisted UI preferences; creates the settings controller lazily.</summary>
-    internal UiSettings CurrentUiSettings => SettingsControllerInstance.Current;
+    internal ReplSettingsFlow? _settingsFlow;
+
+    /// <summary>Owns settings window/controller, model choices, edit application and mascot catalog/reload.</summary>
+    internal ReplSettingsFlow SettingsFlow => _settingsFlow ??= new ReplSettingsFlow(this);
 
     private ReplPanelCoordinator? _panels;
 
     /// <summary>Owns panel registry/services, enablement, shortcuts and shell dock sync.</summary>
-    internal ReplPanelCoordinator Panels => _panels ??= new ReplPanelCoordinator(
-        this,
-        optional,
-        RefreshSettingsPanelContext);
-
-    private void RefreshSettingsPanelContext()
-    {
-        if (_settingsWindow is not null)
-        {
-            _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
-        }
-    }
+    internal ReplPanelCoordinator Panels => _panels ??= new ReplPanelCoordinator(this, optional);
 
     // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
     IAgent IReplHost.Agent => core.Agent;
@@ -262,12 +253,6 @@ internal sealed class CellForgeReplRunner(
     internal SessionTitleService Titles => _titles ??= new SessionTitleService(this, core.Logger);
     internal ThemeFileWatcher? _themeWatcher;
 
-    /// <summary>Polls <c>~/.harbor/mascots</c> for live mascot pack reload.</summary>
-    internal MascotDirectoryWatcher? _mascotWatcher;
-
-    /// <summary>Set by the mascot watcher thread; drained on the frame thread.</summary>
-    internal volatile bool _mascotReloadRequested;
-
     /// <summary>Themes-directory live-reload (#622) — the additive half of the
     /// theme axis: a theme is a file in <c>~/.harbor/themes</c>, so adding one
     /// edits no code. Mutually exclusive with <see cref="_themeWatcher" />, which
@@ -311,7 +296,7 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal CellForgeOnboardingController Onboarding => _onboarding ??= new CellForgeOnboardingController(this);
 
-    private CellForgeProviderAuthController? _providerAuth;
+    internal CellForgeProviderAuthController? _providerAuth;
 
     /// <summary>Provider auth modal controller (<c>/providers</c>, <c>/auth set</c>).</summary>
     internal CellForgeProviderAuthController ProviderAuth => _providerAuth ??= new CellForgeProviderAuthController(this);
@@ -339,11 +324,16 @@ internal sealed class CellForgeReplRunner(
     internal ChatScreen Screen => screens.Screen;
     internal ChatScreenBridge Bridge => screens.Bridge;
     internal IAgent Agent => core.Agent;
-    internal Session SessionModel => sessionModel;
+    internal Session SessionModel
+    {
+        get => sessionModel;
+        set => sessionModel = value;
+    }
     internal IConfigStore ConfigStore => core.ConfigStore;
     internal AuthStore AuthStore => core.AuthStore;
     internal IProviderHealthCheck? HealthCheck => optional.HealthCheck;
     internal IProviderRegistry ProviderRegistry => core.ProviderRegistry;
+    internal IAgentRegistry AgentRegistry => core.AgentRegistry;
     ImageAttachmentStash? IReplHost.Attachments => _attachments;
 
     /// <summary>Leader chord hand-off for async slash commands: the chord resolves
@@ -387,20 +377,10 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal ImageViewerOverlay Images => Screen.ImageViewer;
 
-    private SettingsWindow? _settingsWindow;
-    private SettingsController? _settingsController;
-    private SettingsWindowLayer? _settingsLayer;
-    private bool _settingsModelsRequested;
-    private volatile IReadOnlyList<string> _settingsModelChoices = Array.Empty<string>();
-    private MascotPackCatalog? _mascotCatalog;
-    private readonly Dictionary<string, MascotPack> _bakedMascotPacks = new(StringComparer.OrdinalIgnoreCase);
-    private MascotPack? _activeMascotPack;
-    private MascotPack _activePanelPack = MascotPack.BuiltIn;
-    private MascotQuips? _mascotQuips;
-    private SessionPickerOverlay? _sessionPicker;
+    internal SessionPickerOverlay? _sessionPicker;
     private SessionPickerOverlayLayer? _sessionPickerLayer;
     private readonly HashSet<string> _pinnedSessionIds = new(StringComparer.Ordinal);
-    private ModelPickerOverlay? _modelPicker;
+    internal ModelPickerOverlay? _modelPicker;
     private ModelPickerOverlayLayer? _modelPickerLayer;
     private IReadOnlyList<ModelPickerProviderInfo> _modelPickerProviders = Array.Empty<ModelPickerProviderInfo>();
     private HashSet<string> _modelPickerLocalProviders = new(StringComparer.OrdinalIgnoreCase);
@@ -577,12 +557,6 @@ internal sealed class CellForgeReplRunner(
         _wake.Writer.TryWrite(null);
     }
 
-    /// <summary>Interactive settings window (Ctrl+, / /settings).</summary>
-    internal SettingsWindow Settings => _settingsWindow ??= CreateSettingsWindow();
-
-    /// <summary>Overlay layer that paints and hit-tests the settings window.</summary>
-    internal SettingsWindowLayer SettingsLayer => _settingsLayer ??= new SettingsWindowLayer(Settings);
-
     /// <summary>Grouped-by-project session picker overlay.</summary>
     internal SessionPickerOverlay SessionPicker => _sessionPicker ??= CreateSessionPicker();
 
@@ -590,472 +564,29 @@ internal sealed class CellForgeReplRunner(
     internal SessionPickerOverlayLayer SessionPickerLayer =>
         _sessionPickerLayer ??= new SessionPickerOverlayLayer(SessionPicker);
 
-    private SettingsController SettingsControllerInstance =>
-        _settingsController ??= CreateSettingsController();
-
-    private SettingsController CreateSettingsController()
-    {
-        var controller = new SettingsController(new ConfigSettingsStore(core.ConfigStore));
-        controller.Changed += ApplySettingsChanged;
-        return controller;
-    }
-
-    private SettingsWindow CreateSettingsWindow()
-    {
-        MascotPackCatalog catalog = LoadMascotCatalog();
-        SettingsContext context = BuildMascotSettingsContext(catalog);
-        return new SettingsWindow(SettingsControllerInstance, context);
-    }
-
-    private IReadOnlyList<SettingsPanelOption> BuildSettingsPanelOptions()
-    {
-        IReadOnlyList<IPanelProvider> all = Panels.Registry.All;
-        var panels = new List<SettingsPanelOption>(all.Count);
-        for (int i = 0; i < all.Count; i++)
-        {
-            panels.Add(new SettingsPanelOption(all[i].Id, all[i].Title));
-        }
-
-        return panels;
-    }
-
-    private SettingsContext BuildMascotSettingsContext(MascotPackCatalog catalog)
-    {
-        var packIds = new List<string>(catalog.Packs.Count);
-        var locales = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (MascotPackConfig pack in catalog.Packs)
-        {
-            packIds.Add(pack.Id);
-            foreach (string locale in pack.Quips.Keys)
-            {
-                _ = locales.Add(locale);
-            }
-        }
-
-        var providerChoices = new List<string>();
-        foreach (ProviderId provider in core.ProviderRegistry.GetRegisteredProviderIds())
-        {
-            if (!string.IsNullOrWhiteSpace(provider.Value)
-                && !providerChoices.Contains(provider.Value, StringComparer.OrdinalIgnoreCase))
-            {
-                providerChoices.Add(provider.Value);
-            }
-        }
-        providerChoices.Sort(StringComparer.OrdinalIgnoreCase);
-
-        var agentChoices = new List<string>();
-        foreach (AgentDefinition definition in core.AgentRegistry.GetAllAgents())
-        {
-            string name = definition.Name.Value;
-            if (!string.IsNullOrWhiteSpace(name) && !agentChoices.Contains(name, StringComparer.OrdinalIgnoreCase))
-            {
-                agentChoices.Add(name);
-            }
-        }
-        agentChoices.Sort(StringComparer.OrdinalIgnoreCase);
-
-        return new SettingsContext(
-            sessionModel.Model,
-            sessionModel.ProviderId,
-            sessionModel.Agent)
-        {
-            MascotPacks = packIds,
-            QuipLocales = new List<string>(locales),
-            ProviderChoices = providerChoices,
-            ModelChoices = _settingsModelChoices,
-            AgentChoices = agentChoices,
-            Panels = BuildSettingsPanelOptions(),
-            ApplySessionValue = ApplySettingsSessionValue,
-            OpenModelPicker = () =>
-            {
-                TaskFireAndForget.Forget(
-                    OpenModelPickerAsync(CancellationToken.None),
-                    ex => CellForgeReplRunnerLog.ModelPickerLoadFailed(core.Logger, ex));
-                return true;
-            },
-        };
-    }
-
-    private void RequestSettingsModelChoices()
-    {
-        if (_settingsModelsRequested)
-        {
-            return;
-        }
-
-        _settingsModelsRequested = true;
-        TaskFireAndForget.Forget(
-            LoadSettingsModelChoicesAsync(),
-            ex => CellForgeReplRunnerLog.SettingsModelChoicesFailed(core.Logger, ex));
-    }
-
-    private async Task LoadSettingsModelChoicesAsync()
-    {
-        Result<IReadOnlyList<ModelInfo>> loaded =
-            await core.ProviderRegistry.GetAllModelsAsync(CancellationToken.None).ConfigureAwait(false);
-        if (loaded.IsFailure)
-        {
-            _settingsModelsRequested = false;
-            return;
-        }
-
-        var models = new List<string>();
-        foreach (ModelInfo model in loaded.Value)
-        {
-            if (string.IsNullOrWhiteSpace(model.ProviderId) || string.IsNullOrWhiteSpace(model.Id))
-            {
-                continue;
-            }
-
-            string canonical = model.ProviderId + "/" + model.Id;
-            if (!models.Contains(canonical, StringComparer.OrdinalIgnoreCase))
-            {
-                models.Add(canonical);
-            }
-        }
-
-        models.Sort(StringComparer.OrdinalIgnoreCase);
-        _settingsModelChoices = models;
-        if (_settingsWindow is not null)
-        {
-            _settingsWindow.UpdateModelChoices(models);
-            _replStore.DamageAll();
-            _wake.Writer.TryWrite(null);
-        }
-    }
-
-    private sealed record SettingsSessionEdit(
-        string Provider,
-        string Model,
-        string Agent,
-        string CanonicalModel,
-        Action<HarborConfig> Apply,
-        bool SessionConfig,
-        AgentDefinition? AgentDefinition);
-
-    private Result<SettingsSessionValues> ApplySettingsSessionValue(string id, string value)
-    {
-        if (core.Agent.IsRunning())
-        {
-            return Result.Failure<SettingsSessionValues>(
-                "Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
-        }
-
-        string trimmed = value.Trim();
-        AgentDefinition? currentAgent =
-            core.AgentRegistry.GetAgent(AgentName.Create(sessionModel.Agent)).GetValueOrDefault();
-
-        if (string.Equals(id, "model", StringComparison.Ordinal))
-        {
-            return ResolveSettingsModel(trimmed)
-                .Bind(reference =>
-                {
-                    string canonical = reference.ToString();
-                    return ConfigValueSetter.Decide("model", canonical)
-                        .Map(apply => new SettingsSessionEdit(
-                            reference.ProviderId.Value,
-                            reference.ModelId,
-                            sessionModel.Agent,
-                            canonical,
-                            apply,
-                            SessionConfig: true,
-                            currentAgent));
-                })
-                .Bind(ApplySettingsEdit);
-        }
-
-        if (string.Equals(id, "provider", StringComparison.Ordinal))
-        {
-            return ProviderId.TryCreate(trimmed)
-                .Bind(provider => ModelRef.Qualify(provider.Value, sessionModel.Model)
-                    .Bind(qualified => ConfigValueSetter.Decide("provider", provider.Value)
-                        .Map(apply => new SettingsSessionEdit(
-                            provider.Value,
-                            qualified.ModelId,
-                            sessionModel.Agent,
-                            qualified.ToString(),
-                            apply,
-                            SessionConfig: true,
-                            currentAgent))))
-                .Bind(ApplySettingsEdit);
-        }
-
-        if (string.Equals(id, "agent", StringComparison.Ordinal))
-        {
-            return AgentName.TryCreate(trimmed)
-                .Bind(agent => core.AgentRegistry.GetAgent(agent)
-                    .Bind(definition => ConfigValueSetter.Decide("agent", definition.Name.Value)
-                        .Map(apply => new SettingsSessionEdit(
-                            sessionModel.ProviderId,
-                            sessionModel.Model,
-                            definition.Name.Value,
-                            string.Empty,
-                            apply,
-                            SessionConfig: false,
-                            definition))))
-                .Bind(ApplySettingsEdit);
-        }
-
-        return Result.Failure<SettingsSessionValues>("Unknown setting");
-    }
-
-    private Result<SettingsSessionValues> ApplySettingsEdit(SettingsSessionEdit edit)
-    {
-        Action<HarborConfig> apply = edit.Apply;
-        Result updated = core.ConfigStore.UpdateAsync(c =>
-        {
-            apply(c);
-            if (edit.SessionConfig)
-            {
-                c.Provider = edit.Provider;
-                c.Model = edit.CanonicalModel;
-            }
-            return c;
-        }, CancellationToken.None).ConfigureAwait(false).GetAwaiter().GetResult();
-        if (updated.IsFailure)
-        {
-            return updated.ConvertFailure<SettingsSessionValues>();
-        }
-
-        if (edit.SessionConfig)
-        {
-            string canonical = edit.Provider + "/" + edit.Model;
-            _status.Model = canonical;
-            if (Screen.Sidebar is { } sidebar)
-            {
-                int window = Lifecycle.ResolveContextWindowAsync(edit.Provider, edit.Model, CancellationToken.None)
-                    .ConfigureAwait(false).GetAwaiter().GetResult();
-                sidebar.State = sidebar.State with
-                {
-                    Model = canonical,
-                    ContextWindow = window,
-                    Agent = edit.Agent,
-                };
-            }
-
-            _selection.Clear();
-            if (edit.AgentDefinition is { } agentDefinition)
-            {
-                sessionModel = sessionModel with { ProviderId = edit.Provider, Model = edit.Model };
-                core.Agent.Initialize(sessionModel, agentDefinition.WithModel(edit.Model, edit.Provider));
-                _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
-                    sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
-            }
-        }
-        else if (edit.AgentDefinition is { } agentDefinition)
-        {
-            sessionModel = sessionModel with { Agent = edit.Agent };
-            core.Agent.Initialize(sessionModel, agentDefinition);
-            _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
-                sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
-            if (Screen.Sidebar is { } sidebar)
-            {
-                sidebar.State = sidebar.State with { Agent = edit.Agent };
-            }
-
-            _selection.Clear();
-        }
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-        return Result.Success(new SettingsSessionValues(
-            sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
-    }
-
-    private Result<ModelRef> ResolveSettingsModel(string trimmed)
-    {
-        if (ModelRef.TryParse(trimmed) is { IsSuccess: true, Value: var parsed }
-            && IsRegisteredProvider(parsed.ProviderId.Value))
-        {
-            return Result.Success(parsed);
-        }
-
-        return ModelRef.Qualify(sessionModel.ProviderId, trimmed);
-    }
-
-    private bool IsRegisteredProvider(string providerId)
-    {
-        foreach (ProviderId registered in core.ProviderRegistry.GetRegisteredProviderIds())
-        {
-            if (string.Equals(registered.Value, providerId, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    internal MascotPackCatalog LoadMascotCatalog()
-    {
-        if (_mascotCatalog is not null)
-        {
-            return _mascotCatalog;
-        }
-
-        Result<MascotPackCatalog> loaded = MascotPackLoader.LoadDirectory();
-        _mascotCatalog = loaded.IsSuccess ? loaded.Value : MascotPackCatalog.Empty;
-        return _mascotCatalog;
-    }
-
-    /// <summary>Drops cached catalog and baked packs so the next resolve reads disk again.</summary>
-    internal void InvalidateMascotCatalog()
-    {
-        _mascotCatalog = null;
-        _bakedMascotPacks.Clear();
-    }
-
-    /// <summary>Re-reads <c>~/.harbor/mascots</c> and re-applies the active mascot in place.</summary>
-    internal void ReloadMascotCatalog()
-    {
-        InvalidateMascotCatalog();
-        MascotPackCatalog catalog = LoadMascotCatalog();
-        if (_settingsWindow is not null)
-        {
-            _settingsWindow.UpdateContext(BuildMascotSettingsContext(catalog));
-        }
-
-        // A live agent may rewrite config.json (for example to select
-        // custom:<slug>) along with the pack file; reload the persisted
-        // settings before applying so the new mascot appears without restart.
-        _ = Settings.Controller.Reload();
-        ApplyMascotSettings(Settings.Controller.Current);
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal MascotPack ResolveMascotPack(string packId)
-    {
-        if (string.IsNullOrWhiteSpace(packId)
-            || string.Equals(packId, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
-        {
-            return MascotPack.BuiltIn;
-        }
-
-        if (_bakedMascotPacks.TryGetValue(packId, out var cached))
-        {
-            return cached;
-        }
-
-        MascotPackCatalog catalog = LoadMascotCatalog();
-        foreach (MascotPackConfig config in catalog.Packs)
-        {
-            if (!string.Equals(config.Id, packId, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            Result<MascotPack> baked = MascotPackAdapter.Bake(config);
-            if (baked.IsFailure)
-            {
-                return MascotPack.BuiltIn;
-            }
-
-            _bakedMascotPacks[packId] = baked.Value;
-            return baked.Value;
-        }
-
-        return MascotPack.BuiltIn;
-    }
-
-    /// <summary>Resolves the requested candidate, supporting <c>custom:&lt;id&gt;</c> and legacy <c>mascotPack</c>.</summary>
-    internal MascotPack ResolveActiveMascotPack(UiSettings current)
-    {
-        string candidate = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
-        if (candidate.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
-        {
-            return ResolveMascotPack(candidate["custom:".Length..]);
-        }
-
-        return MascotPack.ForCandidateName(candidate);
-    }
-
-    internal MascotQuips MascotQuipsEngine =>
-        _mascotQuips ??= new MascotQuips(MascotQuipMode.Off, "auto", MascotPack.BuiltIn, TimeProvider.System);
-
-    internal void ApplyMascotSettings(UiSettings current)
-    {
-        string configured = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
-        bool custom = configured.StartsWith("custom:", StringComparison.OrdinalIgnoreCase);
-        MascotPack pack = custom ? ResolveActiveMascotPack(current) : MascotPack.ForCandidateName(configured);
-        _activeMascotPack = pack;
-        MascotQuips engine = MascotQuipsEngine;
-        engine.Update(current.Quips, current.QuipLocale, pack);
-        MascotMode effectiveMode = current.Mascot == MascotMode.Auto
-            ? MascotModeEnv.ResolveAuto()
-            : current.Mascot;
-        bool threeDMode = effectiveMode is MascotMode.Panel or MascotMode.Kitty;
-        bool kittyMode = effectiveMode == MascotMode.Kitty;
-        MascotPack panelPack = pack.IsBuiltIn
-            ? threeDMode ? pack : MascotPack.BuiltIn
-            : pack;
-        _activePanelPack = panelPack;
-        if (Screen.Mascot is { } mascot)
-        {
-            mascot.Pack = panelPack;
-            mascot.Candidate = panelPack.ThreeDCandidate;
-            mascot.Quips = engine;
-            mascot.ShowQuipBubble = engine.IsEnabled;
-            mascot.Images = ScreenSession.Images;
-            mascot.KittyMode = kittyMode;
-            mascot.ArtStyle = current.MascotStyle;
-        }
-
-        Screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? panelPack : pack;
-        Screen.Status.FooterMascotEnabled = Screen.Mascot is null
-            || !threeDMode
-            || !Screen.Mascot.IsThreeD
-            || Screen.Mascot.Rect.Height <= 0;
-        Screen.Timeline.Welcome.Pack = panelPack;
-        Screen.Timeline.Welcome.Quips = engine;
-        Screen.Timeline.Welcome.Images = ScreenSession.Images;
-        Screen.Timeline.Welcome.KittyMode = kittyMode;
-        Screen.Timeline.Welcome.ArtStyle = current.MascotStyle;
-        Screen.Timeline.Welcome.Backdrop = current.WelcomeBackdrop;
-        Bridge.Quips = engine;
-        if (Screen.Timeline.Welcome.ModelLine.Length > 0)
-        {
-            EnableWelcomeSplash(Screen.Timeline.Welcome.ModelLine);
-        }
-    }
-
-    private void ArmMascotWatcher()
-    {
-        if (_mascotWatcher is not null)
-            return;
-        _mascotWatcher = new MascotDirectoryWatcher(
-            MascotPackLoader.DefaultDirectory,
-            () =>
-            {
-                _mascotReloadRequested = true;
-                _wake.Writer.TryWrite(null);
-            },
-            Path.Combine(HarborPaths.GetHarborHome(), "config.json"));
-    }
-
     internal void EnableWelcomeSplash(string modelLine)
     {
         WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
         welcome.Enabled = true;
         welcome.Banner = $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]";
         welcome.ModelLine = modelLine;
-        welcome.Pack = _activePanelPack;
-        welcome.Quips = MascotQuipsEngine;
-        UiSettings current = Settings.Controller.Current;
+        welcome.Pack = SettingsFlow.ActivePanelPack;
+        welcome.Quips = SettingsFlow.Quips;
+        UiSettings current = SettingsFlow.Current;
         welcome.ArtStyle = current.MascotStyle;
         welcome.Backdrop = current.WelcomeBackdrop;
         WelcomeStagePanel stage = Screen.Timeline.Stage;
         stage.InputCard.ModelLine = modelLine;
         stage.ArtStyle = current.MascotStyle;
-        stage.SceneId = ResolvedWelcomeScene;
-        ApplyWelcomeStageLayers(current);
+        stage.SceneId = SettingsFlow.ResolvedWelcomeScene;
+        SettingsFlow.ApplyWelcomeStageLayers(current);
 
-        _ = MascotQuipsEngine.OnWelcome();
+        _ = SettingsFlow.Quips.OnWelcome();
     }
 
     internal void NotifyMascotQuip(MascotQuipEvent evt, int count = 0)
     {
-        _ = MascotQuipsEngine.Trigger(evt, count);
+        _ = SettingsFlow.Quips.Trigger(evt, count);
         _wake.Writer.TryWrite(null);
     }
 
@@ -1067,7 +598,7 @@ internal sealed class CellForgeReplRunner(
         }
         else
         {
-            _ = MascotQuipsEngine.OnBoop();
+            _ = SettingsFlow.Quips.OnBoop();
             _status.SignalMascot(MascotReaction.SuccessBounce);
         }
 
@@ -1083,7 +614,7 @@ internal sealed class CellForgeReplRunner(
             mascot.NowMs = now;
             mascot.BoopCommand();
         }
-        _ = MascotQuipsEngine.OnDealWithIt();
+        _ = SettingsFlow.Quips.OnDealWithIt();
 
         WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
         if (welcome.Visible && welcome.IsThreeD)
@@ -1093,7 +624,7 @@ internal sealed class CellForgeReplRunner(
 
         if (Screen.Mascot is null)
         {
-            _ = MascotQuipsEngine.OnBoop();
+            _ = SettingsFlow.Quips.OnBoop();
             _status.SignalMascot(MascotReaction.SuccessBounce);
         }
 
@@ -1119,7 +650,7 @@ internal sealed class CellForgeReplRunner(
                 }
                 else
                 {
-                    _ = MascotQuipsEngine.OnBoop();
+                    _ = SettingsFlow.Quips.OnBoop();
                     _status.SignalMascot(MascotReaction.SuccessBounce);
                 }
 
@@ -1144,7 +675,7 @@ internal sealed class CellForgeReplRunner(
                 mascot.NowMs = Environment.TickCount64;
                 _ = mascot.BoopAt(column, row);
                 if (mascot.DealWithItActive)
-                    _ = MascotQuipsEngine.OnDealWithIt();
+                    _ = SettingsFlow.Quips.OnDealWithIt();
                 _wake.Writer.TryWrite(null);
             }
             else
@@ -1170,7 +701,7 @@ internal sealed class CellForgeReplRunner(
 
     private SessionPickerOverlay CreateSessionPicker()
     {
-        var picker = new SessionPickerOverlay { ShowHints = Settings.Controller.Current.Hints };
+        var picker = new SessionPickerOverlay { ShowHints = SettingsFlow.Current.Hints };
         picker.OnOpen = entry => TaskFireAndForget.Forget(
             Sessions.SwitchToSessionAsync(entry.SessionId, CancellationToken.None),
             ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
@@ -1224,7 +755,7 @@ internal sealed class CellForgeReplRunner(
 
     private ModelPickerOverlay CreateModelPicker()
     {
-        var picker = new ModelPickerOverlay { ShowHints = Settings.Controller.Current.Hints };
+        var picker = new ModelPickerOverlay { ShowHints = SettingsFlow.Current.Hints };
         picker.OnSelect = selected => TaskFireAndForget.Forget(
             ApplyModelPickerSelectionAsync(selected),
             ex => CellForgeReplRunnerLog.ModelPickerSwitchFailed(core.Logger, ex));
@@ -1400,64 +931,37 @@ internal sealed class CellForgeReplRunner(
 
     Task IModelPickerHost.OpenModelPickerAsync(CancellationToken ct) => OpenModelPickerAsync(ct);
 
-    internal void OpenSettings()
-    {
-        _palette.Hide();
-        if (SessionPicker.Visible)
-        {
-            SessionPicker.Hide();
-        }
-
-        _providerAuth?.CloseIfVisible();
-        Settings.Open();
-        RequestSettingsModelChoices();
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void ToggleSettings()
-    {
-        if (Settings.Visible)
-        {
-            Settings.Close();
-        }
-        else
-        {
-            OpenSettings();
-            return;
-        }
-
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
-
-    void ISettingsOverlayHost.OpenSettings() => OpenSettings();
-    void ISettingsOverlayHost.ToggleSettings() => ToggleSettings();
-
-    internal void CycleTheme()
-    {
-        UiSettings current = Settings.Controller.Current;
-        IReadOnlyList<string> choices = UiSettings.ThemeChoices;
-        int index = -1;
-        for (int i = 0; i < choices.Count; i++)
-        {
-            if (string.Equals(choices[i], current.Theme, StringComparison.OrdinalIgnoreCase))
-            {
-                index = i;
-                break;
-            }
-        }
-
-        string next = choices[(index + 1) % choices.Count];
-        Bridge.AppendSystemLine(Settings.Controller.Update(current with { Theme = next })
-            ? $"theme: {next}"
-            : $"! theme: {Settings.Controller.LastError}");
-        _replStore.DamageAll();
-        _wake.Writer.TryWrite(null);
-    }
+    void ISettingsOverlayHost.OpenSettings() => SettingsFlow.OpenSettings();
+    void ISettingsOverlayHost.ToggleSettings() => SettingsFlow.ToggleSettings();
 
     private bool _shellCollapsed;
     private SidebarMode _shellLastMode = SidebarMode.Auto;
+
+    /// <summary>Applies sidebar settings to the shell (or legacy resize policy) after a settings edit.</summary>
+    internal void ApplyShellSettings(UiSettings next, bool startup)
+    {
+        if (startup)
+        {
+            _shellLastMode = next.Sidebar;
+            _shellCollapsed = next.Sidebar == SidebarMode.Rail;
+        }
+
+        if (Screen.Shell.SupportsShell)
+        {
+            if (!startup && _shellLastMode != next.Sidebar)
+            {
+                _shellLastMode = next.Sidebar;
+                _shellCollapsed = next.Sidebar == SidebarMode.Rail;
+            }
+
+            Screen.Shell.SetConfig(next.ToShellChrome());
+            Screen.Shell.SetCollapsed(_shellCollapsed);
+        }
+        else if (!startup)
+        {
+            Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
+        }
+    }
     internal bool _shellSidebarFocused;
     internal bool _shellSearchFocused;
     internal string _shellQuery = string.Empty;
@@ -1493,14 +997,14 @@ internal sealed class CellForgeReplRunner(
             }
             else if (mode == SidebarMode.Hidden)
             {
-                UiSettings offSettings = Settings.Controller.Current;
+                UiSettings offSettings = SettingsFlow.Controller.Current;
                 UiSettings restored = (offSettings with
                 {
                     Sidebar = SidebarMode.Always,
                     Sessions = ShellSessionsStyle.List,
                 }).NormalizeShell();
                 _shellCollapsed = false;
-                if (Settings.Controller.Update(restored))
+                if (SettingsFlow.Controller.Update(restored))
                 {
                     _shellHint = restored.SidebarSide == SidebarSide.Right
                         ? "Sidebar: right"
@@ -1522,12 +1026,12 @@ internal sealed class CellForgeReplRunner(
             return;
         }
 
-        UiSettings current = Settings.Controller.Current;
+        UiSettings current = SettingsFlow.Controller.Current;
         SidebarMode next = current.Sidebar == SidebarMode.Hidden ? SidebarMode.Always : SidebarMode.Hidden;
         UiSettings updated = (current with { Sidebar = next }).NormalizeShell();
-        Bridge.AppendSystemLine(Settings.Controller.Update(updated)
+        Bridge.AppendSystemLine(SettingsFlow.Controller.Update(updated)
             ? $"sidebar: {UiSettings.ToWire(next)}"
-            : $"! sidebar: {Settings.Controller.LastError}");
+            : $"! sidebar: {SettingsFlow.Controller.LastError}");
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
     }
@@ -1565,10 +1069,10 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Persists the right context sidebar collapsed state (rail vs expanded).</summary>
     internal void SetContextSidebarCollapsed(bool collapsed)
     {
-        UiSettings current = Settings.Controller.Current;
+        UiSettings current = SettingsFlow.Controller.Current;
         if (current.ContextSidebarCollapsed != collapsed)
         {
-            _ = Settings.Controller.Update(current with { ContextSidebarCollapsed = collapsed });
+            _ = SettingsFlow.Controller.Update(current with { ContextSidebarCollapsed = collapsed });
         }
 
         _replStore.DamageAll();
@@ -1974,7 +1478,7 @@ internal sealed class CellForgeReplRunner(
             case ShellSidebarZone.Settings:
                 _shellActiveIcon = "settings";
                 _shellHint = "Settings";
-                OpenSettings();
+                SettingsFlow.OpenSettings();
                 return true;
             case ShellSidebarZone.Brand:
                 _shellActiveIcon = "brand";
@@ -2191,7 +1695,7 @@ internal sealed class CellForgeReplRunner(
             return;
         }
 
-        UiSettings current = Settings.Controller.Current;
+        UiSettings current = SettingsFlow.Controller.Current;
         ShellChromeConfig config = current.ToShellChrome();
         if (_shellLastMode != config.Mode)
         {
@@ -2312,141 +1816,6 @@ internal sealed class CellForgeReplRunner(
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
     }
-
-    /// <summary>Welcome scene resolved for this launch.</summary>
-    internal WelcomeSceneId ResolvedWelcomeScene { get; private set; } = WelcomeSceneId.BeaconHeart;
-
-    /// <summary>
-    /// Resolves the launch welcome scene and persists it as
-    /// <c>lastWelcomeScene</c> so the next launch avoids an immediate repeat.
-    /// </summary>
-    internal void ResolveAndPersistWelcomeScene(UiSettings current)
-    {
-        ArgumentNullException.ThrowIfNull(current);
-        using RandomNumberGenerator rng = RandomNumberGenerator.Create();
-        ResolvedWelcomeScene = WelcomeScenePicker.Resolve(current, explicitMascot: null, rng);
-        string wire = UiSettings.ToWire(ResolvedWelcomeScene);
-        if (!string.Equals(wire, UiSettings.ParseLastWelcomeScene(current.LastWelcomeScene), StringComparison.Ordinal))
-        {
-            _ = Settings.Controller.Update(current with { LastWelcomeScene = wire });
-        }
-
-        ApplyWelcomeStageLayers(current);
-        Screen.Timeline.Stage.SceneId = ResolvedWelcomeScene;
-        Screen.Timeline.Stage.InvalidateSceneCache();
-    }
-
-    private void ApplyWelcomeStageLayers(UiSettings current)
-    {
-        WelcomeStagePanel stage = Screen.Timeline.Stage;
-        stage.SceneId = ResolvedWelcomeScene;
-        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(current.WelcomeEffects, Harbor.Tui.CellForge.MotionPreference.ReducedMotion));
-    }
-
-    /// <summary>Applies persisted settings once before the first frame paints.</summary>
-    internal void ApplyStartupSettings()
-    {
-        UiSettings current = Settings.Controller.Current;
-        _vim.Enabled = current.VimEnabled;
-        ApplyHintsSetting(current.Hints);
-        UpdateSidebarTokenMode(current.TokenMode);
-        _shellLastMode = current.Sidebar;
-        _shellCollapsed = current.Sidebar == SidebarMode.Rail;
-        if (Screen.Shell.SupportsShell)
-        {
-            Screen.Shell.SetConfig(current.ToShellChrome());
-            Screen.Shell.SetCollapsed(_shellCollapsed);
-        }
-
-        ResolveAndPersistWelcomeScene(current);
-        ApplyMascotSettings(current);
-        ArmMascotWatcher();
-        if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
-        {
-            TerminalColorPalette.Apply(HarborTheme.ByName(current.Theme));
-            _settingsThemeApplied = true;
-        }
-    }
-
-    private void ApplyHintsSetting(bool showHints)
-    {
-        _palette.ShowHints = showHints;
-        if (_modelPicker is not null)
-        {
-            _modelPicker.ShowHints = showHints;
-        }
-
-        if (_sessionPicker is not null)
-        {
-            _sessionPicker.ShowHints = showHints;
-        }
-
-        _providerAuth?.SetShowHints(showHints);
-    }
-
-    private void ApplySettingsChanged(object? sender, UiSettingsChangedEventArgs e)
-    {
-        UiSettings next = e.Current;
-        ApplyHintsSetting(next.Hints);
-        if (!next.VimEnabled && _vim.Enabled)
-        {
-            _vim.Enabled = false;
-            _vim.Reset();
-        }
-        else
-        {
-            _vim.Enabled = next.VimEnabled;
-        }
-
-        UpdateSidebarTokenMode(next.TokenMode);
-        bool sceneAffecting = !string.Equals(e.Previous.WelcomeScene, next.WelcomeScene, StringComparison.OrdinalIgnoreCase)
-            || e.Previous.Mascot != next.Mascot
-            || !string.Equals(e.Previous.MascotCandidate, next.MascotCandidate, StringComparison.OrdinalIgnoreCase);
-        if (sceneAffecting)
-        {
-            ResolveAndPersistWelcomeScene(next);
-        }
-        else
-        {
-            ApplyWelcomeStageLayers(next);
-            Screen.Timeline.Stage.InvalidateSceneCache();
-        }
-
-        ApplyMascotSettings(next);
-        if (Screen.Shell.SupportsShell)
-        {
-            if (_shellLastMode != next.Sidebar)
-            {
-                _shellLastMode = next.Sidebar;
-                _shellCollapsed = next.Sidebar == SidebarMode.Rail;
-            }
-
-            Screen.Shell.SetConfig(next.ToShellChrome());
-            Screen.Shell.SetCollapsed(_shellCollapsed);
-        }
-        else
-        {
-            Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
-        }
-
-        Panels.SyncPanelsSettings(e.Previous, next);
-
-        _replStore.DamageAll();
-        _frameDirtySeq++;
-        _wake.Writer.TryWrite(null);
-    }
-
-    internal void UpdateSidebarTokenMode(TokenDetailMode mode)
-    {
-        if (Screen.Sidebar is { } sidebar && sidebar.State.TokenDetail != mode)
-        {
-            sidebar.State = sidebar.State with { TokenDetail = mode };
-        }
-    }
-
-    /// <summary>True when the selected settings theme owns the palette and
-    /// the OSC 11 auto-detect must not override it.</summary>
-    internal bool _settingsThemeApplied;
 
     /// <summary>True when a custom theme file exists — it owns the palette and
     /// the OSC 11 auto-detect must not override it (file wins, P3.2 > P3.3).</summary>

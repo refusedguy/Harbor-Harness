@@ -62,7 +62,7 @@ internal sealed class PanelsCommand : IReplCommand
             return Array.Empty<CommandItem>();
         }
 
-        UiSettings? settings = host is CellForgeReplRunner runner ? runner.CurrentUiSettings : null;
+        UiSettings? settings = host is CellForgeReplRunner runner ? runner.SettingsFlow.Current : null;
         IReadOnlyList<PanelRow> rows = PanelRowCatalog.Rows(registry, host.Store.State, settings);
         var items = new List<CommandItem>(rows.Count);
         for (int i = 0; i < rows.Count; i++)

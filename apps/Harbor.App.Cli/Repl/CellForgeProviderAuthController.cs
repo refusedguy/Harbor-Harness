@@ -93,7 +93,7 @@ internal sealed class CellForgeProviderAuthController
         }
 
         Overlay.Show(providers, providerId);
-        Overlay.ShowHints = _host.Settings.Controller.Current.Hints;
+        Overlay.ShowHints = _host.SettingsFlow.Current.Hints;
         _host._replStore.DamageAll();
         _host._wake.Writer.TryWrite(null);
     }

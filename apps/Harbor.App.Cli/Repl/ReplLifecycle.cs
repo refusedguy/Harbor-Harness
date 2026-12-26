@@ -140,7 +140,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         // the env-detected fallback at fire time.
         await host.Backend.WriteAsync(Utf8(TerminalQueries.Osc99NotifyProbe), ct).ConfigureAwait(false);
 
-        host.ApplyStartupSettings();
+        host.SettingsFlow.ApplyStartupSettings();
         host.ScreenSession.SetDeltaClock(() => Environment.TickCount64);
         await PrintWelcomeAsync().ConfigureAwait(false);
         host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
@@ -273,7 +273,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             host.DisposePipeline();
             host._themeWatcher?.Dispose();
             host._themeDirectoryWatcher?.Dispose();
-            host._mascotWatcher?.Dispose();
+            host._settingsFlow?.Dispose();
             // #674: stop pushing core diagnostics into a store the REPL is
             // leaving. The aggregator outlives the REPL (it is a process
             // singleton), so the handler has to come off explicitly.
@@ -626,7 +626,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             return;
         }
 
-        UiSettings current = host.Settings.Controller.Current;
+        UiSettings current = host.SettingsFlow.Current;
         SidebarMode mode = current.Sidebar;
         int width = SideBarLayout.ClampWidth(current.SidebarWidth);
         SidebarSide side = current.SidebarSide;
@@ -875,7 +875,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// theme file applies, so an explicit theme always wins.</summary>
     internal void ApplyAutoTheme(CapabilityEvent report)
     {
-        if (host._themeFileApplied || host._settingsThemeApplied)
+        if (host._themeFileApplied || host.SettingsFlow.ThemePaletteApplied)
         {
             return; // custom JSON or an explicit settings theme owns the palette
         }

@@ -211,12 +211,12 @@ public class SessionDirectoryAndTabsTests
         await new SettingsCommand().ExecuteAsync(
             new ReplCommandContext(rig.Runner, "settings"),
             CancellationToken.None);
-        await Assert.That(rig.Runner.Settings.Visible).IsTrue();
+        await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsTrue();
 
         await rig.Runner.Input.HandleKeyAsync(
             new RenderKeyEvent(KeyCode.Char, new Rune(','), RenderKeyModifiers.Ctrl, RenderKeyEventType.Press, false),
             CancellationToken.None);
-        await Assert.That(rig.Runner.Settings.Visible).IsFalse();
+        await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsFalse();
 
         var catalog = ReplCommandCatalog.CreateDefault();
         await Assert.That(catalog.TryResolve("settings", out _)).IsTrue();
@@ -236,7 +236,7 @@ public class SessionDirectoryAndTabsTests
         using var rig = ReplTestRig.Create();
         await TypeLineAsync(rig, "/settings");
 
-        await Assert.That(rig.Runner.Settings.Visible).IsFalse();
+        await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsFalse();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
         await Assert.That(SystemLines(rig).Any(l => l.Contains("Ctrl+P", StringComparison.Ordinal))).IsTrue();
     }
@@ -250,7 +250,7 @@ public class SessionDirectoryAndTabsTests
 
         await rig.Runner.Commands.ExecutePaletteItemAsync(settings, CancellationToken.None);
 
-        await Assert.That(rig.Runner.Settings.Visible).IsTrue();
+        await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
     }
 

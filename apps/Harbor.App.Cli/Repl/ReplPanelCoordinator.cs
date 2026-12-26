@@ -14,8 +14,7 @@ namespace Harbor.App.Cli.Repl;
 /// </summary>
 internal sealed class ReplPanelCoordinator(
     CellForgeReplRunner host,
-    CellForgeOptionalServices optional,
-    Action refreshSettingsContext)
+    CellForgeOptionalServices optional)
 {
     private CellForgePanelRegistry? _owner;
     private PanelServices? _panelServices;
@@ -36,7 +35,7 @@ internal sealed class ReplPanelCoordinator(
     internal bool HasActivePanel => PanelArbiter.ResolveActive(Registry, host._replStore.State) is not null;
 
     /// <summary>True when the panel id is enabled in persisted preferences.</summary>
-    internal bool IsPanelEnabled(string panelId) => host.CurrentUiSettings.IsPanelEnabled(panelId);
+    internal bool IsPanelEnabled(string panelId) => host.SettingsFlow.Current.IsPanelEnabled(panelId);
 
     /// <summary>True when the panel owns keyboard focus and the store agrees.</summary>
     internal bool ShellPanelFocused =>
@@ -72,9 +71,9 @@ internal sealed class ReplPanelCoordinator(
             Git = optional.GitQuery,
         };
         host._replStore.Changed += OnReplStoreChanged;
-        UiSettings settings = host.CurrentUiSettings;
+        UiSettings settings = host.SettingsFlow.Current;
         _ = owner.EnsureSeeded(host._replStore, BuildEnabledPanelSet(owner, settings));
-        refreshSettingsContext();
+        host.SettingsFlow.RefreshSettingsPanelContext();
         return owner;
     }
 
@@ -115,9 +114,9 @@ internal sealed class ReplPanelCoordinator(
             }
         }
 
-        UiSettings settings = host.CurrentUiSettings;
+        UiSettings settings = host.SettingsFlow.Current;
         _ = _owner.EnsureSeeded(host._replStore, BuildEnabledPanelSet(_owner, settings));
-        refreshSettingsContext();
+        host.SettingsFlow.RefreshSettingsPanelContext();
 
         if (host._palette.Visible)
         {
@@ -149,7 +148,7 @@ internal sealed class ReplPanelCoordinator(
             return false;
         }
 
-        UiSettings settings = host.CurrentUiSettings;
+        UiSettings settings = host.SettingsFlow.Current;
         IReadOnlyList<IPanelProvider> all = _owner.Registry.All;
         for (int i = 0; i < all.Count; i++)
         {
@@ -243,7 +242,7 @@ internal sealed class ReplPanelCoordinator(
             }
 
             _ = _owner.EnsureSeeded(host._replStore, BuildEnabledPanelSet(_owner, next));
-            refreshSettingsContext();
+            host.SettingsFlow.RefreshSettingsPanelContext();
         }
 
         if (host.Screen.Shell.SupportsShell && !string.Equals(
@@ -459,7 +458,7 @@ internal sealed class ReplPanelCoordinator(
             return;
         }
 
-        if (!host.CurrentUiSettings.IsPanelEnabled(panelId))
+        if (!host.SettingsFlow.Current.IsPanelEnabled(panelId))
         {
             host._shellHint = $"Panel '{panelId}' is disabled · enable it in Settings → Panels";
             host._wake.Writer.TryWrite(null);
@@ -515,7 +514,7 @@ internal sealed class ReplPanelCoordinator(
         }
         else
         {
-            UiSettings settings = host.CurrentUiSettings;
+            UiSettings settings = host.SettingsFlow.Current;
             IPanelProvider? target = null;
             if (_lastShellPanelId is { Length: > 0 } last && settings.IsPanelEnabled(last))
             {

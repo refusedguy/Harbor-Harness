@@ -394,11 +394,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (IsSettingsChord(key))
         {
-            host.ToggleSettings();
+            host.SettingsFlow.ToggleSettings();
             return;
         }
 
-        if (IsModelChord(key) && !host.Settings.Visible)
+        if (IsModelChord(key) && !host.SettingsFlow.Window.Visible)
         {
             await host.OpenModelPickerAsync(ct).ConfigureAwait(false);
             return;
@@ -442,9 +442,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Settings.Visible)
+        if (host.SettingsFlow.Window.Visible)
         {
-            if (host.Settings.HandleKey(key))
+            if (host.SettingsFlow.Window.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
             }

@@ -16,7 +16,7 @@ internal sealed class ThemeCommand : IReplCommand
         Ensure.NotNull(ctx);
         if (ctx.Host is CellForgeReplRunner runner)
         {
-            runner.CycleTheme();
+            runner.SettingsFlow.CycleTheme();
         }
         else
         {

@@ -242,11 +242,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             _welcomeTiles.Reset();
         }
 
-        if (host._mascotReloadRequested)
-        {
-            host._mascotReloadRequested = false;
-            host.ReloadMascotCatalog();
-        }
+        host.SettingsFlow.ReloadMascotCatalogIfRequested();
         long nowMs = Environment.TickCount64;
         host._timeline.NowMs = nowMs;
         host.Screen.Status.NowMs = nowMs;
@@ -268,7 +264,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         if (host.Screen.Sidebar is { } sidebar)
         {
-            TokenDetailMode tokenMode = host.Settings.Controller.Current.TokenMode;
+            TokenDetailMode tokenMode = host.SettingsFlow.Current.TokenMode;
             if (sidebar.State.TokenDetail != tokenMode)
             {
                 sidebar.State = sidebar.State with { TokenDetail = tokenMode };
@@ -311,7 +307,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
                     host.ScreenSession,
                     layout,
                     MotionPreference.ReducedMotion,
-                    style: host.Settings.Controller.Current.WelcomeTransition);
+                    style: host.SettingsFlow.Current.WelcomeTransition);
                 if (_welcomeTransition.IsActive)
                 {
                     _transitionCols = cols;
@@ -468,7 +464,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         bool welcomeTransitionActive = _welcomeTransition.IsActive;
-        bool settingsVisible = host.Settings.Visible;
+        bool settingsVisible = host.SettingsFlow.Window.Visible;
         host.ScreenSession.Images.SuppressCellSkip = welcomeTransitionActive;
         if (host.Screen.Mascot is { } transitionMascot)
         {
@@ -515,7 +511,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Partial-scan damage (renderer-moat): quiet animation frames narrow
         // the diff to the rects that can actually have changed; every other
         // frame — input, events, layout animation, theme swap — full scan.
-        if (welcomeActive || _welcomeTransition.IsActive || host.Settings.Visible || host.ModelPicker.Visible)
+        if (welcomeActive || _welcomeTransition.IsActive || host.SettingsFlow.Window.Visible || host.ModelPicker.Visible)
         {
             host.ScreenSession.DamageAll();
         }
@@ -543,13 +539,13 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         WelcomeStagePanel stage = host.Screen.Timeline.Stage;
         WelcomeSplashPanel legacy = host.Screen.Timeline.Welcome;
         stage.InputCard.ModelLine = legacy.ModelLine;
-        stage.InputCard.Hints = host.Settings.Controller.Current.Hints
+        stage.InputCard.Hints = host.SettingsFlow.Current.Hints
             ? host.ConnectionBannerText ?? WelcomeInputCard.DefaultHints
             : string.Empty;
         stage.ArtStyle = legacy.ArtStyle;
-        stage.SceneId = host.ResolvedWelcomeScene;
+        stage.SceneId = host.SettingsFlow.ResolvedWelcomeScene;
         stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
-            host.Settings.Controller.Current.WelcomeEffects,
+            host.SettingsFlow.Current.WelcomeEffects,
             MotionPreference.ReducedMotion));
 
         bool kitty = host._inlineImage == InlineImageKind.KittyApc && host.ScreenSession.Images.Enabled;
@@ -585,7 +581,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         || host._palette.Visible
         || host.Screen.SetupChecklist.Visible
         || host.Screen.Dialog.Visible
-        || host.Settings.Visible
+        || host.SettingsFlow.Window.Visible
         || host.ModelPicker.Visible
         || host.ProviderAuth.Visible
         || host.SessionPicker.Visible
@@ -617,12 +613,12 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host.Screen.Tree.Overlays.Remove(ProviderAuthOverlayLayer.LayerId);
         }
 
-        if (host.Settings.Visible)
+        if (host.SettingsFlow.Window.Visible)
         {
             // Settings dims the entire terminal (sidebar + dock included) and
             // stays centered on the full viewport, like a modal command palette.
-            host.SettingsLayer.Sync(fullViewport);
-            host.Screen.Tree.Overlays.Push(host.SettingsLayer);
+            host.SettingsFlow.Layer.Sync(fullViewport);
+            host.Screen.Tree.Overlays.Push(host.SettingsFlow.Layer);
         }
         else
         {

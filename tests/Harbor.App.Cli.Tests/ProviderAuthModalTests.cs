@@ -149,7 +149,7 @@ public sealed class ProviderAuthModalTests
 
         await rig.Runner.Input.HandleKeyAsync(
             KeyEvent.Char(new Rune(','), KeyModifiers.Ctrl), CancellationToken.None);
-        await Assert.That(rig.Runner.Settings.Visible).IsFalse()
+        await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsFalse()
             .Because("the auth modal is the top barrier and swallows global chords");
 
         await rig.Runner.Input.HandleKeyAsync(

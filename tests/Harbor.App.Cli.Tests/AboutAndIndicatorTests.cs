@@ -366,7 +366,7 @@ public class AboutAndIndicatorTests
         UpdateService service = await AvailableServiceAsync();
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.CreateWithUpdateService(service, cols: cols, rows: rows, shell: ShellChromeConfig.Default);
-        _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("rail"));
+        _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("rail"));
         Sync(rig, cols, rows);
         Rect rail = rig.Screen.ShellSidebar!.Rect;
         await Assert.That(rail.Width).IsEqualTo(5);
@@ -376,7 +376,7 @@ public class AboutAndIndicatorTests
         await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("about");
         rig.Runner._palette.Hide();
 
-        _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("left"));
+        _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("left"));
         Sync(rig, cols, rows);
         ShellSidebarState state = rig.Runner.BuildShellSidebarState();
         int updateIndex = 2 + state.SessionRows.Count;

@@ -113,8 +113,8 @@ public class ReplPanelCoordinatorTests
         await Assert.That(coordinator.HasActivePanel).IsTrue();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsTrue();
 
-        _ = rig.Runner.Settings.Controller.Update(
-            rig.Runner.Settings.Controller.Current.WithPanelEnabled("diagnostics", false));
+        _ = rig.Runner.SettingsFlow.Controller.Update(
+            rig.Runner.SettingsFlow.Controller.Current.WithPanelEnabled("diagnostics", false));
 
         await Assert.That(coordinator.IsPanelEnabled("diagnostics")).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
@@ -128,8 +128,8 @@ public class ReplPanelCoordinatorTests
         await Assert.That(coordinator.TryTogglePanelShortcut(UiKey.ForChar('6', KeyModifierSet.Alt))).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
 
-        _ = rig.Runner.Settings.Controller.Update(
-            rig.Runner.Settings.Controller.Current.WithPanelEnabled("diagnostics", true));
+        _ = rig.Runner.SettingsFlow.Controller.Update(
+            rig.Runner.SettingsFlow.Controller.Current.WithPanelEnabled("diagnostics", true));
         await Assert.That(coordinator.IsPanelEnabled("diagnostics")).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
@@ -180,8 +180,8 @@ public class ReplPanelCoordinatorTests
         await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId);
         await Assert.That(dock.Rect.Width).IsEqualTo(40);
 
-        _ = rig.Runner.Settings.Controller.Update(
-            rig.Runner.Settings.Controller.Current with { PanelSide = SidebarSide.Left, PanelWidth = 48 });
+        _ = rig.Runner.SettingsFlow.Controller.Update(
+            rig.Runner.SettingsFlow.Controller.Current with { PanelSide = SidebarSide.Left, PanelWidth = 48 });
         rig.Screen.Tree.Solve(cols, rows);
 
         dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
