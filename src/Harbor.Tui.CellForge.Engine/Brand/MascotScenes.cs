@@ -95,7 +95,7 @@ internal sealed class BosunFrame
     public float CapSin;
     public Vector3 Anchor;
 
-    public void Update(in MascotSceneParams scene)
+    public void Update(MascotSceneParams scene)
     {
         Sleep = scene.State == MascotVisualState.Sleep;
         if (Sleep)
@@ -144,7 +144,7 @@ internal sealed class BosunFrame
         Anchor = new Vector3(0f, -0.005f, 0.252f);
     }
 
-    private static Vector3 BosunEarTip(float time, in MascotSceneParams scene, Vector3 headOffset, int side)
+    private static Vector3 BosunEarTip(float time, MascotSceneParams scene, Vector3 headOffset, int side)
     {
         float twitch = scene.ReducedMotion
             ? 0f

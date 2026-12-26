@@ -297,6 +297,11 @@ public sealed class InlineImageLayer : IInlineImageSink
             }
 
             var old = _lastRects[i];
+            if (IsCoveredByCurrentRect(old))
+            {
+                continue;
+            }
+
             int right = Math.Min(old.Right, buffer.Cols);
             int bottom = Math.Min(old.Bottom, buffer.Rows);
             for (int y = Math.Max(0, old.Y); y < bottom; y++)
@@ -318,6 +323,19 @@ public sealed class InlineImageLayer : IInlineImageSink
         {
             var cells = _placements[i].Cells;
             if (x >= cells.X && x < cells.Right && y >= cells.Y && y < cells.Bottom)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsCoveredByCurrentRect(UIR.Rect rect)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            if (_placements[i].Cells == rect)
             {
                 return true;
             }

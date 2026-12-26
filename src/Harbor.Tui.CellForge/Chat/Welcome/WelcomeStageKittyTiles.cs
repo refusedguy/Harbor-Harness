@@ -433,6 +433,7 @@ public sealed class WelcomeStageKittyTiles
         int sourceX = (placement.X - area.X) * scaleX;
         int sourceY = (placement.Y - area.Y) * scaleY;
         ReadOnlySpan<uint> pixels = _sceneCanvas.Pixels;
+        ulong tileHash = (0xCBF2_9CE4_8422_2325UL ^ (ulong)(uint)needed) * 0x0000_0100_0000_01B3UL;
         for (int row = 0; row < height; row++)
         {
             int dstRow = row * width;
@@ -440,13 +441,14 @@ public sealed class WelcomeStageKittyTiles
             for (int col = 0; col < width; col++)
             {
                 int sx = sourceX + col;
-                _tilePixels[dstRow + col] = sx >= 0 && sy >= 0 && sx < _sceneCanvas.Width && sy < _sceneCanvas.Height
+                uint value = sx >= 0 && sy >= 0 && sx < _sceneCanvas.Width && sy < _sceneCanvas.Height
                     ? pixels[(sy * canvasWidth) + sx]
                     : 0u;
+                _tilePixels[dstRow + col] = value;
+                tileHash = (tileHash ^ value) * 0x0000_0100_0000_01B3UL;
             }
         }
 
-        ulong tileHash = HashTile(_tilePixels.AsSpan(0, needed));
         byte[]? cached = _payloads[index];
         if (cached is not null && _payloadHashes[index] == tileHash && _payloadRects[index] == placement)
         {
@@ -469,18 +471,6 @@ public sealed class WelcomeStageKittyTiles
         _payloadHashes[index] = payload is null ? 0 : tileHash;
         EncodedTileCount++;
         return payload;
-    }
-
-    private static ulong HashTile(ReadOnlySpan<uint> pixels)
-    {
-        ulong hash = 0xCBF2_9CE4_8422_2325UL;
-        hash = (hash ^ (ulong)(uint)pixels.Length) * 0x0000_0100_0000_01B3UL;
-        for (int i = 0; i < pixels.Length; i++)
-        {
-            hash = (hash ^ pixels[i]) * 0x0000_0100_0000_01B3UL;
-        }
-
-        return hash;
     }
 
 
