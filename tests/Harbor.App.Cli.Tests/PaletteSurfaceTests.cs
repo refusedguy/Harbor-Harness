@@ -89,7 +89,7 @@ public class PaletteSurfaceTests
             await Assert.That(panel.Group).IsEqualTo("Panels");
             await Assert.That(panel.Shortcut).IsEqualTo(
                 Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(panel.Id[ReplCommandHost.PanelItemPrefix.Length..]));
-            await Assert.That(panel.Detail).Contains(" · ");
+            await Assert.That(panel.Detail).Contains("closed");
             await Assert.That(panel.Detail.Contains("Workspace", StringComparison.Ordinal)).IsFalse();
             await Assert.That(panel.Detail.Contains("open", StringComparison.Ordinal)
                 || panel.Detail.Contains("closed", StringComparison.Ordinal)).IsTrue();
