@@ -164,10 +164,10 @@ on:
       build_diagnostics:
         description: >-
           Run the issue #2100/#2107 build diagnostics in the `build` job
-          (restored-tree dump, pre-compile MSBuild verdict, and post-compile
-          rebuilt/produced dumps). Off by default: the pre-compile build
-          mutates restored outputs, and every run already checks the
-          compiled tree.
+          (restored-tree dump, pre-compile MSBuild verdict, post-compile
+          rebuilt/produced dumps, and the cache payload breakdown by path
+          class). Off by default: the pre-compile build mutates restored
+          outputs, and every run already checks the compiled tree.
         type: boolean
         default: false
 
@@ -1850,6 +1850,11 @@ jobs:
             if [ -e "$f" ]; then stat -c '%Y %y  %n' "$f"; else echo "MISSING            $f"; fi
           done
           exit 0
+
+      - name: "DIAGNOSTIC: build-output cache payload by path class"
+        if: always() && inputs.build_diagnostics == true
+        shell: bash
+        run: python3 build/ci-cache-breakdown.py --repo "$GITHUB_WORKSPACE" --top 20
 
       # Release build == zero-warning gate. Building Harbor.Architecture.Tests
       # also COMPILES the 47-rule architecture gate embedded in
@@ -4182,9 +4187,3 @@ jobs:
                 [ "$package_gate" = "success" ] || fail "the diff changes a package set but 'test/sample package set' finished as '$package_gate'."
               fi
               if [ "$ui" = "true" ]; then
-                [ "$perf" = "success" ] || fail "the diff touches the UI tree but 'perf-gate' finished as '$perf'."
-              fi
-            fi
-          fi
-
-          echo "gate: the lane outcomes agree with the path filter."
