@@ -300,6 +300,7 @@ jobs:
               # wrong files builds stale binaries, and a stale build is not
               # a red build).
               - 'tools/gates/normalize-mtimes/**'
+              - 'tools/gates/restore-runtimes/**'
               # The instrument that reads the MSBuild performance summary
               # (issue #1919). It runs in its own workflow, on demand, and
               # its own self-test runs in the build job — but editing it
@@ -1021,14 +1022,14 @@ jobs:
       # CoreCompile in Release (Directory.Build.props sets DebugType=none
       # there), so excluding it changes nothing but the payload.
       HARBOR_BUILD_OUTPUT_CACHE_PATHS: |
-        **/obj
-        **/bin
+        **/obj/**/*.[A-Za-z]*
+        **/bin/**/*.[A-Za-z]*
+        **/obj/**/apphost
+        **/bin/**/apphost
         !**/runtimes/**
-        !**/*.resources.dll
         !tools/bin
         !tools/bin/**
-        !**/bin/**/*.xml
-        !**/obj/Generated/**
+        !**/native/**
       # `tools/bin` IS EXCLUDED, and it is the reason the exclusion is here.
       # The glob `**/bin` matches `tools/bin` as well as every project's own
       # output directory, so the cache carried the COMMITTED gate binary, and
@@ -1350,6 +1351,11 @@ jobs:
       # committed one. A cache of build outputs must never be able to
       # replace a committed artifact, and this step is what makes that a
       # fact on every lane instead of a hope.
+      - name: Restore native runtime assets omitted from the build-output cache
+        if: steps.cache-restore.outputs.cache-matched-key != ''
+        shell: bash
+        run: tools/bin/harbor-gates-linux-x64 restore-runtimes --repo "$GITHUB_WORKSPACE" --nuget "$NUGET_PACKAGES"
+
       - name: The gate binary is the one the commit carries
         shell: bash
         run: |
@@ -1629,7 +1635,7 @@ jobs:
             base="${key##*-}"
             if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
               changed="$(git diff --name-only "$base" HEAD)"
-              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|tools/ci-project-lists\.json$|[^/]+\.md$)' >/dev/null; then
+              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|bench/gates/|tools/gates/|tools/bin/|build/[^/]+\.py$|tools/ci-project-lists\.json$|[^/]+\.md$)' >/dev/null; then
                 run=false
               fi
             fi

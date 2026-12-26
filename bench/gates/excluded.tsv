@@ -40,6 +40,7 @@ measure-project-graph	CI runs only its own self-test: the project graph is read 
 msbuild-evaluation-cost	the measurement reads the performance summary of a `dotnet build`, so it needs the .NET SDK; the numbers it produces live in docs/BENCHMARKS.md §6
 pr-cost	CI runs only its own self-test: the cost of a pull request is a measurement a human runs over the job list of a run
 public-api-nonvacuity.sh	the proof builds a throwaway project against the public-API analyzer and requires it to fail, so it needs the .NET SDK
+restore-runtimes	the tool reads restored .NET build outputs and the NuGet global packages folder, and its missing-package fallback needs the network; the measuring machine has neither built outputs nor network
 run-e2e-avalonia-shards	the runner starts one `dotnet exec` per shard, so it needs the built product and the .NET SDK
 gen-e2e-shards	CI runs only its own self-test: the shard plan is a generator a human runs before a release, and no build reads it
 test-census	since #2205 CI reaches this reporter only through .github/actions/arch-gate, which picks the x64 or arm64 binary from runner.arch; the measuring harness runs tools.tsv commands directly and has no runner.arch to resolve

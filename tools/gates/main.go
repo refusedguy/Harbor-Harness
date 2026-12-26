@@ -99,6 +99,7 @@ import (
 	normalizemtimes "harbor.local/gates/normalize-mtimes"
 	packvalidate "harbor.local/gates/pack-validate"
 	prcost "harbor.local/gates/pr-cost"
+	restoreruntimes "harbor.local/gates/restore-runtimes"
 	rune2eshards "harbor.local/gates/run-e2e-avalonia-shards"
 	testcensus "harbor.local/gates/test-census"
 	testmeasurements "harbor.local/gates/test-measurements"
@@ -400,6 +401,11 @@ var registry = []registered{
 		name:    "pr-cost",
 		summary: "what one pull request costs: the runner-minutes, the wall, the critical path and the peak width",
 		run:     prcost.Run,
+	},
+	{
+		name:    "restore-runtimes",
+		summary: "relinks native runtime assets omitted from the restored build-output cache",
+		run:     restoreruntimes.Run,
 	},
 	{
 		name:    "run-e2e-avalonia-shards",
