@@ -142,6 +142,9 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
     /// </summary>
     private readonly struct KnownSymbols
     {
+        private static readonly string[] ReflectionEmitProbeTypes =
+            ["AssemblyBuilder", "DynamicMethod", "TypeBuilder", "OpCode"];
+
         public INamedTypeSymbol? Assembly { get; init; }
 
         public INamedTypeSymbol? AppDomain { get; init; }
@@ -155,8 +158,23 @@ public sealed class NoDynamicCodeAnalyzer : DiagnosticAnalyzer
             Assembly = compilation.GetTypeByMetadataName(AssemblyTypeName),
             AppDomain = compilation.GetTypeByMetadataName(AppDomainTypeName),
             AssemblyLoadContext = compilation.GetTypeByMetadataName(AssemblyLoadContextTypeName),
-            ReflectionEmitNamespace = FindNamespace(compilation.GlobalNamespace, ReflectionEmitNamespaceName),
+            ReflectionEmitNamespace = FindReflectionEmitNamespace(compilation),
         };
+
+        private static INamespaceSymbol? FindReflectionEmitNamespace(Compilation compilation)
+        {
+            // Compilation.GlobalNamespace is the source assembly's namespace only.
+            // Probe referenced metadata types to resolve the emit namespace itself.
+            foreach (string typeName in ReflectionEmitProbeTypes)
+            {
+                if (compilation.GetTypeByMetadataName(ReflectionEmitNamespaceName + "." + typeName)?.ContainingNamespace is { } emitNamespace)
+                {
+                    return emitNamespace;
+                }
+            }
+
+            return FindNamespace(compilation.GlobalNamespace, ReflectionEmitNamespaceName);
+        }
 
         private static INamespaceSymbol? FindNamespace(INamespaceSymbol root, string fullName)
         {
