@@ -1,4 +1,3 @@
-using CSharpFunctionalExtensions;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
@@ -58,7 +57,7 @@ public class ReplPanelCoordinatorTests
     [Test]
     public async Task PersistedSettings_SeedEnabledPanels_AndFilterPaletteAndShortcuts()
     {
-        var configStore = new PersistedConfigStore();
+        var configStore = new TestConfigStore();
         configStore.Current.Settings = UserSettings.Default with
         {
             DisabledPanels = new List<string> { "logs" },
@@ -243,28 +242,5 @@ public class ReplPanelCoordinatorTests
         public bool? GetIsSubagent(string sessionId) => null;
 
         public Task<bool> OpenPanelSessionAsync(string sessionId) => Task.FromResult(sessionId.Length > 0);
-    }
-
-    private sealed class PersistedConfigStore : IConfigStore
-    {
-        public HarborConfig Current { get; set; } = new();
-
-        public Task<Result<HarborConfig>> LoadAsync(CancellationToken ct = default) =>
-            Task.FromResult(Result.Success(Current));
-
-        public Task<Result> SaveAsync(HarborConfig config, CancellationToken ct = default)
-        {
-            Current = config;
-            return Task.FromResult(Result.Success());
-        }
-
-        public Task<Result> UpdateAsync(Func<HarborConfig, HarborConfig> updater, CancellationToken ct = default)
-        {
-            Current = updater(Current);
-            return Task.FromResult(Result.Success());
-        }
-
-        public Task<Result<string>> GetApiKeyAsync(string providerId, CancellationToken ct = default) =>
-            Task.FromResult(Result.Failure<string>("not set"));
     }
 }

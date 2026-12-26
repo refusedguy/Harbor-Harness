@@ -319,12 +319,17 @@ internal sealed class TestReplAgent : IAgent
 
 internal sealed class TestConfigStore : IConfigStore
 {
-    public Task<Result<HarborConfig>> LoadAsync(CancellationToken ct = default)
+    public HarborConfig Current { get; set; } = CreateDefault();
+
+    private static HarborConfig CreateDefault()
     {
         HarborConfig config = HarborConfig.Default;
         config.Onboarded = true;
-        return Task.FromResult(Result.Success(config));
+        return config;
     }
+
+    public Task<Result<HarborConfig>> LoadAsync(CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(Current));
 
     public Task<Result> SaveAsync(HarborConfig config, CancellationToken ct = default) =>
         Task.FromResult(Result.Success());
