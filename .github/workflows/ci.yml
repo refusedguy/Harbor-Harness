@@ -2420,6 +2420,10 @@ jobs:
             tests/Harbor.Ipc.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Ipc.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Ipc.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2435,14 +2439,6 @@ jobs:
           name: solution-binaries-ui
           path: |
             Harbor.slnx
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/*.*
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*.*
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*/Harbor.*.resources.dll
             tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/*.*
             tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -2451,10 +2447,6 @@ jobs:
             tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/*/Harbor.*.resources.dll
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*.*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             apps/Harbor.App.Cli/bin/Release/net11.0/*.*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-x64/native/*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -2498,14 +2490,22 @@ jobs:
             tests/Harbor.Tui.PerfTests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.PerfTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Tui.PerfTests/bin/Release/net11.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*.*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/*.*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             apps/Harbor.App.Cli/bin/Release/net11.0/*.*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-x64/native/*
             apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -3004,15 +3004,13 @@ jobs:
               Harbor.Plugins.Runtime.Tests
               Harbor.Plugins.Host.Tests
               Harbor.Ipc.Tests
+              Harbor.Tui.CellForge.Tests
           - shard: ui
             runner: ubuntu-24.04-arm
             guard: true
             projects: >-
-              Harbor.Tui.Tests
-              Harbor.Tui.RendererTests
               Harbor.DesignSystem.Tests
               Harbor.Tui.CellForge.PtyTests
-              Harbor.Terminal.Abstractions.Tests
           - shard: e2e
             runner: ubuntu-24.04-arm
             # Same guard as the three above, and it was OFF here with nothing
@@ -3043,8 +3041,10 @@ jobs:
               Harbor.LoadTests
               Harbor.E2E.Framework.Tests
               Harbor.Tui.PerfTests
-              Harbor.Tui.CellForge.Tests
               Harbor.Ui.Framework.Tests
+              Harbor.Tui.Tests
+              Harbor.Tui.RendererTests
+              Harbor.Terminal.Abstractions.Tests
           - shard: arch
             runner: ubuntu-24.04-arm
             # The same guard as the four above: the suite discovers 1 094
