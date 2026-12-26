@@ -43,7 +43,7 @@ internal sealed class CellForgeProviderAuthController
     {
         var overlay = new ProviderAuthOverlay { UrlLauncher = _urlLauncher };
         overlay.CopyRequested = text => TaskFireAndForget.Forget(
-            _host.CopyToClipboardAsync(text, CancellationToken.None),
+            _host.Annotate.CopyToClipboardAsync(text, CancellationToken.None),
             ex => _host.LogProviderAuthBackgroundFailure(ex));
         return overlay;
     }
