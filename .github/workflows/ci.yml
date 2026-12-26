@@ -121,6 +121,13 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      filter_base:
+        description: >-
+          Base ref or commit SHA for the path filter on a manual dispatch
+          (empty keeps the default-branch comparison). A commit SHA lets a
+          dispatch diff one commit like a push does.
+        type: string
+        default: ''
       alloc_census:
         description: >-
           Run the shards with the per-test ALLOCATION census on
@@ -216,7 +223,7 @@ jobs:
           # On pull_request the action ignores `base` and uses the PR API;
           # on workflow_dispatch an empty `base` keeps the default-branch
           # comparison it had before.
-          base: ${{ github.event_name == 'push' && github.event.before || '' }}
+          base: ${{ github.event_name == 'push' && github.event.before || (github.event_name == 'workflow_dispatch' && inputs.filter_base) || '' }}
           filters: |
             dotnet:
               - 'src/**'
