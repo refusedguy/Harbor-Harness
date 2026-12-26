@@ -3929,12 +3929,29 @@ jobs:
           # before `dotnet publish` ever ran. Only run apt when one of the
           # required tools or the zlib headers is missing; the install costs
           # about 14 s when it runs.
+          #
+          # The runner image ships versioned LLVM tools (clang-21,
+          # ld.lld-21) without the unversioned names NativeAOT looks for.
+          # Link the newest installed one when that is all that is missing,
+          # so the apt fallback is skipped on the image as it stands.
+          link_versioned_tool() {
+            local name="$1" pattern="$2" candidate
+            if command -v "$name" >/dev/null 2>&1; then
+              return 0
+            fi
+            candidate="$(ls -1 $pattern 2>/dev/null | sort -V | tail -n 1)"
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              sudo ln -sf "$candidate" "/usr/local/bin/$name"
+            fi
+          }
+          link_versioned_tool clang '/usr/bin/clang-[0-9]*'
+          link_versioned_tool ld.lld '/usr/bin/ld.lld-[0-9]*'
           if ! command -v clang >/dev/null 2>&1 \
              || ! command -v ld.lld >/dev/null 2>&1 \
              || ! command -v objcopy >/dev/null 2>&1 \
              || [ ! -e /usr/include/zlib.h ]; then
             sudo apt-get update -qq || { echo "::error::apt-get update failed"; exit 1; }
-            sudo apt-get install -y -qq clang lld binutils zlib1g-dev \
+            sudo apt-get install -y -qq --no-upgrade clang lld binutils zlib1g-dev \
               || { echo "::error::installing the AOT toolchain failed"; exit 1; }
           else
             echo "AOT toolchain already present: $(clang --version | head -n 1)"
