@@ -576,16 +576,22 @@ public sealed class WelcomeStageTests
         box = window.ComputeBox(viewport);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Mascot style");
-        await Assert.That(art).Contains("Welcome backdrop");
+        await Assert.That(art).Contains("Welcome scene");
 
         int rightX = box.X + 2 + 19 + 2;
-        int rightW = box.Right - 2 - rightX;
-        // Appearance rows: Mascot header 10, mascot 11, candidate 12, pack 13,
-        // style 14; Welcome header 18, scene 19, backdrop 20.
-        await Assert.That(window.TryHandleMouse(rightX + 1, box.Y + 3 + 14)).IsTrue();
+        // Appearance rows: Mascot header 12, mascot 13, candidate 14, pack 15,
+        // style 16; Welcome backdrop (row 22) is below the fold until selected.
+        await Assert.That(window.TryHandleMouse(rightX + 1, box.Y + 3 + 16)).IsTrue();
         await Assert.That(controller.Current.MascotStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
         await Assert.That(store.Value.MascotStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 20)).IsTrue();
+        for (int i = 0; i < 4; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips -> locale -> scene -> backdrop
+        }
+
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Welcome backdrop");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // swirl -> waves
         await Assert.That(controller.Current.WelcomeBackdrop).IsEqualTo(WelcomeBackdropMode.Waves);
         await Assert.That(store.Value.WelcomeBackdrop).IsEqualTo(WelcomeBackdropMode.Waves);
         await Assert.That(UiSettings.ToWire(controller.Current.MascotStyle)).IsEqualTo("balatro");

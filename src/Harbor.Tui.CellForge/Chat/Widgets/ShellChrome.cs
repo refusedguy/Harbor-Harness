@@ -54,6 +54,46 @@ public sealed record ShellChromeConfig(
     /// <summary>Icon-only rail width (L3 / collapsed L1).</summary>
     public const int RailWidth = 5;
 
+    /// <summary>Default right context sidebar width (columns) in the W16 shell.</summary>
+    public const int ContextSidebarWidth = 36;
+
+    /// <summary>Compact right context rail width (columns) when collapsed.</summary>
+    public const int ContextRailWidth = 5;
+
+    /// <summary>Minimum rows for the compact context rail handle.</summary>
+    public const int ContextRailMinRows = 6;
+
+    /// <summary>Minimum main-column width kept when the context sidebar is shown.</summary>
+    public const int ContextSidebarMinChatColumns = 60;
+
+    /// <summary>Legacy W15 compact-chrome height floor for the expanded context sidebar.</summary>
+    public const int ContextSidebarMinRows = 30;
+
+    /// <summary>
+    /// Responsive rule for the right context sidebar: keep at least
+    /// <see cref="ContextSidebarMinChatColumns"/> for the main column after the
+    /// left shell sidebar and the context sidebar, and honor the legacy 30-row
+    /// compact floor when expanded. With the 36-column context sidebar this
+    /// shows the panel at 140 cols with the 28-column left sidebar expanded,
+    /// hides it at 108 with that sidebar expanded (108 - 28 - 36 = 44), and
+    /// shows it at 108 with the 5-column rail or Top/Off (108 - 5 - 36 = 67,
+    /// 108 - 0 - 36 = 72). Collapsed mode keeps the same chat floor around the
+    /// 5-column rail and only needs <see cref="ContextRailMinRows"/> rows.
+    /// </summary>
+    public static bool ShouldShowContextSidebar(
+        int cols, int rows, int leftSidebarWidth, int contextWidth, bool collapsed) =>
+        collapsed
+            ? cols > 0
+                && rows >= ContextRailMinRows
+                && cols - leftSidebarWidth - ContextRailWidth >= ContextSidebarMinChatColumns
+            : cols > 0
+                && rows >= ContextSidebarMinRows
+                && cols - leftSidebarWidth - contextWidth >= ContextSidebarMinChatColumns;
+
+    /// <summary>Responsive rule for the default expanded 36-column context sidebar.</summary>
+    public static bool ShouldShowContextSidebar(int cols, int rows, int leftSidebarWidth) =>
+        ShouldShowContextSidebar(cols, rows, leftSidebarWidth, ContextSidebarWidth, collapsed: false);
+
     /// <summary>Default W16 shell config (L1 Left Rail).</summary>
     public static readonly ShellChromeConfig Default = new();
 
@@ -67,6 +107,12 @@ public sealed record ShellChromeConfig(
 
     /// <summary>Whether the shell paints its inline keyboard hints.</summary>
     public bool ShowHints { get; init; } = true;
+
+    /// <summary>Expanded right context sidebar width (22..40), default 36.</summary>
+    public int ContextWidth { get; init; } = ContextSidebarWidth;
+
+    /// <summary>True when the right context sidebar is folded to its compact rail.</summary>
+    public bool ContextCollapsed { get; init; }
 
     /// <summary>True when this configuration asks for the W16 shell layout.</summary>
     public bool UsesShellChrome =>
@@ -194,6 +240,76 @@ public enum ShellSidebarDisplayMode : byte
     Expanded = 1,
     Rail = 2,
     Header = 3,
+    ContextRail = 4,
+}
+
+/// <summary>
+/// Compact right rail for a collapsed context sidebar: a clear expand handle
+/// plus a compact context summary so the collapsed state stays discoverable.
+/// </summary>
+public static class ContextSidebarRailView
+{
+    private static readonly CellStyle HandleStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static readonly CellStyle LabelStyle = new(ChatPalette.Muted, ChatPalette.Panel, StyleAttr.Bold);
+    private static readonly CellStyle ValueStyle = new(ChatPalette.Text, ChatPalette.Panel);
+    private static readonly CellStyle WarnStyle = new(ChatPalette.Warning, ChatPalette.Panel);
+    private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
+
+    /// <summary>Paints the compact rail into <paramref name="rect"/>.</summary>
+    public static void Paint(ScreenBuffer buffer, Rect rect, SideBarState state)
+    {
+        if (rect.Width <= 0 || rect.Height <= 0 || rect.X >= buffer.Cols || rect.Y >= buffer.Rows)
+        {
+            return;
+        }
+
+        buffer.Fill(rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
+        for (int y = rect.Y; y < rect.Bottom; y++)
+        {
+            buffer.SetRune(rect.X, y, new System.Text.Rune('│'), BorderStyle);
+        }
+
+        int innerX = rect.X + 1;
+        int innerW = rect.Width - 1;
+        if (innerW <= 0)
+        {
+            return;
+        }
+
+        int row = rect.Y;
+        if (row < rect.Bottom)
+        {
+            buffer.SetRune(innerX + Math.Max(0, (innerW - 1) / 2), row, new System.Text.Rune('‹'), HandleStyle);
+            row++;
+        }
+
+        if (row >= rect.Bottom)
+        {
+            return;
+        }
+
+        string label = PanelChrome.FitOverlayText("CTX", innerW);
+        buffer.SetText(innerX + Math.Max(0, (innerW - UnicodeWidth.Width(label)) / 2), row, label, LabelStyle);
+        row++;
+
+        if (row >= rect.Bottom)
+        {
+            return;
+        }
+
+        int pct = state.ContextWindow > 0 ? state.ContextPercent : -1;
+        string value = pct >= 0 ? pct.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%" : "--";
+        value = PanelChrome.FitOverlayText(value, innerW);
+        CellStyle valueStyle = pct >= 80 ? WarnStyle : ValueStyle;
+        buffer.SetText(innerX + Math.Max(0, (innerW - UnicodeWidth.Width(value)) / 2), row, value, valueStyle);
+
+        // The whole rail is the expand affordance; no secondary hit target
+        // competes with the handle glyph.
+    }
+
+    /// <summary>True when the click lands on the collapsed rail expand affordance.</summary>
+    public static bool TryHitExpandHandle(Rect rect, int col, int row) =>
+        rect.Width > 0 && rect.Height > 0 && rect.Contains(col, row);
 }
 
 /// <summary>

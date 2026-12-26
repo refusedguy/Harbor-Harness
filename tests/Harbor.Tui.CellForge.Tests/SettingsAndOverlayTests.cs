@@ -130,8 +130,9 @@ public class SettingsAndOverlayTests
         await Assert.That(store.Saves).IsEqualTo(2);
 
         // Appearance controls: theme, tokens, sidebarPreset, sidebarWidth,
-        // sessionsStyle, panelsPlacement, mascot, candidate, pack, style, quips...
-        for (int i = 0; i < 9; i++)
+        // sessionsStyle, panelsPlacement, contextSidebarWidth,
+        // contextSidebarCollapsed, mascot, candidate, pack, style, quips...
+        for (int i = 0; i < 11; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
@@ -146,7 +147,7 @@ public class SettingsAndOverlayTests
         await Assert.That(art).Contains("SETTINGS");
         await Assert.That(art).Contains("Appearance");
         await Assert.That(art).Contains("detailed");
-        await Assert.That(art).Contains("Welcome transition");
+        await Assert.That(art).Contains("Welcome scene");
         await Assert.That(art).DoesNotContain("Resume CWD");
 
         // Resume working directory lives under General > Behavior.
@@ -184,7 +185,7 @@ public class SettingsAndOverlayTests
         window.Open();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // to mascot
         }
@@ -238,15 +239,16 @@ public class SettingsAndOverlayTests
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Theme");
         await Assert.That(art).Contains("Sidebar");
+        await Assert.That(art).Contains("Context width");
         await Assert.That(art).Contains("Mascot");
         await Assert.That(art).Contains("Welcome");
-        await Assert.That(art).Contains("Welcome transition");
+        await Assert.That(art).Contains("Welcome scene");
         await Assert.That(art).DoesNotContain("─ Theme");
 
         var smallViewport = new Rect(0, 0, 60, 14);
         var smallBuffer = TestRender.Buffer(60, 14);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
-        for (int i = 0; i < 15; i++)
+        for (int i = 0; i < 17; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }

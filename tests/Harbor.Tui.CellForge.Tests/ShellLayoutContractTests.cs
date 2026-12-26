@@ -57,6 +57,15 @@ public class ShellLayoutContractTests
         screen.Tree.Solve(cols, rows);
     }
 
+    private static void ClosePanels(ChatScreen screen, int cols, int rows)
+    {
+        var registry = CellForgePanelRegistry.CreateDefault();
+        var state = new UiState();
+        ChatScreenPanelDock.AttachPanels(screen, registry.Registry, state, null, cols, rows);
+        ChatScreenPanelDock.UpdatePanels(screen, registry.Registry, state, null);
+        screen.Tree.Solve(cols, rows);
+    }
+
     private static bool Overlaps(Rect a, Rect b) =>
         a.Width > 0 && a.Height > 0 && b.Width > 0 && b.Height > 0
         && a.X < b.Right && a.Right > b.X && a.Y < b.Bottom && a.Bottom > b.Y;
@@ -97,7 +106,7 @@ public class ShellLayoutContractTests
             screen.ApplyShellLayout(cols, rows);
             screen.Tree.Solve(cols, rows);
 
-            Rect sidebar = screen.Sidebar!.Rect;
+            Rect sidebar = screen.ShellSidebar!.Rect;
             Rect header = screen.Header!.Rect;
             Rect chat = screen.ShellChatRect;
             Rect mascot = screen.ShellWelcomeMascotRect;
@@ -140,7 +149,7 @@ public class ShellLayoutContractTests
             OpenDiagnostics(screen, cols, rows);
 
             Rect page = DockRect(screen);
-            Rect sidebar = screen.Sidebar!.Rect;
+            Rect sidebar = screen.ShellSidebar!.Rect;
             await Assert.That(screen.ShellPageActive).IsTrue();
             await Assert.That(page.Width).IsEqualTo(cols);
             await Assert.That(sidebar.Width).IsEqualTo(0);
@@ -158,7 +167,7 @@ public class ShellLayoutContractTests
             OpenDiagnostics(screen, cols, rows);
 
             Rect page = DockRect(screen);
-            Rect sidebar = screen.Sidebar!.Rect;
+            Rect sidebar = screen.ShellSidebar!.Rect;
             await Assert.That(screen.ShellPageActive).IsTrue();
             await Assert.That(sidebar.Width).IsEqualTo(28);
             await Assert.That(page.X).IsEqualTo(28);
@@ -177,7 +186,7 @@ public class ShellLayoutContractTests
             OpenDiagnostics(screen, cols, rows);
 
             Rect dock = DockRect(screen);
-            Rect sidebar = screen.Sidebar!.Rect;
+            Rect sidebar = screen.ShellSidebar!.Rect;
             Rect chat = screen.ShellChatRect;
             Rect mascot = screen.ShellWelcomeMascotRect;
             await Assert.That(screen.ShellPageActive).IsFalse();
@@ -205,7 +214,7 @@ public class ShellLayoutContractTests
             Rect header = screen.Header!.Rect;
             await Assert.That(header.Height).IsEqualTo(1);
             await Assert.That(header.Width).IsEqualTo(cols);
-            await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(0);
+            await Assert.That(screen.ShellSidebar!.Rect.Width).IsEqualTo(0);
             Rect chat = screen.ShellChatRect;
             Rect mascot = screen.ShellWelcomeMascotRect;
             await Assert.That(chat.Y).IsEqualTo(1);
@@ -232,8 +241,8 @@ public class ShellLayoutContractTests
             ChatScreen screen = BuildShell(config);
             screen.ApplyShellLayout(cols, rows);
             screen.Tree.Solve(cols, rows);
-            await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(5);
-            await Assert.That(screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
+            await Assert.That(screen.ShellSidebar!.Rect.Width).IsEqualTo(5);
+            await Assert.That(screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
             OpenDiagnostics(screen, cols, rows);
             Rect dock = DockRect(screen);
             await Assert.That(dock.Width).IsEqualTo(expectedDock);
@@ -241,7 +250,7 @@ public class ShellLayoutContractTests
             Rect mascot = screen.ShellWelcomeMascotRect;
             AssertInside(mascot, screen.ShellChatRect);
             await Assert.That(Overlaps(mascot, dock)).IsFalse();
-            await Assert.That(Overlaps(mascot, screen.Sidebar.Rect)).IsFalse();
+            await Assert.That(Overlaps(mascot, screen.ShellSidebar.Rect)).IsFalse();
         }
 
         // L4 Off: no permanent sidebar; header buttons; dock right.
@@ -251,7 +260,7 @@ public class ShellLayoutContractTests
             ChatScreen screen = BuildShell(config);
             screen.ApplyShellLayout(cols, rows);
             screen.Tree.Solve(cols, rows);
-            await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(0);
+            await Assert.That(screen.ShellSidebar!.Rect.Width).IsEqualTo(0);
             await Assert.That(screen.Header!.Rect.Height).IsEqualTo(1);
             OpenDiagnostics(screen, cols, rows);
             Rect dock = DockRect(screen);
@@ -307,19 +316,19 @@ public class ShellLayoutContractTests
         ChatScreen screen = BuildShell(ShellChromeConfig.Default);
         screen.ApplyShellLayout(cols, rows);
         screen.Tree.Solve(cols, rows);
-        await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(28);
+        await Assert.That(screen.ShellSidebar!.Rect.Width).IsEqualTo(28);
 
         screen.SetShellCollapsed(true);
         screen.ApplyShellLayout(cols, rows);
         screen.Tree.Solve(cols, rows);
-        await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(5);
-        await Assert.That(screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
+        await Assert.That(screen.ShellSidebar.Rect.Width).IsEqualTo(5);
+        await Assert.That(screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
 
         screen.SetShellCollapsed(false);
         screen.ApplyShellLayout(cols, rows);
         screen.Tree.Solve(cols, rows);
-        await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(28);
-        await Assert.That(screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
+        await Assert.That(screen.ShellSidebar.Rect.Width).IsEqualTo(28);
+        await Assert.That(screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
     }
 
     [Test]
@@ -440,6 +449,318 @@ public class ShellLayoutContractTests
 
         ShellSidebarHit newHit = ShellSidebarView.HitTestHeader(rect, header, 16, 0);
         await Assert.That(newHit.Zone).IsEqualTo(ShellSidebarZone.NewSession);
+    }
+    [Test]
+    public async Task ShellMode_Workspace_PaintsRightContextSidebarStateAndPluginSlots()
+    {
+        const int cols = 140, rows = 50;
+        ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace);
+        screen.ApplyShellLayout(cols, rows);
+        screen.Tree.Solve(cols, rows);
+        screen.Sidebar!.State = new SideBarState(
+            SessionTitle: "Restore context sidebar",
+            SessionId: "session-42",
+            Model: "prov/model",
+            Agent: "code",
+            Directory: "/repo/harbor",
+            DirectoryDisplay: "/repo/harbor",
+            TokensIn: 1_200,
+            TokensOut: 300,
+            CostUsd: 0.0123,
+            ContextTokens: 2_500,
+            ContextWindow: 10_000,
+            ModifiedFiles: ["src/App.cs"],
+            LspErrors: 1,
+            LspWarnings: 2,
+            McpServers: [new McpServerStatus("srv", McpServerState.Connected)]);
+        screen.Sidebar.Slots =
+        [
+            new SideBarSlot("PLUGINS", _ => new[] { new SideBarLine("search", "enabled") }),
+        ];
+
+        Rect context = screen.Sidebar.Rect;
+        Rect left = screen.ShellSidebar!.Rect;
+        Rect chat = screen.ShellChatRect;
+        await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+        await Assert.That(screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
+        await Assert.That(context.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+        await Assert.That(context.X).IsEqualTo(cols - ShellChromeConfig.ContextSidebarWidth);
+        await Assert.That(context.Y).IsEqualTo(0);
+        await Assert.That(context.Bottom).IsEqualTo(rows);
+        await Assert.That(left.Width).IsEqualTo(28);
+        await Assert.That(chat.X).IsEqualTo(28);
+        await Assert.That(chat.Width).IsEqualTo(cols - 28 - ShellChromeConfig.ContextSidebarWidth);
+        await Assert.That(Overlaps(context, left)).IsFalse();
+        await Assert.That(Overlaps(context, chat)).IsFalse();
+
+        var buffer = TestRender.Buffer(cols, rows);
+        screen.Tree.PaintAll(buffer);
+        string art = TestRender.Art(buffer);
+        foreach (string expected in new[]
+                 {
+                     "CONTEXT", "Restore context sidebar", "SESSION", "DIRECTORY", "/repo/harbor",
+                     "MODEL", "prov/model", "AGENT", "code", "TOKENS & CACHE", "$0.0123",
+                     "ctx 25%", "FILES (1)", "src/App.cs", "LSP", "1 errors", "2 warnings",
+                     "MCP", "1 connected", "srv", "PLUGINS", "search", "enabled",
+                 })
+        {
+            await Assert.That(art).Contains(expected);
+        }
+    }
+
+    [Test]
+    public async Task ShellMode_ContextSidebar_ResponsiveBreakpointsAndPresets()
+    {
+        // Default Left preset: 80×24 and 108×34 hide the expanded context
+        // sidebar; 140×40 shows 28 + 76 chat + 36 context.
+        foreach ((int cols, int rows, bool visible, int chatWidth) in new[]
+                 {
+                     (80, 24, false, 80),
+                     (108, 34, false, 80),
+                     (140, 40, true, 76),
+                 })
+        {
+            ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(cols, rows);
+            screen.Tree.Solve(cols, rows);
+
+            Rect context = screen.Sidebar!.Rect;
+            Rect left = screen.ShellSidebar!.Rect;
+            Rect chat = screen.ShellChatRect;
+            await Assert.That(screen.Sidebar.IsVisible).IsEqualTo(visible);
+            await Assert.That(context.Width).IsEqualTo(visible ? ShellChromeConfig.ContextSidebarWidth : 0);
+            await Assert.That(chat.Width).IsEqualTo(chatWidth);
+            if (visible)
+            {
+                await Assert.That(context.X).IsEqualTo(cols - ShellChromeConfig.ContextSidebarWidth);
+                await Assert.That(context.Bottom).IsEqualTo(rows);
+                await Assert.That(Overlaps(context, left)).IsFalse();
+                await Assert.That(Overlaps(context, chat)).IsFalse();
+            }
+        }
+
+        // Left rail collapsed (Ctrl+B): 108 - 5 - 36 = 67 chat, so the
+        // context sidebar fits beside the rail.
+        {
+            ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace);
+            screen.SetShellCollapsed(true);
+            screen.ApplyShellLayout(108, 34);
+            screen.Tree.Solve(108, 34);
+            await Assert.That(screen.ShellSidebar!.Rect.Width).IsEqualTo(ShellChromeConfig.RailWidth);
+            await Assert.That(screen.Sidebar!.IsVisible).IsTrue();
+            await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+            await Assert.That(screen.ShellChatRect.Width).IsEqualTo(67);
+            await Assert.That(Overlaps(screen.Sidebar.Rect, screen.ShellSidebar.Rect)).IsFalse();
+            await Assert.That(Overlaps(screen.Sidebar.Rect, screen.ShellChatRect)).IsFalse();
+        }
+
+        // Top/Rail/Off at 108×34 all leave room for the 36-column context
+        // sidebar (72 chat with Top/Off, 67 with the 5-col Rail).
+        foreach ((string preset, int chatWidth, int contextY) in new[]
+                 {
+                     ("top", 72, 1),
+                     ("rail", 67, 0),
+                     ("off", 72, 1),
+                 })
+        {
+            ShellChromeConfig config = ShellChromeConfig.Default.WithPreset(preset);
+            ChatScreen screen = BuildShell(config, ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(108, 34);
+            screen.Tree.Solve(108, 34);
+            await Assert.That(screen.Sidebar!.IsVisible).IsTrue();
+            await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+            await Assert.That(screen.Sidebar.Rect.Y).IsEqualTo(contextY);
+            await Assert.That(screen.Sidebar.Rect.Bottom).IsEqualTo(34);
+            await Assert.That(screen.ShellChatRect.Width).IsEqualTo(chatWidth);
+            await Assert.That(Overlaps(screen.Sidebar.Rect, screen.ShellChatRect)).IsFalse();
+            if (screen.Header!.Rect.Height > 0)
+            {
+                await Assert.That(Overlaps(screen.Sidebar.Rect, screen.Header.Rect)).IsFalse();
+            }
+        }
+
+        // At 80×24 every preset stays with the context sidebar hidden.
+        foreach (string preset in new[] { "top", "rail", "off" })
+        {
+            ChatScreen screen = BuildShell(ShellChromeConfig.Default.WithPreset(preset), ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(80, 24);
+            screen.Tree.Solve(80, 24);
+            await Assert.That(screen.Sidebar!.IsVisible).IsFalse();
+            await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(0);
+            await Assert.That(screen.ShellChatRect.Width).IsEqualTo(80);
+        }
+    }
+
+    [Test]
+    public async Task ShellMode_ContextSidebar_RightDockHidesAndRestores_PageKeepsWhenRoom()
+    {
+        // 140×40 L1: right dock opens at 40; context sidebar hides and comes
+        // back after the dock closes.
+        {
+            ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(140, 40);
+            screen.Tree.Solve(140, 40);
+            await Assert.That(screen.Sidebar!.IsVisible).IsTrue();
+            OpenDiagnostics(screen, 140, 40);
+            await Assert.That(screen.ShellPageActive).IsFalse();
+            await Assert.That(screen.Sidebar.IsVisible).IsFalse();
+            await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(0);
+            Rect dock = DockRect(screen);
+            await Assert.That(dock.Width).IsEqualTo(40);
+            await Assert.That(dock.X).IsEqualTo(100);
+            await Assert.That(screen.ShellChatRect.Width).IsEqualTo(72);
+
+            ClosePanels(screen, 140, 40);
+            await Assert.That(screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
+            await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+            await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+            await Assert.That(screen.ShellChatRect.Width).IsEqualTo(76);
+        }
+
+        // 108×34 L1 page: left 28 + context 36 would leave 44 chat (< 60), so
+        // the page fills the main area without the context sidebar.
+        {
+            ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(108, 34);
+            screen.Tree.Solve(108, 34);
+            OpenDiagnostics(screen, 108, 34);
+            await Assert.That(screen.ShellPageActive).IsTrue();
+            await Assert.That(screen.Sidebar!.IsVisible).IsFalse();
+            Rect page = DockRect(screen);
+            await Assert.That(page.X).IsEqualTo(28);
+            await Assert.That(page.Width).IsEqualTo(80);
+        }
+
+        // 108×34 Rail with page placement: 5 + 67 page + 36 context fits.
+        {
+            ShellChromeConfig config = ShellChromeConfig.Default.WithPreset("rail")
+                with { Panels = ShellPanelsPlacement.Page };
+            ChatScreen screen = BuildShell(config, ChatScreenMode.Workspace);
+            screen.ApplyShellLayout(108, 34);
+            screen.Tree.Solve(108, 34);
+            OpenDiagnostics(screen, 108, 34);
+            await Assert.That(screen.ShellPageActive).IsTrue();
+            await Assert.That(screen.Sidebar!.IsVisible).IsTrue();
+            await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+            Rect page = DockRect(screen);
+            await Assert.That(page.X).IsEqualTo(ShellChromeConfig.RailWidth);
+            await Assert.That(page.Width).IsEqualTo(67);
+            await Assert.That(Overlaps(page, screen.Sidebar.Rect)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task ShellMode_ContextSidebar_CollapsesToCompactRail_AndHonorsConfiguredWidth()
+    {
+        const int cols = 140, rows = 40;
+        ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace);
+        screen.SetShellConfig(ShellChromeConfig.Default with { ContextCollapsed = true });
+        screen.ApplyShellLayout(cols, rows);
+        screen.Tree.Solve(cols, rows);
+
+        Rect rail = screen.Sidebar!.Rect;
+        await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+        await Assert.That(screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.ContextRail);
+        await Assert.That(rail.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
+        await Assert.That(rail.X).IsEqualTo(cols - ShellChromeConfig.ContextRailWidth);
+        await Assert.That(screen.ShellChatRect.Width).IsEqualTo(cols - 28 - ShellChromeConfig.ContextRailWidth);
+        await Assert.That(SideBarPanel.TryHitContextRailExpandHandle(rail, rail.X + 1, rail.Y)).IsTrue();
+        await Assert.That(SideBarPanel.TryHitContextRailExpandHandle(rail, rail.X - 1, rail.Y)).IsFalse();
+        var buffer = TestRender.Buffer(cols, rows);
+        screen.Tree.PaintAll(buffer);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("CTX");
+        await Assert.That(art).Contains("‹");
+
+        // Collapsed rail at 108 with Left expanded still fits (28 + 75 chat + 5).
+        screen.ApplyShellLayout(108, 34);
+        screen.Tree.Solve(108, 34);
+        await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+        await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
+        await Assert.That(screen.ShellChatRect.Width).IsEqualTo(75);
+
+        // Collapsed rail is discoverable even on 80×24 (compact header row + 75 chat).
+        screen.ApplyShellLayout(80, 24);
+        screen.Tree.Solve(80, 24);
+        await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+        await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
+        await Assert.That(screen.Sidebar.Rect.Y).IsEqualTo(1);
+        await Assert.That(screen.Sidebar.Rect.Bottom).IsEqualTo(24);
+        await Assert.That(screen.ShellChatRect.Width).IsEqualTo(75);
+
+        // Configured expanded width (22..40) is honored and clamps to the range.
+        screen.SetShellConfig(ShellChromeConfig.Default with { ContextCollapsed = false, ContextWidth = 24 });
+        screen.ApplyShellLayout(cols, rows);
+        screen.Tree.Solve(cols, rows);
+        await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+        await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(24);
+        await Assert.That(screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
+        await Assert.That(screen.ShellChatRect.Width).IsEqualTo(cols - 28 - 24);
+
+        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(140, 40, 28, 36, collapsed: false)).IsTrue();
+        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(108, 34, 28, 36, collapsed: false)).IsFalse();
+        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(108, 34, 5, 36, collapsed: false)).IsTrue();
+        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(80, 24, 0, 36, collapsed: false)).IsFalse();
+        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(80, 24, 0, 36, collapsed: true)).IsTrue();
+    }
+
+    [Test]
+    public async Task ShellMode_Mascot_DocksInExpandedContextSidebar_AndFallsBackToFooter()
+    {
+        MascotModeEnv.SetOverrideForTests(MascotMode.Panel);
+        try
+        {
+            ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace, MascotMode.Panel);
+            screen.ApplyShellLayout(140, 40);
+            screen.Tree.Solve(140, 40);
+            screen.SyncMascotFooter(welcomeActive: false);
+
+            await Assert.That(screen.Mascot).IsNotNull();
+            MascotPanel mascot = screen.Mascot!;
+            Rect context = screen.Sidebar!.Rect;
+            Rect mascotRect = mascot.Rect;
+            await Assert.That(context.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+            await Assert.That(mascot.IsVisible).IsTrue();
+            await Assert.That(mascotRect.X).IsEqualTo(context.X);
+            await Assert.That(mascotRect.Width).IsEqualTo(context.Width);
+            await Assert.That(mascotRect.Bottom).IsEqualTo(40);
+            await Assert.That(mascotRect.Height).IsEqualTo(SideBarLayout.MascotDockRows);
+            await Assert.That(Overlaps(mascotRect, screen.ShellChatRect)).IsFalse();
+            await Assert.That(Overlaps(mascotRect, screen.ShellSidebar!.Rect)).IsFalse();
+            await Assert.That(screen.Status.FooterMascotEnabled).IsFalse();
+            await Assert.That(mascot.CollapseWithSidebar).IsTrue();
+
+            // Expanded context hidden at 108 L1: mascot hides, footer fallback on.
+            screen.ApplyShellLayout(108, 34);
+            screen.Tree.Solve(108, 34);
+            screen.SyncMascotFooter(welcomeActive: false);
+            await Assert.That(screen.Sidebar.IsVisible).IsFalse();
+            await Assert.That(mascot.IsVisible).IsFalse();
+            await Assert.That(screen.Status.FooterMascotEnabled).IsTrue();
+
+            // Collapsed rail is visible but the full mascot dock is parked.
+            screen.SetShellConfig(ShellChromeConfig.Default with { ContextCollapsed = true });
+            screen.ApplyShellLayout(140, 40);
+            screen.Tree.Solve(140, 40);
+            screen.SyncMascotFooter(welcomeActive: false);
+            await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+            await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
+            await Assert.That(mascot.IsVisible).IsFalse();
+            await Assert.That(screen.Status.FooterMascotEnabled).IsTrue();
+
+            // Auto resolves to 3D/panel in the default environment and is not
+            // forced off; explicit off removes the panel and footer glyph.
+            MascotModeEnv.SetOverrideForTests(MascotMode.Panel);
+            ChatScreen auto = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace, MascotMode.Auto);
+            await Assert.That(auto.Mascot).IsNotNull();
+            ChatScreen off = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace, MascotMode.Off);
+            await Assert.That(off.Mascot).IsNull();
+            await Assert.That(off.Status.FooterMascotEnabled).IsFalse();
+        }
+        finally
+        {
+            MascotModeEnv.SetOverrideForTests(null);
+        }
     }
 }
 

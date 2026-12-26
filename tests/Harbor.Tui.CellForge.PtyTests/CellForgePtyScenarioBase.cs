@@ -219,11 +219,12 @@ public abstract class CellForgePtyScenarioBase
     }
 
     /// <summary>
-    ///     Starts at 140×40 so the default L1 shell sidebar (28 cols) still
-    ///     leaves a 112-column chat column where long probe paths stay on one
-    ///     unbroken row for the args/token assertions.
+    ///     Starts wide enough that the default L1 shell (28-col left sidebar +
+    ///     36-col right context sidebar) still leaves a 112-column chat column
+    ///     where long probe paths stay on one unbroken row for the args/token
+    ///     assertions.
     /// </summary>
-    protected Task StartWideAppAsync() => StartAppAsync(140, 40);
+    protected Task StartWideAppAsync() => StartAppAsync(176, 40);
 
     /// <summary>Current visible grid as raw text (emulated terminal state).</summary>
     protected string ScreenText

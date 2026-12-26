@@ -87,16 +87,16 @@ public sealed class SettingsWelcomeSceneTests
         Rect box = window.ComputeBox(viewport);
         int rightX = box.X + 2 + 19 + 2;
         int rightW = box.Right - 2 - rightX;
-        // Appearance rows: Welcome header 18, scene 19, backdrop 20, effects 21,
-        // transition 22.
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 19)).IsTrue();
+        // Appearance rows: Welcome header 20, scene 21, backdrop 22, effects 23,
+        // transition 24.
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 21)).IsTrue();
         await Assert.That(controller.Current.WelcomeScene).IsEqualTo("beacon-heart");
         await Assert.That(store.Value.WelcomeScene).IsEqualTo("beacon-heart");
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 19)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 21)).IsTrue();
         await Assert.That(controller.Current.WelcomeScene).IsEqualTo("seal-night-tide");
         await Assert.That(store.Value.WelcomeScene).IsEqualTo("seal-night-tide");
 
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 21)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 23)).IsTrue();
         await Assert.That(controller.Current.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
         await Assert.That(store.Value.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
         await Assert.That(UiSettings.ToWire(controller.Current.WelcomeEffects)).IsEqualTo("off");
@@ -143,9 +143,31 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 6)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
+        // Context sidebar width (row 9) and collapsed toggle (row 10).
+        await Assert.That(art).Contains("Context width");
+        await Assert.That(art).Contains("Context collapsed");
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 9)).IsTrue();
+        await Assert.That(controller.Current.ContextSidebarWidth)
+            .IsEqualTo(ShellChromeConfig.ContextSidebarWidth + SideBarLayout.ResizeStep);
+        await Assert.That(store.Value.ContextSidebarWidth).IsEqualTo(controller.Current.ContextSidebarWidth);
+        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 9)).IsTrue();
+        await Assert.That(controller.Current.ContextSidebarWidth).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 10)).IsTrue();
+        await Assert.That(controller.Current.ContextSidebarCollapsed).IsTrue();
+        await Assert.That(store.Value.ContextSidebarCollapsed).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 10)).IsTrue();
+        await Assert.That(controller.Current.ContextSidebarCollapsed).IsFalse();
+
+        // Welcome transition sits below the fold at this window height:
+        // navigate from contextSidebarCollapsed (index 7) to it (index 17).
+        for (int i = 0; i < 10; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Welcome transition");
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 22)).IsTrue();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // defocus -> dissolve
         await Assert.That(controller.Current.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
         await Assert.That(store.Value.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
     }

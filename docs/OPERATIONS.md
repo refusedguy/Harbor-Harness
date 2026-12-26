@@ -157,12 +157,42 @@ a panel opens as a main-area page; at 140×40 chat keeps room for a right panel
 dock (40 columns). Long session lists stay scrollable; the panel list never
 crowds every session row off a short sidebar.
 
+### Right context sidebar
+
+The W16 shell also keeps the right context sidebar (session/project info,
+directory, model and agent, tokens/cost/context, modified files, LSP/MCP
+health, plugin slots). It spans the full main height below the header and
+docks the mascot at its bottom in 3D/panel/kitty modes.
+
+- **Width and collapse**: The expanded sidebar is 36 columns by default and
+  drags between 22 and 40 columns. Drag its left border below 22 or
+  double-click the border or title-row `›` handle, or press `Ctrl+Shift+B`, to
+  fold it into the 5-column rail (`‹ CTX NN%`). Click the rail or double-click
+  the rail border, drag left, or press `Ctrl+Shift+B` again to expand it.
+  Width and collapsed state persist as `contextSidebarWidth` and
+  `contextSidebarCollapsed` in `settings` and are editable under Settings →
+  Appearance → Sidebar as `Context width` and `Context collapsed`.
+- **Breakpoints**: the expanded sidebar stays visible only when the main
+  column keeps at least 60 columns and the viewport is at least 30 rows high.
+  With the default 36-column width: at 140×40 Left expanded shows it
+  (28 + 76 chat + 36), at 108×34 Left expanded hides it, while 108×34 with
+  the Left icon rail, Top, or Off shows it (5 + 67 + 36 or 72 + 36), and
+  80×24 hides it while expanded. The collapsed 5-column rail fits at 108 and
+  even at 80×24 (80 - 5 = 75 chat). The sidebar hides while a right panel
+  dock is open and returns when the dock closes; a main-area panel page keeps
+  it when the remaining page column still fits (for example 108×34 Rail).
+- **Mascot fallback**: the docked mascot hides with the sidebar (including the
+  collapsed rail) and the status footer takes over; `mascot: off` still
+  removes both. `hints: false` hides shell hints as before.
+
 ```json
 {
   "settings": {
     "sidebarMode": "always",
     "sidebarSide": "left",
     "sidebarWidth": 28,
+    "contextSidebarWidth": 36,
+    "contextSidebarCollapsed": false,
     "sessionsStyle": "list",
     "panelsPlacement": "sidebar",
     "mascot": "auto",
@@ -173,10 +203,11 @@ crowds every session row off a short sidebar.
 
 `sidebarMode` accepts `always`, `top`, `rail`, or `hidden` (legacy `auto` and
 `sidebarSide: "right"` stay readable); `sidebarWidth` clamps to 22..40;
-`sessionsStyle` is `list`, `strip`, or `overlay`; `panelsPlacement` is
-`sidebar`, `dock`, or `page`. Set `mascot` to `off` to hide the mascot and
-`hints` to `false` to hide keyboard hint footers in the shell, pickers, and
-overlays.
+`contextSidebarWidth` clamps to 22..40; `contextSidebarCollapsed` folds the
+right context sidebar to its rail; `sessionsStyle` is `list`, `strip`, or
+`overlay`; `panelsPlacement` is `sidebar`, `dock`, or `page`. Set `mascot` to
+`off` to hide the mascot and `hints` to `false` to hide keyboard hint footers
+in the shell, pickers, and overlays.
 
 ### Slash commands and the Ctrl+P palette
 
@@ -240,10 +271,11 @@ The two surfaces are strict and disjoint:
   Theme arrows preview and `Enter` commits; model and provider rows open the
   shared pickers and return to the same row; sidebar changes apply live.
 
-Other useful shortcuts: `Ctrl+N` new session, `Ctrl+B` toggle sidebar/rail,
-`Ctrl+M` model picker, `Ctrl+S` sessions picker, `Ctrl+Shift+D` panel toggle,
-`Ctrl+,` settings, and `Ctrl+C` (aborts a running turn; two idle presses inside
-the quit window exit).
+Other useful shortcuts: `Ctrl+N` new session, `Ctrl+B` toggle left sidebar/rail,
+`Ctrl+Shift+B` toggle right context sidebar/rail, `Ctrl+M` model picker,
+`Ctrl+S` sessions picker, `Ctrl+Shift+D` panel toggle, `Ctrl+,` settings, and
+`Ctrl+C` (aborts a running turn; two idle presses inside the quit window
+exit).
 
 ## Session files
 

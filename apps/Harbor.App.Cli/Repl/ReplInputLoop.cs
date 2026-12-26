@@ -74,6 +74,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     private bool _sidebarResizing;
     private bool _sidebarResizeRight;
     private bool _sidebarResizeShell;
+    private bool _sidebarResizeContext;
     private int _sidebarResizeStartCol;
     private int _sidebarResizeStartWidth;
     private int _sidebarResizeWidth;
@@ -115,9 +116,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     /// </summary>
     private SidebarHeader HitSidebarHeader(int col, int row)
     {
-        if (host.Screen.SupportsShell
-            || host.Screen.Sidebar is not { } sidebar
-            || host.ScreenSession.CurrentCols < SideBarLayout.AutoShowMinWidth)
+        if (host.Screen.Sidebar is not { } sidebar)
         {
             return SidebarHeader.None;
         }
@@ -149,43 +148,65 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     private bool TryBeginSidebarResize(in MouseEvent mouse)
     {
+        if (host.Screen.SupportsShell)
+        {
+            if (host.Screen.ShellSidebar is { } shellSidebar
+                && IsOnResizeBorder(shellSidebar.Rect, mouse, shellSidebar.Rect.Right - 1))
+            {
+                if (host.ShellBorderDoubleClick(mouse.Column))
+                {
+                    return true;
+                }
+
+                _sidebarResizeShell = true;
+                _sidebarResizeContext = false;
+                _sidebarResizing = true;
+                _sidebarResizeRight = false;
+                _sidebarResizeStartCol = shellSidebar.Rect.Right - 1;
+                int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.SidebarWidth);
+                _sidebarResizeStartWidth = host.Screen.ShellCollapsed ? expanded : shellSidebar.Rect.Width;
+                _sidebarResizeWidth = host.Screen.ShellCollapsed ? ShellChromeConfig.RailWidth : shellSidebar.Rect.Width;
+                return true;
+            }
+
+            if (host.Screen.Sidebar is { IsVisible: true } contextSidebar
+                && IsOnResizeBorder(contextSidebar.Rect, mouse, contextSidebar.Rect.X))
+            {
+                if (host.ContextBorderDoubleClick(mouse.Column))
+                {
+                    return true;
+                }
+
+                bool collapsed = host.Screen.ShellConfig.ContextCollapsed;
+                int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.ContextSidebarWidth);
+                _sidebarResizeShell = false;
+                _sidebarResizeContext = true;
+                _sidebarResizing = true;
+                _sidebarResizeRight = false;
+                _sidebarResizeStartCol = contextSidebar.Rect.X;
+                _sidebarResizeStartWidth = collapsed ? expanded : contextSidebar.Rect.Width;
+                _sidebarResizeWidth = collapsed ? ShellChromeConfig.ContextRailWidth : contextSidebar.Rect.Width;
+                return true;
+            }
+
+            return false;
+        }
+
         if (host.Screen.Sidebar is not { } sidebar)
         {
             return false;
         }
 
         Rect rect = sidebar.Rect;
-        if (rect.Width <= 0 || rect.Height <= 0 || mouse.Row < rect.Y || mouse.Row >= rect.Bottom)
-        {
-            return false;
-        }
-
-        bool shell = host.Screen.SupportsShell;
-        bool right = !shell && host.Screen.SidebarSide == SidebarSide.Right;
+        bool right = host.Screen.SidebarSide == SidebarSide.Right;
         int divider = right ? rect.X : rect.Right - 1;
-        if (mouse.Column < divider - 1 || mouse.Column > divider + 1)
+        if (!IsOnResizeBorder(rect, mouse, divider))
         {
             return false;
-        }
-
-        if (shell)
-        {
-            if (host.ShellBorderDoubleClick(mouse.Column))
-            {
-                return true;
-            }
-
-            _sidebarResizeShell = true;
-            _sidebarResizing = true;
-            _sidebarResizeRight = false;
-            _sidebarResizeStartCol = divider;
-            int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.SidebarWidth);
-            _sidebarResizeStartWidth = host.Screen.ShellCollapsed ? expanded : rect.Width;
-            _sidebarResizeWidth = host.Screen.ShellCollapsed ? ShellChromeConfig.RailWidth : rect.Width;
-            return true;
         }
 
         _sidebarResizeShell = false;
+        _sidebarResizeContext = false;
         _sidebarResizing = true;
         _sidebarResizeRight = right;
         _sidebarResizeStartCol = mouse.Column;
@@ -194,8 +215,47 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         return true;
     }
 
+    private static bool IsOnResizeBorder(Rect rect, in MouseEvent mouse, int divider) =>
+        rect.Width > 0
+        && rect.Height > 0
+        && mouse.Row >= rect.Y
+        && mouse.Row < rect.Bottom
+        && mouse.Column >= divider - 1
+        && mouse.Column <= divider + 1;
+
     private void UpdateSidebarResize(in MouseEvent mouse)
     {
+        if (_sidebarResizeContext)
+        {
+            int raw = _sidebarResizeStartWidth + (_sidebarResizeStartCol - mouse.Column);
+            if (raw < ShellChromeConfig.MinWidth)
+            {
+                if (!host.Screen.ShellConfig.ContextCollapsed)
+                {
+                    host.SetContextSidebarCollapsed(true);
+                    host.ClearContextWidthPreview();
+                    _sidebarResizeWidth = ShellChromeConfig.ContextRailWidth;
+                    host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+                    host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+                }
+
+                return;
+            }
+
+            int width = ShellChromeConfig.ClampWidth(raw);
+            if (width == _sidebarResizeWidth && !host.Screen.ShellConfig.ContextCollapsed)
+            {
+                return;
+            }
+
+            _sidebarResizeWidth = width;
+            host.SetContextSidebarCollapsed(false);
+            host.SetContextWidthPreview(width);
+            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            return;
+        }
+
         if (_sidebarResizeShell)
         {
             int raw = _sidebarResizeStartWidth + (mouse.Column - _sidebarResizeStartCol);
@@ -244,6 +304,26 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     private void FinishSidebarResize()
     {
         _sidebarResizing = false;
+        if (_sidebarResizeContext)
+        {
+            _sidebarResizeContext = false;
+            if (!host.Screen.ShellConfig.ContextCollapsed)
+            {
+                UiSettings current = host.Settings.Controller.Current;
+                int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
+                if (current.ContextSidebarWidth != width)
+                {
+                    _ = host.Settings.Controller.Update(current with { ContextSidebarWidth = width });
+                }
+            }
+
+            host.ClearContextWidthPreview();
+            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
         if (_sidebarResizeShell)
         {
             _sidebarResizeShell = false;
@@ -287,7 +367,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 && host._composer.Buffer.IsEmpty
                 && !host.ShellPanelFocused)
             {
-                if (host.Screen.Sidebar is { IsVisible: true } side && side.Rect.Width > 0)
+                if (host.Screen.ShellSidebar is { IsVisible: true } side && side.Rect.Width > 0)
                 {
                     host.FocusShellSidebar();
                     return true;
@@ -388,7 +468,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return true;
         }
 
-        if (host.Screen.Sidebar is { IsVisible: true } sidebar
+        if (host.Screen.ShellSidebar is { IsVisible: true } sidebar
             && sidebar.Rect.Width > 0
             && sidebar.Rect.Contains(mouse.Column, mouse.Row))
         {
@@ -416,6 +496,45 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 _ = await host.ActivateShellChromeHitAsync(hit, ct).ConfigureAwait(false);
             }
 
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Handles the collapsed context rail click (expand) and the expanded
+    /// context sidebar title-row collapse handle. Other clicks fall through to
+    /// the context section headers / ctx segment routing.
+    /// </summary>
+    private bool TryHandleContextSidebarChromeClick(in MouseEvent mouse)
+    {
+        if (!host.Screen.SupportsShell
+            || host.Screen.Sidebar is not { IsVisible: true } sidebar)
+        {
+            return false;
+        }
+
+        Rect rect = sidebar.Rect;
+        if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(mouse.Column, mouse.Row))
+        {
+            return false;
+        }
+
+        if (sidebar.DisplayMode == ShellSidebarDisplayMode.ContextRail)
+        {
+            if (SideBarPanel.TryHitContextRailExpandHandle(rect, mouse.Column, mouse.Row))
+            {
+                host.ToggleContextSidebar();
+                return true;
+            }
+
+            return false;
+        }
+
+        if (SideBarPanel.TryHitContextCollapseHandle(rect, mouse.Column, mouse.Row))
+        {
+            host.ToggleContextSidebar();
             return true;
         }
 
@@ -780,6 +899,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
                 if (evt.Mouse.Button == MouseButton.Left
                     && await TryHandleShellClickAsync(evt.Mouse, ct).ConfigureAwait(false))
+                {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Left
+                    && TryHandleContextSidebarChromeClick(evt.Mouse))
                 {
                     host._selection.Clear();
                     host._wake.Writer.TryWrite(null);
@@ -1384,6 +1511,19 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && key.Modifiers == KeyModifiers.Ctrl)
         {
             host.ToggleSidebar();
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (host.Screen.SupportsShell
+            && key.EventType == KeyEventType.Press
+            && key.Key == KeyCode.Char
+            && key.Character.Value is 'b' or 'B'
+            && (key.Modifiers & KeyModifiers.Ctrl) != 0
+            && (key.Modifiers & KeyModifiers.Shift) != 0
+            && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
+        {
+            host.ToggleContextSidebar();
             host._wake.Writer.TryWrite(null);
             return;
         }

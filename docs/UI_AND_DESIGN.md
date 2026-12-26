@@ -97,19 +97,36 @@ form each renderer consumes. It is specified in
 ### Interactive shell chrome
 
 The CellForge shell wraps chat in one responsive chrome. Its pieces are
-plain view state, painted by `ShellSidebarView`, `ChatScreenLayout`, and the
-overlay widgets, so the screen solver stays free of shell branches.
+plain view state, painted by `ShellSidebarView`, `SideBarView`,
+`ContextSidebarRailView`, `ChatScreenLayout`, and the overlay widgets, so the
+screen solver stays free of shell branches.
 
 - **Presets**: Left (default 28-column sidebar), Top (single-line strip),
-  Rail (5-column icon rail), and Off (header buttons only). The sidebar drags
-  between 22 and 40 columns; below 22 or on `Ctrl+B` it folds to the icon rail;
-  double-click toggles it back. Settings edits apply live because the preset
-  maps onto persisted `settings` fields.
-- **Responsive contract**: 80×24 folds the sidebar into the header and
+  Rail (5-column icon rail), and Off (header buttons only). The left sidebar
+  drags between 22 and 40 columns; below 22 or on `Ctrl+B` it folds to the icon
+  rail; double-click toggles it back. Settings edits apply live because the
+  preset maps onto persisted `settings` fields.
+- **Right context sidebar**: a second right-side `SideBarPanel` in Context
+  mode spans the main height below the header and paints the shared
+  `SideBarView` state (session/project, directory, model/agent,
+  tokens/cost/context, modified files, LSP/MCP, plugin slots). It is 36
+  columns by default (22..40), collapses to a 5-column `‹ CTX NN%` rail via
+  its border, title-row `›` handle, rail click, or `Ctrl+Shift+B`, and
+  persists width/collapsed state (`contextSidebarWidth`,
+  `contextSidebarCollapsed`) with controls under Settings → Appearance →
+  Sidebar. The 3D/panel/kitty mascot docks at its bottom when expanded; when
+  it is hidden or collapsed the status footer carries the mascot fallback.
+- **Responsive contract**: 80×24 folds the left sidebar into the header and
   promotes modals to full-page; 108×34 keeps the left sidebar and promotes an
   L1 panel to a main-area page; 140×40 keeps room for a 40-column right dock
-  beside chat. Every layout reserves the mascot rectangle so
-  `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
+  beside chat. The right context sidebar shows only when the main column keeps
+  at least 60 columns and the viewport is at least 30 rows high: 140×40 Left
+  expanded shows 28 + 76 + 36; 108×34 Left expanded hides it, while 108×34
+  Rail/Top/Off shows it (5 + 67 + 36 or 72 + 36); 80×24 hides it while
+  expanded, and its 5-column collapsed rail still fits. A right panel dock
+  hides the context sidebar and restores it on close; a panel page keeps it
+  when the page column still fits. Every layout reserves the mascot rectangle
+  so `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
 - **Surfaces**: the `/` popup is a compact Prompt/Session list above the
   composer; `Ctrl+P` is the centered Workspace/App palette; `/model`,
   `/providers`, `/sessions`, and Settings share the modal frame (full page
@@ -117,6 +134,8 @@ overlay widgets, so the screen solver stays free of shell branches.
   Tools, and Terminal share the dock/page chrome.
 - **Focus and accessibility**: `Tab` cycles composer → sidebar → open panel →
   composer; `Esc` closes the top layer and returns focus to the composer.
+  `Ctrl+B` toggles the left sidebar/rail and `Ctrl+Shift+B` toggles the right
+  context sidebar/rail; `Ctrl+P` then `Keybindings` lists the shell hotkeys.
   `mascot: off` removes the mascot panel and footer glyph, and `hints: false`
   removes keyboard hint footers across the shell and overlays. Reduced motion
   still freezes animations and welcome transitions.

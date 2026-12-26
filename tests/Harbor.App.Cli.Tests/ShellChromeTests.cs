@@ -44,11 +44,11 @@ public class ShellChromeTests
 
     private static int FindPanelRow(ChatScreen screen, string panelId)
     {
-        Rect rect = screen.Sidebar!.Rect;
+        Rect rect = screen.ShellSidebar!.Rect;
         for (int row = rect.Y; row < rect.Bottom; row++)
         {
             ShellSidebarHit hit = ShellSidebarView.HitTest(
-                rect, screen.Sidebar.DisplayMode, screen.Sidebar.ShellState, rect.X + 2, row);
+                rect, screen.ShellSidebar.DisplayMode, screen.ShellSidebar.ShellState, rect.X + 2, row);
             if (hit.Zone == ShellSidebarZone.Panel && hit.Id == panelId)
             {
                 return row;
@@ -129,18 +129,18 @@ public class ShellChromeTests
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.Sidebar!.Rect.Width).IsEqualTo(28);
+        await Assert.That(rig.Screen.ShellSidebar!.Rect.Width).IsEqualTo(28);
 
         await rig.Runner.Input.HandleKeyAsync(Key('b', RenderKeyModifiers.Ctrl), CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(5);
-        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(5);
+        await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
         await Assert.That(rig.Screen.Status.ShellHint).Contains("rail");
 
         await rig.Runner.Input.HandleKeyAsync(Key('b', RenderKeyModifiers.Ctrl), CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(28);
-        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(28);
+        await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
     }
 
     [Test]
@@ -149,7 +149,7 @@ public class ShellChromeTests
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         Sync(rig, cols, rows);
-        Rect sidebar = rig.Screen.Sidebar!.Rect;
+        Rect sidebar = rig.Screen.ShellSidebar!.Rect;
         int border = sidebar.Right - 1;
 
         // Drag right: 28 -> 36 (clamped to 22..40 on release/persist).
@@ -157,27 +157,27 @@ public class ShellChromeTests
         await MouseAsync(rig, EngineInput.MouseEventType.Drag, border + 8, 5);
         await MouseAsync(rig, EngineInput.MouseEventType.Release, border + 8, 5);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(36);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
         await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth).IsEqualTo(36);
 
         // Drag far left: width < 22 collapses to the 5-col icon rail.
-        int border2 = rig.Screen.Sidebar.Rect.Right - 1;
+        int border2 = rig.Screen.ShellSidebar.Rect.Right - 1;
         await MouseAsync(rig, EngineInput.MouseEventType.Press, border2, 5);
         await MouseAsync(rig, EngineInput.MouseEventType.Drag, 3, 5);
         await MouseAsync(rig, EngineInput.MouseEventType.Release, 3, 5);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(5);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(5);
         await Assert.That(rig.Screen.ShellCollapsed).IsTrue();
 
         // Double-click the rail border expands it back to the persisted width.
-        int railBorder = rig.Screen.Sidebar.Rect.Right - 1;
+        int railBorder = rig.Screen.ShellSidebar.Rect.Right - 1;
         await MouseAsync(rig, EngineInput.MouseEventType.Press, railBorder, 5);
         await MouseAsync(rig, EngineInput.MouseEventType.Release, railBorder, 5);
         await MouseAsync(rig, EngineInput.MouseEventType.Press, railBorder, 5);
         await MouseAsync(rig, EngineInput.MouseEventType.Release, railBorder, 5);
         Sync(rig, cols, rows);
         await Assert.That(rig.Screen.ShellCollapsed).IsFalse();
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(36);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
     }
 
     [Test]
@@ -187,9 +187,9 @@ public class ShellChromeTests
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("rail"));
         Sync(rig, cols, rows);
-        Rect sidebar = rig.Screen.Sidebar!.Rect;
+        Rect sidebar = rig.Screen.ShellSidebar!.Rect;
         await Assert.That(sidebar.Width).IsEqualTo(5);
-        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
+        await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
 
         // ▣ Panels (row 4) opens Diagnostics in the right dock at 108 (L3).
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 4);
@@ -197,7 +197,7 @@ public class ShellChromeTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.ShellPageActive).IsFalse();
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(5);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(5);
         Rect railDock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single().Rect;
         await Assert.That(railDock.Width).IsEqualTo(36);
         await Assert.That(railDock.X).IsEqualTo(cols - 36);
@@ -215,14 +215,14 @@ public class ShellChromeTests
         Sync(rig, cols, rows);
         int panelRow = FindPanelRow(rig.Screen, "diagnostics");
         await Assert.That(panelRow).IsGreaterThan(0);
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.Sidebar.Rect.X + 4, panelRow);
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.ShellSidebar.Rect.X + 4, panelRow);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
 
         // Clicking an open row toggles it closed and returns focus to the composer.
         int reopenRow = FindPanelRow(rig.Screen, "diagnostics");
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.Sidebar.Rect.X + 4, reopenRow);
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.ShellSidebar.Rect.X + 4, reopenRow);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
@@ -285,7 +285,7 @@ public class ShellChromeTests
             await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer))
                 .Contains("No diagnostics reported.");
 
-            Rect sidebar = rig.Screen.Sidebar!.Rect;
+            Rect sidebar = rig.Screen.ShellSidebar!.Rect;
             Rect header = rig.Screen.Header!.Rect;
             Rect mascot = rig.Screen.ShellWelcomeMascotRect;
             Rect dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single().Rect;
@@ -336,14 +336,14 @@ public class ShellChromeTests
         using var rig = ReplTestRig.Create(sessionStore: store, session: first, cols: cols, rows: rows, shell: ShellChromeConfig.Default);
         await rig.Runner.Sessions.SyncSessionsToStoreAsync(CancellationToken.None);
         Sync(rig, cols, rows);
-        Rect sidebar = rig.Screen.Sidebar!.Rect;
+        Rect sidebar = rig.Screen.ShellSidebar!.Rect;
 
         // Search row (row 1) opens the live filter; typing narrows the list.
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 4, sidebar.Y + 1);
         await rig.Runner.Input.HandleKeyAsync(Key('p'), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Key('a'), CancellationToken.None);
         Sync(rig, cols, rows);
-        ShellSidebarState state = rig.Screen.Sidebar.ShellState;
+        ShellSidebarState state = rig.Screen.ShellSidebar.ShellState;
         await Assert.That(state.Query).IsEqualTo("pa");
         await Assert.That(state.SessionRows.Count).IsEqualTo(1);
         await Assert.That(state.SessionRows[0].Title).IsEqualTo("Panel layout");
@@ -353,8 +353,171 @@ public class ShellChromeTests
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Key('b', RenderKeyModifiers.Ctrl), CancellationToken.None);
         Sync(rig, cols, rows);
-        sidebar = rig.Screen.Sidebar.Rect;
+        sidebar = rig.Screen.ShellSidebar.Rect;
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 5);
         await Assert.That(rig.Runner.Settings.Visible).IsTrue();
+    }
+
+    [Test]
+    public async Task CtrlShiftB_TogglesContextSidebarRail_AndPersistsCollapsedState()
+    {
+        const int cols = 140, rows = 40;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsTrue();
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
+
+        await rig.Runner.Input.HandleKeyAsync(
+            Key('B', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.ShellConfig.ContextCollapsed).IsTrue();
+        await Assert.That(rig.Screen.Sidebar.IsVisible).IsTrue();
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.ContextRail);
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
+        await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarCollapsed).IsTrue();
+        await Assert.That(rig.Screen.Status.ShellHint).Contains("rail");
+
+        await rig.Runner.Input.HandleKeyAsync(
+            Key('B', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.ShellConfig.ContextCollapsed).IsFalse();
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+        await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarCollapsed).IsFalse();
+        await Assert.That(rig.Screen.Status.ShellHint).Contains("expanded");
+    }
+
+    [Test]
+    public async Task ContextSidebar_MouseDoubleClick_HandleClick_AndDragResizePersist()
+    {
+        const int cols = 140, rows = 40;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+
+        // Double-click the context sidebar's left border to collapse it.
+        Rect context = rig.Screen.Sidebar!.Rect;
+        for (int i = 0; i < 2; i++)
+        {
+            await MouseAsync(rig, EngineInput.MouseEventType.Press, context.X, 5);
+            await MouseAsync(rig, EngineInput.MouseEventType.Release, context.X, 5);
+        }
+
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.ContextRail);
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
+        await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarCollapsed).IsTrue();
+
+        // Double-click the rail's border to expand it back.
+        Rect rail = rig.Screen.Sidebar.Rect;
+        for (int i = 0; i < 2; i++)
+        {
+            await MouseAsync(rig, EngineInput.MouseEventType.Press, rail.X, 5);
+            await MouseAsync(rig, EngineInput.MouseEventType.Release, rail.X, 5);
+        }
+
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+        await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarCollapsed).IsFalse();
+
+        // Click the title-row collapse handle, then click the rail to expand.
+        context = rig.Screen.Sidebar.Rect;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, context.Right - 1, context.Y);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, context.Right - 1, context.Y);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.ContextRail);
+        rail = rig.Screen.Sidebar.Rect;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, rail.X + 2, rail.Y + 2);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, rail.X + 2, rail.Y + 2);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
+
+        // Drag the left border left: 36 -> 40 (clamped to the 22..40 range).
+        context = rig.Screen.Sidebar.Rect;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, context.X, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, context.X - 4, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, context.X - 4, 5);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.MaxWidth);
+        await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarWidth)
+            .IsEqualTo(ShellChromeConfig.MaxWidth);
+
+        // Drag the border right far enough to drop below 22 -> collapsed rail,
+        // keeping the persisted expanded width for the next expansion.
+        context = rig.Screen.Sidebar.Rect;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, context.X, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, context.X + 30, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, context.X + 30, 5);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.ContextRail);
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextRailWidth);
+        await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarCollapsed).IsTrue();
+        await Assert.That(rig.Runner.Settings.Controller.Current.ContextSidebarWidth)
+            .IsEqualTo(ShellChromeConfig.MaxWidth);
+    }
+
+    [Test]
+    public async Task ConfigSettingsStore_PersistsContextSidebarWidthAndCollapsed_LegacyReadsDefaults()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "harbor-context-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, "config.json");
+        try
+        {
+            var store = new ConfigSettingsStore(new JsonConfigStore(path));
+            await Assert.That(store.Load().Value.ContextSidebarWidth)
+                .IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
+            await Assert.That(store.Load().Value.ContextSidebarCollapsed).IsFalse();
+
+            await File.WriteAllTextAsync(
+                path,
+                """{"settings":{"sidebarMode":"always","sidebarSide":"left","contextSidebarWidth":30,"contextSidebarCollapsed":true}}""");
+            UiSettings loaded = store.Load().Value;
+            await Assert.That(loaded.ContextSidebarWidth).IsEqualTo(30);
+            await Assert.That(loaded.ContextSidebarCollapsed).IsTrue();
+            await Assert.That(loaded.ToShellChrome().ContextWidth).IsEqualTo(30);
+            await Assert.That(loaded.ToShellChrome().ContextCollapsed).IsTrue();
+
+            await Assert.That(store.Save(loaded with { ContextSidebarWidth = 26, ContextSidebarCollapsed = false }).IsSuccess).IsTrue();
+            UiSettings reloaded = store.Load().Value;
+            await Assert.That(reloaded.ContextSidebarWidth).IsEqualTo(26);
+            await Assert.That(reloaded.ContextSidebarCollapsed).IsFalse();
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ShellMode_ContextSidebar_ReceivesSessionChromeState()
+    {
+        const int cols = 140, rows = 40;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+        await rig.Runner.Sessions.SeedWelcomeChromeAsync("test/test-model");
+        SideBarState state = rig.Screen.Sidebar!.State;
+        await Assert.That(state.Model).IsEqualTo("test/test-model");
+        await Assert.That(state.SessionId).IsEqualTo(rig.SessionModel.Id);
+        await Assert.That(state.Directory).IsEqualTo(rig.SessionModel.Directory);
+        await Assert.That(state.ContextWindow).IsGreaterThan(0);
+
+        rig.Screen.Sidebar.State = state with
+        {
+            SessionTitle = "Context test",
+            Model = "test/test-model",
+            ContextTokens = 25_000,
+            ContextWindow = 100_000,
+        };
+        Sync(rig, cols, rows);
+        var renderer = new ReplFrameRenderer(rig.Runner);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        string art = TestRender.Art(rig.ScreenSession.PaintBuffer);
+        await Assert.That(art).Contains("CONTEXT");
+        await Assert.That(art).Contains("Context test");
+        await Assert.That(art).Contains("TOKENS & CACHE");
+        await Assert.That(art).Contains("ctx 25%");
     }
 }

@@ -1256,7 +1256,7 @@ public sealed class SideBarPanel : Panel
         SetMinWidth(SideBarLayout.ClampWidth(minWidth));
     }
 
-    /// <summary>Compact chrome hides the legacy sidebar below the 120×30 breakpoint.</summary>
+    /// <summary>Compact chrome hides the expanded context sidebar below the 120×30 breakpoint.</summary>
     public override int CollapseBelowHeight =>
         DisplayMode == ShellSidebarDisplayMode.Context ? SideBarLayout.AutoShowMinHeight : 0;
 
@@ -1288,11 +1288,44 @@ public sealed class SideBarPanel : Panel
         if (DisplayMode == ShellSidebarDisplayMode.Context)
         {
             SideBarView.Paint(buffer, Rect, State, Slots);
+            PaintContextCollapseHandle(buffer);
+            return;
+        }
+
+        if (DisplayMode == ShellSidebarDisplayMode.ContextRail)
+        {
+            ContextSidebarRailView.Paint(buffer, Rect, State);
             return;
         }
 
         ShellSidebarView.Paint(buffer, Rect, DisplayMode, ShellState, HeaderState, Shell);
     }
+
+    private void PaintContextCollapseHandle(ScreenBuffer buffer)
+    {
+        if (Rect.Width < 12 || Rect.Height <= 0 || Rect.Y >= buffer.Rows)
+        {
+            return;
+        }
+
+        int x = Rect.Right - 2;
+        if (x >= Rect.X && x < buffer.Cols)
+        {
+            buffer.SetRune(x, Rect.Y, new Rune('›'), new CellStyle(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold));
+        }
+    }
+
+    /// <summary>True when (col, row) lands on the context collapse handle.</summary>
+    public static bool TryHitContextCollapseHandle(Rect rect, int col, int row) =>
+        rect.Width >= 3
+        && rect.Height > 0
+        && row == rect.Y
+        && col >= rect.Right - 2
+        && col < rect.Right;
+
+    /// <summary>True when (col, row) lands on the collapsed context rail expand handle.</summary>
+    public static bool TryHitContextRailExpandHandle(Rect rect, int col, int row) =>
+        ContextSidebarRailView.TryHitExpandHandle(rect, col, row);
 
     /// <summary>True when (col, row) lands on the sidebar header/title row.</summary>
     public bool TryHitHeader(int col, int row) => SideBarView.TryHitHeader(Rect, col, row);
@@ -1307,17 +1340,22 @@ public sealed record ChatScreen(
     SideBarPanel? Sidebar = null,
     MascotPanel? Mascot = null,
     SessionTabStripPanel? Tabs = null,
-    SideBarPanel? Header = null)
+    SideBarPanel? Header = null,
+    SideBarPanel? ShellSidebar = null)
 {
     public const string TimelineId = "chat.timeline";
     public const string ComposerId = "chat.composer";
     public const string StatusId = "chat.status";
     public const string SidebarId = SideBarPanel.DefaultId;
+    public const string ShellSidebarId = "chat.shell.sidebar";
     public const string HeaderId = "chat.shell.header";
     public const string MascotId = MascotPanel.DefaultId;
     public const string TabsId = SessionTabStripPanel.DefaultId;
 
     private ShellChromeConfig _shell = ShellChromeConfig.None;
+    private int _shellCols;
+    private int _shellRows;
+    private int _shellLeftWidth;
 
     /// <summary>Active W16 shell config (<see cref="ShellChromeConfig.None"/> for the legacy layout).</summary>
     public ShellChromeConfig ShellConfig => _shell;
@@ -1493,7 +1531,10 @@ public sealed record ChatScreen(
         }
 
         SideBarPanel? sidebar = includeSidebar
-            ? new SideBarPanel(SidebarId, minWidth: shellMode ? ShellChromeConfig.RailWidth : sidebarWidth, priority: 5)
+            ? new SideBarPanel(SidebarId, minWidth: shellMode ? ShellChromeConfig.ContextSidebarWidth : sidebarWidth, priority: 5)
+            : null;
+        SideBarPanel? shellSidebar = shellMode
+            ? new SideBarPanel(ShellSidebarId, minWidth: ShellChromeConfig.RailWidth, priority: 5)
             : null;
         SideBarPanel? header = shellMode
             ? new SideBarPanel(HeaderId, minWidth: 1, priority: 5)
@@ -1504,18 +1545,28 @@ public sealed record ChatScreen(
         if (shellMode)
         {
             // W16 shell topology: [header (1 row, hidden in L1/L3)]
-            // over horizontal [sidebar (left, hidden in L2/L4/narrow), chat].
-            // Both chrome leaves stay mounted so a live preset change only
-            // toggles visibility / fixed sizes.
-            sidebar!.Shell = shell!;
-            sidebar.DisplayMode = ShellSidebarDisplayMode.Expanded;
+            // over horizontal [left shell sidebar (hidden in L2/L4/narrow),
+            // [main column (timeline + composer + status) | right context
+            // sidebar]]. The context sidebar is a sibling of the whole main
+            // column, so it spans the full height below the header and keeps
+            // the legacy SideBarView state and mascot dock. Both shell chrome
+            // leaves stay mounted so a live preset change only toggles
+            // visibility / fixed sizes.
+            shellSidebar!.Shell = shell!;
+            shellSidebar.DisplayMode = ShellSidebarDisplayMode.Expanded;
+            sidebar!.DisplayMode = ShellSidebarDisplayMode.Context;
             header!.Shell = shell!;
             header.DisplayMode = ShellSidebarDisplayMode.Header;
             tree.AddRoot(header);
-            tree.Split(HeaderId, SplitDir.Vertical, 0.05f, sidebar, gap: 0);
-            tree.Split(SidebarId, SplitDir.Horizontal, 0.26f, timeline, gap: 0);
+            tree.Split(HeaderId, SplitDir.Vertical, 0.05f, shellSidebar, gap: 0);
+            tree.Split(ShellSidebarId, SplitDir.Horizontal, 0.26f, timeline, gap: 0);
+            tree.Split(TimelineId, SplitDir.Horizontal, 0.72f, sidebar, gap: 0);
             tree.SetFixedSize(HeaderId, 1, SplitDir.Vertical);
-            tree.SetFixedSize(SidebarId, sidebarWidth, SplitDir.Horizontal);
+            tree.SetFixedSize(ShellSidebarId, sidebarWidth, SplitDir.Horizontal);
+            tree.SetFixedSize(
+                SidebarId,
+                ShellChromeConfig.ClampWidth(shell!.ContextWidth),
+                SplitDir.Horizontal);
         }
         else if (sidebar is not null)
         {
@@ -1588,9 +1639,12 @@ public sealed record ChatScreen(
             statusRow.FooterMascotEnabled = false;
             if (shellMode)
             {
-                // W16 shell: the mascot lives in the chat column beside the
-                // composer, never inside the session/panels sidebar.
-                tree.Split(ComposerId, SplitDir.Horizontal, 0.88f, mascotPanel, gap: 0);
+                // W16 shell: dock the mascot in the right context sidebar like
+                // legacy; when the context sidebar is hidden, SyncMascotFooter
+                // turns the footer/ambient mascot back on.
+                mascotPanel.CollapseWithSidebar = true;
+                tree.Split(SidebarId, SplitDir.Vertical, 1f, mascotPanel, gap: 0);
+                tree.SetFixedSize(MascotId, SideBarLayout.MascotDockRows, SplitDir.Vertical);
             }
             else if (sidebar is not null)
             {
@@ -1618,7 +1672,7 @@ public sealed record ChatScreen(
         composition.Add(new PanelNodeAdapter(composerPanel), composerPanel.Id, FlexTrack.Fill());
         composition.Add(new PanelNodeAdapter(statusRow), statusRow.Id, FlexTrack.Fill());
 
-        var screen = new ChatScreen(tree, timeline, composerPanel, statusRow, sidebar, mascotPanel, tabStrip, header)
+        var screen = new ChatScreen(tree, timeline, composerPanel, statusRow, sidebar, mascotPanel, tabStrip, header, shellSidebar)
         {
             TimelineRatio = timelineRatio,
             TimelineMinRows = timeline.Min.Height,
@@ -1723,7 +1777,7 @@ public sealed record ChatScreen(
     /// </summary>
     public void SetSidebarSide(SidebarSide side)
     {
-        if (Sidebar is null || SidebarSide == side)
+        if (SupportsShell || Sidebar is null || SidebarSide == side)
         {
             return;
         }
@@ -1821,7 +1875,7 @@ public sealed record ChatScreen(
 
         bool wasShell = SupportsShell;
         _shell = config;
-        if (Sidebar is { } sidebar && SupportsShell)
+        if (ShellSidebar is { } sidebar && SupportsShell)
         {
             sidebar.Shell = config;
         }
@@ -1858,7 +1912,8 @@ public sealed record ChatScreen(
     /// <summary>
     /// Applies the responsive W16 shell layout for the current viewport:
     /// 80×24 collapses to the compact header, 108×34 shows the 28-col sidebar,
-    /// 140×40 leaves room for sidebar + chat + right dock.
+    /// 140×40 leaves room for sidebar + chat + right dock (or the right
+    /// context sidebar when no right dock is open).
     /// </summary>
     public void ApplyShellLayout(int cols, int rows)
     {
@@ -1867,6 +1922,8 @@ public sealed record ChatScreen(
             return;
         }
 
+        _shellCols = cols;
+        _shellRows = rows;
         bool narrow = ShellChromeConfig.IsNarrow(cols);
         ShellChromeConfig config = _shell;
         bool topStrip = config.Mode == SidebarMode.Top && !narrow;
@@ -1889,8 +1946,9 @@ public sealed record ChatScreen(
         }
 
         bool sidebarMode = config.Mode is SidebarMode.Always or SidebarMode.Rail;
-        bool showSidebar = sidebarMode && !narrow && Sidebar is not null;
-        if (Sidebar is { } sidebar)
+        bool showSidebar = sidebarMode && !narrow && ShellSidebar is not null;
+        _shellLeftWidth = 0;
+        if (ShellSidebar is { } sidebar)
         {
             sidebar.Shell = config;
             if (showSidebar)
@@ -1898,16 +1956,17 @@ public sealed record ChatScreen(
                 int width = ShellCollapsed
                     ? ShellChromeConfig.RailWidth
                     : ShellChromeConfig.ClampWidth(config.Width);
+                _shellLeftWidth = width;
                 sidebar.DisplayMode = ShellCollapsed
                     ? ShellSidebarDisplayMode.Rail
                     : ShellSidebarDisplayMode.Expanded;
                 sidebar.SetMinWidth(width);
-                Tree.SetVisible(SidebarId, true);
-                Tree.SetFixedSize(SidebarId, width, SplitDir.Horizontal);
+                Tree.SetVisible(ShellSidebarId, true);
+                Tree.SetFixedSize(ShellSidebarId, width, SplitDir.Horizontal);
             }
             else
             {
-                Tree.SetVisible(SidebarId, false);
+                Tree.SetVisible(ShellSidebarId, false);
             }
         }
 
@@ -1924,7 +1983,6 @@ public sealed record ChatScreen(
 
         bool page = ShellPageActive;
         bool welcome = Mode == ChatScreenMode.Welcome;
-        bool workspaceContent = !welcome && !page;
 
         // Timeline visible on Welcome reserves the chat column; the stage is
         // painted over the chat rect (timeline + composer band) afterwards.
@@ -1938,10 +1996,51 @@ public sealed record ChatScreen(
             Tree.SetVisible(TabsId, false);
         }
 
+        // The right context sidebar shares the main row with the chat (or
+        // panel page) column. It hides on Welcome, while a right panel dock is
+        // open, and whenever the viewport cannot keep the 60-column chat floor.
+        bool rightDock = HasShellRightDock();
+        bool contextCollapsed = _shell.ContextCollapsed;
+        int contextWidth = contextCollapsed
+            ? ShellChromeConfig.ContextRailWidth
+            : ShellChromeConfig.ClampWidth(_shell.ContextWidth);
+        bool contextVisible = !welcome
+            && !rightDock
+            && ShellChromeConfig.ShouldShowContextSidebar(
+                _shellCols, _shellRows, _shellLeftWidth, contextWidth, contextCollapsed);
+        if (Sidebar is not null)
+        {
+            Sidebar.DisplayMode = contextCollapsed
+                ? ShellSidebarDisplayMode.ContextRail
+                : ShellSidebarDisplayMode.Context;
+            Sidebar.SetMinWidth(contextWidth);
+            Tree.SetFixedSize(SidebarId, contextWidth, SplitDir.Horizontal);
+            Tree.SetVisible(SidebarId, contextVisible);
+        }
+
         if (Mascot is not null)
         {
-            Tree.SetVisible(MascotId, workspaceContent);
+            // The shell mascot is docked at the bottom of the expanded context
+            // sidebar; hiding it (rail or responsive hide) lets SyncMascotFooter
+            // fall back to the status footer.
+            Tree.SetVisible(MascotId, contextVisible && !contextCollapsed);
         }
+    }
+
+    private bool HasShellRightDock()
+    {
+        foreach (Panel panel in Tree.Panels)
+        {
+            if (panel is CellForgeDockPanel dock
+                && dock.Id == CellForgeDockPanel.RightId
+                && dock.IsVisible
+                && dock.Placement == TuiPanelPlacement.Right)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Chat-column rectangle used for the Welcome stage and mascot reservation.</summary>
@@ -2275,7 +2374,7 @@ public static class ChatScreenPanelDock
         if (screen.SupportsShell)
         {
             screen.SetShellPageActive(false);
-            screen.ApplyShellVisibility();
+            RefreshShellLayout(screen, viewportWidth, viewportHeight);
         }
 
         var view = registry.View(state);
@@ -2311,7 +2410,7 @@ public static class ChatScreenPanelDock
             if (screen.SupportsShell)
             {
                 screen.SetShellPageActive(false);
-                screen.ApplyShellVisibility();
+                RefreshShellLayout(screen, viewportWidth, viewportHeight);
             }
 
             return;
@@ -2372,6 +2471,7 @@ public static class ChatScreenPanelDock
         int height = Math.Max(1, viewportHeight);
         ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Vertical, leaf, height, gap: 0);
         screen.SetShellPageActive(true);
+        RefreshShellLayout(screen, viewportWidth, viewportHeight);
         if (viewportWidth > 0 && viewportHeight > 0)
         {
             screen.Tree.Solve(viewportWidth, viewportHeight);
@@ -2399,10 +2499,26 @@ public static class ChatScreenPanelDock
         };
         int width = ShellChromeConfig.ResolveDockWidth(viewportWidth);
         ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Horizontal, leaf, width, gap: 0);
-        screen.ApplyShellVisibility();
+        // Pin the dock width: RefreshShellLayout hides the context sidebar
+        // right after this, widening the main column, so a ratio derived from
+        // the narrower pre-hide timeline would leave the dock too wide.
+        screen.Tree.SetFixedSize(CellForgeDockPanel.RightId, width, SplitDir.Horizontal);
+        RefreshShellLayout(screen, viewportWidth, viewportHeight);
         if (viewportWidth > 0 && viewportHeight > 0)
         {
             screen.Tree.Solve(viewportWidth, viewportHeight);
+        }
+    }
+
+    private static void RefreshShellLayout(ChatScreen screen, int viewportWidth, int viewportHeight)
+    {
+        if (viewportWidth > 0 && viewportHeight > 0)
+        {
+            screen.ApplyShellLayout(viewportWidth, viewportHeight);
+        }
+        else
+        {
+            screen.ApplyShellVisibility();
         }
     }
 

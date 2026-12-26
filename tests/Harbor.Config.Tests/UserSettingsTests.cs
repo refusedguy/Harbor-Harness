@@ -38,6 +38,8 @@ public class UserSettingsTests
         await Assert.That(settings.SidebarMode).IsEqualTo("always");
         await Assert.That(settings.SidebarSide).IsEqualTo("left");
         await Assert.That(settings.SidebarWidth).IsEqualTo(28);
+        await Assert.That(settings.ContextSidebarWidth).IsEqualTo(36);
+        await Assert.That(settings.ContextSidebarCollapsed).IsFalse();
         await Assert.That(settings.SessionsStyle).IsEqualTo("list");
         await Assert.That(settings.PanelsPlacement).IsEqualTo("sidebar");
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
@@ -72,6 +74,10 @@ public class UserSettingsTests
         await Assert.That(new UserSettings { SidebarSide = "floating" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { SidebarWidth = 12 }.Validate().Error).Contains("settings.sidebarWidth");
         await Assert.That(new UserSettings { SidebarWidth = 99 }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { ContextSidebarWidth = 22, ContextSidebarCollapsed = true }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { ContextSidebarWidth = 40 }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { ContextSidebarWidth = 21 }.Validate().Error).Contains("settings.contextSidebarWidth");
+        await Assert.That(new UserSettings { ContextSidebarWidth = 41 }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { SessionsStyle = "strip", PanelsPlacement = "dock" }.Validate().IsSuccess).IsTrue();
         await Assert.That(new UserSettings { SessionsStyle = "wall" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { PanelsPlacement = "floating" }.Validate().IsFailure).IsTrue();
@@ -121,6 +127,8 @@ public class UserSettingsTests
             SidebarMode = " TOP ",
             SidebarSide = " LEFT ",
             SidebarWidth = 40,
+            ContextSidebarWidth = 24,
+            ContextSidebarCollapsed = true,
             SessionsStyle = " OVERLAY ",
             PanelsPlacement = " PAGE ",
         };
@@ -129,11 +137,15 @@ public class UserSettingsTests
         await Assert.That(normalized.SidebarMode).IsEqualTo("top");
         await Assert.That(normalized.SidebarSide).IsEqualTo("left");
         await Assert.That(normalized.SidebarWidth).IsEqualTo(40);
+        await Assert.That(normalized.ContextSidebarWidth).IsEqualTo(24);
+        await Assert.That(normalized.ContextSidebarCollapsed).IsTrue();
         await Assert.That(normalized.SessionsStyle).IsEqualTo("overlay");
         await Assert.That(normalized.PanelsPlacement).IsEqualTo("page");
 
         UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
         await Assert.That(wire.SidebarMode).IsEqualTo("top");
+        await Assert.That(wire.ContextSidebarWidth).IsEqualTo(24);
+        await Assert.That(wire.ContextSidebarCollapsed).IsTrue();
         await Assert.That(wire.SessionsStyle).IsEqualTo("overlay");
         await Assert.That(wire.PanelsPlacement).IsEqualTo("page");
 
