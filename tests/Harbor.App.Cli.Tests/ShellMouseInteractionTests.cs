@@ -375,4 +375,72 @@ public sealed class ShellMouseInteractionTests
         await Assert.That(rig.Runner.Resize.IsResizing).IsFalse()
             .Because("a modal overlay is a mouse barrier above sidebar borders");
     }
+
+    [Test]
+    public async Task ClickRouter_OwnsTabHoverAndPressOnlyActivation()
+    {
+        using var rig = ReplTestRig.Create();
+        rig.Runner.WireScreenActions();
+        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+            new SessionTab(SessionId.Create("tab-a"), "Alpha")));
+        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+            new SessionTab(SessionId.Create("tab-b"), "Beta")));
+
+        var tabs = rig.Screen.Tabs!;
+        rig.Screen.SyncTabStrip(rig.Runner._replStore.State.Chat.TabStrip, ReplTestRig.Rows);
+        rig.Screen.Tree.Solve(ReplTestRig.Cols, ReplTestRig.Rows);
+        tabs.Paint(rig.ScreenSession.PaintBuffer);
+        int firstX = tabs.Rect.X + tabs.LastPlan.Cells[0].X + 1;
+        int secondX = tabs.Rect.X + tabs.LastPlan.Cells[1].X + 1;
+        int row = tabs.Rect.Y;
+        await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("tab-b");
+
+        await rig.Runner.ClickRouter.HandleMouseAsync(
+            new EngineInput.MouseEvent(
+                EngineInput.MouseEventType.Press,
+                EngineInput.MouseButton.Left,
+                firstX,
+                row,
+                EngineInput.KeyModifiers.None),
+            CancellationToken.None);
+        await Assert.That(tabs.HoveredTabIndex).IsEqualTo(0)
+            .Because("ReplClickRouter owns tab hover updates on press");
+        await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("tab-a");
+
+        await rig.Runner.ClickRouter.HandleMouseAsync(
+            new EngineInput.MouseEvent(
+                EngineInput.MouseEventType.Click,
+                EngineInput.MouseButton.Left,
+                secondX,
+                row,
+                EngineInput.KeyModifiers.None),
+            CancellationToken.None);
+        await Assert.That(tabs.HoveredTabIndex).IsEqualTo(-1)
+            .Because("the click release half clears tab hover");
+        await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("tab-a")
+            .Because("Click is the release half of Press and must not repeat tab activation");
+    }
+
+    [Test]
+    public async Task ClickRouter_ModalBarrierBlocksTabContextMenu()
+    {
+        const int cols = 108, rows = 34;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        SeedTabs seed = SeedTopTabs(rig, cols, rows, "tab-a", "tab-b");
+        int labelCol = FindHeaderColumn(seed.Rect, seed.State, ShellSidebarZone.Session, "tab-b");
+        await Assert.That(labelCol).IsGreaterThanOrEqualTo(0);
+
+        rig.Runner.OpenSettings();
+        Sync(rig, cols, rows);
+        await rig.Runner.ClickRouter.HandleMouseAsync(
+            new EngineInput.MouseEvent(
+                EngineInput.MouseEventType.Press,
+                EngineInput.MouseButton.Right,
+                labelCol,
+                seed.Rect.Y,
+                EngineInput.KeyModifiers.None),
+            CancellationToken.None);
+        await Assert.That(rig.Runner.TabContextMenu.Visible).IsFalse()
+            .Because("an open modal blocks click routing before the tab context menu");
+    }
 }
