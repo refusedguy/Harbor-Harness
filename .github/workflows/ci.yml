@@ -3781,19 +3781,18 @@ jobs:
           # The log is the gate's evidence, so it is captured in full rather
           # than relying on the step's own console scrollback.
           #
-          # The Fallout Publish target emits the same argv as the literal
-          # step did (-c Release -r <RID> --self-contained true
+          # The argv is the Publish target's AOT full-tree recipe
+          # (-c Release -r <RID> --self-contained true,
           # -p:HarborWithAot=true -p:EnableSingleFileAnalyzer=true
           # -p:ContinuousIntegrationBuild=true -o <repo>/publish/aot).
-          # --skip Clean Compile keeps it from compiling the solution first:
-          # publish builds its own RID graph from source, as the literal
-          # command did.
-          bash build/build.sh Publish \
-            --variant AOT --aot-full-tree --aot-analyzer \
-            --runtime "$RID" \
-            --publish-output publish/aot \
-            --skip Clean Compile \
-            2>&1 | tee publish/aot-publish.log
+          # Calling dotnet directly skips bootstrapping Fallout in this job.
+          dotnet publish apps/Harbor.App.Cli/Harbor.App.Cli.csproj \
+            -c Release -r "$RID" \
+            --self-contained true \
+            -p:HarborWithAot=true \
+            -p:EnableSingleFileAnalyzer=true \
+            -p:ContinuousIntegrationBuild=true \
+            -o publish/aot 2>&1 | tee publish/aot-publish.log
           status=${PIPESTATUS[0]}
           # The marker names the OUTCOME, not just success. It is written
           # whatever the publish did, because "the publish failed" is a fact this
