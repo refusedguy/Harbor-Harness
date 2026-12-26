@@ -1620,10 +1620,22 @@ jobs:
       # restore switch and ReferenceTrimmer's default build targets identical
       # to the compile step: turning EnableReferenceTrimmer off here would let
       # IncrementalClean delete the two referenced projects' TSV inputs too.
+      #
+      # The generated editorconfig also carries build_property.SolutionDir
+      # (DotNetProjectFile.Analyzers asks for it as a CompilerVisibleProperty).
+      # The solution build writes the workspace root with a trailing slash;
+      # a project build without the property writes *Undefined*, rewrites the
+      # editorconfig of DesignSystem and Arch.Analyzers after the solution
+      # compile, and recompiles both. The analyzer assembly then carries a new
+      # timestamp when the cache is saved, so the next solution compile
+      # rebuilds every project that uses it. Pass the solution's own value so
+      # the sample build sees the same editorconfig and CoreCompile inputs.
       - name: Compile the sample project outside Harbor.slnx (#2540)
         env:
           HarborReferenceTrimmer: 'true'
-        run: dotnet build samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj -c Release
+        run: >-
+          dotnet build samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj
+          -c Release -p:SolutionDir="$GITHUB_WORKSPACE/"
 
       # ── DIAGNOSTIC (issue #2107): how many projects did the compile rebuild? ──
       #
