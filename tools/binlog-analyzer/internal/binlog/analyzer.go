@@ -365,11 +365,12 @@ type mutableProjectAgg struct {
 type analyzer struct {
 	report Report
 
-	projectInfo   map[ctxKey]*projectState
-	projectStarts map[ctxKey]*projectStart
-	evalProps     map[string]map[string]string
-	targetStarts  map[targetKey]*targetStart
-	taskStarts    map[taskKey]*taskStart
+	projectInfo    map[ctxKey]*projectState
+	projectStarts  map[ctxKey]*projectStart
+	evalProps      map[string]map[string]string
+	targetStarts   map[targetKey]*targetStart
+	taskStarts     map[taskKey]*taskStart
+	skippedTargets map[targetKey]bool
 
 	projectAgg    map[string]*mutableProjectAgg
 	targetAgg     map[string]*mutableAgg
@@ -465,6 +466,7 @@ func newAnalyzer(name string) *analyzer {
 		evalProps:          map[string]map[string]string{},
 		targetStarts:       map[targetKey]*targetStart{},
 		taskStarts:         map[taskKey]*taskStart{},
+		skippedTargets:     map[targetKey]bool{},
 		projectAgg:         map[string]*mutableProjectAgg{},
 		targetAgg:          map[string]*mutableAgg{},
 		targetSkipAgg:      map[string]int{},
@@ -650,25 +652,27 @@ func (a *analyzer) consume(r *Reader, kind int, p *payloadReader) error {
 			}
 		}
 		a.counters.targetsFinished++
-		if targetName != "" {
-			agg := a.targetAgg[targetName]
-			if agg == nil {
-				agg = &mutableAgg{}
-				a.targetAgg[targetName] = agg
+		if !a.skippedTargets[key] {
+			if targetName != "" {
+				agg := a.targetAgg[targetName]
+				if agg == nil {
+					agg = &mutableAgg{}
+					a.targetAgg[targetName] = agg
+				}
+				agg.add(durationMs)
 			}
-			agg.add(durationMs)
-		}
-		if targetName == "CoreCompile" {
-			raw := coreCompileRaw{
-				ProjectFile: projectFile, DurationMs: durationMs, Succeeded: succeeded,
-				TargetKey: key, HasTimestamp: f.HasTimestamp,
+			if targetName == "CoreCompile" {
+				raw := coreCompileRaw{
+					ProjectFile: projectFile, DurationMs: durationMs, Succeeded: succeeded,
+					TargetKey: key, HasTimestamp: f.HasTimestamp,
+				}
+				if start != nil {
+					raw.StartTicks = start.Ticks
+					raw.HasStart = start.HasTicks
+					raw.BuildReason = start.BuildReason
+				}
+				a.coreCompileRaw = append(a.coreCompileRaw, raw)
 			}
-			if start != nil {
-				raw.StartTicks = start.Ticks
-				raw.HasStart = start.HasTicks
-				raw.BuildReason = start.BuildReason
-			}
-			a.coreCompileRaw = append(a.coreCompileRaw, raw)
 		}
 		if start != nil {
 			delete(a.targetStarts, key)
@@ -794,10 +798,14 @@ func (a *analyzer) consume(r *Reader, kind int, p *payloadReader) error {
 			}
 		}
 		reason := skipReasonName(skipReason)
+		if f.Context.TargetID >= 0 {
+			a.skippedTargets[targetKey{f.Context.NodeID, f.Context.ProjectContextID, f.Context.TargetID}] = true
+		}
 		a.counters.targetSkipped++
 		a.skipByReason[reason]++
 		a.skipByTarget[targetName]++
 		a.skipByTargetReason[targetName+"|"+reason]++
+		a.targetSkipAgg[targetName]++
 		if compileRelatedTargets[targetName] || skipReason == 3 || targetName == "CoreCompile" {
 			msg := formatMessage(f.Message, f.Arguments)
 			a.skippedEntries = append(a.skippedEntries, SkippedTargetEntry{

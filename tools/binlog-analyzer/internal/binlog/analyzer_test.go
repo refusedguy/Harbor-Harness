@@ -347,6 +347,15 @@ func buildSyntheticWarmBinlog(t *testing.T) []byte {
 		p.int7(0)
 	})
 	skipTime := ms(1201)
+	w.event(KindTargetStarted, func(p *payloadWriter) {
+		c := ctxTarget(1, 20, 200)
+		p.fields(fieldsSpec{context: &c, ticks: &skipTime})
+		p.sref("CoreCompile")
+		p.sref(project2)
+		p.sref("")
+		p.sref("")
+		p.int7(0)
+	})
 	w.event(KindTargetSkipped, func(p *payloadWriter) {
 		c := ctxTarget(1, 20, 200)
 		p.fields(fieldsSpec{context: &c, ticks: &skipTime})
@@ -360,7 +369,17 @@ func buildSyntheticWarmBinlog(t *testing.T) []byte {
 		p.int7(3) // OutputsUpToDate
 		p.bool(false)
 	})
-	p2End := ms(1202)
+	skipEnd := ms(1202)
+	w.event(KindTargetFinished, func(p *payloadWriter) {
+		c := ctxTarget(1, 20, 200)
+		p.fields(fieldsSpec{context: &c, ticks: &skipEnd})
+		p.bool(true)
+		p.sref(project2)
+		p.sref("")
+		p.sref("CoreCompile")
+		p.int7(0)
+	})
+	p2End := ms(1203)
 	w.event(KindProjectFinished, func(p *payloadWriter) {
 		c := ctxProject(1, 20)
 		p.fields(fieldsSpec{context: &c, ticks: &p2End})
@@ -548,6 +567,15 @@ func TestAnalyzeSyntheticWarmBinlog(t *testing.T) {
 	}
 	if report.Stats.TasksStarted != 3 || report.Stats.TasksFinished != 3 {
 		t.Fatalf("task counts = %+v", report.Stats)
+	}
+	foundCoreStat := false
+	for _, ts := range report.Stats.TargetStats {
+		if ts.Target == "CoreCompile" {
+			foundCoreStat = ts.Count == 2 && ts.Skipped == 1
+		}
+	}
+	if !foundCoreStat {
+		t.Fatalf("CoreCompile target stat wrong: %+v", report.Stats.TargetStats)
 	}
 
 	blob, err := json.Marshal(report)
