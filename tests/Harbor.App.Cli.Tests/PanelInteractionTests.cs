@@ -38,7 +38,7 @@ public class PanelInteractionTests
     }
 
     [Test]
-    public async Task PanelRows_SidebarPaletteAndSlashPanels_AllComeFromRegistry()
+    public async Task PanelRows_PaletteAndSlashPanels_AllComeFromRegistry_SidebarStaysSessionsOnly()
     {
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
@@ -48,12 +48,18 @@ public class PanelInteractionTests
         var expected = providers.ToDictionary(p => p.Id, p => p.Title, StringComparer.Ordinal);
 
         ShellSidebarState sidebar = rig.Runner.BuildShellSidebarState();
-        await Assert.That(sidebar.PanelRows.Count).IsEqualTo(providers.Count);
-        for (int i = 0; i < providers.Count; i++)
-        {
-            await Assert.That(sidebar.PanelRows[i].Id).IsEqualTo(providers[i].Id);
-            await Assert.That(sidebar.PanelRows[i].Title).IsEqualTo(providers[i].Title);
-        }
+        await Assert.That(sidebar.PanelRows.Count).IsEqualTo(0);
+        var sidebarArt = new StringBuilder();
+        var sidebarBuffer = TestRender.Buffer(cols, rows);
+        ShellSidebarView.Paint(
+            sidebarBuffer,
+            rig.Screen.ShellSidebar!.Rect,
+            rig.Screen.ShellSidebar.DisplayMode,
+            sidebar,
+            ShellHeaderState.Empty,
+            ShellChromeConfig.Default);
+        sidebarArt.Append(TestRender.Art(sidebarBuffer));
+        await Assert.That(sidebarArt.ToString()).DoesNotContain("Panels");
 
         rig.Runner.Commands.OpenCommandPalette();
         var paletteRows = rig.Runner._palette.Results

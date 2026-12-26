@@ -434,7 +434,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             case KeyCode.Backspace:
                 return false;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == ' ':
-                _ = host.ToggleShellSidebarSelection();
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == '/':
                 host.BeginShellSearch();
@@ -474,17 +473,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         {
             ShellSidebarHit hit = ShellSidebarView.HitTest(
                 sidebar.Rect, sidebar.DisplayMode, sidebar.ShellState, mouse.Column, mouse.Row);
-            if (hit.Zone == ShellSidebarZone.Panel)
-            {
-                if (hit.NavIndex >= 0)
-                {
-                    host.SetShellSidebarSelection(hit.NavIndex);
-                }
-
-                _ = await host.ActivateShellChromeHitAsync(hit, ct, togglePanel: true).ConfigureAwait(false);
-                return true;
-            }
-
             host.FocusShellSidebar();
             if (hit.NavIndex >= 0)
             {

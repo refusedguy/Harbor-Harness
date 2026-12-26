@@ -338,7 +338,6 @@ public static class ShellSidebarView
     private static readonly CellStyle DimStyle = new(ChatPalette.Muted, ChatPalette.Panel);
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
     private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle OpenStyle = new(ChatPalette.Success, ChatPalette.Panel);
     private static readonly CellStyle SelectedStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle HeaderStyle = new(ChatPalette.Text, ChatPalette.Panel);
 
@@ -590,11 +589,7 @@ public static class ShellSidebarView
             y++;
         }
 
-        int panelRows = state.PanelRows.Count;
-        // Keep at least a few panels visible, but never let a large registry
-        // crowd every session row out of a short sidebar.
-        int reservedPanels = panelRows > 0 ? Math.Min(panelRows, 3) + 2 : 0;
-        int maxSessions = Math.Max(0, bottomLimit - y - reservedPanels);
+        int maxSessions = Math.Max(0, bottomLimit - y);
         int sessionCount = Math.Min(state.SessionRows.Count, maxSessions);
         for (int i = 0; i < sessionCount && y < bottomLimit; i++)
         {
@@ -626,34 +621,6 @@ public static class ShellSidebarView
         if (sessionCount == 0 && y < bottomLimit)
         {
             rows.Add(new Row(y, "(no sessions)", DimStyle, default, false, false));
-            y++;
-        }
-
-        if (y < bottomLimit)
-        {
-            rows.Add(new Row(y, " ", DimStyle, default, false, false));
-            y++;
-        }
-
-        if (y < bottomLimit)
-        {
-            rows.Add(new Row(y, "── Panels ──", BorderStyle, default, false, false));
-            y++;
-        }
-
-        for (int i = 0; i < panelRows && y < bottomLimit; i++)
-        {
-            ShellPanelRow panel = state.PanelRows[i];
-            string mark = panel.IsOpen ? "● open" : "○ closed";
-            string focus = panel.IsFocused ? " ▸" : string.Empty;
-            string text = "  ▸ " + panel.Title + "  " + mark + focus;
-            int navIndex = nav++;
-            CellStyle style = panel.IsFocused
-                ? ActiveStyle
-                : panel.IsOpen ? OpenStyle : DimStyle;
-            rows.Add(new Row(y, text, style,
-                new ShellSidebarHit(ShellSidebarZone.Panel, i, panel.Id, navIndex),
-                state.SelectedIndex == navIndex, false));
             y++;
         }
 

@@ -209,7 +209,7 @@ public class ShellChromeTests
     }
 
     [Test]
-    public async Task IconRail_ClickPanels_TogglesDock_AndClickPanelRowOpensIt_WithSpaceToggle()
+    public async Task IconRail_ClickPanels_TogglesDock_AndPaletteOpensPanelRows()
     {
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
@@ -238,46 +238,36 @@ public class ShellChromeTests
         await Assert.That(rig.Screen.ShellPageActive).IsFalse();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
-        // Expand to L1 and click the Diagnostics row directly from the sidebar.
+        // Expand to L1: the sidebar holds sessions only, and Ctrl+P panel rows
+        // are the workspace entry point for opening a panel.
         _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("left"));
         Sync(rig, cols, rows);
-        int panelRow = FindPanelRow(rig.Screen, "diagnostics");
-        await Assert.That(panelRow).IsGreaterThan(0);
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.ShellSidebar.Rect.X + 4, panelRow);
-        rig.Runner.SyncPanelDock();
+        await Assert.That(FindPanelRow(rig.Screen, "diagnostics")).IsEqualTo(-1);
+        ShellSidebarState sidebarState = rig.Runner.BuildShellSidebarState();
+        await Assert.That(sidebarState.PanelRows.Count).IsEqualTo(0);
+
+        await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
+        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        PaletteKeys.Type(rig.Runner._palette, "diagnostics");
+        _ = rig.Runner._palette.HandleKey(RenderKeyEvent.Simple(RenderKeyCode.Enter));
+        var commit = rig.Runner._palette.TakePendingCommit();
+        await Assert.That(commit).IsNotNull();
+        await commit!.Value.Handler(commit.Value.Item, CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
 
-        // Clicking an open row toggles it closed and returns focus to the composer.
-        int reopenRow = FindPanelRow(rig.Screen, "diagnostics");
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.ShellSidebar.Rect.X + 4, reopenRow);
-        rig.Runner.SyncPanelDock();
+        // Ctrl+Shift+D closes the active panel and returns focus to composer.
+        await rig.Runner.Input.HandleKeyAsync(Key('D', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
 
-        // Tab into the sidebar, move to the Diagnostics row, and Space toggles it.
-        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
-        ShellSidebarState sidebarState = rig.Runner.BuildShellSidebarState();
-        int panelIndex = 0;
-        for (int i = 0; i < sidebarState.PanelRows.Count; i++)
-        {
-            if (sidebarState.PanelRows[i].Id == "diagnostics")
-            {
-                panelIndex = i;
-                break;
-            }
-        }
-
-        int navIndex = 2 + sidebarState.SessionRows.Count + panelIndex;
-        for (int i = 0; i <= navIndex; i++)
-        {
-            await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Down), CancellationToken.None);
-        }
-
-        await rig.Runner.Input.HandleKeyAsync(Key(' '), CancellationToken.None);
-        rig.Runner.SyncPanelDock();
+        // Tab into the sidebar, then Tab lands on the active panel when open.
+        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsNotEqualTo(TuiPanelState.Hidden);
+        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
+        await Assert.That(rig.Runner.ShellSidebarFocused).IsTrue();
+        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
+        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
     }
 
     [Test]

@@ -1876,14 +1876,14 @@ internal sealed class CellForgeReplRunner(
     internal void SetShellSidebarSelection(int navIndex)
     {
         ShellSidebarState state = BuildShellSidebarState();
-        int count = 2 + state.SessionRows.Count + state.PanelRows.Count;
+        int count = 2 + state.SessionRows.Count;
         _shellSelectedIndex = navIndex >= 0 && navIndex < count ? navIndex : -1;
     }
 
     internal void MoveShellSidebarSelection(int delta)
     {
         ShellSidebarState state = BuildShellSidebarState();
-        int count = 2 + state.SessionRows.Count + state.PanelRows.Count;
+        int count = 2 + state.SessionRows.Count;
         if (count <= 0)
         {
             _shellSelectedIndex = -1;
@@ -1923,35 +1923,7 @@ internal sealed class CellForgeReplRunner(
                 .ConfigureAwait(false);
         }
 
-        int panelIndex = sessionIndex - state.SessionRows.Count;
-        if (panelIndex >= 0 && panelIndex < state.PanelRows.Count)
-        {
-            return await ActivateShellChromeHitAsync(
-                new ShellSidebarHit(ShellSidebarZone.Panel, panelIndex, state.PanelRows[panelIndex].Id, index), ct)
-                .ConfigureAwait(false);
-        }
-
         return false;
-    }
-
-    internal bool ToggleShellSidebarSelection()
-    {
-        ShellSidebarState state = BuildShellSidebarState();
-        int index = _shellSelectedIndex;
-        if (index < 0)
-        {
-            return false;
-        }
-
-        int sessionIndex = index - 2;
-        int panelIndex = sessionIndex - state.SessionRows.Count;
-        if (panelIndex < 0 || panelIndex >= state.PanelRows.Count)
-        {
-            return false;
-        }
-
-        OpenShellPanel(state.PanelRows[panelIndex].Id, toggle: true);
-        return true;
     }
 
     internal void OpenShellPanel(string panelId, bool toggle)
@@ -2305,18 +2277,10 @@ internal sealed class CellForgeReplRunner(
                 StatusKind: activeStatus));
         }
 
-        IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(Panels.Registry, _replStore.State);
-        var panels = new List<ShellPanelRow>(panelRows.Count);
-        for (int i = 0; i < panelRows.Count; i++)
-        {
-            PanelRow row = panelRows[i];
-            panels.Add(new ShellPanelRow(row.Id, row.Title, row.IsOpen, row.IsFocused, row.Placement));
-        }
-
         return new ShellSidebarState(
             Query: _shellQuery,
             Sessions: sessions,
-            Panels: panels,
+            Panels: Array.Empty<ShellPanelRow>(),
             SelectedIndex: _shellSidebarFocused ? _shellSelectedIndex : -1,
             IsFocused: _shellSidebarFocused,
             SearchFocused: _shellSearchFocused,

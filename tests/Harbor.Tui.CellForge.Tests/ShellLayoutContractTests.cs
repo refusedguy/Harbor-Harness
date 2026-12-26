@@ -343,15 +343,17 @@ public class ShellLayoutContractTests
     }
 
     [Test]
-    public async Task SidebarView_PaintsExpandedRows_AndHitTestsPanelsAndSessions()
+    public async Task SidebarView_PaintsSessionsOnly_AndGivesSessionsTheReclaimedRows()
     {
+        var sessions = new List<ShellSessionRow>();
+        for (int i = 0; i < 12; i++)
+        {
+            sessions.Add(new ShellSessionRow($"s{i}", $"Session {i}", "1h", IsActive: i == 0));
+        }
+
         var state = new ShellSidebarState(
             Query: "",
-            Sessions:
-            [
-                new ShellSessionRow("s1", "Fix widget test", "12m", "●", IsActive: true),
-                new ShellSessionRow("s2", "Panel layout", "1h"),
-            ],
+            Sessions: sessions,
             Panels:
             [
                 new ShellPanelRow("diagnostics", "Diagnostics", true),
@@ -366,12 +368,13 @@ public class ShellLayoutContractTests
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("+ New session");
         await Assert.That(art).Contains("Search sessions");
-        await Assert.That(art).Contains("Fix widget test");
-        await Assert.That(art).Contains("Panel layout");
-        await Assert.That(art).Contains("Panels");
-        await Assert.That(art).Contains("Diagnostics");
-        await Assert.That(art).Contains("open");
-        await Assert.That(art).Contains("closed");
+        await Assert.That(art).Contains("Sessions");
+        await Assert.That(art).Contains("Session 0");
+        await Assert.That(art).Contains("Session 11");
+        await Assert.That(art).DoesNotContain("Panels");
+        await Assert.That(art).DoesNotContain("Diagnostics");
+        await Assert.That(art).DoesNotContain("open");
+        await Assert.That(art).DoesNotContain("closed");
         await Assert.That(art).DoesNotContain("Drag border");
         await Assert.That(art).DoesNotContain("Ctrl+B");
         await Assert.That(art).DoesNotContain("CONTEXT");
@@ -383,20 +386,13 @@ public class ShellLayoutContractTests
         await Assert.That(searchHit.Zone).IsEqualTo(ShellSidebarZone.Search);
         ShellSidebarHit sessionHit = ShellSidebarView.HitTest(rect, ShellSidebarDisplayMode.Expanded, state, 4, 4);
         await Assert.That(sessionHit.Zone).IsEqualTo(ShellSidebarZone.Session);
-        await Assert.That(sessionHit.Id).IsEqualTo("s1");
+        await Assert.That(sessionHit.Id).IsEqualTo("s0");
 
-        int panelRow = -1;
         for (int row = 0; row < rect.Height; row++)
         {
             ShellSidebarHit hit = ShellSidebarView.HitTest(rect, ShellSidebarDisplayMode.Expanded, state, 4, row);
-            if (hit.Zone == ShellSidebarZone.Panel && hit.Id == "diagnostics")
-            {
-                panelRow = row;
-                break;
-            }
+            await Assert.That(hit.Zone).IsNotEqualTo(ShellSidebarZone.Panel);
         }
-
-        await Assert.That(panelRow).IsGreaterThan(0);
     }
 
     [Test]
