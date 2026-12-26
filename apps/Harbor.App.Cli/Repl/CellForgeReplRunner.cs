@@ -1637,14 +1637,18 @@ internal sealed class CellForgeReplRunner(
 
     internal bool ShellSidebarFocused => _shellSidebarFocused;
     internal bool ShellSearchFocused => _shellSearchFocused;
+    private bool _shellPanelKeyFocus;
     internal bool ShellPanelFocused =>
-        _panels is not null && _replStore.State.Ui.FocusedPanelId is { Length: > 0 };
+        _shellPanelKeyFocus
+        && _panels is not null
+        && _replStore.State.Ui.FocusedPanelId is { Length: > 0 };
 
     private string? _lastShellPanelId;
 
     /// <summary>Clears keyboard focus from the sidebar and panel back to the composer.</summary>
     internal void ReturnFocusToComposer()
     {
+        _shellPanelKeyFocus = false;
         ExitShellSidebarFocus();
         if (_replStore.State.Ui.FocusedPanelId is not null)
         {
@@ -1679,6 +1683,7 @@ internal sealed class CellForgeReplRunner(
 
         _shellSidebarFocused = false;
         _shellSearchFocused = false;
+        _shellPanelKeyFocus = true;
         _shellActiveIcon = "panels";
         _shellHint = $"Panel: {active.Title} · Esc close · Tab back";
         _replStore.DamageAll();
@@ -1689,6 +1694,7 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Leaves panel focus without closing the panel; composer owns input again.</summary>
     internal void ExitShellPanelFocus()
     {
+        _shellPanelKeyFocus = false;
         if (_replStore.State.Ui.FocusedPanelId is not null)
         {
             _replStore.Dispatch(new AppMsg.FocusPanel(null));
@@ -1702,7 +1708,7 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Routes a key to the focused panel provider; false falls through to the host.</summary>
     internal bool RouteFocusedPanelKey(UiKey key)
     {
-        if (_panels is null || _shellSidebarFocused || _shellSearchFocused)
+        if (_panels is null || !ShellPanelFocused)
         {
             return false;
         }
@@ -1891,6 +1897,7 @@ internal sealed class CellForgeReplRunner(
 
         bool wasHidden = !_replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState panelState)
             || panelState == TuiPanelState.Hidden;
+        _shellPanelKeyFocus = false;
         if (toggle && !wasHidden)
         {
             _replStore.Dispatch(new AppMsg.TogglePanel(panelId));
@@ -1929,6 +1936,7 @@ internal sealed class CellForgeReplRunner(
         {
             _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
             _replStore.Dispatch(new AppMsg.FocusPanel(null));
+            _shellPanelKeyFocus = false;
             _shellHint = $"Panel closed: {active.Title} · back to chat";
             _shellSidebarFocused = false;
             _shellSearchFocused = false;
@@ -1979,6 +1987,7 @@ internal sealed class CellForgeReplRunner(
 
         _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
         _replStore.Dispatch(new AppMsg.FocusPanel(null));
+        _shellPanelKeyFocus = false;
         _shellSidebarFocused = false;
         _shellSearchFocused = false;
         _shellHint = $"Panel closed: {active.Title} · back to chat";
@@ -2023,6 +2032,7 @@ internal sealed class CellForgeReplRunner(
                 _replStore.Dispatch(new AppMsg.FocusPanel(dock.Providers[0].Id));
                 _shellSidebarFocused = false;
                 _shellSearchFocused = false;
+                _shellPanelKeyFocus = true;
                 _shellHint = $"Panel: {dock.Providers[0].Title} · Esc close · Tab back";
                 _replStore.DamageAll();
                 _wake.Writer.TryWrite(null);

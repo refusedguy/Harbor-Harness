@@ -16,7 +16,7 @@ public sealed class KittyEdgeScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task ModifierEnter_AltInsertsNewline_CtrlIgnored()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
@@ -60,7 +60,7 @@ public sealed class KittyEdgeScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task UnknownCsiU_AndGarbage_IgnoredComposerUnaffected()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
@@ -77,7 +77,7 @@ public sealed class KittyEdgeScenarioTests : CellForgePtyScenarioBase
         await Assert.That(Server.ReceivedRequests.Count).IsEqualTo(0);
         Session.SendKey("alive\r");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("reply", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         var body = Server.ReceivedRequests[^1].RawBody;
         await Assert.That(body).Contains("alive");

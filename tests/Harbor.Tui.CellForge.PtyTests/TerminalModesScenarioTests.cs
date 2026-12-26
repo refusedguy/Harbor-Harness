@@ -70,7 +70,7 @@ public sealed class TerminalModesScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task FocusEvents_AndDsrRequests_IgnoredGracefully()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
@@ -89,7 +89,7 @@ public sealed class TerminalModesScenarioTests : CellForgePtyScenarioBase
         await Assert.That(Server.RequestCount).IsEqualTo(0);
         Session.SendKey("focus-probe\r");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("reply", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         await Assert.That(Server.ReceivedRequests[^1].RawBody).Contains("focus-probe");
     }

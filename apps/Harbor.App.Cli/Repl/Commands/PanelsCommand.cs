@@ -56,7 +56,7 @@ internal sealed class PanelsCommand : IReplCommand
             items.Add(new CommandItem(
                 row.Id,
                 row.Title,
-                $"{row.Id} · {row.Placement} · {row.StatusText}{focus}",
+                $"{row.Id} · {row.StatusText}{focus}",
                 shortcut,
                 "Panels"));
         }

@@ -30,19 +30,18 @@ public sealed class ShellOwnerReproScenarioTests : CellForgePtyScenarioBase
         Session.SendKey("panels");
         _ = await WaitForScreenAsync(
             l => !l.Any(x => x.Contains("Toggle sidebar", StringComparison.Ordinal))
-                && l.Any(x => x.Contains("Panels", StringComparison.Ordinal)),
+                && l.Any(x => x.Contains("list panels", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("\r");
 
-        // Panels picker frame: a registry row outside the sidebar proves the
-        // panel picker is open (not just the sidebar's Panels section).
+        // Panels picker frame: the row detail (not a sidebar panel title)
+        // proves the picker is open.
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Diff Preview", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("todo-list ·", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("diagnostics");
         _ = await WaitForScreenAsync(
-            l => !l.Any(x => x.Contains("Diff Preview", StringComparison.Ordinal))
-                && l.Any(x => x.Contains("Diagnostics", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("diagnostics ·", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("\r");
 
@@ -104,15 +103,15 @@ public sealed class ShellOwnerReproScenarioTests : CellForgePtyScenarioBase
         Session.SendKey("panels");
         _ = await WaitForScreenAsync(
             l => !l.Any(x => x.Contains("Toggle sidebar", StringComparison.Ordinal))
-                && l.Any(x => x.Contains("Panels", StringComparison.Ordinal)),
+                && l.Any(x => x.Contains("list panels", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("\r");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Diff Preview", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("todo-list ·", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("tools");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("No tool calls yet.", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("tools ·", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("\r");
         _ = await WaitForScreenAsync(
@@ -127,15 +126,15 @@ public sealed class ShellOwnerReproScenarioTests : CellForgePtyScenarioBase
         Session.SendKey("panels");
         _ = await WaitForScreenAsync(
             l => !l.Any(x => x.Contains("Toggle sidebar", StringComparison.Ordinal))
-                && l.Any(x => x.Contains("Panels", StringComparison.Ordinal)),
+                && l.Any(x => x.Contains("list panels", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("\r");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Diff Preview", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("todo-list ·", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("terminal");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("No live terminal session.", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("terminal ·", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         Session.SendKey("\r");
         _ = await WaitForScreenAsync(
