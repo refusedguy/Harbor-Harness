@@ -62,7 +62,8 @@ internal sealed class ReplTestRig : IDisposable
         Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
         Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null,
-        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null)
+        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null,
+        IProviderHealthCheck? healthCheck = null)
     {
         _bus = bus;
         SessionStore = sessionStore;
@@ -102,7 +103,7 @@ internal sealed class ReplTestRig : IDisposable
                 agent,
                 legacySlash,
                 NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(SessionStore, null, null, null, null, panelRegistry, null, null)
+            new CellForgeOptionalServices(SessionStore, null, null, null, healthCheck, panelRegistry, null, null)
             {
                 UpdateService = updateService,
                 FileTrees = fileTrees,
@@ -168,7 +169,8 @@ internal sealed class ReplTestRig : IDisposable
         Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
         Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null,
-        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null)
+        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null,
+        IProviderHealthCheck? healthCheck = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
@@ -209,7 +211,8 @@ internal sealed class ReplTestRig : IDisposable
             fileTrees,
             diagnostics,
             panelSessions,
-            panelRegistry);
+            panelRegistry,
+            healthCheck);
         rig.Agent.Initialize(rig.SessionModel, rig.AgentDef);
         return rig;
     }
