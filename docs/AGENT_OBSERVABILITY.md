@@ -123,63 +123,6 @@ SQLite cache (`~/.cache/harbor-insights/notes.db`, overridden by
   `truncated`, sync summary, and malformed-file diagnostics;
 - requires `sqlite3` with FTS5; availability is checked with a clear error.
 
-`subagent_trace` reads one session trace from the same local OpenCode SQLite
-database (child or root session):
-
-- summary: title/id/parentId/directory/worktree/agent/model, started/ended
-  wall time, cost, token breakdown and cache-read ratio, cost per minute and
-  per tool call, message and tool counts, tool counts and total durations,
-  shell command categories (python edits, git, gh, gates, dotnet, watch/sleep,
-  rg/sed reads), edit/write vs shell/python-edit counts, read/search output
-  volume, total tool output chars and approximate tokens, output size buckets,
-  wait/watch wall time from async shell completions, phase breakdown
-  (research/edit/test/ci/review/wait), time-to-first-edit/test/commit/PR/merge
-  milestones, commit count and dirty phase, CI red cycles/reruns/rebase/
-  force-push/conflict counts, raw gh log vs trimmed/MCP CI calls, PR/merge
-  events, cleanup-before-merge heuristic, and self-merge indicator;
-- timeline: chronological tool events with elapsed minutes, duration, tool,
-  phase, status, exit code when present, bounded/redacted input summary
-  (multi-line commands and heredoc/script bodies are omitted), output size,
-  conservative suspected-failure reason and redacted short summary; capped at
-  `maxEvents` (default 40, max 1000) with `timelineTruncated` and
-  `timelineTotal`;
-- top outputs and top slow tools (5 each), repeated commands and repeated file
-  reads, and `flags` such as `zero-edit-write`, `huge-outputs`, `raw-gh-logs`,
-  `no-mcp-use`, `stale-base`, `premature-cleanup`, `self-merge`, `long-wait`,
-  and `many-shell-calls`;
-- failure detection is conservative: nonzero exit/status/error metadata, and
-  strong CI/test output markers only for CI/test commands; read/grep/source
-  outputs containing words like error or failed are not treated as failures;
-- no message prose, reasoning content, full script bodies, or secrets are
-  returned; output previews are opt-in (`includeOutputPreview`, default false)
-  and bounded/redacted.
-
-`notes_search` searches markdown session notes through a separate derived FTS5
-SQLite cache (`~/.cache/harbor-insights/notes.db`, overridden by
-`HARBOR_NOTES_DB`, `--notes-db`, or the MCP server flag):
-
-- markdown files remain the source of truth; sync is idempotent by
-  path/content hash, upserts changed rows, removes deleted/malformed rows in
-  the scanned scope, and `rebuild` clears and reinserts the scanned scope;
-- indexed metadata: project (cwd slug), root session, session, topic/path,
-  title, status, tags, updated time, content hash, and content; FTS5 indexes
-  title/topic/tags/content;
-- documented note format: optional simple frontmatter delimited by `---` lines
-  with `title`, `status`, `tags` (`[a, b]` or comma-separated), and `updated`
-  (`YYYY-MM-DD` or RFC3339); fallback title is the first `# ` heading, then
-  filename. Malformed frontmatter or invalid tags/updated are rejected with a
-  diagnostic, and other note files still index;
-- access scope defaults to the caller project slug and allowed session tree
-  (root: whole tree, subagent: own folder) resolved from MCP `_meta` or
-  `sessionId`; other project slugs or session trees are rejected unless
-  `allProjects` / `--all-projects` is explicitly passed by the owner;
-- filters: FTS query (space-separated terms, trailing `*` prefix), project,
-  session, topic substring, status, tag, limit (default 20, max 100), and
-  maxSnippetChars (default 240, max 2000); snippets and metadata are bounded
-  and redacted, never whole files by default; returns totals, `hasMore`,
-  `truncated`, sync summary, and malformed-file diagnostics;
-- requires `sqlite3` with FTS5; availability is checked with a clear error.
-
 `worktree_status` runs read-only `git` commands against the resolved repository
 root (argument `repo`, `HARBOR_REPO_ROOT`, or the git worktree root from cwd):
 
@@ -235,10 +178,6 @@ list affected projects and test projects.
 
 Successful calls return JSON text in a single `content[0].text` block. Input
 errors and missing data return `isError: true` with a plain text message.
-Every tool accepts `maxOutputChars` (default 32000, max 500000); if the encoded
-JSON exceeds the cap, the result is a valid JSON envelope with `truncated:
-true`, `originalChars`, `maxOutputChars`, and a bounded redacted `preview`.
-CLI commands enforce the same cap and accept `HARBOR_MAX_OUTPUT_CHARS`.
 Every tool accepts `maxOutputChars` (default 32000, max 500000); if the encoded
 JSON exceeds the cap, the result is a valid JSON envelope with `truncated:
 true`, `originalChars`, `maxOutputChars`, and a bounded redacted `preview`.
