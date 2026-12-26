@@ -750,11 +750,6 @@ internal static class UiDebugGallery
         {
             steps.Add(new UiDebugStep("paneldir", Name: "file-tree", Text: "/work/harbor"));
         }
-        else if (string.Equals(panelId, "session-sidebar", StringComparison.OrdinalIgnoreCase))
-        {
-            steps.Add(new UiDebugStep("demosessions"));
-        }
-
         return steps;
     }
 
@@ -1249,21 +1244,6 @@ internal static class UiDebugGallery
                 new UiDebugStep("key", Key: "escape"),
                 Frame(),
             ]));
-
-        if (CellForgePanelRegistry.CreateDefault().Registry.Get("session-sidebar") is not null)
-        {
-            Add(list, "flow-panel-sessions", "interactions", "Sessions panel flow",
-                "Sessions panel lists known sessions and moves selection.",
-                ["flow:panel-sessions", "panel:session-sidebar", "shell:left"],
-                Make(shell: "left", steps:
-                [
-                    .. PanelSetupSteps("session-sidebar"),
-                    new UiDebugStep("openpanel", Name: "session-sidebar"),
-                    Frame(),
-                    new UiDebugStep("key", Key: "j"),
-                    Frame(),
-                ]));
-        }
 
         Add(list, "flow-tabs-open-switch-close", "interactions", "Tabs open switch close flow",
             "Open three tabs, activate another and close the active one.",
