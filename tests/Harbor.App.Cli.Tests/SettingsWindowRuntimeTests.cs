@@ -291,8 +291,49 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sessionsStyle
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // list -> strip
         await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // panelsPlacement
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // auto -> dock
+    }
+
+    [Test]
+    public async Task SettingsWindow_PanelsCategory_EditsPersistAndApplyShellConfigLive()
+    {
+        var configStore = new InMemoryConfigStore();
+        using var rig = ReplTestRig.Create(
+            configStore: configStore,
+            cols: 108,
+            rows: 34,
+            shell: ShellChromeConfig.Default);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+
+        SettingsWindow window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
+        await Assert.That(window.CategoryTitle).IsEqualTo("Panels");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: placement
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 80]");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Auto -> Right dock
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
+        await Assert.That(rig.Runner.Settings.Controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(rig.Screen.ShellConfig.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][CHAT 44][DOCK 36]");
+
+        // Enable rows follow placement: help 1, todo 2, diff 3, file-tree 4,
+        // token-breakdown 5, diagnostics 6, logs 7.
+        for (int i = 0; i < 7; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Enable Logs
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // disable Logs
+        await Assert.That(configStore.Current.Settings.DisabledPanels).IsEquivalentTo(new[] { "logs" });
+        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("logs")).IsFalse();
+        await Assert.That(rig.Runner.Settings.Controller.Current.IsPanelEnabled("help")).IsTrue();
+
+        var buffer = TestRender.Buffer(100, 34);
+        window.Paint(buffer, new Rect(0, 0, 100, 34));
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("Preview (active panel)");
+        await Assert.That(art).Contains("108x34 [SID 28][CHAT 44][DOCK 36]");
     }
 }

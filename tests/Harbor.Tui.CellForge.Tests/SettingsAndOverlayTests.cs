@@ -130,9 +130,9 @@ public class SettingsAndOverlayTests
         await Assert.That(store.Saves).IsEqualTo(2);
 
         // Appearance controls: theme, tokens, sidebarPreset, sidebarWidth,
-        // sessionsStyle, panelsPlacement, contextSidebarWidth,
-        // contextSidebarCollapsed, mascot, candidate, pack, style, quips...
-        for (int i = 0; i < 11; i++)
+        // sessionsStyle, contextSidebarWidth, contextSidebarCollapsed,
+        // mascot, candidate, pack, style, quips...
+        for (int i = 0; i < 10; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
@@ -185,7 +185,7 @@ public class SettingsAndOverlayTests
         window.Open();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 7; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // to mascot
         }
@@ -213,7 +213,7 @@ public class SettingsAndOverlayTests
         var controller = new SettingsController(store, applyTheme: false);
         var window = new SettingsWindow(controller);
         window.Open();
-        string[] expected = ["General", "Appearance", "Models", "Providers", "Keys", "Advanced"];
+        string[] expected = ["General", "Appearance", "Panels", "Models", "Providers", "Keys", "Advanced"];
         var buffer = TestRender.Buffer(100, 30);
         for (int i = 0; i < expected.Length; i++)
         {

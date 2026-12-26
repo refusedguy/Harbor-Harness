@@ -164,6 +164,11 @@ internal sealed class CellForgeReplRunner(
         };
         _replStore.Changed += OnReplStoreChanged;
         _ = owner.EnsureSeeded(_replStore);
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
+        }
+
         return owner;
     }
 
@@ -788,6 +793,18 @@ internal sealed class CellForgeReplRunner(
         return window;
     }
 
+    private IReadOnlyList<SettingsPanelOption> BuildSettingsPanelOptions()
+    {
+        IReadOnlyList<IPanelProvider> all = Panels.Registry.All;
+        var panels = new List<SettingsPanelOption>(all.Count);
+        for (int i = 0; i < all.Count; i++)
+        {
+            panels.Add(new SettingsPanelOption(all[i].Id, all[i].Title));
+        }
+
+        return panels;
+    }
+
     private SettingsContext BuildMascotSettingsContext(MascotPackCatalog catalog)
     {
         var packIds = new List<string>(catalog.Packs.Count);
@@ -833,6 +850,7 @@ internal sealed class CellForgeReplRunner(
             ProviderChoices = providerChoices,
             ModelChoices = _settingsModelChoices,
             AgentChoices = agentChoices,
+            Panels = BuildSettingsPanelOptions(),
             ApplySessionValue = ApplySettingsSessionValue,
             OpenModelPicker = () =>
             {

@@ -695,7 +695,7 @@ public class SettingsWindowEditingTests
         await Assert.That(window.ControlIndex).IsEqualTo(1);
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Tab)); // category column
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // General -> Keys
         }
@@ -726,5 +726,183 @@ public class SettingsWindowEditingTests
         await Assert.That(wide.Width).IsEqualTo(SettingsWindow.MaxWidth);
         await Assert.That(wide.Width).IsEqualTo(96);
         await Assert.That(wide.Height).IsLessThanOrEqualTo(SettingsWindow.MaxHeight);
+    }
+
+    private static SettingsContext PanelsContext() => new()
+    {
+        Panels =
+        [
+            new SettingsPanelOption("help", "Help"),
+            new SettingsPanelOption("diff-preview", "Diff Preview"),
+            new SettingsPanelOption("tools", "Tools"),
+        ],
+    };
+
+    [Test]
+    public async Task SettingsWindow_PanelsCategory_CyclesPlacementEnablesPanelsAndPreviewsLayoutLive()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller, PanelsContext());
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        window.Paint(buffer, viewport);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
+        await Assert.That(window.CategoryTitle).IsEqualTo("Panels");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: placement
+        await Assert.That(window.FocusOnControls).IsTrue();
+
+        window.Paint(buffer, viewport);
+        string autoArt = TestRender.Art(buffer);
+        await Assert.That(autoArt).Contains("Placement");
+        await Assert.That(autoArt).Contains("‹ Auto ›");
+        await Assert.That(autoArt).Contains("Enable Help");
+        await Assert.That(autoArt).Contains("Alt+1");
+        await Assert.That(autoArt).Contains("Alt+3");
+        await Assert.That(autoArt).Contains("Preview (active panel)");
+        await Assert.That(autoArt).Contains("80x24 [HDR][PAGE 80]");
+        await Assert.That(autoArt).Contains("108x34 [SID 28][PAGE 80]");
+        await Assert.That(autoArt).Contains("140x40 [SID 28][CHAT 72][DOCK 40]");
+
+        // Placement edit persists immediately and the preview updates on the same edit.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Auto -> Right dock
+        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(store.Value.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][CHAT 44][DOCK 36]");
+        window.Paint(buffer, viewport);
+        string dockArt = TestRender.Art(buffer);
+        await Assert.That(dockArt).Contains("‹ Right dock ›");
+        await Assert.That(dockArt).Contains("108x34 [SID 28][CHAT 44][DOCK 36]");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Right dock -> Full page
+        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+        await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][PAGE 76][CTX 36]");
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("‹ Full page ›");
+
+        // Reset restores Auto after the confirmation press.
+        _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
+        _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
+        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+
+        // Enable toggle: placement 0, enables help 1 / diff 2 / tools 3.
+        for (int i = 0; i < 3; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
+        _ = window.HandleKey(KeyEvent.Char(new Rune(' ')));
+        await Assert.That(controller.Current.IsPanelEnabled("tools")).IsFalse();
+        await Assert.That(store.Value.DisabledPanels).IsEquivalentTo(new[] { "tools" });
+        for (int i = 0; i < 3; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // shortcut Tools
+        }
+
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Alt+T (off)");
+    }
+
+    [Test]
+    public async Task SettingsWindow_PanelsCategory_CapturesShortcutRefusesConflictsAndResets()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller, PanelsContext());
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
+        for (int i = 0; i < 6; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // shortcut Tools
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("press chord");
+
+        // Conflict with another panel's default is refused with a clear reason.
+        _ = window.HandleKey(KeyEvent.Char(new Rune('1'), KeyModifiers.Alt));
+        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        await Assert.That(controller.Current.ShortcutForPanel("tools")).IsEqualTo("Alt+T");
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("already used by Help");
+
+        // Reserved shell chord is refused too.
+        _ = window.HandleKey(KeyEvent.Char(new Rune('p'), KeyModifiers.Ctrl));
+        await Assert.That(window.IsCapturingShortcut).IsTrue();
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("reserved");
+
+        // Valid chord persists immediately.
+        _ = window.HandleKey(KeyEvent.Char(new Rune('h'), KeyModifiers.Ctrl | KeyModifiers.Shift));
+        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        await Assert.That(controller.Current.ShortcutForPanel("tools")).IsEqualTo("Ctrl+Shift+H");
+        await Assert.That(store.Value.PanelShortcuts!["tools"]).IsEqualTo("Ctrl+Shift+H");
+
+        // Esc cancels a capture without changing the binding.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        await Assert.That(controller.Current.ShortcutForPanel("tools")).IsEqualTo("Ctrl+Shift+H");
+        await Assert.That(window.Visible).IsTrue();
+
+        // Resetting the row restores the stable default.
+        _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
+        _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
+        await Assert.That(controller.Current.ShortcutForPanel("tools")).IsEqualTo("Alt+T");
+        await Assert.That(store.Value.PanelShortcuts).IsNull();
+    }
+
+    [Test]
+    public async Task SettingsWindow_PanelsCategory_DisabledPanelRefusesShortcutCapture_AndMouseCycles()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller, PanelsContext());
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        window.Paint(buffer, viewport);
+        Rect box = window.ComputeBox(viewport);
+        int rightX = box.X + 2 + 19 + 2;
+        int rightW = box.Right - 2 - rightX;
+        int listTop = box.Y + 3;
+
+        // Mouse right-half click on Placement cycles Auto -> Right dock.
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, listTop + 1)).IsTrue();
+        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+
+        // Mouse click on Enable Help toggles it off, then shortcut capture refuses.
+        await Assert.That(window.TryHandleMouse(rightX + 4, listTop + 4)).IsTrue();
+        await Assert.That(controller.Current.IsPanelEnabled("help")).IsFalse();
+        for (int i = 0; i < 3; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // shortcut Help (index 4)
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsCapturingShortcut).IsFalse();
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Enable Help before assigning a shortcut");
+
+        // Re-enabling restores the shortcut row.
+        for (int i = 0; i < 3; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // Enable Help
+        }
+
+        _ = window.HandleKey(KeyEvent.Char(new Rune(' ')));
+        await Assert.That(controller.Current.IsPanelEnabled("help")).IsTrue();
+        await Assert.That(controller.Current.ShortcutForPanel("help")).IsEqualTo("Alt+1");
     }
 }
