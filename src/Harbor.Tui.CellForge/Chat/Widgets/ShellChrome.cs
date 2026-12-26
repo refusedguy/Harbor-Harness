@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.Framework.Panels;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -134,7 +135,12 @@ public sealed record ShellSessionRow(
     SessionPickerStatus StatusKind = SessionPickerStatus.None);
 
 /// <summary>A panel row rendered by the shell sidebar.</summary>
-public sealed record ShellPanelRow(string Id, string Title, bool IsOpen);
+public sealed record ShellPanelRow(
+    string Id,
+    string Title,
+    bool IsOpen,
+    bool IsFocused = false,
+    TuiPanelPlacement Placement = TuiPanelPlacement.Bottom);
 
 /// <summary>Immutable snapshot painted by the shell sidebar and activity rail.</summary>
 public sealed record ShellSidebarState(
@@ -433,7 +439,9 @@ public static class ShellSidebarView
         }
 
         int panelRows = state.PanelRows.Count;
-        int reservedPanels = panelRows + 2; // spacer + rule + panel rows
+        // Keep at least a few panels visible, but never let a large registry
+        // crowd every session row out of a short sidebar.
+        int reservedPanels = panelRows > 0 ? Math.Min(panelRows, 3) + 2 : 0;
         int maxSessions = Math.Max(0, bottomLimit - y - reservedPanels);
         int sessionCount = Math.Min(state.SessionRows.Count, maxSessions);
         for (int i = 0; i < sessionCount && y < bottomLimit; i++)
@@ -485,9 +493,13 @@ public static class ShellSidebarView
         {
             ShellPanelRow panel = state.PanelRows[i];
             string mark = panel.IsOpen ? "● open" : "○ closed";
-            string text = "  ▸ " + panel.Title + "  " + mark;
+            string focus = panel.IsFocused ? " ▸" : string.Empty;
+            string text = "  ▸ " + panel.Title + "  " + mark + focus;
             int navIndex = nav++;
-            rows.Add(new Row(y, text, panel.IsOpen ? OpenStyle : DimStyle,
+            CellStyle style = panel.IsFocused
+                ? ActiveStyle
+                : panel.IsOpen ? OpenStyle : DimStyle;
+            rows.Add(new Row(y, text, style,
                 new ShellSidebarHit(ShellSidebarZone.Panel, i, panel.Id, navIndex),
                 state.SelectedIndex == navIndex, false));
             y++;

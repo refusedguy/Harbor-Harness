@@ -46,19 +46,19 @@ internal sealed class PanelsCommand : IReplCommand
             return Task.CompletedTask;
         }
 
-        var view = new PanelRegistryView(registry.All, host.Store.State);
-        var items = new List<CommandItem>(view.Providers.Count);
-        for (int i = 0; i < view.Providers.Count; i++)
+        IReadOnlyList<PanelRow> rows = PanelRowCatalog.Rows(registry, host.Store.State);
+        var items = new List<CommandItem>(rows.Count);
+        for (int i = 0; i < rows.Count; i++)
         {
-            var p = view.Providers[i];
-            string state = view.GetState(p.Id) switch
-            {
-                TuiPanelState.Focused => "focused",
-                TuiPanelState.Hidden => "hidden",
-                _ => "visible",
-            };
+            PanelRow row = rows[i];
+            string focus = row.IsFocused ? " · focused" : string.Empty;
             string shortcut = i < 9 ? $"Alt+{i + 1}" : string.Empty;
-            items.Add(new CommandItem(p.Id, p.Title, $"{p.Id} · {state}", shortcut, "Panels"));
+            items.Add(new CommandItem(
+                row.Id,
+                row.Title,
+                $"{row.Id} · {row.StatusText}{focus}",
+                shortcut,
+                "Panels"));
         }
 
         host.Palette.PushFrame(new PaletteFrame(

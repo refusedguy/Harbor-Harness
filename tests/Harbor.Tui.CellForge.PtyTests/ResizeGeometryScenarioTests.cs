@@ -15,7 +15,7 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task RowsOnlyShrink_KeepsComposerAndStatus()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
@@ -35,7 +35,7 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
         // Still functional: a turn runs and lands.
         SubmitLine("rows-only");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("reply", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
 
         // Restore: grow back to 30 rows without losing the app.
@@ -49,13 +49,13 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task RowsOnlyGrow_OldStatusRowDoesNotSurvive()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 24, screenRows: 32).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
         SubmitLine("grow");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal))
+            l => l.Any(x => x.Contains("reply", StringComparison.Ordinal))
                 && l.Count(x => x.Contains("○ idle", StringComparison.Ordinal)) == 1,
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
 
@@ -83,7 +83,7 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task ExtremeAspectMismatch_SurvivesBothDirections()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
@@ -110,7 +110,7 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
         // The app survived both mismatches and still runs a turn.
         SubmitLine("narrow");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("reply", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
     }
 }

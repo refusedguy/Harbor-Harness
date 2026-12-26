@@ -153,6 +153,7 @@ internal sealed class CellForgeReplRunner(
     private CellForgePanelRegistry CreatePanels()
     {
         var owner = CellForgePanelRegistry.CreateDefault(optional.PanelRegistry);
+        owner.Register(new CellForgeTerminalPanel(() => screens.Screen.FloatingTerminal.Session));
         _panels = owner;
         _panelServices = new PanelServices
         {
@@ -1636,6 +1637,90 @@ internal sealed class CellForgeReplRunner(
 
     internal bool ShellSidebarFocused => _shellSidebarFocused;
     internal bool ShellSearchFocused => _shellSearchFocused;
+    private bool _shellPanelKeyFocus;
+    internal bool ShellPanelFocused =>
+        _shellPanelKeyFocus
+        && _panels is not null
+        && _replStore.State.Ui.FocusedPanelId is { Length: > 0 };
+
+    private string? _lastShellPanelId;
+
+    /// <summary>Clears keyboard focus from the sidebar and panel back to the composer.</summary>
+    internal void ReturnFocusToComposer()
+    {
+        _shellPanelKeyFocus = false;
+        ExitShellSidebarFocus();
+        if (_replStore.State.Ui.FocusedPanelId is not null)
+        {
+            _replStore.Dispatch(new AppMsg.FocusPanel(null));
+        }
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>
+    /// Moves keyboard focus to the active panel winner. Returns false when no
+    /// panel is open.
+    /// </summary>
+    internal bool TryFocusShellPanel()
+    {
+        if (_panels is null)
+        {
+            return false;
+        }
+
+        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
+        if (active is null)
+        {
+            return false;
+        }
+
+        if (_replStore.State.Ui.FocusedPanelId != active.Id)
+        {
+            _replStore.Dispatch(new AppMsg.FocusPanel(active.Id));
+        }
+
+        _shellSidebarFocused = false;
+        _shellSearchFocused = false;
+        _shellPanelKeyFocus = true;
+        _shellActiveIcon = "panels";
+        _shellHint = $"Panel: {active.Title} · Esc close · Tab back";
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+        return true;
+    }
+
+    /// <summary>Leaves panel focus without closing the panel; composer owns input again.</summary>
+    internal void ExitShellPanelFocus()
+    {
+        _shellPanelKeyFocus = false;
+        if (_replStore.State.Ui.FocusedPanelId is not null)
+        {
+            _replStore.Dispatch(new AppMsg.FocusPanel(null));
+        }
+
+        _shellHint = string.Empty;
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>Routes a key to the focused panel provider; false falls through to the host.</summary>
+    internal bool RouteFocusedPanelKey(UiKey key)
+    {
+        if (_panels is null || !ShellPanelFocused)
+        {
+            return false;
+        }
+
+        return ChatScreenPanelDock.RoutePanelKey(
+            _panels.Registry,
+            _replStore.State,
+            key,
+            _panelServices,
+            ScreenSession.CurrentCols,
+            ScreenSession.CurrentRows);
+    }
 
     internal void ToggleSidebar()
     {
@@ -1802,21 +1887,24 @@ internal sealed class CellForgeReplRunner(
 
     internal void OpenShellPanel(string panelId, bool toggle)
     {
-        if (Panels.Registry.Get(panelId) is null)
+        IPanelProvider? provider = Panels.Registry.Get(panelId);
+        if (provider is null)
         {
-            _shellHint = $"Panel '{panelId}' is not available yet";
-            Bridge.AppendSystemLine($"! panel '{panelId}' is not available yet.");
+            _shellHint = $"Panel '{panelId}' is not registered";
             _wake.Writer.TryWrite(null);
             return;
         }
 
         bool wasHidden = !_replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState panelState)
             || panelState == TuiPanelState.Hidden;
+        _shellPanelKeyFocus = false;
         if (toggle && !wasHidden)
         {
             _replStore.Dispatch(new AppMsg.TogglePanel(panelId));
             _replStore.Dispatch(new AppMsg.FocusPanel(null));
-            _shellHint = "Panel closed";
+            _shellHint = $"Panel closed: {provider.Title}";
+            _shellSidebarFocused = false;
+            _shellSearchFocused = false;
         }
         else
         {
@@ -1826,10 +1914,16 @@ internal sealed class CellForgeReplRunner(
             }
 
             _replStore.Dispatch(new AppMsg.FocusPanel(panelId));
-            _shellHint = $"Panel focused: {panelId}";
+            _shellSidebarFocused = false;
+            _shellSearchFocused = false;
+            _lastShellPanelId = panelId;
+            _shellHint = $"Panel focused: {provider.Title} · Esc close · Tab back";
         }
 
         _shellActiveIcon = "panels";
+        _shellSelectedIndex = -1;
+        _shellQuery = string.Empty;
+        _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
     }
 
@@ -1842,15 +1936,39 @@ internal sealed class CellForgeReplRunner(
         {
             _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
             _replStore.Dispatch(new AppMsg.FocusPanel(null));
-            _shellHint = "Panel dock closed";
+            _shellPanelKeyFocus = false;
+            _shellHint = $"Panel closed: {active.Title} · back to chat";
+            _shellSidebarFocused = false;
+            _shellSearchFocused = false;
         }
         else
         {
-            OpenShellPanel("diagnostics", toggle: false);
-            _shellHint = "Panel dock opened: Diagnostics";
+            IPanelProvider? target = null;
+            if (_lastShellPanelId is { Length: > 0 } last)
+            {
+                target = Panels.Registry.Get(last);
+            }
+
+            target ??= Panels.Registry.Get("diagnostics");
+            if (target is null)
+            {
+                IReadOnlyList<IPanelProvider> all = Panels.Registry.All;
+                target = all.Count > 0 ? all[0] : null;
+            }
+
+            if (target is null)
+            {
+                _shellHint = "No panels registered";
+                _wake.Writer.TryWrite(null);
+                return;
+            }
+
+            OpenShellPanel(target.Id, toggle: false);
+            _shellHint = $"Panel opened: {target.Title} · Ctrl+Shift+D closes";
         }
 
         _shellActiveIcon = "panels";
+        _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
     }
 
@@ -1869,12 +1987,65 @@ internal sealed class CellForgeReplRunner(
 
         _replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
         _replStore.Dispatch(new AppMsg.FocusPanel(null));
-        _shellHint = "Panel closed · back to chat";
+        _shellPanelKeyFocus = false;
+        _shellSidebarFocused = false;
+        _shellSearchFocused = false;
+        _shellHint = $"Panel closed: {active.Title} · back to chat";
+        _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
         return true;
     }
 
-    internal async Task<bool> ActivateShellChromeHitAsync(ShellSidebarHit hit, CancellationToken ct)
+    /// <summary>
+    /// Handles a mouse press inside the dock/page chrome: the close affordance
+    /// closes the panel and returns focus to the composer; elsewhere in the
+    /// panel focuses it.
+    /// </summary>
+    internal bool TryHandlePanelChromeClick(int col, int row)
+    {
+        if (!Screen.SupportsShell)
+        {
+            return false;
+        }
+
+        foreach (var panel in Screen.Tree.Panels)
+        {
+            if (panel is not CellForgeDockPanel dock || !dock.HostsAnyPlacement)
+            {
+                continue;
+            }
+
+            var rect = dock.Rect;
+            if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(col, row))
+            {
+                continue;
+            }
+
+            if (ChatScreenPanelDock.TryHitDockClose(dock, col, row))
+            {
+                _ = TryCloseShellPanel();
+                return true;
+            }
+
+            if (dock.Providers.Count > 0)
+            {
+                _replStore.Dispatch(new AppMsg.FocusPanel(dock.Providers[0].Id));
+                _shellSidebarFocused = false;
+                _shellSearchFocused = false;
+                _shellPanelKeyFocus = true;
+                _shellHint = $"Panel: {dock.Providers[0].Title} · Esc close · Tab back";
+                _replStore.DamageAll();
+                _wake.Writer.TryWrite(null);
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    internal async Task<bool> ActivateShellChromeHitAsync(
+        ShellSidebarHit hit, CancellationToken ct, bool togglePanel = false)
     {
         switch (hit.Zone)
         {
@@ -1912,7 +2083,7 @@ internal sealed class CellForgeReplRunner(
                 return true;
             case ShellSidebarZone.Panel:
                 _shellActiveIcon = "panels";
-                OpenShellPanel(hit.Id, toggle: false);
+                OpenShellPanel(hit.Id, toggle: togglePanel);
                 return true;
             case ShellSidebarZone.SessionsPicker:
             case ShellSidebarZone.Overflow:
@@ -2065,12 +2236,13 @@ internal sealed class CellForgeReplRunner(
                 StatusKind: activeStatus));
         }
 
-        var panels = new List<ShellPanelRow>(3)
+        IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(Panels.Registry, _replStore.State);
+        var panels = new List<ShellPanelRow>(panelRows.Count);
+        for (int i = 0; i < panelRows.Count; i++)
         {
-            BuildShellPanelRow("diagnostics", "Diagnostics"),
-            BuildShellPanelRow("tools", "Tools"),
-            BuildShellPanelRow("terminal", "Terminal"),
-        };
+            PanelRow row = panelRows[i];
+            panels.Add(new ShellPanelRow(row.Id, row.Title, row.IsOpen, row.IsFocused, row.Placement));
+        }
 
         return new ShellSidebarState(
             Query: _shellQuery,
@@ -2081,13 +2253,6 @@ internal sealed class CellForgeReplRunner(
             SearchFocused: _shellSearchFocused,
             ActiveIcon: _shellActiveIcon,
             Hint: _shellHint);
-    }
-
-    private ShellPanelRow BuildShellPanelRow(string id, string title)
-    {
-        bool open = _replStore.State.Ui.PanelStates.TryGetValue(id, out TuiPanelState state)
-            && state != TuiPanelState.Hidden;
-        return new ShellPanelRow(id, title, open);
     }
 
     internal ShellHeaderState BuildShellHeaderState(ShellChromeConfig config, int cols)

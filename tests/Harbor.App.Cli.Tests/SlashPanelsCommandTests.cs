@@ -175,9 +175,9 @@ public class SlashPanelsCommandTests
         await Assert.That(host.Palette.Results.Count).IsEqualTo(2);
         // Empty-query palette sorts by title: Logs before Todo.
         await Assert.That(host.Palette.Results[0].Title).IsEqualTo("Logs");
-        await Assert.That(host.Palette.Results[0].Detail).Contains("hidden");
+        await Assert.That(host.Palette.Results[0].Detail).Contains("closed");
         await Assert.That(host.Palette.Results[1].Title).IsEqualTo("Todo");
-        await Assert.That(host.Palette.Results[1].Detail).Contains("visible");
+        await Assert.That(host.Palette.Results[1].Detail).Contains("open");
     }
 
     [Test]
@@ -230,11 +230,13 @@ public class SlashPanelsCommandTests
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(9);
+        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(11);
         CommandItem help = rig.Runner._palette.Results.Single(i => i.Id == "help");
         await Assert.That(help.Title).IsEqualTo("Help");
-        await Assert.That(help.Detail).Contains("hidden");
+        await Assert.That(help.Detail).Contains("closed");
         await Assert.That(help.Shortcut).IsEqualTo("Alt+1");
+        await Assert.That(rig.Runner._palette.Results.Single(i => i.Id == "tools").Title).IsEqualTo("Tools");
+        await Assert.That(rig.Runner._palette.Results.Single(i => i.Id == "terminal").Title).IsEqualTo("Terminal");
 
         PaletteKeys.Type(rig.Runner._palette, "token");
         await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(1);
@@ -254,6 +256,7 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
+        await Assert.That(token.Detail).Contains("open");
         await Assert.That(token.Detail).Contains("focused");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         pending = rig.Runner._palette.TakePendingCommit();
@@ -553,6 +556,7 @@ public class SlashPanelsCommandTests
         // panel and returns the empty session to Welcome.
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
+        await Assert.That(token.Detail).Contains("open");
         await Assert.That(token.Detail).Contains("focused");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         var pending = rig.Runner._palette.TakePendingCommit();

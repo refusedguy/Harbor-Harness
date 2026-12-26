@@ -43,6 +43,8 @@ public class CellForgeBuiltinPanelsTests
         new CellForgeTokenBreakdownPanel(),
         new CellForgeDiagnosticsPanel(),
         new CellForgeLogsPanel(),
+        new CellForgeToolsPanel(),
+        new CellForgeTerminalPanel(),
     ];
 
     [Test]
@@ -89,6 +91,46 @@ public class CellForgeBuiltinPanelsTests
         await Assert.That(logs.Title).IsEqualTo("Logs");
         await Assert.That(logs.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
         await Assert.That(logs.DefaultSize).IsEqualTo(10);
+
+        var tools = new CellForgeToolsPanel();
+        await Assert.That(tools.Id).IsEqualTo("tools");
+        await Assert.That(tools.Title).IsEqualTo("Tools");
+        await Assert.That(tools.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
+        await Assert.That(tools.DefaultSize).IsEqualTo(10);
+
+        var terminal = new CellForgeTerminalPanel();
+        await Assert.That(terminal.Id).IsEqualTo("terminal");
+        await Assert.That(terminal.Title).IsEqualTo("Terminal");
+        await Assert.That(terminal.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
+        await Assert.That(terminal.DefaultSize).IsEqualTo(10);
+    }
+
+    [Test]
+    public async Task ToolsPanel_RendersToolCallSnapshots()
+    {
+        var state = new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                ToolCalls = [ToolCallSnapshot.Named("call-1", "bash")],
+            },
+        };
+        string text = WidgetFixtures.Joined(new CellForgeToolsPanel().Build(Ctx(state)));
+        await Assert.That(text).Contains("Tools (1)");
+        await Assert.That(text).Contains("bash");
+    }
+
+    [Test]
+    public async Task TerminalPanel_RendersLiveSessionOrIdleHint()
+    {
+        string idle = WidgetFixtures.Joined(new CellForgeTerminalPanel().Build(Ctx(new UiState())));
+        await Assert.That(idle).Contains("No live terminal session.");
+
+        var session = new Harbor.Tui.CellForge.Widgets.FloatingTerminalSession();
+        session.AppendOutput("hello terminal");
+        string live = WidgetFixtures.Joined(
+            new CellForgeTerminalPanel(() => session).Build(Ctx(new UiState())));
+        await Assert.That(live).Contains("hello terminal");
     }
 
     [Test]

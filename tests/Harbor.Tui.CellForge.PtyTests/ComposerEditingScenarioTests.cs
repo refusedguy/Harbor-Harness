@@ -18,14 +18,14 @@ public sealed class ComposerEditingScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task HistoryRecall_UpWalksBack_DownRestoresDraft()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
 
         Session.SendKey("HIST-alpha\r");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("reply", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("idle", StringComparison.Ordinal) || x.Contains("○ idle", StringComparison.Ordinal)),
@@ -60,7 +60,7 @@ public sealed class ComposerEditingScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task KillToLineStartAndEnd_ThenYankRestores()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
@@ -108,7 +108,7 @@ public sealed class ComposerEditingScenarioTests : CellForgePtyScenarioBase
     [Timeout(30_000)]
     public async Task EnterOnEmptyComposer_NoRequest_StateClean()
     {
-        Server.SetResponse("test-model", "ok");
+        Server.SetResponse("test-model", "reply");
         await StartAppAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
@@ -123,7 +123,7 @@ public sealed class ComposerEditingScenarioTests : CellForgePtyScenarioBase
         // No crash, no stray output; a normal submit still works.
         Session.SendKey("after-empty-enters\r");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("reply", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         await Assert.That(Server.ReceivedRequests[^1].RawBody).Contains("after-empty-enters");
     }

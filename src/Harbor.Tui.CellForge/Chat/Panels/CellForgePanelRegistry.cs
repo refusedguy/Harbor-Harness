@@ -15,7 +15,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     seeded via <see cref="AppMsg.SeedPanels" />.
 /// </summary>
 /// <remarks>
-///     <see cref="CreateDefault" /> registers the 9 cell-native builtins in
+///     <see cref="CreateDefault" /> registers the cell-native builtins in
 ///     Spectre Alt+1..9 slot order and folds in any host-registered plugin
 ///     panels. Callers may also register providers through
 ///     <see cref="Registry" /> (or <see cref="Register" />) and then call
@@ -52,9 +52,10 @@ public sealed class CellForgePanelRegistry
     }
 
     /// <summary>
-    ///     Registers the 9 cell-native builtin panels in the pinned Spectre
+    ///     Registers the cell-native builtin panels in the pinned Spectre
     ///     Alt+1..9 slot order: help, todo-list, diff-preview, file-tree,
-    ///     token-breakdown, diagnostics, logs, session-sidebar, subagents.
+    ///     token-breakdown, diagnostics, logs, session-sidebar, subagents, then
+    ///     the W16 shell panels tools and terminal.
     /// </summary>
     public static void RegisterBuiltins(CellForgePanelRegistry panels)
     {
@@ -68,6 +69,8 @@ public sealed class CellForgePanelRegistry
         panels.Register(new CellForgeLogsPanel()); // Alt+7
         panels.Register(new CellForgeSessionSidebarPanel()); // Alt+8
         panels.Register(new CellForgeSubagentsPanel());
+        panels.Register(new CellForgeToolsPanel());
+        panels.Register(new CellForgeTerminalPanel());
     }
 
     /// <summary>Create an owner around a host-supplied registry (tests / DI).</summary>
