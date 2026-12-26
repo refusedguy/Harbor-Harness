@@ -356,7 +356,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         }
     }
 
-    private async Task<bool> TryHandleShellClickAsync(in MouseEvent mouse, CancellationToken ct)
+    private async Task<bool> TryHandleShellClickAsync(MouseEvent mouse, CancellationToken ct)
     {
         if (!host.Screen.SupportsShell)
         {
