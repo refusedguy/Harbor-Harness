@@ -846,7 +846,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 host.Lifecycle.ApplySidebarResizePolicy(resizeW);
                 break;
 
-            case InputEventKind.Mouse when evt.Mouse.Type is MouseEventType.Press or MouseEventType.Click:
+            case InputEventKind.Mouse when evt.Mouse.Type == MouseEventType.Press:
                 // Markup barrier (issue #400): clicks place/select through the
                 // store; nothing reaches gates, cards, selection or the sidebar.
                 if (host.Screen.Markup.Visible)
@@ -1030,6 +1030,36 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     host._selection.Clear();
                 }
 
+                break;
+
+            case InputEventKind.Mouse when evt.Mouse.Type == MouseEventType.Click:
+                // SGR terminals emit a clean click as Press followed by Click
+                // (button release without motion). Actions claim Press; Click is
+                // the release half and must never repeat a toggle or activation.
+                if (host.Screen.Markup.Visible)
+                {
+                    if (host.Screen.Markup.HandleMouse(evt.Mouse, FullViewport()) is { } clickMsg)
+                    {
+                        _ = host._replStore.Dispatch(clickMsg);
+                        host._wake.Writer.TryWrite(null);
+                    }
+
+                    break;
+                }
+
+                if (HasModalBarrierForMouse())
+                {
+                    break;
+                }
+
+                if (_sidebarResizing)
+                {
+                    FinishSidebarResize();
+                    break;
+                }
+
+                host.Screen.Tabs?.ClearHover();
+                await FinishSelectionAsync(evt.Mouse.Column, evt.Mouse.Row, ct).ConfigureAwait(false);
                 break;
 
             case InputEventKind.Mouse when evt.Mouse.Type == MouseEventType.Drag
