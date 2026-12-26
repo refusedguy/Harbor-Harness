@@ -203,11 +203,10 @@ jobs:
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
-      # Pull requests read the changed files from the REST API through the
-      # action's default token and need no checkout. Pushes and dispatches
-      # compare git refs, so they keep the shallow checkout.
+      # The shallow checkout stays on every event: the local queue-wait
+      # action at the end of this job is loaded from the checked-out tree,
+      # even though paths-filter itself reads PR files through the API.
       - uses: actions/checkout@v7
-        if: github.event_name != 'pull_request'
       - uses: dorny/paths-filter@v4
         id: filter
         with:
