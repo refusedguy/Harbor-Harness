@@ -1001,6 +1001,20 @@ jobs:
       #                           10 GB cache budget cannot hold them).
       #   !**/*.resources.dll    the satellite assemblies, for the same
       #                           reason.
+      #   !**/bin/**/*.xml       the XML docs copied into every project's
+      #                           output directory (own doc copied from obj,
+      #                           dependency docs copied from packages). The
+      #                           compiler's own doc file is
+      #                           obj/Release/net11.0/<T>.xml and stays in the
+      #                           cache because CoreCompile lists it as an
+      #                           output. CopyFilesToOutputDirectory runs on
+      #                           every build and re-copies a missing bin XML
+      #                           with SkipUnchangedFiles=true.
+      #   !**/obj/Generated/**   Roslyn's emitted generated sources
+      #                           (EmitCompilerGeneratedFiles=true). They are
+      #                           inspection output, not CoreCompile inputs or
+      #                           outputs; a recompiled project regenerates
+      #                           them.
       #
       # The debug symbols are NOT excluded: the `.pdb` is not an output of
       # CoreCompile in Release (Directory.Build.props sets DebugType=none
@@ -1012,6 +1026,8 @@ jobs:
         !**/*.resources.dll
         !tools/bin
         !tools/bin/**
+        !**/bin/**/*.xml
+        !**/obj/Generated/**
       # `tools/bin` IS EXCLUDED, and it is the reason the exclusion is here.
       # The glob `**/bin` matches `tools/bin` as well as every project's own
       # output directory, so the cache carried the COMMITTED gate binary, and

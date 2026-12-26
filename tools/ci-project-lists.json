@@ -154,6 +154,8 @@
     "!**/runtimes/**",
     "!**/*.resources.dll",
     "!tools/bin",
-    "!tools/bin/**"
+    "!tools/bin/**",
+    "!**/bin/**/*.xml",
+    "!**/obj/Generated/**"
   ]
 }
