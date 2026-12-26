@@ -314,12 +314,19 @@ internal static class MascotScenes
         public readonly Vector3 Radii;
         public readonly Vector3 RadiiSq;
         public readonly float MinRadius;
+        public readonly float MaxRadius;
+        public readonly float MaxRadiusSq;
+        public readonly float InvMinFactor;
 
         public EllipsoidRadii(float rx, float ry, float rz)
         {
             Radii = new Vector3(rx, ry, rz);
             RadiiSq = new Vector3(rx * rx, ry * ry, rz * rz);
             MinRadius = MathF.Min(rx, MathF.Min(ry, rz));
+            MaxRadius = MathF.Max(rx, MathF.Max(ry, rz));
+            MaxRadiusSq = MaxRadius * MaxRadius;
+            float minFactor = (MinRadius / MaxRadius) * (MinRadius / MaxRadius);
+            InvMinFactor = 1f / minFactor;
         }
     }
 
@@ -534,18 +541,21 @@ internal static class MascotScenes
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool SphereMayBeat(Vector3 p, Vector3 center, float radius, float distance)
+    private static bool EllipsoidMayBeat(Vector3 p, Vector3 center, in EllipsoidRadii radii, float distance)
     {
-        float rhs = distance + radius + 0.002f;
-        if (rhs <= 0f)
-        {
-            return false;
-        }
-
         float dx = p.X - center.X;
         float dy = p.Y - center.Y;
         float dz = p.Z - center.Z;
-        return ((dx * dx) + (dy * dy) + (dz * dz)) < (rhs * rhs);
+        float distSq = (dx * dx) + (dy * dy) + (dz * dz);
+        if (distance <= 0f)
+        {
+            return distSq <= radii.MaxRadiusSq;
+        }
+
+        // The ellipsoid formula scales the radial distance by at least
+        // (minRadius / maxRadius)^2, so this radius is a safe lower bound.
+        float rhs = radii.MaxRadius + ((distance + 0.002f) * radii.InvMinFactor);
+        return distSq < (rhs * rhs);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1161,7 +1171,7 @@ internal static class MascotScenes
 
             float d = EvalEllipsoid(q, BosunBodyCenter, BosunBodyRadii);
             int mat = MascotMaterial.CatFur;
-            if (SphereMayBeat(q, new Vector3(0f, -0.095f, 0.165f), 0.145f, d))
+            if (EllipsoidMayBeat(q, BosunBellyCenter, BosunBellyRadii, d))
             {
                 SdfMath.Union(
                     ref d,
@@ -1173,7 +1183,7 @@ internal static class MascotScenes
             // Conservative bounds: a group whose bounding volume cannot beat
             // the current minimum distance contributes nothing, so skip its
             // primitives. Bounds carry a margin and never cut a real hit.
-            if (SphereMayBeat(q, headCenter, 0.175f, d))
+            if (EllipsoidMayBeat(q, headCenter, BosunHeadRadii, d))
             {
                 SdfMath.Union(
                     ref d,
@@ -1182,7 +1192,7 @@ internal static class MascotScenes
                     MascotMaterial.CatFur);
             }
 
-            if (SphereMayBeat(q, muzzleCenter, 0.082f, d))
+            if (EllipsoidMayBeat(q, muzzleCenter, BosunMuzzleRadii, d))
             {
                 SdfMath.Union(
                     ref d,
@@ -1191,7 +1201,7 @@ internal static class MascotScenes
                     MascotMaterial.CatBelly);
             }
 
-            if (SphereMayBeat(q, new Vector3(-0.105f, -0.335f, 0.115f), 0.075f, d))
+            if (EllipsoidMayBeat(q, BosunFootLeftCenter, BosunFootRadii, d))
             {
                 SdfMath.Union(
                     ref d,
@@ -1200,7 +1210,7 @@ internal static class MascotScenes
                     MascotMaterial.CatBelly);
             }
 
-            if (SphereMayBeat(q, new Vector3(0.105f, -0.335f, 0.115f), 0.075f, d))
+            if (EllipsoidMayBeat(q, BosunFootRightCenter, BosunFootRadii, d))
             {
                 SdfMath.Union(
                     ref d,
