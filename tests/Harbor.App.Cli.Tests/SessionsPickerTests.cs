@@ -10,14 +10,14 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
+using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
+using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
+using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
 namespace Harbor.App.Cli.Tests;
 
 public class SessionsPickerTests
 {
-    private static Session Seed(string dir, string title, string model = "test-model") =>
-        Session.Create(dir, "code", "test", model) with { Title = title };
-
     private static RenderKeyEvent CtrlKey(char c) =>
         new(KeyCode.Char, new Rune(c), RenderKeyModifiers.Ctrl, RenderKeyEventType.Press, false);
 
