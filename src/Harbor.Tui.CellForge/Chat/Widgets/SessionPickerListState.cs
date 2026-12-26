@@ -39,7 +39,7 @@ internal sealed class SessionPickerListState
         Func<bool>? isVisible = null,
         Action<SessionPickerEntry>? previewSink = null)
     {
-        _isVisible = isVisible ?? static () => false;
+        _isVisible = isVisible ?? (static () => false);
         _previewSink = previewSink;
     }
 
