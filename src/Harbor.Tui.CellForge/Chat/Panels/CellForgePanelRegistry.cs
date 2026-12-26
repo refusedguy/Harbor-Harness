@@ -127,7 +127,7 @@ public sealed class CellForgePanelRegistry
         }
 
         return store.Dispatch(new AppMsg.SeedPanels(
-            idsBuilder.MoveToImmutable(),
+            idsBuilder.ToImmutable(),
             statesBuilder.ToImmutable(),
             sizesBuilder.ToImmutable()));
     }

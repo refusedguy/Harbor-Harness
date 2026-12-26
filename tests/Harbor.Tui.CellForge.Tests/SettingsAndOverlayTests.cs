@@ -248,7 +248,7 @@ public class SettingsAndOverlayTests
         var smallViewport = new Rect(0, 0, 60, 14);
         var smallBuffer = TestRender.Buffer(60, 14);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
-        for (int i = 0; i < 17; i++)
+        for (int i = 0; i < 16; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }

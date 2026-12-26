@@ -380,6 +380,10 @@ public class KeyGateFamilyRules
         new("ToolCardTracker(expand)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Streaming/ToolCardTracker.cs"),
         new("ToolCardTracker(image)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Streaming/ToolCardTracker.cs"),
         new("LeaderKeyRouter", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Widgets/LeaderKeyRouter.cs"),
+        // Per-panel shortcut chords and capture: exact modifier match, no text
+        // buffer; the key press is a vote on a remappable command chord.
+        new("PanelShortcuts", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Panels/PanelShortcuts.cs"),
+        new("CellForgeReplRunner(panel shortcuts)", KeyGateFamily.Command, "apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs"),
 
         // KeyBindings capture table (TR4, #1223, epic #1195): the page-level
         // gesture-to-action map behind InputRouting's capture phase. No buffer

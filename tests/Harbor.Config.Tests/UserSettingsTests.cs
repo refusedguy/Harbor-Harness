@@ -442,7 +442,11 @@ public class UserSettingsTests
             string text = await File.ReadAllTextAsync(path);
             await Assert.That(text).Contains("\"panelsPlacement\":\"dock\"");
             await Assert.That(text).Contains("\"disabledPanels\":[\"logs\"]");
-            await Assert.That(text).Contains("\"tools\":\"Alt+T\"");
+            using (var doc = System.Text.Json.JsonDocument.Parse(text))
+            {
+                await Assert.That(doc.RootElement.GetProperty("settings")
+                    .GetProperty("panelShortcuts").GetProperty("tools").GetString()).IsEqualTo("Alt+T");
+            }
 
             var loaded = await store.LoadAsync();
             await Assert.That(loaded.IsSuccess).IsTrue();
