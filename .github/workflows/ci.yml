@@ -2075,6 +2075,7 @@ jobs:
       - name: Stash the pack inputs (the pack job's slice of the build output)
         uses: actions/upload-artifact@v7
         with:
+          compression-level: 1
           name: pack-inputs
           path: ${{ runner.temp }}/pack-inputs
           retention-days: 1
@@ -2292,6 +2293,7 @@ jobs:
       - name: Stash build outputs — core shard
         uses: actions/upload-artifact@v7
         with:
+          compression-level: 1
           name: solution-binaries-core
           path: |
             Harbor.slnx
@@ -2363,6 +2365,7 @@ jobs:
       - name: Stash build outputs — platform shard
         uses: actions/upload-artifact@v7
         with:
+          compression-level: 1
           name: solution-binaries-platform
           path: |
             Harbor.slnx
@@ -2413,6 +2416,7 @@ jobs:
         # shard) and the CellForge PTY scenarios (the ui shard) start the CLI
         # from THERE, not from the test project's copy of the assembly.
         with:
+          compression-level: 1
           name: solution-binaries-ui
           path: |
             Harbor.slnx
@@ -2451,6 +2455,7 @@ jobs:
         # shard) and the CellForge PTY scenarios (the ui shard) start the CLI
         # from THERE, not from the test project's copy of the assembly.
         with:
+          compression-level: 1
           name: solution-binaries-e2e
           path: |
             Harbor.slnx
@@ -2507,6 +2512,7 @@ jobs:
       - name: Stash build outputs — arch shard
         uses: actions/upload-artifact@v7
         with:
+          compression-level: 1
           name: solution-binaries-arch
           path: |
             Harbor.slnx
@@ -2522,6 +2528,7 @@ jobs:
       - name: Stash build outputs — renderer perf gate
         uses: actions/upload-artifact@v7
         with:
+          compression-level: 1
           name: solution-binaries-perf
           path: |
             Harbor.slnx
