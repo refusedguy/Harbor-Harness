@@ -695,6 +695,8 @@ internal sealed class CellForgeReplRunner(
     internal ThemeDirectoryWatcher? _themeDirectoryWatcher;
     private ReplInputLoop? _input;
     internal ReplInputLoop Input => _input ??= new ReplInputLoop(this);
+    private ShellResizeController? _resize;
+    internal ShellResizeController Resize => _resize ??= new ShellResizeController(this);
     private ReplCommandHost? _commands;
     internal ReplCommandHost Commands => _commands ??= new ReplCommandHost(this);
     private ReplLifecycle? _lifecycle;
@@ -1993,13 +1995,6 @@ internal sealed class CellForgeReplRunner(
     private string? _shellDeleteArmedSessionId;
     private string _shellHint = string.Empty;
     private string _shellActiveIcon = "sessions";
-    private int _shellPreviewWidth;
-    private int _contextPreviewWidth;
-    private int _panelPreviewWidth;
-    private long _lastShellBorderPressMs = long.MinValue;
-    private int _lastShellBorderCol = -1;
-    private long _lastContextBorderPressMs = long.MinValue;
-    private int _lastContextBorderCol = -1;
 
     internal bool ShellSidebarFocused => _shellSidebarFocused;
     internal bool ShellSearchFocused => _shellSearchFocused;
@@ -2180,17 +2175,17 @@ internal sealed class CellForgeReplRunner(
 
     internal void SetShellCollapsed(bool collapsed) => _shellCollapsed = collapsed;
 
-    internal void SetShellWidthPreview(int width) => _shellPreviewWidth = width;
-
-    internal void ClearShellWidthPreview() => _shellPreviewWidth = 0;
-
-    internal void SetContextWidthPreview(int width) => _contextPreviewWidth = width;
-
-    internal void ClearContextWidthPreview() => _contextPreviewWidth = 0;
-
-    internal void SetPanelWidthPreview(int width) => _panelPreviewWidth = width;
-
-    internal void ClearPanelWidthPreview() => _panelPreviewWidth = 0;
+    /// <summary>Double-click border toggle: flips the sidebar between expanded and icon rail.</summary>
+    internal void ToggleShellCollapsed()
+    {
+        if (Screen.Shell.SupportsShell && Screen.Shell.Config.Mode is SidebarMode.Always or SidebarMode.Rail)
+        {
+            _shellCollapsed = !_shellCollapsed;
+            _shellHint = _shellCollapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
+            _replStore.DamageAll();
+            _wake.Writer.TryWrite(null);
+        }
+    }
 
     /// <summary>Toggles the right context sidebar between expanded and compact rail.</summary>
     internal void ToggleContextSidebar()
@@ -2220,25 +2215,6 @@ internal sealed class CellForgeReplRunner(
         _replStore.DamageAll();
         _frameDirtySeq++;
         _wake.Writer.TryWrite(null);
-    }
-
-    internal bool ContextBorderDoubleClick(int col)
-    {
-        long now = Environment.TickCount64;
-        bool doubleClick = _lastContextBorderCol >= 0
-            && Math.Abs(col - _lastContextBorderCol) <= 1
-            && now - _lastContextBorderPressMs <= 400;
-        _lastContextBorderCol = col;
-        _lastContextBorderPressMs = now;
-        if (doubleClick)
-        {
-            _lastContextBorderCol = -1;
-            _lastContextBorderPressMs = long.MinValue;
-            ToggleContextSidebar();
-            return true;
-        }
-
-        return false;
     }
 
     /// <summary>Wakes the frame loop when the background update state changes.</summary>
@@ -3044,19 +3020,19 @@ internal sealed class CellForgeReplRunner(
             _shellCollapsed = config.Mode == SidebarMode.Rail;
         }
 
-        if (_shellPreviewWidth > 0)
+        if (Resize.ShellWidthPreview > 0)
         {
-            config = config with { Width = ShellChromeConfig.ClampWidth(_shellPreviewWidth) };
+            config = config with { Width = ShellChromeConfig.ClampWidth(Resize.ShellWidthPreview) };
         }
 
-        if (_contextPreviewWidth > 0)
+        if (Resize.ContextWidthPreview > 0)
         {
-            config = config with { ContextWidth = ShellChromeConfig.ClampWidth(_contextPreviewWidth) };
+            config = config with { ContextWidth = ShellChromeConfig.ClampWidth(Resize.ContextWidthPreview) };
         }
 
-        if (_panelPreviewWidth > 0)
+        if (Resize.PanelWidthPreview > 0)
         {
-            config = config with { PanelWidth = ShellChromeConfig.ClampPanelWidth(_panelPreviewWidth) };
+            config = config with { PanelWidth = ShellChromeConfig.ClampPanelWidth(Resize.PanelWidthPreview) };
         }
 
         Screen.Shell.SetConfig(config);
@@ -3078,32 +3054,6 @@ internal sealed class CellForgeReplRunner(
 
         Screen.Status.ShellHint = current.Hints ? _shellHint : string.Empty;
         Screen.Shell.ApplyLayout(cols, rows);
-    }
-
-    internal bool ShellBorderDoubleClick(int col)
-    {
-        long now = Environment.TickCount64;
-        bool doubleClick = _lastShellBorderCol >= 0
-            && Math.Abs(col - _lastShellBorderCol) <= 1
-            && now - _lastShellBorderPressMs <= 400;
-        _lastShellBorderCol = col;
-        _lastShellBorderPressMs = now;
-        if (doubleClick)
-        {
-            _lastShellBorderCol = -1;
-            _lastShellBorderPressMs = long.MinValue;
-            if (Screen.Shell.SupportsShell && Screen.Shell.Config.Mode is SidebarMode.Always or SidebarMode.Rail)
-            {
-                _shellCollapsed = !_shellCollapsed;
-                _shellHint = _shellCollapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
-                _replStore.DamageAll();
-                _wake.Writer.TryWrite(null);
-            }
-
-            return true;
-        }
-
-        return false;
     }
 
     string ISessionPickerHost.CurrentSessionId => sessionModel.Id;
