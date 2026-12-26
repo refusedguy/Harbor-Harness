@@ -828,7 +828,8 @@ public class ShellLayoutContractTests
                     else
                     {
                         int dockWidth = ShellChromeConfig.ResolveDockWidth(cols);
-                        await Assert.That(panel.Id).IsEqualTo(CellForgeDockPanel.RightId).Because(label);
+                        CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+                        await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId).Because(label);
                         await Assert.That(panel.Width).IsEqualTo(dockWidth).Because(label);
                         await Assert.That(panel.X).IsEqualTo(cols - dockWidth).Because(label);
                         await Assert.That(screen.Sidebar!.IsVisible).IsFalse().Because(label);

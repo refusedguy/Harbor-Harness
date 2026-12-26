@@ -5,10 +5,12 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Repl;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
+using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Rendering.Input;
 using TUnit.Assertions;
 
@@ -386,7 +388,7 @@ public class SettingsWindowRuntimeTests
             .IsEqualTo(10);
         rig.Runner._palette.Hide();
         await new Harbor.App.Cli.Repl.Commands.PanelsCommand().ExecuteAsync(
-            new Harbor.App.Cli.Repl.ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+            new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "diagnostics")).IsFalse();
         rig.Runner._palette.Hide();
 
