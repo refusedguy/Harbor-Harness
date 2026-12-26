@@ -80,6 +80,7 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
         var rows = new List<PanelLine>(16)
         {
             PanelView.Section("Logs"),
+            FilterLine(filter),
         };
 
         if (recent.Count == 0)
@@ -106,16 +107,22 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
         if (details)
         {
             int budget = Math.Max(1, ctx.Width - 2);
-            detailRows.Add(PanelView.Label(
-                $"{selected.Timestamp.ToLocalTime():HH:mm:ss} · {LogLevelTag.For(selected.Level)} · {ShortenCategory(selected.Category)}"));
+            string localTime = selected.Timestamp.ToLocalTime().ToString(
+                "HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+            detailRows.Add(PanelView.Segments(
+                new PanelSpan(localTime, PanelLineKind.Muted),
+                new PanelSpan(" · ", PanelLineKind.Muted),
+                new PanelSpan(LogLevelTag.For(selected.Level), LevelKind(selected.Level)),
+                new PanelSpan(" · ", PanelLineKind.Muted),
+                new PanelSpan(ShortenCategory(selected.Category), PanelLineKind.Accent)));
             foreach (string line in Wrap(selected.Message, budget))
             {
                 detailRows.Add(PanelView.Value("  " + line));
             }
         }
 
-        // header, rule, detail rows, footer
-        int reserved = 3 + detailRows.Count;
+        // header, filter line, rule, detail rows, footer
+        int reserved = 4 + detailRows.Count;
         int maxVisible = Math.Max(1, ctx.Height - reserved);
         int start = Math.Max(0, Math.Min(selectedIndex - maxVisible + 1, Math.Max(0, visible.Count - maxVisible)));
         int end = Math.Min(visible.Count, start + maxVisible);
@@ -136,14 +143,23 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
                 body = budget == 1 ? "…" : body[..(budget - 1)] + "…";
             }
 
-            string formatted = new LogRow(entry.Timestamp, entry.Level, category, body).Format();
-            PanelLine line = PanelView.Row(formatted, i == selectedIndex);
-            if (i != selectedIndex)
+            string timestamp = entry.Timestamp.ToLocalTime().ToString(
+                LogRowFormat.TimestampFormat, System.Globalization.CultureInfo.InvariantCulture);
+            var spans = new List<PanelSpan>(7)
             {
-                line = line with { Kind = LevelKind(entry.Level) };
+                new(timestamp, PanelLineKind.Muted),
+                new(" ", PanelLineKind.Normal),
+                new(LogLevelTag.For(entry.Level), LevelKind(entry.Level)),
+                new(" ", PanelLineKind.Normal),
+                new(category, PanelLineKind.Label),
+            };
+            if (body.Length > 0)
+            {
+                spans.Add(new PanelSpan(" ", PanelLineKind.Normal));
+                spans.Add(new PanelSpan(body, MessageKind(entry.Level)));
             }
 
-            rows.Add(line);
+            rows.Add(PanelView.Row(i == selectedIndex, [.. spans]));
         }
 
         rows.AddRange(detailRows);
@@ -296,8 +312,39 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
     {
         LogLevel.Error or LogLevel.Critical => PanelLineKind.Error,
         LogLevel.Warning => PanelLineKind.Warning,
-        LogLevel.Information => PanelLineKind.Value,
+        LogLevel.Information => PanelLineKind.Success,
+        LogLevel.Debug => PanelLineKind.Debug,
         _ => PanelLineKind.Muted,
+    };
+
+    private static PanelLineKind MessageKind(LogLevel level) => level switch
+    {
+        LogLevel.Error or LogLevel.Critical => PanelLineKind.Error,
+        LogLevel.Warning => PanelLineKind.Warning,
+        LogLevel.Debug => PanelLineKind.Muted,
+        _ => PanelLineKind.Value,
+    };
+
+    private static PanelLine FilterLine(LogFilter filter)
+    {
+        string active = FilterName(filter);
+        return PanelView.Segments(
+            new PanelSpan("filter:", PanelLineKind.Muted),
+            new PanelSpan(active, FilterKind(filter)),
+            new PanelSpan("  ", PanelLineKind.Normal),
+            new PanelSpan("TRACE ", PanelLineKind.Muted),
+            new PanelSpan("DEBUG ", PanelLineKind.Debug),
+            new PanelSpan("INFO ", PanelLineKind.Success),
+            new PanelSpan("WARN ", PanelLineKind.Warning),
+            new PanelSpan("ERROR", PanelLineKind.Error));
+    }
+
+    private static PanelLineKind FilterKind(LogFilter filter) => filter switch
+    {
+        LogFilter.Information => PanelLineKind.Success,
+        LogFilter.Warning => PanelLineKind.Warning,
+        LogFilter.Error => PanelLineKind.Error,
+        _ => PanelLineKind.Accent,
     };
 
     private static string ShortenCategory(string category)

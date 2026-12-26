@@ -2324,11 +2324,54 @@ public sealed class CellForgeDockPanel : Panel
         int n = Math.Min(rows.Count, h);
         for (int i = 0; i < n; i++)
         {
-            PanelLine row = rows[i];
-            CellStyle style = DockStyle(row.Kind);
-            string text = row.Text ?? string.Empty;
-            buffer.SetText(x, y + i, text.AsSpan(0, Math.Min(text.Length, w)), style);
+            PaintStyledRow(buffer, x, y + i, w, rows[i]);
         }
+    }
+
+    internal static void PaintStyledRow(ScreenBuffer buffer, int x, int y, int w, PanelLine row)
+    {
+        if (w <= 0)
+        {
+            return;
+        }
+
+        if (row.Spans is { Count: > 0 } spans)
+        {
+            bool selected = row.Kind == PanelLineKind.Selected;
+            PackedColor background = selected ? ChatPalette.Surface2 : ChatPalette.Panel;
+            if (selected)
+            {
+                buffer.Fill(new Rect(x, y, w, 1), Cell.From(new Rune(' '), new CellStyle(bg: background)));
+            }
+
+            int col = x;
+            int limit = x + w;
+            for (int i = 0; i < spans.Count && col < limit; i++)
+            {
+                PanelSpan span = spans[i];
+                string part = span.Text ?? string.Empty;
+                int take = Math.Min(part.Length, limit - col);
+                if (take <= 0)
+                {
+                    break;
+                }
+
+                CellStyle style = DockStyle(span.Kind);
+                if (selected)
+                {
+                    style = new CellStyle(style.Fg, background, style.Attrs);
+                }
+
+                buffer.SetText(col, y, part.AsSpan(0, take), style);
+                col += take;
+            }
+
+            return;
+        }
+
+        CellStyle plain = DockStyle(row.Kind);
+        string text = row.Text ?? string.Empty;
+        buffer.SetText(x, y, text.AsSpan(0, Math.Min(text.Length, w)), plain);
     }
 
     internal static CellStyle DockStyle(PanelLineKind kind) => kind switch
@@ -2342,6 +2385,7 @@ public sealed class CellForgeDockPanel : Panel
         PanelLineKind.Success => new CellStyle(ChatPalette.Success, ChatPalette.Panel),
         PanelLineKind.Warning => new CellStyle(ChatPalette.Warning, ChatPalette.Panel),
         PanelLineKind.Muted => new CellStyle(ChatPalette.Muted, ChatPalette.Panel),
+        PanelLineKind.Debug => new CellStyle(ChatPalette.Tool, ChatPalette.Panel),
         PanelLineKind.Separator => new CellStyle(ChatPalette.Border, ChatPalette.Panel),
         _ => new CellStyle(ChatPalette.Text, ChatPalette.Panel),
     };
@@ -2837,10 +2881,7 @@ public static class ChatScreenPanelDock
         int n = Math.Min(rows.Count, h);
         for (int r = 0; r < n; r++)
         {
-            PanelLine row = rows[r];
-            string text = row.Text ?? string.Empty;
-            buffer.SetText(timelineRect.X, y + r, text.AsSpan(0, Math.Min(text.Length, timelineRect.Width)),
-                CellForgeDockPanel.DockStyle(row.Kind));
+            CellForgeDockPanel.PaintStyledRow(buffer, timelineRect.X, y + r, timelineRect.Width, rows[r]);
         }
 
         return h;

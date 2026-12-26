@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.IO;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Panels;
+using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Diagnostics;
 using Harbor.Ui.Framework.Panels;
@@ -496,6 +497,50 @@ public class CellForgeBuiltinPanelsTests
         await Assert.That(text).Contains("WARN");
         await Assert.That(text).Contains("AgentLoop");
         await Assert.That(text).Contains("hello world");
+    }
+
+    [Test]
+    public async Task Logs_RowsCarryLevelTimestampFilterAndSelectionStyles()
+    {
+        var diagnostics = new InMemoryDiagnosticsPanel();
+        diagnostics.Log(LogLevel.Debug, "Harbor.Core.Debug", "debug body");
+        diagnostics.Log(LogLevel.Information, "Harbor.Core.Info", "info body");
+        diagnostics.Log(LogLevel.Warning, "Harbor.Core.Warn", "warn body");
+        diagnostics.Log(LogLevel.Error, "Harbor.Core.Error", "error body");
+        var panel = new CellForgeLogsPanel();
+        var ctx = Ctx(
+            new UiState(),
+            width: 80,
+            height: 24,
+            services: new PanelServices { Diagnostics = diagnostics });
+
+        IReadOnlyList<PanelLine> rows = panel.BuildLines(ctx);
+        PanelLine filter = rows.Single(r => r.Text.StartsWith("filter:", StringComparison.Ordinal));
+        await Assert.That(filter.Spans).IsNotNull();
+        await Assert.That(filter.Spans!.Any(s => s.Text == "DEBUG " && s.Kind == PanelLineKind.Debug)).IsTrue();
+        await Assert.That(filter.Spans!.Any(s => s.Text == "INFO " && s.Kind == PanelLineKind.Success)).IsTrue();
+        await Assert.That(filter.Spans!.Any(s => s.Text == "WARN " && s.Kind == PanelLineKind.Warning)).IsTrue();
+        await Assert.That(filter.Spans!.Any(s => s.Text == "ERROR" && s.Kind == PanelLineKind.Error)).IsTrue();
+
+        PanelLine debug = rows.Single(r => r.Text.Contains("debug body", StringComparison.Ordinal));
+        await Assert.That(debug.Spans!.Any(s => s.Kind == PanelLineKind.Debug && s.Text == "DBUG")).IsTrue();
+        await Assert.That(debug.Spans!.Any(s => s.Kind == PanelLineKind.Muted && s.Text.Length == 12)).IsTrue();
+        await Assert.That(debug.Spans!.Any(s => s.Kind == PanelLineKind.Muted && s.Text == "debug body")).IsTrue();
+
+        PanelLine info = rows.Single(r => r.Text.Contains("info body", StringComparison.Ordinal));
+        await Assert.That(info.Spans!.Any(s => s.Kind == PanelLineKind.Success && s.Text == "INFO")).IsTrue();
+
+        PanelLine selected = rows.Single(r => r.Text.Contains("error body", StringComparison.Ordinal));
+        await Assert.That(selected.Kind).IsEqualTo(PanelLineKind.Selected);
+        await Assert.That(selected.Spans!.Any(s => s.Kind == PanelLineKind.Error && s.Text == "error body")).IsTrue();
+
+        ScreenBuffer buffer = TestRender.Buffer(80, 2);
+        CellForgeDockPanel.PaintStyledRow(buffer, 0, 0, 80, selected);
+        await Assert.That(buffer.Get(0, 0).Style.Fg).IsEqualTo(ChatPalette.Accent);
+        await Assert.That(buffer.Get(0, 0).Style.Bg).IsEqualTo(ChatPalette.Surface2);
+        await Assert.That(buffer.Get(2, 0).Style.Fg).IsEqualTo(ChatPalette.Muted)
+            .Because("the timestamp stays muted even on the selected row");
+        await Assert.That(CellForgeDockPanel.DockStyle(PanelLineKind.Debug).Fg).IsEqualTo(ChatPalette.Tool);
     }
 
     [Test]
