@@ -736,6 +736,62 @@ Real-PTY time-to-first-frame (N=7, ms):
 
 These are report-only observations. They do not change a required check, a threshold or a gate floor, and AOT steady-state p95 frame time and Gen0 count still need a separate run.
 
+#### 4.6.2 Idle TUI PTY resource runs (2026-12-26, PR #4385)
+
+`tools/ui-perf/ui_perf.py` spawns a prebuilt Harbor binary in a real PTY with a
+throwaway home and offline mock provider, focuses the welcome screen, and
+reports process CPU, RSS/HWM, threads, PTY write bytes, synchronized-frame
+markers and Kitty APC/delete counts. It is report-only and needs no local
+`dotnet build`. It complements the existing tools rather than replacing them:
+
+- [`tools/measure-tui-ttff.sh`](../tools/measure-tui-ttff.sh) measures
+  spawn-to-first-frame latency; it does not sample steady-state resources.
+- [`tools/acceptance/measure-memory.sh`](../tools/acceptance/measure-memory.sh)
+  and [`tools/acceptance/dump-heap.sh`](../tools/acceptance/dump-heap.sh)
+  cover daemon/attach memory and CoreCLR heap inspection.
+- [`tools/load/`](../tools/load/README.md) drives offline CLI/daemon scenarios.
+- `tests/Harbor.E2E.Framework/Pty/PtySession.cs` and
+  `tests/Harbor.Tui.CellForge.PtyTests` are the in-repo C# PTY test layer for
+  behavioral scenarios; they buffer output and need a compiled test host, so
+  this standalone streaming Python tool exists for report-only resource
+  sampling. `tools/ui-perf/README.md` documents the relationship and limits.
+
+Method: dev-diagnostics NativeAOT artifacts, same host (Intel i5-8250U, 8
+logical CPUs, Linux 7.3.9, EndeavourOS, .NET 11.0.1), 160x48 PTY, mock provider
+config, `bosun-night-watch` scene, full effects, focused window. `ui_perf.py
+--duration 8 --warmup 2` for Kitty, `--no-kitty --duration 6 --warmup 1` for
+cell fallback, and `--reduced-motion --duration 4 --warmup 1` for the static
+control. One measured window per row (1 s internal samples); wall-clock numbers
+are single-run observations, not gates.
+
+| Scenario | Metric | Before (run [51984006714](https://github.com/refusedguy/Harbor-Harness/actions/runs/51984006714), `bc468803`) | After (run [51991600458](https://github.com/refusedguy/Harbor-Harness/actions/runs/51991600458), `56ff955e`) | Change |
+|---|---|---:|---:|---:|
+| Kitty welcome | CPU % | 125.0 | 58.6 | -53% |
+| Kitty welcome | RSS MB (peak) | 66.7 (71.0) | 68.2 (68.2) | +1.5 current, -2.8 peak |
+| Kitty welcome | PTY bytes/s | 1,583,654 | 1,483,673 | -6.3% |
+| Kitty welcome | frames/s | 30.2 | 30.2 | unchanged |
+| Kitty welcome | Kitty APC/s | 910.6 | 783.3 | -14.0% |
+| Kitty welcome | Kitty deletes/s | 332.7 | 269.7 | -18.9% |
+| Cell fallback | CPU % | 123.6 | 64.3 | -48% |
+| Cell fallback | frames/s | 39.0 | 44.8 | +15% |
+| Cell fallback | RSS MB (peak) | 60.7 (60.7) | 61.3 (61.3) | +0.6 |
+| Reduced motion | CPU % / RSS MB | 0.0 / 60.4 | 0.0 / 57.1 | static control |
+
+Why the numbers moved (profiled on CoreCLR and unstripped NativeAOT
+dev-diagnostics builds): the welcome idle loop was dominated by the mascot SDF
+raymarch (`MapBosunCat`, trig and inlined ellipsoid/capsule math), with
+large-array PNG/Kitty encoding churn on top. The fix keeps the effects, scene,
+and 60 Hz wake target intact: it reuses unchanged PNG/Kitty tiles, pools PNG
+raw/compressed scratch, writes Kitty base64 into one ASCII buffer, caches image
+payload identity/hash, precomputes BosunCat frame vectors and primitive shapes,
+culls SDF primitive groups and per-pixel overlay work with conservative bounds,
+and skips repainting byte-identical Kitty frames between the existing 33 ms
+scene buckets (cell fallback and overlays still animate on every frame). RSS is
+mostly the static process baseline in both runs; animation-attributable RSS is
+about 6-7 MB in Kitty mode and sub-1 MB in cell fallback. The PTY sampler does
+not include terminal-emulator CPU/GPU cost, and `frames/s` counts visible frame
+writes rather than internal wake ticks.
+
 ## 5. Microbenchmarks (BenchmarkDotNet)
 
 Located in `tests/Harbor.Benchmarks/`. Run with:

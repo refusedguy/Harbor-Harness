@@ -17,11 +17,38 @@ installed binary or a CI artifact.
 | [`tools/startup-budget.sh`](../startup-budget.sh) | Startup time and peak RSS for `version`, `providers`, `serve`. |
 | [`tools/load/`](../load/README.md) | Offline CLI/daemon multi-turn scenarios with fake provider. |
 | `tests/Harbor.Tui.PerfTests` | In-process renderer, input-latency, allocation and `perf-gate` contracts (see [docs/BENCHMARKS.md](../../docs/BENCHMARKS.md) §4.6). |
+| `tests/Harbor.E2E.Framework/Pty/PtySession.cs` + `Harbor.Tui.CellForge.PtyTests` | Behavioral PTY scenarios using the C# test PTY, mock LLM server and ANSI screen buffer; no resource sampling. |
 
 The gap this fills is the idle interactive welcome loop, where the process is
 not doing agent work but is still painting the welcome stage and encoding Kitty
 tiles. Terminal-emulator rendering cost is deliberately outside the process
 measurement.
+
+## Relationship to the in-repo PTY test layer
+
+The repository already has PTY code, and this tool does not replace it:
+
+- [`tests/Harbor.E2E.Framework/Pty/PtySession.cs`](../../tests/Harbor.E2E.Framework/Pty/PtySession.cs)
+  is the reusable C# test PTY: `posix_openpt`/`grantpt`/`unlockpt` plus
+  `posix_spawnp`, TIOCSWINSZ, raw input writes, a reader thread into
+  `RawOutput`, and wait helpers. It runs inside the built test process and
+  accumulates the whole output buffer; it has no `/proc` sampling, no
+  frame/Kitty command counters and no standalone CLI.
+- [`tests/Harbor.E2E.Framework/TuiDriver.cs`](../../tests/Harbor.E2E.Framework/TuiDriver.cs)
+  embeds a Python `pty.openpty()` wrapper for E2E tests; it renders an ANSI
+  screen and drives scripted keys, not resource measurement.
+- [`tests/Harbor.Tui.CellForge.PtyTests`](../../tests/Harbor.Tui.CellForge.PtyTests)
+  uses `PtySession` with `MockLlmServer` and `AnsiTerminalBuffer` for behavioral
+  scenarios. Those tests need the compiled test project and are assertions, not
+  steady-state resource reports.
+
+`ui_perf.py` is standalone Python on purpose: it must run against an installed
+binary or a CI artifact with no local `dotnet build`/`run` and no test host,
+stream the PTY continuously while sampling `/proc`, and work in CI without a
+compiled helper. It uses the same PTY mechanics (`pty.openpty`, TIOCSWINSZ,
+focus-in/out CSI, process-group kill) and the same throwaway-home isolation
+principle as `PtySession`/`CellForgePtyScenarioBase`; it is the report-only
+counterpart to those behavioral tests.
 
 ## Requirements
 

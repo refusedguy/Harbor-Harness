@@ -161,7 +161,7 @@ def prepare_home(root: str, config_override: dict | None) -> str:
     return home
 
 
-def read_proc_stat(pid: int) -> tuple[int, int, int]:
+def read_proc_stat(pid: int) -> tuple[int, int, int, int]:
     with open(f"/proc/{pid}/stat", encoding="ascii") as f:
         raw = f.read()
     rest = raw[raw.rfind(")") + 2:].split()
@@ -441,7 +441,7 @@ def run_measurement(
                 "kitty": kitty,
                 "reduced_motion": reduced_motion,
                 "effects": effects,
-                "scene": scene or "config-default",
+                "scene": scene or "bosun-night-watch",
                 "cpus": cpus,
                 "notes": "PTY only; terminal emulator CPU is outside this process measurement",
             },
