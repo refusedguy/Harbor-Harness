@@ -152,8 +152,9 @@ public class SettingsWindowEditingTests
 
         window.Paint(buffer, viewport);
         string committedArt = TestRender.Art(buffer);
-        await Assert.That(committedArt).Contains("Model: < gpt-4o >");
-        await Assert.That(committedArt).Contains("Provider: < openai >");
+        await Assert.That(committedArt).Contains("gpt-4o ›");
+        await Assert.That(committedArt).Contains("openai ›");
+        await Assert.That(window.ControlIndex).IsEqualTo(0);
 
         // Agent: invalid value keeps the editor open and reports the error in the footer.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
@@ -255,13 +256,18 @@ public class SettingsWindowEditingTests
         window.Paint(buffer, viewport);
         box = window.ComputeBox(viewport);
         rightX = box.X + 2 + 19 + 2;
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 1)).IsTrue(); // theme >>
+        int rightW = box.Right - 2 - rightX;
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 1)).IsTrue(); // theme >>
+        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(controller.Current.Theme).IsEqualTo("system");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.Theme).IsEqualTo("harbor-dark");
         await Assert.That(window.TryHandleMouse(rightX + 1, box.Y + 3 + 1)).IsTrue(); // theme <<
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
 
-        // Sidebar width is row 7 in Appearance.
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 7)).IsTrue();
+        // Sidebar width is row 6 in Appearance.
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 6)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth + SideBarLayout.ResizeStep);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Left));
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
@@ -309,7 +315,7 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(window.IsEditing).IsFalse();
         window.Paint(buffer, new Rect(0, 0, 100, 30));
-        await Assert.That(TestRender.Art(buffer)).Contains("Model: < next-model >");
+        await Assert.That(TestRender.Art(buffer)).Contains("next-model ›");
 
         // Explicit reference to a known provider switches both fields.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
@@ -319,8 +325,8 @@ public class SettingsWindowEditingTests
         await Assert.That(window.IsEditing).IsFalse();
         window.Paint(buffer, new Rect(0, 0, 100, 30));
         string art = TestRender.Art(buffer);
-        await Assert.That(art).Contains("Provider: < openai >");
-        await Assert.That(art).Contains("Model: < gpt-4o >");
+        await Assert.That(art).Contains("openai ›");
+        await Assert.That(art).Contains("gpt-4o ›");
     }
 
     [Test]
@@ -394,5 +400,331 @@ public class SettingsWindowEditingTests
         }
 
         await Assert.That(thumbPainted).IsTrue();
+    }
+
+    private static void FocusAppearance(SettingsWindow window)
+    {
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // controls
+    }
+
+    [Test]
+    public async Task SettingsWindow_EditableControlsAutosaveEscKeepsAndResetConfirms()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        window.Paint(buffer, viewport);
+
+        // Navigation alone never writes config.
+        await Assert.That(store.Saves).IsEqualTo(0);
+        FocusAppearance(window);
+        for (int i = 0; i < 2; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // tokenDetail -> sidebarPreset
+        }
+
+        await Assert.That(store.Saves).IsEqualTo(0);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> top preset
+        await Assert.That(controller.Current.ShellPreset).IsEqualTo("top");
+        await Assert.That(controller.Current.Sessions).IsEqualTo(ShellSessionsStyle.Strip);
+        await Assert.That(store.Saves).IsEqualTo(1);
+        await Assert.That(window.SelectedIsModified).IsTrue();
+
+        window.Paint(buffer, viewport);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("● autosaved");
+        await Assert.That(art).Contains("‹ top ›");
+        await Assert.That(art).Contains("Sidebar position*");
+        await Assert.That(art).Contains("Scope");
+        await Assert.That(art).Contains("User");
+
+        // r arms a reset confirmation; Esc cancels it without closing.
+        _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
+        await Assert.That(window.IsResetPending).IsTrue();
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Reset Sidebar position to default");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.IsResetPending).IsFalse();
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(controller.Current.ShellPreset).IsEqualTo("top");
+
+        // second r confirms and resets the row to its default.
+        _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
+        _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
+        await Assert.That(window.IsResetPending).IsFalse();
+        await Assert.That(controller.Current.ShellPreset).IsEqualTo("left");
+        await Assert.That(window.SelectedIsModified).IsFalse();
+
+        // Esc closes and keeps committed authentication-free changes.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // tokenDetail
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // compact -> detailed
+        await Assert.That(controller.Current.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsFalse();
+        await Assert.That(controller.Current.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+        await Assert.That(store.Value.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+    }
+
+    [Test]
+    public async Task SettingsWindow_ThemeStagesPreviewAndCommitsOnEnterOnly()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        FocusAppearance(window);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // preview harbor-dark
+        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(controller.Current.Theme).IsEqualTo("system");
+        await Assert.That(store.Saves).IsEqualTo(0);
+
+        // Moving away discards an uncommitted preview.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        await Assert.That(window.ThemePreview).IsNull();
+        await Assert.That(store.Saves).IsEqualTo(0);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("preview harbor-dark");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsFalse();
+        await Assert.That(controller.Current.Theme).IsEqualTo("system");
+        await Assert.That(store.Saves).IsEqualTo(0);
+
+        window.Open();
+        FocusAppearance(window);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.ThemePreview).IsNull();
+        await Assert.That(controller.Current.Theme).IsEqualTo("harbor-dark");
+        await Assert.That(store.Saves).IsEqualTo(1);
+        await Assert.That(store.Value.Theme).IsEqualTo("harbor-dark");
+    }
+
+    [Test]
+    public async Task SettingsWindow_InlineNumberEditorValidatesAndEscCancels()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        FocusAppearance(window);
+        for (int i = 0; i < 3; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarWidth
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(window.EditDraft).IsEqualTo("28");
+        TypeText(window, "5");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(28);
+        window.Paint(buffer, viewport);
+        string invalidArt = TestRender.Art(buffer);
+        await Assert.That(invalidArt).Contains("between 22 and 40");
+        await Assert.That(invalidArt).Contains("28");
+
+        Backspaces(window, 3);
+        TypeText(window, "36");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(36);
+        await Assert.That(store.Value.SidebarWidth).IsEqualTo(36);
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("‹ 36 ›");
+
+        // Esc cancels only the inline edit, keeping the window and last value.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        TypeText(window, "9");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(36);
+    }
+
+    [Test]
+    public async Task SettingsWindow_SearchFiltersAcrossCategoriesAndEscClears()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+
+        _ = window.HandleKey(KeyEvent.Char(new Rune('/')));
+        await Assert.That(window.IsSearching).IsTrue();
+        TypeText(window, "sidebar");
+        await Assert.That(window.SearchQuery).IsEqualTo("sidebar");
+        window.Paint(buffer, viewport);
+        string filtered = TestRender.Art(buffer);
+        await Assert.That(filtered).Contains("Search: sidebar");
+        await Assert.That(filtered).Contains("Sidebar position");
+        await Assert.That(filtered).Contains("Sidebar width");
+        await Assert.That(filtered).DoesNotContain("Agent");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        await Assert.That(window.IsSearching).IsTrue();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.IsSearching).IsFalse();
+        await Assert.That(window.SearchQuery).IsEqualTo(string.Empty);
+        await Assert.That(window.Visible).IsTrue();
+        window.Paint(buffer, viewport);
+        string backToCategory = TestRender.Art(buffer);
+        await Assert.That(backToCategory).Contains("Model");
+        await Assert.That(backToCategory).Contains("General");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Tab));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+
+        _ = window.HandleKey(KeyEvent.Char(new Rune('/')));
+        TypeText(window, "zzzz");
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("No settings match \"zzzz\"");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsFalse();
+        await Assert.That(store.Saves).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task SettingsWindow_SubPickerReturnsToSameRowAndProviderFiltersModels()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var state = new SessionState();
+        var applied = new List<(string Id, string Value)>();
+        var window = new SettingsWindow(controller, SessionContext(state, applied));
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // focus model row
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsTrue();
+        window.Paint(buffer, viewport);
+        string modelOptions = TestRender.Art(buffer);
+        await Assert.That(modelOptions).Contains("kilocode/hy3:free");
+        await Assert.That(modelOptions).DoesNotContain("openai/gpt-4o");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.ControlIndex).IsEqualTo(0);
+
+        // Change provider to openai; the model sub-picker now offers only its models.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // openai
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.ControlIndex).IsEqualTo(1);
+        await Assert.That(state.Provider).IsEqualTo("openai");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // model
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        window.Paint(buffer, viewport);
+        string openaiOptions = TestRender.Art(buffer);
+        await Assert.That(openaiOptions).Contains("openai/gpt-4o");
+        await Assert.That(openaiOptions).DoesNotContain("kilocode/hy3:free");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // select suggestion
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.ControlIndex).IsEqualTo(0);
+        await Assert.That(state.Provider).IsEqualTo("openai");
+        await Assert.That(state.Model).IsEqualTo("gpt-4o");
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("gpt-4o ›");
+
+        // Invalid model is refused while choices are known.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        Backspaces(window, window.EditDraft.Length);
+        TypeText(window, "nope");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsTrue();
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Unknown model 'nope'");
+    }
+
+    [Test]
+    public async Task SettingsWindow_HostHooksOpenModelProviderFlowsAndKeepRow()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        int modelCalls = 0;
+        int providerCalls = 0;
+        var context = new SettingsContext("hy3:free", "kilocode", "code")
+        {
+            ProviderChoices = ["kilocode", "openai"],
+            AgentChoices = ["code"],
+            OpenModelPicker = () =>
+            {
+                modelCalls++;
+                return true;
+            },
+            OpenProviderAuth = () =>
+            {
+                providerCalls++;
+                return true;
+            },
+        };
+        var window = new SettingsWindow(controller, context);
+        window.Open();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // focus model
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(modelCalls).IsEqualTo(1);
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.ControlIndex).IsEqualTo(0);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(providerCalls).IsEqualTo(1);
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(window.ControlIndex).IsEqualTo(1);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Tab)); // category column
+        for (int i = 0; i < 4; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // General -> Keys
+        }
+
+        await Assert.That(window.CategoryTitle).IsEqualTo("Keys");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(providerCalls).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task SettingsWindow_PromotesToFullPageAt80ColumnsAndKeepsSharedFrameAt96()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        Rect narrow = window.ComputeBox(new Rect(0, 0, 80, 24));
+        await Assert.That(narrow).IsEqualTo(new Rect(0, 0, 80, 24));
+        var narrowBuffer = TestRender.Buffer(80, 24);
+        window.Paint(narrowBuffer, new Rect(0, 0, 80, 24));
+        string narrowArt = TestRender.Art(narrowBuffer);
+        await Assert.That(narrowArt).Contains("SETTINGS");
+        await Assert.That(narrowArt).Contains("● autosaved");
+        await Assert.That(narrowArt).Contains("General");
+
+        Rect wide = window.ComputeBox(new Rect(0, 0, 140, 40));
+        await Assert.That(wide.Width).IsEqualTo(SettingsWindow.MaxWidth);
+        await Assert.That(wide.Width).IsEqualTo(96);
+        await Assert.That(wide.Height).IsLessThanOrEqualTo(SettingsWindow.MaxHeight);
     }
 }

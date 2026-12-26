@@ -497,6 +497,18 @@ public sealed record SettingsContext(string Model = "", string Provider = "", st
     /// session values on success or a validation/store error on failure.
     /// </summary>
     public Func<string, string, Result<SettingsSessionValues>>? ApplySessionValue { get; init; }
+
+    /// <summary>
+    /// Optional host hook for the unified model picker (PR3). Returning true
+    /// means the host opened its picker and the inline selector is skipped.
+    /// </summary>
+    public Func<bool>? OpenModelPicker { get; init; }
+
+    /// <summary>
+    /// Optional host hook for the provider auth flow (PR4). Returning true
+    /// means the host opened auth and the inline provider selector is skipped.
+    /// </summary>
+    public Func<bool>? OpenProviderAuth { get; init; }
 }
 
 /// <summary>Carries the previous and current settings snapshot after a persisted edit.</summary>
@@ -595,5 +607,39 @@ public sealed class SettingsController
 
         Changed?.Invoke(this, new UiSettingsChangedEventArgs(previous, next));
         return true;
+    }
+
+    /// <summary>
+    /// Applies a theme palette preview without persisting or mutating the
+    /// current settings snapshot. Used by staged theme choices.
+    /// </summary>
+    public void PreviewTheme(string theme)
+    {
+        if (!_applyTheme)
+        {
+            return;
+        }
+
+        ApplyThemePalette(theme);
+    }
+
+    /// <summary>Restores the palette of the committed theme after a staged preview.</summary>
+    public void CancelThemePreview()
+    {
+        if (!_applyTheme)
+        {
+            return;
+        }
+
+        ApplyThemePalette(Current.Theme);
+    }
+
+    private static void ApplyThemePalette(string theme)
+    {
+        Harbor.DesignSystem.HarborTheme resolved =
+            string.Equals(theme, "system", StringComparison.OrdinalIgnoreCase)
+                ? Harbor.DesignSystem.HarborTheme.HarborDark
+                : Harbor.DesignSystem.HarborTheme.ByName(theme);
+        Harbor.DesignSystem.TerminalColorPalette.Apply(resolved);
     }
 }

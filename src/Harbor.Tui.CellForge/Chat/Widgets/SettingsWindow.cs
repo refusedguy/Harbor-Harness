@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
@@ -6,25 +7,28 @@ using Harbor.Tui.CellForge.Mascot;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
-/// Two-column Settings window: categories on the left, real controls on the
-/// right. Every edit goes through <see cref="SettingsController"/> and is
-/// persisted immediately through the host's <see cref="ISettingsStore"/>.
-/// Model, provider and agent edits go through the host callback in
+/// Unified editable Settings window: categories on the left, search in the
+/// header, inline controls on the right and a detail line for the selected row.
+/// Every edit autosaves through <see cref="SettingsController"/>; Esc closes
+/// and keeps committed changes. Model, provider and agent edits go through
 /// <see cref="SettingsContext"/> so they also update the live runtime.
 /// </summary>
 public sealed class SettingsWindow
 {
     public const int MinWidth = 48;
-    public const int MaxWidth = 84;
-    public const int MinHeight = 10;
-    public const int MaxHeight = 28;
+    public const int MaxWidth = 96;
+    public const int MinHeight = 12;
+    public const int MaxHeight = 30;
+    public const int FullPageBelowWidth = 100;
     public const string Shortcut = "Ctrl+,";
     public const string SlashCommand = "/settings";
 
     private const int LeftWidth = 19;
+    private const int LabelWidth = 22;
     private const int Padding = 1;
-    private const string NormalHints = "Tab column · ↑↓ move · ←→ change · Enter edit · Esc close";
-    private const string EditHints = "type to filter · ↑↓ select · Enter save · Esc cancel";
+    private const string NormalHints = "↑↓ move · ←→ change · Enter open · / search · r reset · Esc close";
+    private const string SearchHints = "type to search · ↑↓ move · Enter open · Esc clear";
+    private const string EditHints = "type · ↑↓ select · Enter save · Esc cancel";
     private static readonly CellStyle GroupHeaderStyle = new(ChatPalette.Muted, attrs: StyleAttr.Bold);
 
     private enum ControlKind : byte
@@ -33,6 +37,7 @@ public sealed class SettingsWindow
         Toggle,
         Choice,
         Number,
+        Action,
     }
 
     private enum RowKind : byte
@@ -46,6 +51,7 @@ public sealed class SettingsWindow
         string Id,
         string Label,
         ControlKind Kind,
+        string Description,
         IReadOnlyList<string>? Options = null);
 
     private sealed record ControlGroup(string Title, Control[] Controls);
@@ -56,8 +62,9 @@ public sealed class SettingsWindow
 
     private static readonly string[] ThemeChoices = [.. UiSettings.ThemeChoices];
     private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
-    private static readonly string[] SidebarChoices = [.. UiSettings.SidebarChoices];
-    private static readonly string[] SidebarSideChoices = [.. UiSettings.SidebarSideChoices];
+    private static readonly string[] ShellPresetChoices = [.. UiSettings.ShellPresetChoices];
+    private static readonly string[] SessionsStyleChoices = [.. UiSettings.SessionsStyleChoices];
+    private static readonly string[] PanelsPlacementChoices = [.. UiSettings.PanelsPlacementChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
     private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
     private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
@@ -73,55 +80,68 @@ public sealed class SettingsWindow
     [
         new("General", [
             new ControlGroup("Session", [
-                new("model", "Model", ControlKind.Value),
-                new("provider", "Provider", ControlKind.Value),
-                new("agent", "Agent", ControlKind.Value),
+                new("model", "Model", ControlKind.Value, "Current model · Enter opens the model flow and keeps this row"),
+                new("provider", "Provider", ControlKind.Value, "Provider for the session · changing it filters compatible models"),
+                new("agent", "Agent", ControlKind.Value, "Active agent · change the profile without restarting"),
             ]),
             new ControlGroup("Behavior", [
-                new("resumeCwd", "Resume working directory", ControlKind.Toggle),
+                new("resumeCwd", "Resume CWD", ControlKind.Toggle, "Reopen the latest session for this working directory"),
             ]),
         ]),
         new("Appearance", [
             new ControlGroup("Theme", [
-                new("theme", "Theme", ControlKind.Choice, ThemeChoices),
-                new("tokenDetail", "Tokens", ControlKind.Choice, TokenChoices),
+                new("theme", "Theme", ControlKind.Choice, "Color palette · arrows preview, Enter applies to config", ThemeChoices),
+                new("tokenDetail", "Tokens", ControlKind.Choice, "Token usage detail in the status footer", TokenChoices),
             ]),
             new ControlGroup("Sidebar", [
-                new("sidebar", "Sidebar", ControlKind.Choice, SidebarChoices),
-                new("sidebarSide", "Sidebar side", ControlKind.Choice, SidebarSideChoices),
-                new("sidebarWidth", "Sidebar width", ControlKind.Number),
+                new("sidebarPreset", "Sidebar position", ControlKind.Choice, "Shell layout: Left rail, top strip, icon rail or off · applies live", ShellPresetChoices),
+                new("sidebarWidth", "Sidebar width", ControlKind.Number, "Expanded sidebar width in columns (22..40) · Enter edits inline"),
+                new("sessionsStyle", "Sessions style", ControlKind.Choice, "Where sessions live: list, top strip or overlay picker", SessionsStyleChoices),
+                new("panelsPlacement", "Panels placement", ControlKind.Choice, "Where panels open: sidebar, right dock or main page", PanelsPlacementChoices),
             ]),
             new ControlGroup("Mascot", [
-                new("mascot", "Mascot", ControlKind.Choice, MascotChoices),
-                new("mascotCandidate", "Mascot candidate", ControlKind.Choice, MascotCandidateChoices),
-                new("mascotPack", "Mascot pack", ControlKind.Choice, PackChoices),
-                new("mascotStyle", "Mascot style", ControlKind.Choice, MascotStyleChoices),
-                new("quips", "Quips", ControlKind.Choice, QuipChoices),
-                new("quipLocale", "Quip language", ControlKind.Choice, QuipLocaleChoices),
+                new("mascot", "Mascot", ControlKind.Choice, "Mascot rendering mode", MascotChoices),
+                new("mascotCandidate", "Mascot candidate", ControlKind.Choice, "Mascot character", MascotCandidateChoices),
+                new("mascotPack", "Mascot pack", ControlKind.Choice, "Built-in or discovered mascot pack", PackChoices),
+                new("mascotStyle", "Mascot style", ControlKind.Choice, "Mascot art direction", MascotStyleChoices),
+                new("quips", "Quips", ControlKind.Choice, "Local mascot quips", QuipChoices),
+                new("quipLocale", "Quip language", ControlKind.Choice, "Language for mascot quips", QuipLocaleChoices),
             ]),
             new ControlGroup("Welcome", [
-                new("welcomeScene", "Welcome scene", ControlKind.Choice, WelcomeSceneChoices),
-                new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, WelcomeBackdropChoices),
-                new("welcomeEffects", "Welcome effects", ControlKind.Choice, WelcomeEffectsChoices),
-                new("welcomeTransition", "Welcome transition", ControlKind.Choice, WelcomeTransitionChoices),
+                new("welcomeScene", "Welcome scene", ControlKind.Choice, "Welcome scene selection", WelcomeSceneChoices),
+                new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, "Welcome stage backdrop", WelcomeBackdropChoices),
+                new("welcomeEffects", "Welcome effects", ControlKind.Choice, "Welcome stage effect intensity", WelcomeEffectsChoices),
+                new("welcomeTransition", "Welcome transition", ControlKind.Choice, "Welcome-to-workspace reveal", WelcomeTransitionChoices),
             ]),
         ]),
-        new("Input & Keys", [
-            new ControlGroup("Editing", [
-                new("vim", "Vim mode", ControlKind.Toggle),
+        new("Models", [
+            new ControlGroup("Model", [
+                new("model", "Model", ControlKind.Value, "Current model · Enter opens the model flow and keeps this row"),
+                new("provider", "Provider", ControlKind.Value, "Provider · changing it filters compatible models"),
             ]),
         ]),
-        new("Skills & Plugins", [
+        new("Providers", [
+            new ControlGroup("Provider", [
+                new("provider", "Provider", ControlKind.Value, "Current provider · Enter opens the provider flow or selector"),
+            ]),
+        ]),
+        new("Keys", [
+            new ControlGroup("API keys", [
+                new("providerAuth", "Provider keys", ControlKind.Action, "Open provider auth to add, replace or remove API keys (User scope)"),
+            ]),
+        ]),
+        new("Advanced", [
+            new ControlGroup("Input", [
+                new("vim", "Vim mode", ControlKind.Toggle, "Start the composer in vim mode"),
+            ]),
             new ControlGroup("Plugins", [
-                new("autoReloadPlugins", "Auto-reload plugins", ControlKind.Toggle),
-                new("pluginsEnabled", "Plugins enabled", ControlKind.Toggle),
-                new("skillFreshness", "Skill freshness pill", ControlKind.Toggle),
+                new("autoReloadPlugins", "Auto-reload plugins", ControlKind.Toggle, "Reload changed plugins in the REPL"),
+                new("pluginsEnabled", "Plugins enabled", ControlKind.Toggle, "Enable plugin loading for new sessions"),
+                new("skillFreshness", "Skill freshness pill", ControlKind.Toggle, "Show the skill freshness pill"),
             ]),
-        ]),
-        new("Diagnostics", [
             new ControlGroup("Diagnostics", [
-                new("showDiagnostics", "Show diagnostics", ControlKind.Toggle),
-                new("showTrace", "Show trace section", ControlKind.Toggle),
+                new("showDiagnostics", "Show diagnostics", ControlKind.Toggle, "Show diagnostics panel entries"),
+                new("showTrace", "Show trace section", ControlKind.Toggle, "Show the trace section"),
             ]),
         ]),
     ];
@@ -133,6 +153,7 @@ public sealed class SettingsWindow
 
     private readonly SettingsController _controller;
     private SettingsContext _context;
+    private SettingsContext _openContext;
     private int _categoryIndex;
     private int _controlIndex;
     private int _scrollOffset;
@@ -140,6 +161,12 @@ public sealed class SettingsWindow
     private Rect _lastBox;
     private Rect[] _categoryHits = [];
     private Rect[] _controlHits = [];
+    private Rect _searchHit;
+
+    private bool _searchActive;
+    private string _searchQuery = string.Empty;
+    private string? _themePreview;
+    private string? _resetConfirmId;
 
     private Control? _editingControl;
     private string? _editingId;
@@ -158,6 +185,7 @@ public sealed class SettingsWindow
         ArgumentNullException.ThrowIfNull(controller);
         _controller = controller;
         _context = context ?? new SettingsContext();
+        _openContext = _context;
     }
 
     /// <summary>True while the window is up.</summary>
@@ -169,7 +197,7 @@ public sealed class SettingsWindow
     /// <summary>Selected category title.</summary>
     public string CategoryTitle => Categories[_categoryIndex];
 
-    /// <summary>Selected control index within the category.</summary>
+    /// <summary>Selected control index within the active list.</summary>
     public int ControlIndex => _controlIndex;
 
     /// <summary>True when keyboard focus is in the right-hand controls.</summary>
@@ -178,17 +206,44 @@ public sealed class SettingsWindow
     /// <summary>Settings controller backing the window.</summary>
     public SettingsController Controller => _controller;
 
-    /// <summary>True while a model/provider/agent value editor is open.</summary>
+    /// <summary>True while a model/provider/agent or inline number editor is open.</summary>
     public bool IsEditing => _editingId is not null;
 
-    /// <summary>Current draft text of the open value editor.</summary>
+    /// <summary>Current draft text of the open editor.</summary>
     public string EditDraft => _draft;
 
-    /// <summary>Updates the discovered mascot packs and locales after a catalog reload.</summary>
+    /// <summary>True while the header search input owns printable keys.</summary>
+    public bool IsSearching => _searchActive;
+
+    /// <summary>Current search query.</summary>
+    public string SearchQuery => _searchQuery;
+
+    /// <summary>True while the selected row awaits a second <c>r</c> to reset.</summary>
+    public bool IsResetPending => _resetConfirmId is not null;
+
+    /// <summary>True when the selected row differs from its default.</summary>
+    public bool SelectedIsModified => SelectedControl() is { } control && IsModified(control);
+
+    /// <summary>Staged theme preview waiting for Enter, or null when none is staged.</summary>
+    public string? ThemePreview => _themePreview;
+
+    /// <summary>Updates discovered mascot packs and locales after a catalog reload.</summary>
     public void UpdateContext(SettingsContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
+        _openContext = _openContext with
+        {
+            Model = context.Model,
+            Provider = context.Provider,
+            Agent = context.Agent,
+            ModelChoices = context.ModelChoices,
+            ProviderChoices = context.ProviderChoices,
+            AgentChoices = context.AgentChoices,
+            ApplySessionValue = context.ApplySessionValue,
+            OpenModelPicker = context.OpenModelPicker,
+            OpenProviderAuth = context.OpenProviderAuth,
+        };
     }
 
     /// <summary>Updates the model selector choices after the host loads the catalog.</summary>
@@ -196,21 +251,31 @@ public sealed class SettingsWindow
     {
         ArgumentNullException.ThrowIfNull(choices);
         _context = _context with { ModelChoices = choices };
+        _openContext = _openContext with { ModelChoices = choices };
     }
 
     /// <summary>Opens the window.</summary>
     public void Open()
     {
+        CancelThemePreview();
         Visible = true;
+        _categoryIndex = 0;
         _focusControls = false;
         _controlIndex = 0;
         _scrollOffset = 0;
+        _searchActive = false;
+        _searchQuery = string.Empty;
+        _resetConfirmId = null;
+        _openContext = _context;
         ResetEdit();
     }
 
-    /// <summary>Closes the window.</summary>
+    /// <summary>Closes the window, keeping committed autosaved changes.</summary>
     public void Close()
     {
+        CancelThemePreview();
+        _searchActive = false;
+        _resetConfirmId = null;
         Visible = false;
         ResetEdit();
     }
@@ -233,10 +298,26 @@ public sealed class SettingsWindow
             return HandleEditKey(in key);
         }
 
-        Control[] controls = ControlsByCategory[_categoryIndex];
+        if (_searchActive)
+        {
+            return HandleSearchKey(in key);
+        }
+
         switch (key.Key)
         {
             case KeyCode.Escape:
+                if (_resetConfirmId is not null)
+                {
+                    _resetConfirmId = null;
+                    return true;
+                }
+
+                if (_searchQuery.Length > 0)
+                {
+                    ClearSearch();
+                    return true;
+                }
+
                 Close();
                 return true;
 
@@ -247,7 +328,7 @@ public sealed class SettingsWindow
             case KeyCode.Up:
                 if (_focusControls)
                 {
-                    _controlIndex = Math.Clamp(_controlIndex - 1, 0, controls.Length - 1);
+                    MoveControl(-1);
                 }
                 else
                 {
@@ -259,7 +340,7 @@ public sealed class SettingsWindow
             case KeyCode.Down:
                 if (_focusControls)
                 {
-                    _controlIndex = Math.Clamp(_controlIndex + 1, 0, controls.Length - 1);
+                    MoveControl(1);
                 }
                 else
                 {
@@ -275,7 +356,7 @@ public sealed class SettingsWindow
                     return true;
                 }
 
-                return Cycle(controls[_controlIndex], -1);
+                return SelectedControl() is { } leftControl && Cycle(leftControl, -1);
 
             case KeyCode.Right:
                 if (!_focusControls)
@@ -284,7 +365,7 @@ public sealed class SettingsWindow
                     return true;
                 }
 
-                return Cycle(controls[_controlIndex], 1);
+                return SelectedControl() is { } rightControl && Cycle(rightControl, 1);
 
             case KeyCode.Enter:
                 if (!_focusControls)
@@ -293,10 +374,24 @@ public sealed class SettingsWindow
                     return true;
                 }
 
-                return Activate(controls[_controlIndex]);
+                return SelectedControl() is { } enterControl && Activate(enterControl);
 
-            case KeyCode.Char when _focusControls && key.Modifiers.AcceptsTypedChar() && key.Character.Value == ' ':
-                return Activate(controls[_controlIndex]);
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == '/':
+                BeginSearch();
+                return true;
+
+            case KeyCode.Char when _focusControls && key.Modifiers.AcceptsTypedChar():
+                if (key.Character.Value == ' ')
+                {
+                    return SelectedControl() is { } spaceControl && Activate(spaceControl);
+                }
+
+                if (key.Character.Value == 'r')
+                {
+                    return HandleResetKey();
+                }
+
+                return false;
 
             case KeyCode.Backspace when _focusControls:
                 _focusControls = false;
@@ -313,6 +408,90 @@ public sealed class SettingsWindow
             default:
                 return false;
         }
+    }
+
+    private bool HandleSearchKey(in KeyEvent key)
+    {
+        switch (key.Key)
+        {
+            case KeyCode.Escape:
+                ClearSearch();
+                _searchActive = false;
+                return true;
+
+            case KeyCode.Enter:
+                _searchActive = false;
+                if (SelectedControl() is { } control)
+                {
+                    _ = Activate(control);
+                }
+
+                return true;
+
+            case KeyCode.Tab:
+                _searchActive = false;
+                _focusControls = !_focusControls;
+                return true;
+
+            case KeyCode.Up:
+                MoveControl(-1);
+                return true;
+
+            case KeyCode.Down:
+                MoveControl(1);
+                return true;
+
+            case KeyCode.Left:
+                return SelectedControl() is { } leftControl && Cycle(leftControl, -1);
+
+            case KeyCode.Right:
+                return SelectedControl() is { } rightControl && Cycle(rightControl, 1);
+
+            case KeyCode.Backspace:
+                if (_searchQuery.Length > 0)
+                {
+                    _searchQuery = _searchQuery[..^1];
+                    OnSearchChanged();
+                }
+
+                return true;
+
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
+                _searchQuery += key.Character.ToString();
+                OnSearchChanged();
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private void BeginSearch()
+    {
+        CancelThemePreview();
+        _resetConfirmId = null;
+        _searchActive = true;
+        _focusControls = true;
+        _searchQuery = string.Empty;
+        _controlIndex = 0;
+        _scrollOffset = 0;
+    }
+
+    private void ClearSearch()
+    {
+        _searchQuery = string.Empty;
+        _searchActive = false;
+        _controlIndex = ActiveControls().Length > 0 ? 0 : -1;
+        _scrollOffset = 0;
+        _resetConfirmId = null;
+    }
+
+    private void OnSearchChanged()
+    {
+        CancelThemePreview();
+        _resetConfirmId = null;
+        _controlIndex = ActiveControls().Length > 0 ? 0 : -1;
+        _scrollOffset = 0;
     }
 
     private bool HandleEditKey(in KeyEvent key)
@@ -415,10 +594,20 @@ public sealed class SettingsWindow
         {
             if (_categoryHits[i].Contains(column, row))
             {
+                CancelThemePreview();
+                _searchActive = false;
+                _searchQuery = string.Empty;
                 SetCategory(i);
                 _focusControls = false;
                 return true;
             }
+        }
+
+        if (_searchHit.Width > 0 && _searchHit.Contains(column, row))
+        {
+            _searchActive = true;
+            _focusControls = true;
+            return true;
         }
 
         if (_editingId is not null)
@@ -440,7 +629,13 @@ public sealed class SettingsWindow
             return _lastBox.Contains(column, row);
         }
 
-        Control[] controls = ControlsByCategory[_categoryIndex];
+        if (_searchActive)
+        {
+            _searchActive = false;
+            _focusControls = true;
+        }
+
+        Control[] controls = ActiveControls();
         for (int i = 0; i < _controlHits.Length && i < controls.Length; i++)
         {
             if (!_controlHits[i].Contains(column, row))
@@ -449,7 +644,13 @@ public sealed class SettingsWindow
             }
 
             _focusControls = true;
+            if (_controlIndex != i)
+            {
+                CancelThemePreview();
+            }
+
             _controlIndex = i;
+            _resetConfirmId = null;
             Control control = controls[i];
             if (control.Kind == ControlKind.Toggle)
             {
@@ -457,9 +658,18 @@ public sealed class SettingsWindow
             }
             else if (control.Kind == ControlKind.Value)
             {
-                BeginEdit(control);
+                _ = Activate(control);
             }
-            else if (control.Kind is ControlKind.Choice or ControlKind.Number)
+            else if (control.Kind == ControlKind.Action)
+            {
+                _ = Activate(control);
+            }
+            else if (control.Kind == ControlKind.Number)
+            {
+                Rect hit = _controlHits[i];
+                _ = Cycle(control, column < hit.X + (hit.Width / 2) ? -1 : 1);
+            }
+            else if (control.Kind == ControlKind.Choice)
             {
                 Rect hit = _controlHits[i];
                 _ = Cycle(control, column < hit.X + (hit.Width / 2) ? -1 : 1);
@@ -473,9 +683,12 @@ public sealed class SettingsWindow
 
     private void SetCategory(int next)
     {
+        CancelThemePreview();
         ResetEdit();
+        _resetConfirmId = null;
         _categoryIndex = Math.Clamp(next, 0, Categories.Length - 1);
-        _controlIndex = ControlsByCategory[_categoryIndex].Length > 0 ? 0 : -1;
+        Control[] active = ActiveControls();
+        _controlIndex = active.Length > 0 ? 0 : -1;
         _scrollOffset = 0;
     }
 
@@ -505,6 +718,87 @@ public sealed class SettingsWindow
         return [.. rows];
     }
 
+    private Control? SelectedControl()
+    {
+        Control[] controls = ActiveControls();
+        return _controlIndex >= 0 && _controlIndex < controls.Length ? controls[_controlIndex] : null;
+    }
+
+    private Control[] ActiveControls()
+    {
+        if (_searchQuery.Length == 0)
+        {
+            return ControlsByCategory[_categoryIndex];
+        }
+
+        var matches = new List<Control>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string query = _searchQuery;
+        for (int c = 0; c < CategoryDefinitions.Length; c++)
+        {
+            Category category = CategoryDefinitions[c];
+            foreach (Control control in ControlsByCategory[c])
+            {
+                if (!seen.Add(control.Id))
+                {
+                    continue;
+                }
+
+                if (Matches(control, category.Title, query))
+                {
+                    matches.Add(control);
+                }
+                else
+                {
+                    _ = seen.Remove(control.Id);
+                }
+            }
+        }
+
+        return [.. matches];
+    }
+
+    private static bool Matches(Control control, string categoryTitle, string query) =>
+        control.Label.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || control.Id.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || control.Description.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || categoryTitle.Contains(query, StringComparison.OrdinalIgnoreCase);
+
+    private Row[] ActiveRows(Control[] controls)
+    {
+        if (_searchQuery.Length == 0)
+        {
+            return RowsByCategory[_categoryIndex];
+        }
+
+        var rows = new Row[controls.Length];
+        for (int i = 0; i < controls.Length; i++)
+        {
+            rows[i] = new Row(RowKind.Control, i, string.Empty);
+        }
+
+        return rows;
+    }
+
+    private void MoveControl(int delta)
+    {
+        Control[] controls = ActiveControls();
+        if (controls.Length == 0)
+        {
+            _controlIndex = -1;
+            return;
+        }
+
+        int next = Math.Clamp((_controlIndex < 0 ? 0 : _controlIndex) + delta, 0, controls.Length - 1);
+        if (next != _controlIndex)
+        {
+            CancelThemePreview();
+        }
+
+        _controlIndex = next;
+        _resetConfirmId = null;
+    }
+
     private bool Activate(Control control)
     {
         UiSettings current = _controller.Current;
@@ -515,8 +809,66 @@ public sealed class SettingsWindow
 
         if (control.Kind == ControlKind.Value)
         {
+            if (control.Id == "model" && _context.OpenModelPicker is { } openModel && openModel())
+            {
+                return true;
+            }
+
+            if (control.Id == "provider" && _context.OpenProviderAuth is { } openProvider && openProvider())
+            {
+                return true;
+            }
+
             BeginEdit(control);
             return true;
+        }
+
+        if (control.Kind == ControlKind.Action)
+        {
+            if (control.Id == "providerAuth")
+            {
+                if (_context.OpenProviderAuth is { } openAuth && openAuth())
+                {
+                    return true;
+                }
+
+                _editError = "Provider auth is unavailable in this host";
+                return true;
+            }
+
+            _editError = "Action is unavailable";
+            return true;
+        }
+
+        if (control.Kind == ControlKind.Number)
+        {
+            BeginEdit(control);
+            return true;
+        }
+
+        if (control.Id == "theme")
+        {
+            if (_themePreview is not null)
+            {
+                string staged = _themePreview;
+                if (SetValue(control, staged))
+                {
+                    _themePreview = null;
+                    return true;
+                }
+
+                return false;
+            }
+
+            IReadOnlyList<string> options = OptionsOf(control);
+            if (options.Count == 0)
+            {
+                return false;
+            }
+
+            int index = FindOptionIndex(options, control.Id, ValueOf(current, control.Id, _context));
+            int next = index < 0 ? 0 : (index + 1) % options.Count;
+            return SetValue(control, options[next]);
         }
 
         return Cycle(control, 1);
@@ -524,6 +876,11 @@ public sealed class SettingsWindow
 
     private bool Cycle(Control control, int delta)
     {
+        if (control.Kind == ControlKind.Action)
+        {
+            return false;
+        }
+
         if (control.Kind == ControlKind.Value)
         {
             IReadOnlyList<string> choices = OptionsForValue(control);
@@ -542,7 +899,7 @@ public sealed class SettingsWindow
         {
             int currentWidth = _controller.Current.SidebarWidth;
             int nextWidth = Math.Clamp(currentWidth + (delta * SideBarLayout.ResizeStep), ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth);
-            return nextWidth != currentWidth && SetValue(control, nextWidth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return nextWidth != currentWidth && SetValue(control, nextWidth.ToString(CultureInfo.InvariantCulture));
         }
 
         if (control.Kind != ControlKind.Choice)
@@ -556,10 +913,89 @@ public sealed class SettingsWindow
             return false;
         }
 
-        string current = ValueOf(_controller.Current, control.Id, _context);
+        string current = control.Id == "theme" && _themePreview is not null
+            ? _themePreview
+            : ValueOf(_controller.Current, control.Id, _context);
         int index2 = FindOptionIndex(options, control.Id, current);
         int next2 = index2 < 0 ? 0 : ((index2 + delta) % options.Count + options.Count) % options.Count;
+        if (control.Id == "theme")
+        {
+            StageTheme(options[next2]);
+            return true;
+        }
+
         return SetValue(control, options[next2]);
+    }
+
+    private void StageTheme(string theme)
+    {
+        _themePreview = theme;
+        _controller.PreviewTheme(theme);
+        _resetConfirmId = null;
+    }
+
+    private void CancelThemePreview()
+    {
+        if (_themePreview is null)
+        {
+            return;
+        }
+
+        _themePreview = null;
+        _controller.CancelThemePreview();
+    }
+
+    private bool HandleResetKey()
+    {
+        Control? control = SelectedControl();
+        if (control is null)
+        {
+            return false;
+        }
+
+        if (_resetConfirmId != control.Id)
+        {
+            CancelThemePreview();
+            _resetConfirmId = control.Id;
+            _editError = string.Empty;
+            return true;
+        }
+
+        _resetConfirmId = null;
+        ResetControl(control);
+        return true;
+    }
+
+    private void ResetControl(Control control)
+    {
+        if (control.Kind == ControlKind.Action)
+        {
+            _editError = control.Label + " has no default";
+            return;
+        }
+
+        CancelThemePreview();
+        if (control.Kind == ControlKind.Value)
+        {
+            string defaultValue = DefaultValueOf(control);
+            if (string.IsNullOrWhiteSpace(defaultValue))
+            {
+                _editError = control.Label + " has no default";
+                return;
+            }
+
+            _ = ApplySessionValue(control, defaultValue);
+            return;
+        }
+
+        if (!SetValue(control, DefaultWireValue(control.Id)))
+        {
+            _editError = _controller.LastError;
+        }
+        else
+        {
+            _editError = string.Empty;
+        }
     }
 
     private static int FindOptionIndex(IReadOnlyList<string> options, string id, string current)
@@ -642,11 +1078,32 @@ public sealed class SettingsWindow
 
     private IReadOnlyList<string> OptionsForValue(Control control) => control.Id switch
     {
-        "model" => _context.ModelChoices,
+        "model" => ModelOptions(),
         "provider" => _context.ProviderChoices,
         "agent" => _context.AgentChoices,
         _ => Array.Empty<string>(),
     };
+
+    private IReadOnlyList<string> ModelOptions()
+    {
+        IReadOnlyList<string> all = _context.ModelChoices;
+        if (all.Count == 0 || string.IsNullOrWhiteSpace(_context.Provider))
+        {
+            return all;
+        }
+
+        var compatible = new List<string>();
+        string prefix = _context.Provider + "/";
+        foreach (string choice in all)
+        {
+            if (!string.IsNullOrWhiteSpace(choice) && choice.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                compatible.Add(choice);
+            }
+        }
+
+        return compatible.Count > 0 ? compatible : all;
+    }
 
     private void BeginEdit(Control control)
     {
@@ -662,7 +1119,9 @@ public sealed class SettingsWindow
         _suggestionIndex = 0;
         _controlHits = [];
         _suggestionHits = [];
-        _suggestions = FilterSuggestions(control, keepAll: true);
+        _suggestions = control.Kind == ControlKind.Number
+            ? Array.Empty<string>()
+            : FilterSuggestions(control, keepAll: true);
         int match = FindOptionIndex(_suggestions, control.Id, draft);
         _suggestionIndex = match >= 0 ? match : 0;
     }
@@ -703,7 +1162,7 @@ public sealed class SettingsWindow
 
     private void RefreshSuggestionsFromDraft()
     {
-        if (_editingControl is null)
+        if (_editingControl is null || _editingControl.Kind == ControlKind.Number)
         {
             return;
         }
@@ -716,6 +1175,11 @@ public sealed class SettingsWindow
 
     private void MoveSuggestion(int delta)
     {
+        if (_editingControl is null || _editingControl.Kind == ControlKind.Number)
+        {
+            return;
+        }
+
         if (_suggestions.Count == 0)
         {
             return;
@@ -731,6 +1195,32 @@ public sealed class SettingsWindow
         if (_editingControl is null)
         {
             ResetEdit();
+            return;
+        }
+
+        if (_editingControl.Kind == ControlKind.Number)
+        {
+            string numberText = _draft.Trim();
+            if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int width)
+                || width < ShellChromeConfig.MinWidth
+                || width > ShellChromeConfig.MaxWidth)
+            {
+                _editError = _editingControl.Label + " must be between " +
+                    ShellChromeConfig.MinWidth.ToString(CultureInfo.InvariantCulture) + " and " +
+                    ShellChromeConfig.MaxWidth.ToString(CultureInfo.InvariantCulture);
+                return;
+            }
+
+            if (SetValue(_editingControl, width.ToString(CultureInfo.InvariantCulture)))
+            {
+                _editError = string.Empty;
+                ResetEdit();
+            }
+            else
+            {
+                _editError = _controller.LastError;
+            }
+
             return;
         }
 
@@ -770,6 +1260,13 @@ public sealed class SettingsWindow
             return false;
         }
 
+        Result validation = ValidateSessionValue(control, trimmed);
+        if (validation.IsFailure)
+        {
+            _editError = validation.Error;
+            return false;
+        }
+
         if (_context.ApplySessionValue is { } apply)
         {
             Result<SettingsSessionValues> applied = apply(control.Id, trimmed);
@@ -800,6 +1297,86 @@ public sealed class SettingsWindow
         _context = local.Value;
         _editError = string.Empty;
         return true;
+    }
+
+    private Result ValidateSessionValue(Control control, string trimmed)
+    {
+        if (string.Equals(control.Id, "provider", StringComparison.Ordinal))
+        {
+            Result<ProviderId> parsed = ProviderId.TryCreate(trimmed);
+            if (parsed.IsFailure)
+            {
+                return parsed.ConvertFailure();
+            }
+
+            if (_context.ProviderChoices.Count > 0 && !ContainsChoice(_context.ProviderChoices, trimmed))
+            {
+                return Result.Failure("Unknown provider '" + trimmed + "'");
+            }
+
+            return Result.Success();
+        }
+
+        if (string.Equals(control.Id, "agent", StringComparison.Ordinal))
+        {
+            Result<AgentName> parsed = AgentName.TryCreate(trimmed);
+            if (parsed.IsFailure)
+            {
+                return parsed.ConvertFailure();
+            }
+
+            if (_context.AgentChoices.Count > 0 && !ContainsChoice(_context.AgentChoices, trimmed))
+            {
+                return Result.Failure("Unknown agent '" + trimmed + "'");
+            }
+
+            return Result.Success();
+        }
+
+        if (string.Equals(control.Id, "model", StringComparison.Ordinal)
+            && _context.ModelChoices.Count > 0
+            && !IsKnownModel(trimmed))
+        {
+            return Result.Failure("Unknown model '" + trimmed + "'");
+        }
+
+        return Result.Success();
+    }
+
+    private bool IsKnownModel(string trimmed)
+    {
+        foreach (string choice in _context.ModelChoices)
+        {
+            if (string.Equals(choice, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        if (trimmed.IndexOf('/') < 0)
+        {
+            string? provider = string.IsNullOrWhiteSpace(_context.Provider) ? null : _context.Provider;
+            if (provider is not null
+                && ContainsChoice(_context.ModelChoices, provider + "/" + trimmed))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsChoice(IReadOnlyList<string> choices, string value)
+    {
+        for (int i = 0; i < choices.Count; i++)
+        {
+            if (string.Equals(choices[i], value, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Result<SettingsContext> ApplyLocalValue(Control control, string trimmed)
@@ -869,7 +1446,9 @@ public sealed class SettingsWindow
         {
             "theme" => current with { Theme = value },
             "tokenDetail" => current with { TokenMode = UiSettings.ParseTokenMode(value) },
-            "sidebar" => current with { Sidebar = UiSettings.ParseSidebar(value) },
+            "sidebarPreset" => current.WithShellPreset(value),
+            "sessionsStyle" => current with { Sessions = UiSettings.ParseSessionsStyle(value) },
+            "panelsPlacement" => current with { Panels = UiSettings.ParsePanelsPlacement(value) },
             "mascot" => current with { Mascot = UiSettings.ParseMascot(value) },
             "mascotCandidate" => ApplyCandidate(current, value),
             "quips" => current with { Quips = UiSettings.ParseQuips(value) },
@@ -880,12 +1459,10 @@ public sealed class SettingsWindow
             "welcomeBackdrop" => current with { WelcomeBackdrop = UiSettings.ParseWelcomeBackdrop(value) },
             "welcomeScene" => current with { WelcomeScene = UiSettings.ParseWelcomeScene(value) },
             "welcomeEffects" => current with { WelcomeEffects = UiSettings.ParseWelcomeEffects(value) },
-            "sidebarSide" => current with { SidebarSide = UiSettings.ParseSidebarSide(value) },
             "welcomeTransition" => current with { WelcomeTransition = UiSettings.ParseWelcomeTransition(value) },
             "sidebarWidth" => current with
             {
-                SidebarWidth = int.TryParse(value, System.Globalization.NumberStyles.Integer,
-                    System.Globalization.CultureInfo.InvariantCulture, out int parsed)
+                SidebarWidth = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
                     ? Math.Clamp(parsed, ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth)
                     : current.SidebarWidth,
             },
@@ -907,7 +1484,10 @@ public sealed class SettingsWindow
         "agent" => string.IsNullOrEmpty(context.Agent) ? "(not set)" : context.Agent,
         "theme" => settings.Theme,
         "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
-        "sidebar" => UiSettings.ToWire(settings.Sidebar),
+        "sidebarPreset" => settings.ShellPreset,
+        "sidebarWidth" => settings.SidebarWidth.ToString(CultureInfo.InvariantCulture),
+        "sessionsStyle" => UiSettings.ToWire(settings.Sessions),
+        "panelsPlacement" => UiSettings.ToWire(settings.Panels),
         "mascot" => UiSettings.ToWire(settings.Mascot),
         "mascotCandidate" => NormalizeCandidate(settings.MascotCandidate),
         "quips" => UiSettings.ToWire(settings.Quips),
@@ -918,8 +1498,6 @@ public sealed class SettingsWindow
         "welcomeBackdrop" => UiSettings.ToWire(settings.WelcomeBackdrop),
         "welcomeScene" => UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
         "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
-        "sidebarSide" => UiSettings.ToWire(settings.SidebarSide),
-        "sidebarWidth" => settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),
         "welcomeTransition" => UiSettings.ToWire(settings.WelcomeTransition),
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
@@ -927,10 +1505,81 @@ public sealed class SettingsWindow
         "skillFreshness" => settings.SkillFreshnessPill ? "1" : "0",
         "showDiagnostics" => settings.ShowDiagnostics ? "1" : "0",
         "showTrace" => settings.ShowTrace ? "1" : "0",
+        "providerAuth" => string.Empty,
         _ => string.Empty,
     };
 
-    /// <summary>Centered box for <paramref name="viewport"/>; default when too small.</summary>
+    private string ActiveValue(Control control)
+    {
+        if (control.Id == "theme" && _themePreview is not null)
+        {
+            return _themePreview;
+        }
+
+        if (_editingId == control.Id && control.Kind == ControlKind.Number)
+        {
+            return _draft;
+        }
+
+        return ValueOf(_controller.Current, control.Id, _context);
+    }
+
+    private bool IsModified(Control control)
+    {
+        if (control.Kind == ControlKind.Action)
+        {
+            return false;
+        }
+
+        if (control.Kind == ControlKind.Value)
+        {
+            string current = ValueOf(_controller.Current, control.Id, _context);
+            string initial = ValueOf(_controller.Current, control.Id, _openContext);
+            return !string.Equals(current, initial, StringComparison.Ordinal);
+        }
+
+        string active = ActiveValue(control);
+        string defaultValue = DefaultWireValue(control.Id);
+        return !string.Equals(active, defaultValue, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string DefaultWireValue(string id) => id switch
+    {
+        "theme" => UiSettings.Default.Theme,
+        "tokenDetail" => UiSettings.ToWire(UiSettings.Default.TokenMode),
+        "sidebarPreset" => UiSettings.Default.ShellPreset,
+        "sidebarWidth" => UiSettings.Default.SidebarWidth.ToString(CultureInfo.InvariantCulture),
+        "sessionsStyle" => UiSettings.ToWire(UiSettings.Default.Sessions),
+        "panelsPlacement" => UiSettings.ToWire(UiSettings.Default.Panels),
+        "mascot" => UiSettings.ToWire(UiSettings.Default.Mascot),
+        "mascotCandidate" => NormalizeCandidate(UiSettings.Default.MascotCandidate),
+        "quips" => UiSettings.ToWire(UiSettings.Default.Quips),
+        "quipLocale" => UiSettings.Default.QuipLocale,
+        "mascotPack" => UiSettings.Default.MascotPack,
+        "resumeCwd" => UiSettings.Default.ResumeCwd ? "1" : "0",
+        "mascotStyle" => UiSettings.ToWire(UiSettings.Default.MascotStyle),
+        "welcomeBackdrop" => UiSettings.ToWire(UiSettings.Default.WelcomeBackdrop),
+        "welcomeScene" => UiSettings.ToWireWelcomeScene(UiSettings.Default.WelcomeScene),
+        "welcomeEffects" => UiSettings.ToWire(UiSettings.Default.WelcomeEffects),
+        "welcomeTransition" => UiSettings.ToWire(UiSettings.Default.WelcomeTransition),
+        "vim" => UiSettings.Default.VimEnabled ? "1" : "0",
+        "autoReloadPlugins" => UiSettings.Default.AutoReloadPlugins ? "1" : "0",
+        "pluginsEnabled" => UiSettings.Default.PluginsEnabled ? "1" : "0",
+        "skillFreshness" => UiSettings.Default.SkillFreshnessPill ? "1" : "0",
+        "showDiagnostics" => UiSettings.Default.ShowDiagnostics ? "1" : "0",
+        "showTrace" => UiSettings.Default.ShowTrace ? "1" : "0",
+        _ => string.Empty,
+    };
+
+    private string DefaultValueOf(Control control) => control.Id switch
+    {
+        "model" => _openContext.Model,
+        "provider" => _openContext.Provider,
+        "agent" => _openContext.Agent,
+        _ => string.Empty,
+    };
+
+    /// <summary>Centered box for <paramref name="viewport"/>; promotes to a full page below 100 columns.</summary>
     public Rect ComputeBox(Rect viewport)
     {
         if (viewport.Width < MinWidth || viewport.Height < MinHeight)
@@ -938,14 +1587,14 @@ public sealed class SettingsWindow
             return default;
         }
 
+        if (viewport.Width < FullPageBelowWidth)
+        {
+            return new Rect(viewport.X, viewport.Y, viewport.Width, viewport.Height);
+        }
+
         int rows = Math.Max(RowsByCategory[_categoryIndex].Length + 1, Categories.Length) + 5;
         int width = Math.Min(MaxWidth, Math.Max(MinWidth, viewport.Width - 4));
         int height = Math.Min(MaxHeight, Math.Max(MinHeight, Math.Min(viewport.Height - 2, rows)));
-        if (((viewport.Height - height) & 1) != 0 && height > MinHeight)
-        {
-            height--;
-        }
-
         if (((viewport.Width - width) & 1) != 0 && width > MinWidth)
         {
             width--;
@@ -977,6 +1626,7 @@ public sealed class SettingsWindow
         _categoryHits = new Rect[Categories.Length];
         _controlHits = [];
         _suggestionHits = [];
+        _searchHit = default;
 
         int contentX = box.X + Padding + 1;
         int contentY = box.Y + Padding;
@@ -989,22 +1639,31 @@ public sealed class SettingsWindow
 
         int contentBottom = box.Bottom - 2;
         var vertical = new CellStyle(ChatPalette.Border, ChatPalette.Panel);
-        for (int y = contentY; y <= contentBottom; y++)
+        for (int y = contentY + 1; y <= contentBottom; y++)
         {
             buffer.SetRune(separatorX, y, new Rune('│'), in vertical);
         }
 
-        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText("SETTINGS", innerW), PanelChrome.TitleStyle);
+        PaintHeader(buffer, box, contentX, contentY, innerW);
+
         for (int i = 0; i < Categories.Length && contentY + 1 + i <= contentBottom; i++)
         {
             bool active = i == _categoryIndex;
-            bool focused = active && !_focusControls;
+            bool focused = active && !_focusControls && !_searchActive;
             string text = (active ? "› " : "  ") + Categories[i];
             CellStyle style = focused
                 ? PanelChrome.FocusRingStyle
                 : active ? new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold) : ChatPalette.Dim;
             buffer.SetText(contentX, contentY + 1 + i, PanelChrome.FitOverlayText(text, LeftWidth - 1), style);
             _categoryHits[i] = new Rect(contentX, contentY + 1 + i, LeftWidth - 1, 1);
+        }
+
+        int scopeY = contentY + Categories.Length + 3;
+        if (scopeY + 1 <= contentBottom)
+        {
+            buffer.SetText(contentX, scopeY, PanelChrome.FitOverlayText("Scope", LeftWidth - 1), ChatPalette.Dim);
+            buffer.SetText(contentX, scopeY + 1, PanelChrome.FitOverlayText("  User", LeftWidth - 1),
+                new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
         }
 
         int rightX = separatorX + 2;
@@ -1014,21 +1673,23 @@ public sealed class SettingsWindow
             return;
         }
 
-        if (_editingControl is not null)
+        if (_editingControl is not null && _editingControl.Kind != ControlKind.Number)
         {
             PaintEditor(buffer, box, contentY, contentBottom, rightX, rightW);
             PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError, EditHints);
             return;
         }
 
-        buffer.SetText(rightX, contentY, PanelChrome.FitOverlayText(Categories[_categoryIndex], rightW),
-            PanelChrome.TitleStyle);
+        Control[] controls = ActiveControls();
+        if (_controlIndex >= controls.Length)
+        {
+            _controlIndex = controls.Length > 0 ? controls.Length - 1 : -1;
+        }
 
-        Control[] controls = ControlsByCategory[_categoryIndex];
-        Row[] rows = RowsByCategory[_categoryIndex];
-        UiSettings settings = _controller.Current;
+        Row[] rows = ActiveRows(controls);
         int listTop = contentY + 2;
-        int listRows = Math.Max(0, contentBottom - listTop);
+        int detailY = box.Bottom - 3;
+        int listRows = Math.Max(0, detailY - listTop);
         ScrollSelectedIntoView(rows, listRows);
         _controlHits = new Rect[controls.Length];
         for (int i = 0; i < listRows && _scrollOffset + i < rows.Length; i++)
@@ -1047,11 +1708,15 @@ public sealed class SettingsWindow
             }
 
             int controlIndex = row.ControlIndex;
+            if (controlIndex < 0 || controlIndex >= controls.Length)
+            {
+                continue;
+            }
+
             Control control = controls[controlIndex];
             bool selected = _focusControls && controlIndex == _controlIndex;
-            string marker = selected ? "› " : "  ";
-            string label = FormatControl(control, settings);
-            string text = PanelChrome.FitOverlayText(marker + label, rightW);
+            bool editingThis = selected && _editingId == control.Id && control.Kind == ControlKind.Number;
+            string text = FormatRow(control, selected, editingThis, rightW);
             CellStyle style = selected ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
             buffer.SetText(rightX, y, text, style);
             _controlHits[controlIndex] = new Rect(rightX, y, rightW, 1);
@@ -1062,7 +1727,107 @@ public sealed class SettingsWindow
             _ = Scrollbar.TryPaint(buffer, new Rect(box.Right - 1, listTop, 1, listRows), rows.Length, _scrollOffset, listRows);
         }
 
-        PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError, NormalHints);
+        if (detailY >= listTop && detailY < box.Bottom - 1)
+        {
+            Control? selectedControl = SelectedControl();
+            string detail = DetailText(selectedControl);
+            CellStyle detailStyle = _resetConfirmId is not null
+                ? new CellStyle(ChatPalette.Warning)
+                : ChatPalette.Dim;
+            if (detail.Length > 0)
+            {
+                buffer.SetText(rightX, detailY, PanelChrome.FitOverlayText(detail, rightW), detailStyle);
+            }
+        }
+
+        string hints = _searchActive ? SearchHints : NormalHints;
+        PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError, hints);
+    }
+
+    private void PaintHeader(ScreenBuffer buffer, Rect box, int contentX, int contentY, int innerW)
+    {
+        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText("SETTINGS", innerW), PanelChrome.TitleStyle);
+        int titleWidth = UnicodeWidth.Width("SETTINGS");
+        int searchX = contentX + titleWidth + 2;
+        string status = "● autosaved";
+        int statusWidth = UnicodeWidth.Width(status);
+        int statusX = box.Right - Padding - 1 - statusWidth;
+        int searchBudget = Math.Max(0, statusX - searchX - 1);
+        if (searchBudget > 0)
+        {
+            string searchText = _searchActive
+                ? "Search: " + _searchQuery + "▌"
+                : _searchQuery.Length > 0
+                    ? "Search: " + _searchQuery
+                    : "Search settings…  /";
+            CellStyle searchStyle = _searchActive ? PanelChrome.FocusRingStyle : ChatPalette.Dim;
+            buffer.SetText(searchX, contentY, PanelChrome.FitOverlayText(searchText, searchBudget), searchStyle);
+            _searchHit = new Rect(searchX, contentY, searchBudget, 1);
+        }
+
+        if (string.IsNullOrEmpty(_controller.LastError))
+        {
+            if (statusX > contentX + titleWidth)
+            {
+                buffer.SetText(statusX, contentY, status, new CellStyle(ChatPalette.Success));
+            }
+        }
+        else
+        {
+            string error = "! save failed";
+            int errorWidth = UnicodeWidth.Width(error);
+            int errorX = box.Right - Padding - 1 - errorWidth;
+            if (errorX > contentX + titleWidth)
+            {
+                buffer.SetText(errorX, contentY, error, new CellStyle(ChatPalette.Error));
+            }
+        }
+    }
+
+    private string FormatRow(Control control, bool selected, bool editingNumber, int width)
+    {
+        string marker = selected ? "› " : "  ";
+        string label = control.Label + (IsModified(control) ? "*" : string.Empty);
+        string labelCell = PadRight(PanelChrome.FitOverlayText(label, LabelWidth, ellipsis: false), LabelWidth);
+        string value = ActiveValue(control);
+        string controlText = control.Kind switch
+        {
+            ControlKind.Toggle => value == "1" ? "[x] On" : "[ ] Off",
+            ControlKind.Choice => "‹ " + value + " ›",
+            ControlKind.Number => editingNumber
+                ? "‹ " + _draft.Insert(Math.Clamp(_draftCursor, 0, _draft.Length), "▌") + " ›"
+                : "‹ " + value + " ›",
+            ControlKind.Value => value + " ›",
+            ControlKind.Action => "Open ›",
+            _ => value,
+        };
+        return PanelChrome.FitOverlayText(marker + labelCell + controlText, width);
+    }
+
+    private static string PadRight(string text, int width)
+    {
+        int current = UnicodeWidth.Width(text);
+        return current >= width ? text : text + new string(' ', width - current);
+    }
+
+    private string DetailText(Control? control)
+    {
+        if (control is null)
+        {
+            return _searchQuery.Length > 0 ? "No settings match \"" + _searchQuery + "\"" : string.Empty;
+        }
+
+        if (_resetConfirmId == control.Id)
+        {
+            return "Reset " + control.Label + " to default? press r again · Esc cancel";
+        }
+
+        if (control.Id == "theme" && _themePreview is not null)
+        {
+            return "preview " + _themePreview + " · Enter apply · Esc cancel · " + control.Description;
+        }
+
+        return control.Description;
     }
 
     private void PaintEditor(ScreenBuffer buffer, Rect box, int contentY, int contentBottom, int rightX, int rightW)
@@ -1191,17 +1956,6 @@ public sealed class SettingsWindow
         }
 
         _scrollOffset = Math.Clamp(_scrollOffset, 0, Math.Max(0, rows.Length - listRows));
-    }
-
-    private string FormatControl(Control control, UiSettings settings)
-    {
-        string value = ValueOf(settings, control.Id, _context);
-        return control.Kind switch
-        {
-            ControlKind.Toggle => (value == "1" ? "[x] " : "[ ] ") + control.Label,
-            ControlKind.Choice or ControlKind.Number or ControlKind.Value => control.Label + ": < " + value + " >",
-            _ => control.Label + ": " + value,
-        };
     }
 
     private static string NormalizeCandidate(string? candidate) =>
