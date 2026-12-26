@@ -235,14 +235,6 @@ internal sealed class CellForgeReplRunner(
         this, _catalog, core.Logger, new Lazy<LegacySlashRunner>(() => LegacySlash), Setup,
         optional.TurnChanges);
     internal void DisposePipeline() => _pipeline?.Dispose();
-    // In-memory per-session scroll offsets only: rows are terminal-geometry
-    // dependent and meaningless across a fresh terminal/reattach, so persistence
-    // across process restarts is intentionally out of scope (decision for #37).
-    private readonly Dictionary<string, int> _sessionScrollOffsets = new(StringComparer.Ordinal);
-    private readonly Lock _connectionLock = new();
-    private ReconnectStatus _connectionStatus = ReconnectStatus.Connected;
-    private bool _pendingDisconnectNotice;
-    private bool _pendingReconnectNotice;
     private SessionSwitchManager? _sessions;
     internal SessionSwitchManager Sessions => _sessions ??= new SessionSwitchManager(
         this,
@@ -251,8 +243,6 @@ internal sealed class CellForgeReplRunner(
             Pipeline.ClearQueue();
             _composer.Buffer.Clear();
         },
-        RecallSessionScroll,
-        RememberSessionScroll,
         ApplySessionTitle);
     private SessionTitleService? _titles;
     internal SessionTitleService Titles => _titles ??= new SessionTitleService(this, core.Logger);
@@ -277,6 +267,8 @@ internal sealed class CellForgeReplRunner(
     internal ShellResizeController Resize => _resize ??= new ShellResizeController(this);
     private ReplShellCoordinator? _shell;
     internal ReplShellCoordinator Shell => _shell ??= new ReplShellCoordinator(this);
+    private ReplConnectionMonitor? _connection;
+    internal ReplConnectionMonitor Connection => _connection ??= new ReplConnectionMonitor(this);
     private ReplTabCoordinator? _tabs;
     internal ReplTabCoordinator Tabs => _tabs ??= new ReplTabCoordinator(this, optional.SessionStore);
     private ReplCommandHost? _commands;
@@ -564,121 +556,6 @@ internal sealed class CellForgeReplRunner(
 
     /// <summary>Memoized status snapshot (projector fast-path on quiet frames).</summary>
     internal UiState? _lastStatusSnapshot;
-
-    internal void RememberSessionScroll(string sessionId, int offset)
-    {
-        lock (_sessionScrollOffsets)
-        {
-            _sessionScrollOffsets[sessionId] = Math.Max(0, offset);
-        }
-    }
-
-    internal int RecallSessionScroll(string sessionId)
-    {
-        lock (_sessionScrollOffsets)
-        {
-            return _sessionScrollOffsets.TryGetValue(sessionId, out int offset) ? offset : 0;
-        }
-    }
-
-    internal ReconnectStatus ConnectionStatus
-    {
-        get
-        {
-            lock (_connectionLock)
-            {
-                return _connectionStatus;
-            }
-        }
-    }
-
-    internal string? ConnectionBannerText
-    {
-        get
-        {
-            ReconnectStatus status = ConnectionStatus;
-            if (!status.IsReconnecting)
-            {
-                return null;
-            }
-
-            int seconds = status.SecondsRemaining(Environment.TickCount64);
-            return seconds > 0
-                ? $"⚠ reconnecting in {seconds}s (attempt {status.Attempt})"
-                : $"⚠ reconnecting… (attempt {status.Attempt})";
-        }
-    }
-
-    internal void ApplyConnectionStatus(ReconnectStatus status)
-    {
-        bool changed;
-        bool lost = false;
-        bool restored = false;
-        lock (_connectionLock)
-        {
-            changed = _connectionStatus != status;
-            if (changed)
-            {
-                bool wasReconnecting = _connectionStatus.IsReconnecting;
-                _connectionStatus = status;
-                if (status.IsReconnecting)
-                {
-                    if (!wasReconnecting)
-                    {
-                        _pendingDisconnectNotice = true;
-                        lost = true;
-                    }
-                }
-                else if (wasReconnecting)
-                {
-                    _pendingReconnectNotice = true;
-                    restored = true;
-                }
-            }
-        }
-
-        if (changed)
-        {
-            if (lost)
-            {
-                NotifyMascotQuip(MascotQuipEvent.Reconnecting);
-            }
-            else if (restored)
-            {
-                NotifyMascotQuip(MascotQuipEvent.Restored);
-            }
-
-            _wake.Writer.TryWrite(null);
-        }
-    }
-
-    internal bool TakeConnectionDisconnectNotice()
-    {
-        lock (_connectionLock)
-        {
-            if (!_pendingDisconnectNotice)
-            {
-                return false;
-            }
-
-            _pendingDisconnectNotice = false;
-            return true;
-        }
-    }
-
-    internal bool TakeConnectionReconnectNotice()
-    {
-        lock (_connectionLock)
-        {
-            if (!_pendingReconnectNotice)
-            {
-                return false;
-            }
-
-            _pendingReconnectNotice = false;
-            return true;
-        }
-    }
 
     internal void ApplySessionTitle()
     {

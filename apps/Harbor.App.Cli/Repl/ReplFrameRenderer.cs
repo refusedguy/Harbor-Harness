@@ -257,7 +257,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         {
             mascotPanel.NowMs = nowMs;
             mascotPanel.WindowFocused = host._windowFocused;
-            mascotPanel.Reconnecting = host.ConnectionStatus.IsReconnecting;
+            mascotPanel.Reconnecting = host.Connection.Status.IsReconnecting;
         }
 
         host.Screen.Timeline.Welcome.WindowFocused = host._windowFocused;
@@ -333,7 +333,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // token/cost formatting) instead of the legacy BuildSegments path.
         // #76: the retry slot renders through SetProjectedRetry (structured
         // attempt/max/remaining from the pipeline mirror); null clears it.
-        if (host.ConnectionBannerText is { } connectionBanner)
+        if (host.Connection.BannerText is { } connectionBanner)
         {
             host.Screen.Status.ProjectedRetry = connectionBanner;
         }
@@ -540,7 +540,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         WelcomeSplashPanel legacy = host.Screen.Timeline.Welcome;
         stage.InputCard.ModelLine = legacy.ModelLine;
         stage.InputCard.Hints = host.SettingsFlow.Current.Hints
-            ? host.ConnectionBannerText ?? WelcomeInputCard.DefaultHints
+            ? host.Connection.BannerText ?? WelcomeInputCard.DefaultHints
             : string.Empty;
         stage.ArtStyle = legacy.ArtStyle;
         stage.SceneId = host.SettingsFlow.ResolvedWelcomeScene;
