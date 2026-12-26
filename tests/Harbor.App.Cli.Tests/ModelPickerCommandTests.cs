@@ -42,7 +42,7 @@ public class ModelPickerCommandTests
 
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
-        string art = ReplTestRig.Art(rig.ScreenSession.PaintBuffer);
+        string art = TestRender.Art(rig.ScreenSession.PaintBuffer);
         await Assert.That(art).Contains("PROVIDERS");
         await Assert.That(art).Contains("All providers");
         await Assert.That(art).Contains("openrouter");

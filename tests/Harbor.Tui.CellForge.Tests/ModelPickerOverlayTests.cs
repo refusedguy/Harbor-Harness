@@ -286,7 +286,7 @@ public sealed class ModelPickerOverlayTests
 
         var picker = new ModelPickerOverlay();
         picker.Show(models, Providers);
-        _ = picker.Paint(TestRender.Buffer(108, 34), new Rect(0, 0, 108, 34));
+        picker.Paint(TestRender.Buffer(108, 34), new Rect(0, 0, 108, 34));
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.PageDown));
         await Assert.That(picker.SelectedIndex).IsGreaterThan(0);
