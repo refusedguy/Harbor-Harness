@@ -3,178 +3,6 @@ using CSharpFunctionalExtensions;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
-/// <summary>Authentication methods the provider auth flow can represent.</summary>
-public enum ProviderAuthMethod
-{
-    /// <summary>Paste an API key; the only method exposed in W16.</summary>
-    ApiKey,
-
-    /// <summary>Reserved seam for a later device-code flow; no UI in W16.</summary>
-    OAuthDevice,
-}
-
-/// <summary>Provider row status in the master list.</summary>
-public enum ProviderAuthStatus
-{
-    /// <summary>API key configured; the provider is connected.</summary>
-    Ok,
-
-    /// <summary>API key required and still missing.</summary>
-    Key,
-
-    /// <summary>Provider is unavailable.</summary>
-    Off,
-
-    /// <summary>Local provider that needs no API key.</summary>
-    Local,
-}
-
-/// <summary>State of the selected provider form.</summary>
-public enum ProviderAuthState
-{
-    Entry,
-    Saving,
-    Saved,
-    Error,
-}
-
-/// <summary>Pending confirmation that may destroy or replace a stored key.</summary>
-public enum ProviderAuthConfirm
-{
-    None,
-    ReplaceKey,
-    RemoveKey,
-}
-
-/// <summary>Keyboard focus target inside the provider auth modal.</summary>
-public enum ProviderAuthFocusTarget
-{
-    ProviderList,
-    KeyField,
-    OpenKeyPage,
-    CopyUrl,
-    Done,
-    ReplaceKey,
-    RemoveKey,
-    RetrySave,
-    CopyError,
-    Cancel,
-    ConfirmReplace,
-    ConfirmRemove,
-}
-
-/// <summary>URL launcher port; the composition root supplies the OS implementation.</summary>
-public interface IUrlLauncher
-{
-    /// <summary>Opens <paramref name="url"/> in the user's browser.</summary>
-    Result Launch(string url);
-}
-
-/// <summary>Non-secret fingerprint shown only after a save succeeds.</summary>
-public sealed record ProviderKeyFingerprint(int Length, string LastFour)
-{
-    /// <summary>Builds the length + last-four fingerprint from a stored key.</summary>
-    public static ProviderKeyFingerprint FromKey(string key)
-    {
-        string trimmed = (key ?? string.Empty).Trim();
-        string lastFour = trimmed.Length <= 4 ? trimmed : trimmed[^4..];
-        return new ProviderKeyFingerprint(trimmed.Length, lastFour);
-    }
-
-    /// <summary>Display form used by the saved panel.</summary>
-    public override string ToString() => $"length {Length} · last4 {LastFour}";
-}
-
-/// <summary>Key-page URL resolution with setup-hint fallback.</summary>
-public static class ProviderKeyPageUrl
-{
-    /// <summary>Returns an absolute http(s) key page URL from metadata or its setup hint.</summary>
-    public static string? Resolve(string? keyPageUrl, string? setupHint)
-    {
-        if (TryWebUrl(keyPageUrl, out string explicitUrl))
-        {
-            return explicitUrl;
-        }
-
-        return ExtractFirstWebUrl(setupHint);
-    }
-
-    private static bool TryWebUrl(string? raw, out string url)
-    {
-        url = string.Empty;
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return false;
-        }
-
-        string candidate = raw.Trim();
-        if (!Uri.TryCreate(candidate, UriKind.Absolute, out Uri? parsed)
-            || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
-        {
-            return false;
-        }
-
-        url = candidate;
-        return true;
-    }
-
-    private static string? ExtractFirstWebUrl(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        int https = text.IndexOf("https://", StringComparison.OrdinalIgnoreCase);
-        int http = text.IndexOf("http://", StringComparison.OrdinalIgnoreCase);
-        int start = https < 0 ? http : http < 0 ? https : Math.Min(https, http);
-        if (start < 0)
-        {
-            return null;
-        }
-
-        int end = start;
-        while (end < text.Length && !char.IsWhiteSpace(text[end])
-               && text[end] is not ('`' or ')' or ']' or '>' or ',' or ';' or '\'' or '"'))
-        {
-            end++;
-        }
-
-        string candidate = text[start..end].TrimEnd('.');
-        return TryWebUrl(candidate, out string url) ? url : null;
-    }
-}
-
-/// <summary>One provider row and its right-panel auth data.</summary>
-public sealed record ProviderAuthProvider(
-    string Id,
-    string DisplayName,
-    string Description,
-    bool RequiresApiKey,
-    bool HasKey = false,
-    bool IsAvailable = true,
-    string? KeyPageUrl = null,
-    string? SetupHint = null,
-    ProviderKeyFingerprint? Fingerprint = null,
-    string? LiveCheck = null)
-{
-    /// <summary>Row status derived from the provider flags.</summary>
-    public ProviderAuthStatus Status =>
-        !IsAvailable ? ProviderAuthStatus.Off
-        : !RequiresApiKey ? ProviderAuthStatus.Local
-        : HasKey ? ProviderAuthStatus.Ok
-        : ProviderAuthStatus.Key;
-
-    /// <summary>Resolved key page URL, or empty when neither field declares one.</summary>
-    public string ResolvedKeyPageUrl => ProviderKeyPageUrl.Resolve(KeyPageUrl, SetupHint) ?? string.Empty;
-}
-
-/// <summary>Save intent handed to the host after Enter on a non-empty key.</summary>
-public sealed record ProviderAuthSaveRequest(string ProviderId, string Key);
-
-/// <summary>Remove intent handed to the host after the confirm step.</summary>
-public sealed record ProviderAuthRemoveRequest(string ProviderId);
-
 /// <summary>
 /// Master-detail provider auth modal: 13-provider list + search on the left,
 /// API-key form / saved / error state on the right. Pure UI state; the host
@@ -190,9 +18,6 @@ public sealed class ProviderAuthOverlay
     public const int MinHeight = 16;
     /// <summary>Maximum modal height.</summary>
     public const int MaxHeight = 30;
-    /// <summary>Storage path prefix shown in the saved / entry states.</summary>
-    public const string StoragePathBase = "~/.harbor/config.json";
-    public const string StoragePathArrow = "→";
     private const int LeftWidth = 22;
     private const int Padding = 1;
 
@@ -207,22 +32,10 @@ public sealed class ProviderAuthOverlay
         public Result Launch(string url) => Result.Failure("no browser launcher is configured");
     }
 
-    private readonly List<ProviderAuthProvider> _providers = new();
-    private readonly List<int> _filtered = new();
+    private readonly ProviderAuthStateMachine _state;
     private readonly List<(Rect Rect, int ProviderIndex)> _providerHits = new();
 
-    private string _query = string.Empty;
-    private int _selectedIndex = -1;
-    private string _selectedProviderId = string.Empty;
-    private string _key = string.Empty;
-    private string _errorMessage = string.Empty;
-    private string? _failedRemoveProviderId;
-    private string _notice = string.Empty;
-    private ProviderAuthState _state = ProviderAuthState.Entry;
-    private ProviderAuthConfirm _confirm = ProviderAuthConfirm.None;
     private ProviderAuthFocusTarget _focus = ProviderAuthFocusTarget.KeyField;
-    private ProviderAuthSaveRequest? _pendingSave;
-    private ProviderAuthRemoveRequest? _pendingRemove;
     private int _listScroll;
     private Rect _lastBox;
     private Rect _searchHit;
@@ -238,59 +51,25 @@ public sealed class ProviderAuthOverlay
     private Rect _confirmReplaceHit;
     private Rect _confirmRemoveHit;
 
+    /// <summary>Creates the provider auth modal.</summary>
+    public ProviderAuthOverlay()
+    {
+        _state = new ProviderAuthStateMachine(target => _focus = target);
+    }
+
+    internal ProviderAuthStateMachine StateMachine => _state;
+
     /// <summary>True while the modal is visible.</summary>
     public bool Visible { get; private set; }
 
     /// <summary>Whether the footer keyboard hints are painted.</summary>
     public bool ShowHints { get; set; } = true;
 
-    /// <summary>Current form state for the selected provider.</summary>
-    public ProviderAuthState State => _state;
-
-    /// <summary>Pending replace/remove confirmation, if any.</summary>
-    public ProviderAuthConfirm Confirmation => _confirm;
-
     /// <summary>Active auth method seam; W16 always renders API key entry.</summary>
     public ProviderAuthMethod Method { get; set; } = ProviderAuthMethod.ApiKey;
 
-    /// <summary>Current provider filter query.</summary>
-    public string Query => _query;
-
-    /// <summary>Selected row index in the filtered list, or -1 when empty.</summary>
-    public int SelectedIndex => _selectedIndex;
-
-    /// <summary>Selected provider id, or empty when the filter has no match.</summary>
-    public string SelectedProviderId => _selectedProviderId;
-
-    /// <summary>Masked field contents: bullets only, never the raw key.</summary>
-    public string KeyFieldMask => new string('•', _key.Length);
-
-    /// <summary>Number of characters held in the masked key field.</summary>
-    public int KeyLength => _key.Length;
-
     /// <summary>Current keyboard focus target.</summary>
     public ProviderAuthFocusTarget FocusTarget => _focus;
-
-    /// <summary>Last concrete save/remove error, or empty.</summary>
-    public string ErrorMessage => _errorMessage;
-
-    /// <summary>Transient inline note (copied, browser launch failure, etc.).</summary>
-    public string InlineNotice => _notice;
-
-    /// <summary>Resolved key page URL for the selected provider.</summary>
-    public string ResolvedKeyPageUrl => SelectedProvider()?.ResolvedKeyPageUrl ?? string.Empty;
-
-    /// <summary>Stable storage path note for the selected provider.</summary>
-    public string KeyStorageNote
-    {
-        get
-        {
-            ProviderAuthProvider? selected = SelectedProvider();
-            return selected is null
-                ? $"{StoragePathBase} {StoragePathArrow} apiKeys"
-                : $"{StoragePathBase} {StoragePathArrow} apiKeys.{selected.Id}";
-        }
-    }
 
     /// <summary>Host-supplied browser launcher.</summary>
     public IUrlLauncher UrlLauncher { get; set; } = new NoUrlLauncher();
@@ -298,175 +77,20 @@ public sealed class ProviderAuthOverlay
     /// <summary>Host callback for copying a URL or error string to the clipboard.</summary>
     public Action<string> CopyRequested { get; set; } = static _ => { };
 
-    /// <summary>All provider rows in onboarding order.</summary>
-    public IReadOnlyList<ProviderAuthProvider> Providers => _providers;
-
-    /// <summary>Providers matching the current filter query.</summary>
-    public IReadOnlyList<ProviderAuthProvider> FilteredProviders
-    {
-        get
-        {
-            var result = new List<ProviderAuthProvider>(_filtered.Count);
-            for (int i = 0; i < _filtered.Count; i++)
-            {
-                result.Add(_providers[_filtered[i]]);
-            }
-
-            return result;
-        }
-    }
-
     /// <summary>Opens the modal with the supplied provider rows.</summary>
     public void Show(IReadOnlyList<ProviderAuthProvider> providers, string? initialProviderId = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
-        _providers.Clear();
-        for (int i = 0; i < providers.Count; i++)
-        {
-            _providers.Add(providers[i]);
-        }
-
-        _query = string.Empty;
-        _key = string.Empty;
-        _errorMessage = string.Empty;
-        _failedRemoveProviderId = null;
-        _notice = string.Empty;
-        _confirm = ProviderAuthConfirm.None;
-        _pendingSave = null;
-        _pendingRemove = null;
         _listScroll = 0;
-        RebuildFilter();
-
-        int index = 0;
-        if (!string.IsNullOrWhiteSpace(initialProviderId))
-        {
-            for (int i = 0; i < _filtered.Count; i++)
-            {
-                if (string.Equals(_providers[_filtered[i]].Id, initialProviderId, StringComparison.OrdinalIgnoreCase))
-                {
-                    index = i;
-                    break;
-                }
-            }
-        }
-
         Visible = true;
-        if (_filtered.Count == 0)
-        {
-            _selectedIndex = -1;
-            _selectedProviderId = string.Empty;
-            _state = ProviderAuthState.Entry;
-            _focus = ProviderAuthFocusTarget.ProviderList;
-            return;
-        }
-
-        SelectFiltered(index, focusKeyField: true, clearKey: true);
+        _state.Show(providers, initialProviderId);
     }
 
     /// <summary>Closes the modal and clears transient key state.</summary>
     public void Hide()
     {
         Visible = false;
-        _key = string.Empty;
-        _query = string.Empty;
-        _errorMessage = string.Empty;
-        _failedRemoveProviderId = null;
-        _notice = string.Empty;
-        _confirm = ProviderAuthConfirm.None;
-        _pendingSave = null;
-        _pendingRemove = null;
-        _state = ProviderAuthState.Entry;
-        _focus = ProviderAuthFocusTarget.KeyField;
-        _providers.Clear();
-        _filtered.Clear();
-        _selectedIndex = -1;
-        _selectedProviderId = string.Empty;
-    }
-
-    /// <summary>Takes the pending save request emitted by Enter, if any.</summary>
-    public ProviderAuthSaveRequest? TakePendingSave()
-    {
-        ProviderAuthSaveRequest? request = _pendingSave;
-        _pendingSave = null;
-        return request;
-    }
-
-    /// <summary>Takes the pending remove request emitted by the confirm step, if any.</summary>
-    public ProviderAuthRemoveRequest? TakePendingRemove()
-    {
-        ProviderAuthRemoveRequest? request = _pendingRemove;
-        _pendingRemove = null;
-        return request;
-    }
-
-    /// <summary>Applies a successful AuthStore save and switches to Saved.</summary>
-    public void CompleteSave(string providerId, string key)
-    {
-        UpdateProvider(providerId, provider => provider with
-        {
-            HasKey = true,
-            Fingerprint = ProviderKeyFingerprint.FromKey(key),
-            LiveCheck = string.Empty,
-        });
-
-        if (string.Equals(_selectedProviderId, providerId, StringComparison.OrdinalIgnoreCase))
-        {
-            _state = ProviderAuthState.Saved;
-            _confirm = ProviderAuthConfirm.None;
-            _focus = ProviderAuthFocusTarget.Done;
-            _key = string.Empty;
-            _errorMessage = string.Empty;
-            _failedRemoveProviderId = null;
-            _notice = string.Empty;
-        }
-    }
-
-    /// <summary>Switches to Error while preserving the masked field and focus.</summary>
-    public void FailSave(string error)
-    {
-        _state = ProviderAuthState.Error;
-        _errorMessage = string.IsNullOrWhiteSpace(error) ? "Could not save API key" : error;
-        _failedRemoveProviderId = null;
-        _focus = ProviderAuthFocusTarget.KeyField;
-        _notice = string.Empty;
-    }
-
-    /// <summary>Applies a successful key removal and returns to Entry.</summary>
-    public void CompleteRemove(string providerId)
-    {
-        UpdateProvider(providerId, provider => provider with
-        {
-            HasKey = false,
-            Fingerprint = null,
-            LiveCheck = string.Empty,
-        });
-
-        if (string.Equals(_selectedProviderId, providerId, StringComparison.OrdinalIgnoreCase))
-        {
-            _state = ProviderAuthState.Entry;
-            _confirm = ProviderAuthConfirm.None;
-            _focus = ProviderAuthFocusTarget.KeyField;
-            _key = string.Empty;
-            _errorMessage = string.Empty;
-            _failedRemoveProviderId = null;
-            _notice = "Key removed.";
-        }
-    }
-
-    /// <summary>Reports a failed removal without losing the error cause.</summary>
-    public void FailRemove(string providerId, string error)
-    {
-        _state = ProviderAuthState.Error;
-        _errorMessage = string.IsNullOrWhiteSpace(error) ? "Could not remove API key" : error;
-        _failedRemoveProviderId = providerId;
-        _focus = ProviderAuthFocusTarget.KeyField;
-        _notice = string.Empty;
-    }
-
-    /// <summary>Stores a non-blocking live-check result for a provider.</summary>
-    public void SetLiveCheck(string providerId, string text)
-    {
-        UpdateProvider(providerId, provider => provider with { LiveCheck = text });
+        _state.Hide();
     }
 
     /// <summary>Routes one decoded key while visible.</summary>
@@ -483,7 +107,7 @@ public sealed class ProviderAuthOverlay
             return true;
         }
 
-        if (_state == ProviderAuthState.Saving)
+        if (_state.State == ProviderAuthState.Saving)
         {
             return true;
         }
@@ -513,19 +137,19 @@ public sealed class ProviderAuthOverlay
                 return true;
 
             case KeyCode.Up when _focus == ProviderAuthFocusTarget.ProviderList:
-                MoveSelection(-1);
+                _state.MoveSelection(-1);
                 return true;
 
             case KeyCode.Down when _focus == ProviderAuthFocusTarget.ProviderList:
-                MoveSelection(1);
+                _state.MoveSelection(1);
                 return true;
 
             case KeyCode.Home when _focus == ProviderAuthFocusTarget.ProviderList:
-                MoveSelection(int.MinValue);
+                _state.MoveSelection(int.MinValue);
                 return true;
 
             case KeyCode.End when _focus == ProviderAuthFocusTarget.ProviderList:
-                MoveSelection(int.MaxValue);
+                _state.MoveSelection(int.MaxValue);
                 return true;
 
             case KeyCode.Char:
@@ -545,51 +169,8 @@ public sealed class ProviderAuthOverlay
             return false;
         }
 
-        if (_state is ProviderAuthState.Saving or ProviderAuthState.Saved)
-        {
-            return true;
-        }
-
-        ProviderAuthProvider? selected = SelectedProvider();
-        if (selected is null || !selected.IsAvailable || !selected.RequiresApiKey)
-        {
-            return true;
-        }
-
-        string sanitized = SanitizeKeyPaste(text);
-        if (sanitized.Length == 0)
-        {
-            return true;
-        }
-
-        _key += sanitized;
-        _errorMessage = string.Empty;
-        _notice = string.Empty;
-        _focus = ProviderAuthFocusTarget.KeyField;
+        _state.PasteKey(text);
         return true;
-    }
-
-    /// <summary>Strips CR/LF and control chars from pasted key text, then trims.</summary>
-    public static string SanitizeKeyPaste(string text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return string.Empty;
-        }
-
-        var builder = new StringBuilder(text.Length);
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-            if (c is '\r' or '\n' || char.IsControl(c))
-            {
-                continue;
-            }
-
-            builder.Append(c);
-        }
-
-        return builder.ToString().Trim();
     }
 
     /// <summary>Routes a left click at screen cell (<paramref name="column"/>, <paramref name="row"/>).</summary>
@@ -600,7 +181,7 @@ public sealed class ProviderAuthOverlay
             return false;
         }
 
-        if (_state == ProviderAuthState.Saving)
+        if (_state.State == ProviderAuthState.Saving)
         {
             return _lastBox.Contains(column, row);
         }
@@ -610,7 +191,7 @@ public sealed class ProviderAuthOverlay
             if (_providerHits[i].Rect.Contains(column, row))
             {
                 _focus = ProviderAuthFocusTarget.ProviderList;
-                SelectFiltered(_providerHits[i].ProviderIndex, focusKeyField: true, clearKey: true);
+                _state.SelectFiltered(_providerHits[i].ProviderIndex, focusKeyField: true, clearKey: true);
                 return true;
             }
         }
@@ -621,7 +202,7 @@ public sealed class ProviderAuthOverlay
             return true;
         }
 
-        if (_keyFieldHit.Contains(column, row) && IsKeyEntryState())
+        if (_keyFieldHit.Contains(column, row) && _state.IsKeyEntryState)
         {
             _focus = ProviderAuthFocusTarget.KeyField;
             return true;
@@ -639,9 +220,9 @@ public sealed class ProviderAuthOverlay
             return true;
         }
 
-        if (_state == ProviderAuthState.Saved)
+        if (_state.State == ProviderAuthState.Saved)
         {
-            if (_confirm == ProviderAuthConfirm.None)
+            if (_state.Confirmation == ProviderAuthConfirm.None)
             {
                 if (_doneHit.Contains(column, row))
                 {
@@ -651,46 +232,46 @@ public sealed class ProviderAuthOverlay
 
                 if (_replaceHit.Contains(column, row))
                 {
-                    BeginConfirmReplace();
+                    _state.BeginConfirmReplace();
                     return true;
                 }
 
                 if (_removeHit.Contains(column, row))
                 {
-                    BeginConfirmRemove();
+                    _state.BeginConfirmRemove();
                     return true;
                 }
             }
-            else if (_confirm == ProviderAuthConfirm.ReplaceKey)
+            else if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
             {
                 if (_confirmReplaceHit.Contains(column, row))
                 {
-                    ApplyConfirmReplace();
+                    _state.ApplyConfirmReplace();
                     return true;
                 }
 
                 if (_cancelHit.Contains(column, row))
                 {
-                    CancelConfirmation();
+                    _state.CancelConfirmation();
                     return true;
                 }
             }
-            else if (_confirm == ProviderAuthConfirm.RemoveKey)
+            else if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
             {
                 if (_confirmRemoveHit.Contains(column, row))
                 {
-                    ApplyConfirmRemove();
+                    _state.ApplyConfirmRemove();
                     return true;
                 }
 
                 if (_cancelHit.Contains(column, row))
                 {
-                    CancelConfirmation();
+                    _state.CancelConfirmation();
                     return true;
                 }
             }
         }
-        else if (_state == ProviderAuthState.Error)
+        else if (_state.State == ProviderAuthState.Error)
         {
             if (_retryHit.Contains(column, row))
             {
@@ -806,13 +387,16 @@ public sealed class ProviderAuthOverlay
         int listWidth = LeftWidth - 1;
         int countWidth = Math.Max(0, listWidth - 9);
         buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText("PROVIDERS", listWidth), PanelChrome.TitleStyle);
-        string countText = $"{_filtered.Count} of {_providers.Count}";
+        int filteredCount = _state.FilteredCount;
+        int providerCount = _state.Providers.Count;
+        string countText = $"{filteredCount} of {providerCount}";
         if (countWidth > 0 && UnicodeWidth.Width(countText) <= countWidth)
         {
             buffer.SetText(contentX + listWidth - UnicodeWidth.Width(countText), contentY, countText, MutedStyle);
         }
 
-        string search = string.IsNullOrEmpty(_query) ? "Search providers…" : _query;
+        string query = _state.Query;
+        string search = string.IsNullOrEmpty(query) ? "Search providers…" : query;
         CellStyle searchStyle = _focus == ProviderAuthFocusTarget.ProviderList
             ? PanelChrome.FocusRingStyle
             : ChatPalette.Dim;
@@ -822,9 +406,10 @@ public sealed class ProviderAuthOverlay
 
         int listTop = contentY + 3;
         int listRows = Math.Max(0, contentBottom - listTop + 1);
-        if (listRows <= 0 || _filtered.Count == 0)
+        int selectedIndex = _state.SelectedIndex;
+        if (listRows <= 0 || filteredCount == 0)
         {
-            if (_filtered.Count == 0)
+            if (filteredCount == 0)
             {
                 buffer.SetText(contentX, listTop, PanelChrome.FitOverlayText("No matches", listWidth), MutedStyle);
             }
@@ -832,22 +417,21 @@ public sealed class ProviderAuthOverlay
             return;
         }
 
-        if (_selectedIndex < _listScroll)
+        if (selectedIndex < _listScroll)
         {
-            _listScroll = _selectedIndex;
+            _listScroll = selectedIndex;
         }
-        else if (_selectedIndex >= _listScroll + listRows)
+        else if (selectedIndex >= _listScroll + listRows)
         {
-            _listScroll = _selectedIndex - listRows + 1;
+            _listScroll = selectedIndex - listRows + 1;
         }
 
-        _listScroll = Math.Clamp(_listScroll, 0, Math.Max(0, _filtered.Count - 1));
+        _listScroll = Math.Clamp(_listScroll, 0, Math.Max(0, filteredCount - 1));
         int painted = 0;
-        for (int i = _listScroll; i < _filtered.Count && painted < listRows; i++, painted++)
+        for (int i = _listScroll; i < filteredCount && painted < listRows; i++, painted++)
         {
-            int providerIndex = _filtered[i];
-            ProviderAuthProvider provider = _providers[providerIndex];
-            bool selected = i == _selectedIndex;
+            ProviderAuthProvider provider = _state.FilteredProviderAt(i);
+            bool selected = i == selectedIndex;
             string marker = selected ? "▌ " : "  ";
             string statusLabel = StatusLabel(provider.Status);
             int labelRoom = Math.Max(1, listWidth - 2 - statusLabel.Length - 1);
@@ -870,7 +454,7 @@ public sealed class ProviderAuthOverlay
 
     private void PaintForm(ScreenBuffer buffer, int x, int contentY, int contentBottom, int width)
     {
-        ProviderAuthProvider? selected = SelectedProvider();
+        ProviderAuthProvider? selected = _state.SelectedProvider;
         if (selected is null)
         {
             buffer.SetText(x, contentY, PanelChrome.FitOverlayText("Select a provider", width), MutedStyle);
@@ -884,11 +468,12 @@ public sealed class ProviderAuthOverlay
             new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
         buffer.SetText(x + Math.Max(0, width - headerStatusW), contentY, headerStatus, StatusStyle(selected.Status));
 
-        int countStatusW = UnicodeWidth.Width($"{_filtered.Count} of {_providers.Count}");
+        string countText = $"{_state.FilteredCount} of {_state.Providers.Count}";
+        int countStatusW = UnicodeWidth.Width(countText);
         if (nameRoom > countStatusW + 2)
         {
             buffer.SetText(x + Math.Max(0, width - headerStatusW - countStatusW - 2), contentY,
-                $"{_filtered.Count} of {_providers.Count}", MutedStyle);
+                countText, MutedStyle);
         }
 
         buffer.SetText(x, contentY + 1, PanelChrome.FitOverlayText(selected.Description, width), MutedStyle);
@@ -907,7 +492,7 @@ public sealed class ProviderAuthOverlay
             return;
         }
 
-        switch (_state)
+        switch (_state.State)
         {
             case ProviderAuthState.Entry:
                 PaintEntry(buffer, selected, x, y, contentBottom, width);
@@ -934,9 +519,10 @@ public sealed class ProviderAuthOverlay
 
         int rowY = y + 3;
         PaintUrlRow(buffer, x, rowY, width);
-        if (contentBottom - 1 > rowY && _notice.Length > 0)
+        string notice = _state.InlineNotice;
+        if (contentBottom - 1 > rowY && notice.Length > 0)
         {
-            buffer.SetText(x, rowY + 1, PanelChrome.FitOverlayText(_notice, width), MutedStyle);
+            buffer.SetText(x, rowY + 1, PanelChrome.FitOverlayText(notice, width), MutedStyle);
         }
 
         PaintFooter(buffer, x, contentBottom, width, "Tab actions · Enter open · Esc close");
@@ -956,21 +542,23 @@ public sealed class ProviderAuthOverlay
             ? "No key page URL configured for this provider"
             : selected.ResolvedKeyPageUrl;
         PaintLineIf(buffer, x, row++, contentBottom, width, $"{urlText}  ·  URL stays visible for SSH / headless", MutedStyle);
-        if (_errorMessage.Length > 0)
+        string errorMessage = _state.ErrorMessage;
+        if (errorMessage.Length > 0)
         {
-            PaintLineIf(buffer, x, row++, contentBottom, width, _errorMessage, ErrorStyle);
+            PaintLineIf(buffer, x, row++, contentBottom, width, errorMessage, ErrorStyle);
         }
 
-        if (_notice.Length > 0)
+        string notice = _state.InlineNotice;
+        if (notice.Length > 0)
         {
-            PaintLineIf(buffer, x, row++, contentBottom, width, _notice, WarningStyle);
+            PaintLineIf(buffer, x, row++, contentBottom, width, notice, WarningStyle);
         }
 
         row++;
         PaintLineIf(buffer, x, row++, contentBottom, width,
             "Paste is captured here — never sent to the session composer.", MutedStyle);
         PaintLineIf(buffer, x, row++, contentBottom, width,
-            $"Stored by AuthStore {StoragePathArrow} {StoragePathBase} · apiKeys.{selected.Id}", MutedStyle);
+            $"Stored by AuthStore {ProviderAuthStateMachine.StoragePathArrow} {ProviderAuthStateMachine.StoragePathBase} · apiKeys.{selected.Id}", MutedStyle);
         PaintLineIf(buffer, x, row++, contentBottom, width,
             "Save: non-empty → AuthStore → ✓ saved / error keeps field", MutedStyle);
         PaintLineIf(buffer, x, row, contentBottom, width,
@@ -985,7 +573,7 @@ public sealed class ProviderAuthOverlay
         buffer.SetText(x, y, PanelChrome.FitOverlayText("API key", width),
             new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
         PaintKeyField(buffer, x, y + 1, width, focused: false);
-        string label = _pendingRemove is not null
+        string label = _state.IsRemovingKey
             ? $"Removing key for {selected.DisplayName}…"
             : "Saving key…";
         buffer.SetText(x, y + 3, PanelChrome.FitOverlayText(label, width), WarningStyle);
@@ -1014,7 +602,7 @@ public sealed class ProviderAuthOverlay
         }
 
         PaintLineIf(buffer, x, row++, contentBottom, width,
-            $"stored: {StoragePathBase} {StoragePathArrow} apiKeys.{selected.Id}", MutedStyle);
+            $"stored: {ProviderAuthStateMachine.StoragePathBase} {ProviderAuthStateMachine.StoragePathArrow} apiKeys.{selected.Id}", MutedStyle);
 
         if (!string.IsNullOrWhiteSpace(selected.LiveCheck))
         {
@@ -1029,7 +617,7 @@ public sealed class ProviderAuthOverlay
         }
 
         row++;
-        if (_confirm == ProviderAuthConfirm.ReplaceKey)
+        if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
         {
             PaintLineIf(buffer, x, row++, contentBottom, width,
                 $"Replace the stored key for {selected.DisplayName}? The old key stays active until the new one saves.",
@@ -1039,7 +627,7 @@ public sealed class ProviderAuthOverlay
             return;
         }
 
-        if (_confirm == ProviderAuthConfirm.RemoveKey)
+        if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
         {
             PaintLineIf(buffer, x, row++, contentBottom, width,
                 $"Remove the stored key for {selected.DisplayName}? It will be removed from config.json.",
@@ -1090,7 +678,7 @@ public sealed class ProviderAuthOverlay
             new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
         PaintKeyField(buffer, x, y + 1, width, focused: _focus == ProviderAuthFocusTarget.KeyField);
         buffer.SetText(x, y + 3, PanelChrome.FitOverlayText("✗ Couldn't save key", width), ErrorStyle);
-        PaintLineIf(buffer, x, y + 4, contentBottom, width, _errorMessage, ErrorStyle);
+        PaintLineIf(buffer, x, y + 4, contentBottom, width, _state.ErrorMessage, ErrorStyle);
         PaintLineIf(buffer, x, y + 5, contentBottom, width,
             "Nothing changed. The key stays in this field so you can retry.", MutedStyle);
         PaintLineIf(buffer, x, y + 6, contentBottom, width,
@@ -1107,7 +695,7 @@ public sealed class ProviderAuthOverlay
 
         if (actionY + 1 <= contentBottom)
         {
-            PaintLineIf(buffer, x, actionY + 1, contentBottom, width, _notice, WarningStyle);
+            PaintLineIf(buffer, x, actionY + 1, contentBottom, width, _state.InlineNotice, WarningStyle);
         }
 
         if (actionY + 2 <= contentBottom)
@@ -1130,11 +718,12 @@ public sealed class ProviderAuthOverlay
 
         string prefix = "  ❯ ";
         int fieldRoom = Math.Max(0, width - prefix.Length);
-        string bullets = string.IsNullOrEmpty(_key) && !focused
+        int keyLength = _state.KeyLength;
+        string bullets = keyLength == 0 && !focused
             ? string.Empty
-            : new string('•', Math.Min(_key.Length, fieldRoom));
+            : new string('•', Math.Min(keyLength, fieldRoom));
         string caret = focused ? "▏" : string.Empty;
-        string body = string.IsNullOrEmpty(_key) && !focused ? "Paste your key…" : bullets + caret;
+        string body = keyLength == 0 && !focused ? "Paste your key…" : bullets + caret;
         string text = PanelChrome.FitOverlayText(prefix + body, width);
         CellStyle style = focused ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
         buffer.SetText(x, y, text, style);
@@ -1192,15 +781,15 @@ public sealed class ProviderAuthOverlay
 
     private void HandleEscape()
     {
-        if (_state == ProviderAuthState.Error)
+        if (_state.State == ProviderAuthState.Error)
         {
-            CancelError();
+            _state.CancelError();
             return;
         }
 
-        if (_state == ProviderAuthState.Saved && _confirm != ProviderAuthConfirm.None)
+        if (_state.State == ProviderAuthState.Saved && _state.Confirmation != ProviderAuthConfirm.None)
         {
-            CancelConfirmation();
+            _state.CancelConfirmation();
             return;
         }
 
@@ -1227,30 +816,30 @@ public sealed class ProviderAuthOverlay
 
     private List<ProviderAuthFocusTarget> BuildFocusCycle()
     {
-        if (_confirm == ProviderAuthConfirm.ReplaceKey)
+        if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
         {
             return [ProviderAuthFocusTarget.ConfirmReplace, ProviderAuthFocusTarget.Cancel];
         }
 
-        if (_confirm == ProviderAuthConfirm.RemoveKey)
+        if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
         {
             return [ProviderAuthFocusTarget.ConfirmRemove, ProviderAuthFocusTarget.Cancel];
         }
 
-        if (_state == ProviderAuthState.Saved)
+        if (_state.State == ProviderAuthState.Saved)
         {
             return [ProviderAuthFocusTarget.Done, ProviderAuthFocusTarget.ReplaceKey,
                 ProviderAuthFocusTarget.RemoveKey, ProviderAuthFocusTarget.ProviderList];
         }
 
-        if (_state == ProviderAuthState.Error)
+        if (_state.State == ProviderAuthState.Error)
         {
             return [ProviderAuthFocusTarget.KeyField, ProviderAuthFocusTarget.RetrySave,
                 ProviderAuthFocusTarget.CopyError, ProviderAuthFocusTarget.Cancel,
                 ProviderAuthFocusTarget.ProviderList];
         }
 
-        ProviderAuthProvider? selected = SelectedProvider();
+        ProviderAuthProvider? selected = _state.SelectedProvider;
         bool keyed = selected is { RequiresApiKey: true, IsAvailable: true };
         if (keyed)
         {
@@ -1264,35 +853,35 @@ public sealed class ProviderAuthOverlay
 
     private void ActivateEnter()
     {
-        if (_confirm == ProviderAuthConfirm.ReplaceKey)
+        if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
         {
             if (_focus == ProviderAuthFocusTarget.Cancel)
             {
-                CancelConfirmation();
+                _state.CancelConfirmation();
             }
             else
             {
-                ApplyConfirmReplace();
+                _state.ApplyConfirmReplace();
             }
 
             return;
         }
 
-        if (_confirm == ProviderAuthConfirm.RemoveKey)
+        if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
         {
             if (_focus == ProviderAuthFocusTarget.Cancel)
             {
-                CancelConfirmation();
+                _state.CancelConfirmation();
             }
             else
             {
-                ApplyConfirmRemove();
+                _state.ApplyConfirmRemove();
             }
 
             return;
         }
 
-        switch (_state)
+        switch (_state.State)
         {
             case ProviderAuthState.Saved:
                 switch (_focus)
@@ -1301,10 +890,10 @@ public sealed class ProviderAuthOverlay
                         Hide();
                         break;
                     case ProviderAuthFocusTarget.ReplaceKey:
-                        BeginConfirmReplace();
+                        _state.BeginConfirmReplace();
                         break;
                     case ProviderAuthFocusTarget.RemoveKey:
-                        BeginConfirmRemove();
+                        _state.BeginConfirmRemove();
                         break;
                 }
 
@@ -1318,7 +907,7 @@ public sealed class ProviderAuthOverlay
                 switch (_focus)
                 {
                     case ProviderAuthFocusTarget.KeyField:
-                        AttemptSave();
+                        _state.AttemptSave();
                         break;
                     case ProviderAuthFocusTarget.OpenKeyPage:
                         TryOpenKeyPage();
@@ -1327,7 +916,7 @@ public sealed class ProviderAuthOverlay
                         TryCopyUrl();
                         break;
                     case ProviderAuthFocusTarget.ProviderList:
-                        if (SelectedProvider() is { RequiresApiKey: true, IsAvailable: true })
+                        if (_state.SelectedProvider is { RequiresApiKey: true, IsAvailable: true })
                         {
                             _focus = ProviderAuthFocusTarget.KeyField;
                         }
@@ -1349,71 +938,34 @@ public sealed class ProviderAuthOverlay
         {
             case ProviderAuthFocusTarget.KeyField:
             case ProviderAuthFocusTarget.RetrySave:
-                if (_failedRemoveProviderId is { Length: > 0 } removeId)
-                {
-                    _pendingRemove = new ProviderAuthRemoveRequest(removeId);
-                    _state = ProviderAuthState.Saving;
-                    return;
-                }
-
-                AttemptSave();
+                _state.RetrySaveOrRemove();
                 return;
             case ProviderAuthFocusTarget.CopyError:
                 TryCopyError();
                 return;
             case ProviderAuthFocusTarget.Cancel:
-                CancelError();
+                _state.CancelError();
                 return;
         }
     }
 
-    private void AttemptSave()
-    {
-        ProviderAuthProvider? selected = SelectedProvider();
-        if (selected is null || !selected.RequiresApiKey || !selected.IsAvailable)
-        {
-            return;
-        }
-
-        string trimmed = _key.Trim();
-        if (trimmed.Length == 0)
-        {
-            _errorMessage = "API key cannot be empty";
-            _notice = string.Empty;
-            _focus = ProviderAuthFocusTarget.KeyField;
-            return;
-        }
-
-        _key = trimmed;
-        _state = ProviderAuthState.Saving;
-        _errorMessage = string.Empty;
-        _notice = string.Empty;
-        _failedRemoveProviderId = null;
-        _pendingSave = new ProviderAuthSaveRequest(selected.Id, trimmed);
-        _focus = ProviderAuthFocusTarget.KeyField;
-    }
-
     private void HandleBackspace()
     {
-        if (_focus == ProviderAuthFocusTarget.KeyField && IsKeyEntryState() && _key.Length > 0)
+        if (_focus == ProviderAuthFocusTarget.KeyField && _state.IsKeyEntryState)
         {
-            _key = _key[..^1];
-            _errorMessage = string.Empty;
-            _notice = string.Empty;
+            _state.RemoveLastKeyChar();
             return;
         }
 
-        if (_focus == ProviderAuthFocusTarget.ProviderList && _query.Length > 0)
+        if (_focus == ProviderAuthFocusTarget.ProviderList)
         {
-            _query = _query[..^1];
-            RebuildFilter();
-            SelectFirstFiltered();
+            _state.RemoveLastQueryChar();
         }
     }
 
     private void HandleChar(in KeyEvent key)
     {
-        if (_focus == ProviderAuthFocusTarget.KeyField && IsKeyEntryState())
+        if (_focus == ProviderAuthFocusTarget.KeyField && _state.IsKeyEntryState)
         {
             if (!key.Modifiers.AcceptsTypedChar())
             {
@@ -1426,9 +978,7 @@ public sealed class ProviderAuthOverlay
                 return;
             }
 
-            _key += rune.ToString();
-            _errorMessage = string.Empty;
-            _notice = string.Empty;
+            _state.AppendKeyChar(rune);
             return;
         }
 
@@ -1440,75 +990,17 @@ public sealed class ProviderAuthOverlay
                 return;
             }
 
-            _query += rune.ToString();
-            RebuildFilter();
-            SelectFirstFiltered();
+            _state.AppendQueryChar(rune);
         }
-    }
-
-    private void BeginConfirmReplace()
-    {
-        _confirm = ProviderAuthConfirm.ReplaceKey;
-        _focus = ProviderAuthFocusTarget.ConfirmReplace;
-        _notice = string.Empty;
-    }
-
-    private void BeginConfirmRemove()
-    {
-        _confirm = ProviderAuthConfirm.RemoveKey;
-        _focus = ProviderAuthFocusTarget.ConfirmRemove;
-        _notice = string.Empty;
-    }
-
-    private void ApplyConfirmReplace()
-    {
-        _confirm = ProviderAuthConfirm.None;
-        _state = ProviderAuthState.Entry;
-        _key = string.Empty;
-        _errorMessage = string.Empty;
-        _notice = string.Empty;
-        _focus = ProviderAuthFocusTarget.KeyField;
-    }
-
-    private void ApplyConfirmRemove()
-    {
-        ProviderAuthProvider? selected = SelectedProvider();
-        if (selected is null)
-        {
-            _confirm = ProviderAuthConfirm.None;
-            return;
-        }
-
-        _confirm = ProviderAuthConfirm.None;
-        _pendingRemove = new ProviderAuthRemoveRequest(selected.Id);
-        _state = ProviderAuthState.Saving;
-        _errorMessage = string.Empty;
-        _notice = string.Empty;
-    }
-
-    private void CancelConfirmation()
-    {
-        _confirm = ProviderAuthConfirm.None;
-        _state = ProviderAuthState.Saved;
-        _focus = ProviderAuthFocusTarget.Done;
-    }
-
-    private void CancelError()
-    {
-        _state = ProviderAuthState.Entry;
-        _errorMessage = string.Empty;
-        _failedRemoveProviderId = null;
-        _notice = string.Empty;
-        _focus = ProviderAuthFocusTarget.KeyField;
     }
 
     private void TryOpenKeyPage()
     {
-        ProviderAuthProvider? selected = SelectedProvider();
+        ProviderAuthProvider? selected = _state.SelectedProvider;
         string url = selected?.ResolvedKeyPageUrl ?? string.Empty;
         if (string.IsNullOrWhiteSpace(url))
         {
-            _notice = "No key page URL configured for this provider.";
+            _state.SetNotice("No key page URL configured for this provider.");
             RestoreInputFocus();
             return;
         }
@@ -1516,49 +1008,50 @@ public sealed class ProviderAuthOverlay
         Result launched = UrlLauncher.Launch(url);
         if (launched.IsFailure)
         {
-            _notice = $"Couldn't open browser: {launched.Error}. Copy the URL or open it manually.";
+            _state.SetNotice($"Couldn't open browser: {launched.Error}. Copy the URL or open it manually.");
             RestoreInputFocus();
             return;
         }
 
-        _notice = $"Opening {url} in your browser…";
+        _state.SetNotice($"Opening {url} in your browser…");
         RestoreInputFocus();
     }
 
     private void TryCopyUrl()
     {
-        ProviderAuthProvider? selected = SelectedProvider();
+        ProviderAuthProvider? selected = _state.SelectedProvider;
         string url = selected?.ResolvedKeyPageUrl ?? string.Empty;
         if (string.IsNullOrWhiteSpace(url))
         {
-            _notice = "No key page URL to copy.";
+            _state.SetNotice("No key page URL to copy.");
             return;
         }
 
         CopyRequested(url);
-        _notice = "URL copied.";
+        _state.SetNotice("URL copied.");
     }
 
     private void TryCopyError()
     {
-        if (string.IsNullOrWhiteSpace(_errorMessage))
+        string errorMessage = _state.ErrorMessage;
+        if (string.IsNullOrWhiteSpace(errorMessage))
         {
             return;
         }
 
-        CopyRequested(_errorMessage);
-        _notice = "Error copied.";
+        CopyRequested(errorMessage);
+        _state.SetNotice("Error copied.");
     }
 
     private void RestoreInputFocus()
     {
-        ProviderAuthProvider? selected = SelectedProvider();
-        if (_state is ProviderAuthState.Entry or ProviderAuthState.Error
+        ProviderAuthProvider? selected = _state.SelectedProvider;
+        if (_state.State is ProviderAuthState.Entry or ProviderAuthState.Error
             && selected is { RequiresApiKey: true, IsAvailable: true })
         {
             _focus = ProviderAuthFocusTarget.KeyField;
         }
-        else if (_state == ProviderAuthState.Saved)
+        else if (_state.State == ProviderAuthState.Saved)
         {
             _focus = ProviderAuthFocusTarget.Done;
         }
@@ -1567,147 +1060,6 @@ public sealed class ProviderAuthOverlay
             _focus = ProviderAuthFocusTarget.ProviderList;
         }
     }
-
-    private void MoveSelection(int delta)
-    {
-        if (_filtered.Count == 0)
-        {
-            return;
-        }
-
-        int next;
-        if (delta == int.MinValue)
-        {
-            next = 0;
-        }
-        else if (delta == int.MaxValue)
-        {
-            next = _filtered.Count - 1;
-        }
-        else
-        {
-            next = Math.Clamp(_selectedIndex + delta, 0, _filtered.Count - 1);
-        }
-
-        SelectFiltered(next, focusKeyField: false, clearKey: true);
-        _focus = ProviderAuthFocusTarget.ProviderList;
-    }
-
-    private void SelectFiltered(int filteredIndex, bool focusKeyField, bool clearKey)
-    {
-        if (filteredIndex < 0 || filteredIndex >= _filtered.Count)
-        {
-            _selectedIndex = -1;
-            _selectedProviderId = string.Empty;
-            _state = ProviderAuthState.Entry;
-            _focus = ProviderAuthFocusTarget.ProviderList;
-            if (clearKey)
-            {
-                _key = string.Empty;
-            }
-
-            return;
-        }
-
-        _selectedIndex = filteredIndex;
-        ProviderAuthProvider provider = _providers[_filtered[filteredIndex]];
-        if (!string.Equals(_selectedProviderId, provider.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            _selectedProviderId = provider.Id;
-            _errorMessage = string.Empty;
-            _failedRemoveProviderId = null;
-            _notice = string.Empty;
-            _confirm = ProviderAuthConfirm.None;
-            if (clearKey)
-            {
-                _key = string.Empty;
-            }
-        }
-
-        if (!provider.IsAvailable || !provider.RequiresApiKey)
-        {
-            _state = ProviderAuthState.Entry;
-            _focus = focusKeyField ? ProviderAuthFocusTarget.OpenKeyPage : ProviderAuthFocusTarget.ProviderList;
-        }
-        else if (provider.HasKey)
-        {
-            _state = ProviderAuthState.Saved;
-            _focus = ProviderAuthFocusTarget.Done;
-            _key = string.Empty;
-        }
-        else
-        {
-            _state = ProviderAuthState.Entry;
-            _focus = focusKeyField ? ProviderAuthFocusTarget.KeyField : ProviderAuthFocusTarget.ProviderList;
-        }
-    }
-
-    private void SelectFirstFiltered()
-    {
-        if (_filtered.Count == 0)
-        {
-            _selectedIndex = -1;
-            _selectedProviderId = string.Empty;
-            _state = ProviderAuthState.Entry;
-            _focus = ProviderAuthFocusTarget.ProviderList;
-            _key = string.Empty;
-            return;
-        }
-
-        _selectedIndex = 0;
-        SelectFiltered(0, focusKeyField: false, clearKey: true);
-        _focus = ProviderAuthFocusTarget.ProviderList;
-    }
-
-    private void RebuildFilter()
-    {
-        _filtered.Clear();
-        string q = _query.Trim();
-        for (int i = 0; i < _providers.Count; i++)
-        {
-            ProviderAuthProvider provider = _providers[i];
-            if (q.Length == 0
-                || provider.Id.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || provider.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase)
-                || provider.Description.Contains(q, StringComparison.OrdinalIgnoreCase))
-            {
-                _filtered.Add(i);
-            }
-        }
-    }
-
-    private ProviderAuthProvider? SelectedProvider()
-    {
-        if (_selectedProviderId.Length == 0)
-        {
-            return null;
-        }
-
-        for (int i = 0; i < _providers.Count; i++)
-        {
-            if (string.Equals(_providers[i].Id, _selectedProviderId, StringComparison.OrdinalIgnoreCase))
-            {
-                return _providers[i];
-            }
-        }
-
-        return null;
-    }
-
-    private void UpdateProvider(string providerId, Func<ProviderAuthProvider, ProviderAuthProvider> update)
-    {
-        for (int i = 0; i < _providers.Count; i++)
-        {
-            if (string.Equals(_providers[i].Id, providerId, StringComparison.OrdinalIgnoreCase))
-            {
-                _providers[i] = update(_providers[i]);
-                return;
-            }
-        }
-    }
-
-    private bool IsKeyEntryState() =>
-        _state is ProviderAuthState.Entry or ProviderAuthState.Error;
 
     private static bool IsCtrlO(in KeyEvent key) =>
         key.Key == KeyCode.Char
