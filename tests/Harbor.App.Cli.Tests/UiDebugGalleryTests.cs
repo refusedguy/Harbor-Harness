@@ -60,7 +60,7 @@ public sealed class UiDebugGalleryTests : CafVerbTestBase
     [Test]
     public async Task Gallery_ValidateRunsRepresentativeScenariosWithoutWriting()
     {
-        const string selected = string.Join(",", new[]
+        string selected = string.Join(",", new[]
         {
             "welcome-scene-auto",
             "welcome-legacy-140x40",
