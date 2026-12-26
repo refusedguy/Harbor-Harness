@@ -1980,8 +1980,8 @@ internal sealed class CellForgeReplRunner(
             }
             else if (mode == SidebarMode.Hidden)
             {
-                UiSettings current = Settings.Controller.Current;
-                UiSettings restored = (current with
+                UiSettings offSettings = Settings.Controller.Current;
+                UiSettings restored = (offSettings with
                 {
                     Sidebar = SidebarMode.Always,
                     Sessions = ShellSessionsStyle.List,
