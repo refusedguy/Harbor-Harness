@@ -5,6 +5,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Overlays;
+using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl;
