@@ -3,13 +3,11 @@
 // SessionPromptHistory was a bounded, session-keyed store with zero callers in
 // src/ or apps/. The REPL now records every submitted line against the active
 // SessionId and refills the composer's readline rail from that store whenever
-// the session changes. These tests drive the same helpers the input loop calls
-// and read the composer buffer a terminal would paint, proving that Up/Down
-// cannot surface a prompt from another session.
+// the session changes. These tests drive the same SessionPromptHistory owner
+// the input loop calls and read the composer buffer a terminal would paint,
+// proving that Up/Down cannot surface a prompt from another session.
 
-using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl;
-using Harbor.Tools.Builtin;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 
@@ -22,13 +20,13 @@ public class SessionPromptHistoryReplTests
     {
         const string sessionA = "session-A";
         const string sessionB = "session-B";
-        var store = new SessionPromptHistory();
         var composer = new ComposerController();
+        var history = new SessionPromptHistory(composer);
 
         // Two submits in A, recorded and bound exactly as the input loop does.
-        ReplInputLoop.RecordSubmittedPrompt(store, sessionA, "  first prompt  ");
-        ReplInputLoop.RecordSubmittedPrompt(store, sessionA, "second prompt");
-        ReplInputLoop.PopulatePromptHistory(composer, store, sessionA);
+        history.Record(sessionA, "  first prompt  ");
+        history.Record(sessionA, "second prompt");
+        history.Sync(sessionA);
 
         await Assert.That(composer.History.Count).IsEqualTo(2);
 
@@ -41,14 +39,14 @@ public class SessionPromptHistoryReplTests
 
         // Switch to B: nothing was submitted there, so Up recalls nothing even
         // though A still holds two prompts in the backing store.
-        ReplInputLoop.PopulatePromptHistory(composer, store, sessionB);
+        history.Sync(sessionB);
         await Assert.That(composer.History.Count).IsEqualTo(0);
         composer.Buffer.Clear();
         composer.HandleKey(KeyEvent.Simple(KeyCode.Up));
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         // Return to A: the prompts are still there, newest first again.
-        ReplInputLoop.PopulatePromptHistory(composer, store, sessionA);
+        history.Sync(sessionA);
         await Assert.That(composer.History.Count).IsEqualTo(2);
         composer.Buffer.Clear();
         composer.HandleKey(KeyEvent.Simple(KeyCode.Up));
@@ -56,17 +54,46 @@ public class SessionPromptHistoryReplTests
     }
 
     [Test]
-    public async Task RecordedPrompt_IsReadByIndexFromNewest()
+    public async Task Sync_SameSession_KeepsRail_AndSwitchResetsIt()
     {
-        var store = new SessionPromptHistory();
-        var id = SessionId.Create("session-1");
+        const string sessionA = "session-A";
+        const string sessionB = "session-B";
+        var composer = new ComposerController();
+        var history = new SessionPromptHistory(composer);
 
-        ReplInputLoop.RecordSubmittedPrompt(store, "session-1", "one");
-        ReplInputLoop.RecordSubmittedPrompt(store, "session-1", "two");
+        history.Record(sessionA, "alpha");
+        history.Sync(sessionA);
+        composer.History.Push("rail-only");
+        history.Sync(sessionA);
+        await Assert.That(composer.History.Count).IsEqualTo(2)
+            .Because("an unchanged session id does not repopulate or clear the rail");
 
-        // This is the read shape the REPL uses while walking a session's rail.
-        await Assert.That(store.At(id, 0)).IsEqualTo("two");
-        await Assert.That(store.At(id, 1)).IsEqualTo("one");
-        await Assert.That(store.At(id, 2)).IsNull();
+        history.Sync(sessionB);
+        await Assert.That(composer.History.Count).IsEqualTo(0)
+            .Because("a session switch clears the previous conversation's raw rail");
+
+        history.Sync(sessionA);
+        await Assert.That(composer.History.Count).IsEqualTo(1)
+            .Because("the backing store survives the switch and refills the rail");
+        composer.Buffer.Clear();
+        composer.HandleKey(KeyEvent.Simple(KeyCode.Up));
+        await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("alpha");
+    }
+
+    [Test]
+    public async Task Record_TrimsAndIgnoresBlankPrompts()
+    {
+        var composer = new ComposerController();
+        var history = new SessionPromptHistory(composer);
+
+        history.Record("session-1", "  padded  ");
+        history.Record("session-1", "   ");
+        history.Record("session-1", null);
+        history.Sync("session-1");
+
+        await Assert.That(composer.History.Count).IsEqualTo(1);
+        composer.Buffer.Clear();
+        composer.HandleKey(KeyEvent.Simple(KeyCode.Up));
+        await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("padded");
     }
 }
