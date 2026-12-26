@@ -1619,6 +1619,29 @@ jobs:
       # (first cold run, or after a cache-key change) restore it HERE, before
       # the solution compile, so any generated file the restore rewrites is
       # followed by a compile that stamps outputs newer than it.
+      # A restored cache entry whose commit differs only in documentation,
+      # workflow or asset paths cannot have different compiled outputs; skip
+      # the 28 s no-op MSBuild evaluation and let the compiled-tree gate prove
+      # that no project source changed.
+      - name: Does this commit change any compile input?
+        id: compile-needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          run=true
+          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          if [ -n "$key" ]; then
+            base="${key##*-}"
+            if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
+              changed="$(git diff --name-only "$base" HEAD)"
+              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|[^/]+\.md$)' >/dev/null; then
+                run=false
+              fi
+            fi
+          fi
+          echo "run=${run}" >> "$GITHUB_OUTPUT"
+          echo "compile input changed: ${run}"
+
       - name: Restore the sample project outside Harbor.slnx when its assets are missing
         shell: bash
         run: |
@@ -1629,6 +1652,7 @@ jobs:
 
       - name: Build solution via Fallout (Release, zero warnings, docs, deterministic)
         id: compile
+        if: steps.compile-needed.outputs.run == 'true'
         env:
           HarborReferenceTrimmer: 'true'
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
@@ -1677,6 +1701,7 @@ jobs:
       # its own outputs only: assets were restored above when missing, no
       # implicit restore here, and project references are not rebuilt.
       - name: Compile the sample project outside Harbor.slnx (#2540)
+        if: steps.compile-needed.outputs.run == 'true'
         env:
           HarborReferenceTrimmer: 'true'
         run: >-
