@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using Harbor.TestKit;
