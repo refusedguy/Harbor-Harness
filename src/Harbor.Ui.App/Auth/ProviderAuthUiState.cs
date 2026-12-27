@@ -242,7 +242,7 @@ public static class ProviderAuthReducer
         ProviderAuthMsg.RemoveLastQueryChar remove => RemoveLastQuery(state),
         ProviderAuthMsg.MoveSelection move => MoveSelection(state, move.Delta),
         ProviderAuthMsg.SelectFiltered select => SelectFiltered(state, select.FilteredIndex, select.FocusKeyField, select.ClearKey),
-        ProviderAuthMsg.SelectFirstFiltered first => SelectFirstFiltered(first: state),
+        ProviderAuthMsg.SelectFirstFiltered => SelectFirstFiltered(state),
         ProviderAuthMsg.BeginConfirmReplace replace => state with
         {
             Confirmation = ProviderAuthConfirm.ReplaceKey,
@@ -304,7 +304,7 @@ public static class ProviderAuthReducer
         {
             Providers = UpdateProvider(state.Providers, live.ProviderId, p => p with { LiveCheck = live.Text }),
         },
-        ProviderAuthMsg.SetNotice notice => state with { InlineNotice = notice },
+        ProviderAuthMsg.SetNotice notice => state with { InlineNotice = notice.Notice },
         ProviderAuthMsg.SetFocus focus => state with { Focus = focus.Focus },
         ProviderAuthMsg.RetrySaveOrRemove retry => RetrySaveOrRemove(state, retry.KeyLength),
         _ => state,
