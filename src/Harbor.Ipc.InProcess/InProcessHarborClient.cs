@@ -105,7 +105,7 @@ public sealed class InProcessHarborClient : IHarborClient
         Volatile.Read(ref _disposed) == 0 ? ConnectionStatus.Connected : ConnectionStatus.Disconnected;
 
     /// <inheritdoc />
-    public event EventHandler<ConnectionStatus>? ConnectionStateChanged
+    public event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStateChanged
     {
         add { }
         remove { }

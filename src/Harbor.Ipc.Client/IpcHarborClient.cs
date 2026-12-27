@@ -102,7 +102,7 @@ public sealed class IpcHarborClient : IHarborClient
     }
 
     /// <inheritdoc />
-    public event EventHandler<ConnectionStatus>? ConnectionStateChanged;
+    public event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStateChanged;
 
     /// <inheritdoc />
     public DaemonHandshakeInfo? Handshake
@@ -189,7 +189,7 @@ public sealed class IpcHarborClient : IHarborClient
 
         if (changed)
         {
-            ConnectionStateChanged?.Invoke(this, status);
+            ConnectionStateChanged?.Invoke(this, new ConnectionStatusChangedEventArgs(status));
         }
     }
 

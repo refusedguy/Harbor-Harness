@@ -14,7 +14,7 @@ public interface IHarborConnection
     ConnectionStatus ConnectionState => ConnectionStatus.Disconnected;
 
     /// <summary>Raised when <see cref="ConnectionState" /> changes.</summary>
-    event EventHandler<ConnectionStatus>? ConnectionStateChanged
+    event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStateChanged
     {
         add { }
         remove { }

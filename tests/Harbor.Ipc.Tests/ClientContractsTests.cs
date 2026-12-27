@@ -92,7 +92,7 @@ public class ClientContractsTests
             await using var client = new IpcHarborClient(
                 pipe, sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>());
             var states = new List<ConnectionStatus>();
-            client.ConnectionStateChanged += (_, status) => states.Add(status);
+            client.ConnectionStateChanged += (_, args) => states.Add(args.Status);
 
             await client.ConnectAsync();
 

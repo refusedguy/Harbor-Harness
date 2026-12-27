@@ -44,3 +44,10 @@ public sealed record ConnectionStatus(
     /// <summary>True while waiting to reconnect.</summary>
     public bool IsReconnecting => Phase == ConnectionPhase.Reconnecting;
 }
+
+/// <summary>Event payload for <see cref="IHarborConnection.ConnectionStateChanged" />.</summary>
+public sealed class ConnectionStatusChangedEventArgs(ConnectionStatus status) : EventArgs
+{
+    /// <summary>The new connection status.</summary>
+    public ConnectionStatus Status { get; } = status;
+}
