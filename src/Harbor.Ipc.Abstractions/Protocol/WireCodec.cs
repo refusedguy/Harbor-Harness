@@ -690,10 +690,24 @@ public static class WireCodec
         var buffer = new BufferWriterWriteBuffer(output);
         try
         {
-            buffer.WriteArrayHeader(3);
+            buffer.WriteArrayHeader(5);
             buffer.WriteInt32(info.Pid);
             DomainWire.WriteString(ref buffer, info.Version);
             buffer.WriteInt64(info.StartedUnixMs);
+            buffer.WriteInt32(info.ProtocolVersion);
+            if (info.Capabilities is null)
+            {
+                buffer.WriteNil();
+            }
+            else
+            {
+                buffer.WriteArrayHeader(info.Capabilities.Length);
+                for (int i = 0; i < info.Capabilities.Length; i++)
+                {
+                    DomainWire.WriteString(ref buffer, info.Capabilities[i]);
+                }
+            }
+
             buffer.Flush();
             return output.Materialize();
         }
@@ -733,7 +747,19 @@ public static class WireCodec
             int pid = reader.ReadInt32();
             string version = DomainWire.ReadString(ref reader) ?? string.Empty;
             long startedUnixMs = count > 2 ? reader.ReadInt64() : 0;
-            return new DaemonHandshakeInfo(pid, version, startedUnixMs);
+            int protocolVersion = count > 3 ? reader.ReadInt32() : 0;
+            string[]? capabilities = null;
+            if (count > 4 && !reader.TryReadNil())
+            {
+                int capCount = reader.ReadArrayHeader();
+                capabilities = new string[capCount];
+                for (int i = 0; i < capCount; i++)
+                {
+                    capabilities[i] = DomainWire.ReadString(ref reader) ?? string.Empty;
+                }
+            }
+
+            return new DaemonHandshakeInfo(pid, version, startedUnixMs, protocolVersion, capabilities);
         }
         finally
         {

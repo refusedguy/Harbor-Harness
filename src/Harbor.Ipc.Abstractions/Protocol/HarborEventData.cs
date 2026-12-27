@@ -26,6 +26,7 @@ namespace Harbor.Ipc.Protocol;
 [UnionTag(typeof(HarborEventSessionStats), 11)]
 [UnionTag(typeof(HarborEventToolUpdate), 12)]
 [UnionTag(typeof(HarborEventCompactionFailed), 13)]
+[UnionTag(typeof(HarborEventInteractionRequested), 14)]
 public abstract record HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.AgentStarted" />.</summary>
@@ -120,3 +121,18 @@ public sealed record HarborEventToolUpdate(
 public sealed record HarborEventCompactionFailed(
     [property: Key(0)] string SessionId,
     [property: Key(1)] string Error) : HarborEventData;
+
+/// <summary>Wire DTO for <see cref="Harbor.HarborEvent.InteractionRequested" />.</summary>
+[MessagePackObject]
+public sealed record HarborEventInteractionRequested(
+    [property: Key(0)] string SessionId,
+    [property: Key(1)] string RequestId,
+    [property: Key(2)] int Kind,
+    [property: Key(3)] string? Permission = null,
+    [property: Key(4)] string? Pattern = null,
+    [property: Key(5)] string? ArgsJson = null,
+    [property: Key(6)] string[]? AlwaysOptions = null,
+    [property: Key(7)] string? InvocationId = null,
+    [property: Key(8)] int Generation = 1,
+    [property: Key(9)] byte[]? QuestionsBytes = null,
+    [property: Key(10)] long? TimeoutMs = null) : HarborEventData;

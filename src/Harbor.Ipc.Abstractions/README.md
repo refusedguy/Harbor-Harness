@@ -6,10 +6,10 @@ Shared contract for Harbor's IPC layer. Referenced by **both** the in-process cl
 
 | File                          | Purpose                                                                                               |
 |-------------------------------|-------------------------------------------------------------------------------------------------------|
-| `IHarborClient.cs`            | Client interface every UI talks to (agent, sessions, providers, tools, events).                       |
+| `IHarborClient.cs`            | Client facade over the role interfaces (`IHarborConnection`, `IHarborRunClient`, `IHarborSessionClient`, `IHarborCatalogClient`, `IHarborInteractionClient`, `IHarborSettingsClient`, `IHarborPanelDataClient`). |
 | `IHarborServer.cs`            | Host-side interface (`StartAsync` / `StopAsync` / `IsRunning`).                                       |
 | `IPipeTransport.cs`           | Transport abstraction (Named Pipe on Windows, Unix Domain Socket on Linux/Mac).                       |
-| `HarborEvent.cs`              | 11-case discriminated union of streaming events (simplified, wire-stable projection of `AgentEvent`). |
+| `HarborEvent.cs`              | 15-case discriminated union of streaming events, including owner-targeted interaction requests.        |
 | `HarborEventMapping.cs`       | Bidirectional mapping `HarborEvent ↔ HarborEventData` (wire DTO).                                     |
 | `AgentEventProjector.cs`      | **The one** `AgentEvent → HarborEvent` projection, shared by every host (was duplicated in two, #495). |
 | `EventProjection.cs`          | `EventProjectionOutcome` + `EventProjection` — the typed result: emitted / no-wire-case / unmapped.     |

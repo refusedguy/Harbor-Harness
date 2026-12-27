@@ -51,8 +51,66 @@ internal static class HarborEventDomainCodec
             11 => ReadSessionStats(ref reader, ref state, source, fields, ct),
             12 => ReadToolUpdate(ref reader, fields),
             13 => ReadCompactionFailed(ref reader, fields),
+            14 => ReadInteractionRequested(ref reader, ref state, fields),
             _ => throw new MessagePackSerializationException($"Unknown HarborEventData tag {tag}."),
         };
+    }
+
+    private static HarborEvent ReadInteractionRequested<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state,
+        int fields)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
+    {
+        string sessionId = fields > 0 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
+        string requestId = fields > 1 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
+        int kind = fields > 2 ? reader.ReadInt32() : 0;
+        string? permission = fields > 3 ? DomainWire.ReadString(ref reader) : null;
+        string? pattern = fields > 4 ? DomainWire.ReadString(ref reader) : null;
+        string? argsJson = fields > 5 ? DomainWire.ReadString(ref reader) : null;
+        string[]? alwaysOptions = fields > 6 ? ReadNullableStringArray(ref reader, ref state) : null;
+        string? invocationId = fields > 7 ? DomainWire.ReadString(ref reader) : null;
+        int generation = fields > 8 ? reader.ReadInt32() : 1;
+        byte[]? questionsBytes = fields > 9 ? DomainWire.ReadBytes(ref reader) : null;
+        long? timeoutMs = fields > 10 ? DomainWire.ReadNullableLong(ref reader) : null;
+        for (int i = 11; i < fields; i++)
+        {
+            reader.Skip();
+        }
+
+        var request = new InteractionRequest(
+            sessionId,
+            requestId,
+            (InteractionRequestKind)kind,
+            permission,
+            pattern,
+            argsJson,
+            alwaysOptions,
+            invocationId,
+            generation,
+            questionsBytes is null ? null : InteractionQuestionCodec.Deserialize(questionsBytes),
+            timeoutMs);
+        return new HarborEvent.InteractionRequested(request);
+    }
+
+    private static string[]? ReadNullableStringArray<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
+    {
+        if (reader.TryReadNil())
+        {
+            return null;
+        }
+
+        int count = reader.ReadArrayHeader(ref state);
+        var values = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+            values[i] = DomainWire.ReadString(ref reader) ?? string.Empty;
+        }
+
+        return values;
     }
 
     private static HarborEvent ReadAgentStarted<TReadBuffer>(

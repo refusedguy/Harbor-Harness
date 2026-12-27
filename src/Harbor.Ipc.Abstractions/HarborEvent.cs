@@ -17,7 +17,7 @@ namespace Harbor.Ipc;
 ///         Keeping the wire union small and stable means IPC clients written
 ///         in other languages (Python, JS, Rust, Go) don't need to mirror the
 ///         full 17-case <c>AgentEvent</c> hierarchy — they only need these
-///         14 cases.
+///         15 cases.
 ///     </para>
 /// </remarks>
 public abstract record HarborEvent
@@ -149,6 +149,16 @@ public abstract record HarborEvent
         /// <inheritdoc />
         public override HarborEventKind Kind => HarborEventKind.CompactionFailed;
     }
+
+    /// <summary>
+    ///     A human interaction request (approval or user-question batch) routed
+    ///     to the session owner.
+    /// </summary>
+    public sealed record InteractionRequested(InteractionRequest Request) : HarborEvent
+    {
+        /// <inheritdoc />
+        public override HarborEventKind Kind => HarborEventKind.InteractionRequested;
+    }
 }
 
 /// <summary>
@@ -198,5 +208,8 @@ public enum HarborEventKind
     ToolUpdate = 12,
 
     /// <summary>See <see cref="HarborEvent.CompactionFailed" />.</summary>
-    CompactionFailed = 13
+    CompactionFailed = 13,
+
+    /// <summary>See <see cref="HarborEvent.InteractionRequested" />.</summary>
+    InteractionRequested = 14
 }

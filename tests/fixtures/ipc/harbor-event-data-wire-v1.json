@@ -71,6 +71,11 @@
       "type": "HarborEventCompactionFailed",
       "tag": 13,
       "hex": "920d92a27331a4626f6f6d"
+    },
+    {
+      "type": "HarborEventInteractionRequested",
+      "tag": 14,
+      "hex": "920e9ba27331a56170722d3100a462617368a8726d202d7266202ab07b22636f6d6d616e64223a226c73227d91ac616c776179732d616c6c6f77a5696e762d3101c0c0"
     }
   ]
 }

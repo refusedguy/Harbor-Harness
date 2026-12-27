@@ -56,30 +56,50 @@ public static class HarborRequestTypes
     ///     The union lives in <c>Harbor.Ipc.Abstractions</c> because MessagePack's
     ///     static resolver is generated per assembly, so a request type declared
     ///     elsewhere could not be tagged, let alone serialized. Every type below
-    ///     is one of the 18 <c>[UnionTag(typeof(T), n)]</c> members of
-    ///     <c>HarborRequest.cs</c>. The equality test named in the type comment
-    ///     fails CI if this list drifts from the declared union.
+    ///     is one of the 37 <c>[UnionTag(typeof(T), n)]</c> members of
+    ///     <c>HarborRequest.cs</c> (tags 0..36, append-only). The equality test
+    ///     named in the type comment fails CI if this list drifts from the
+    ///     declared union.
     /// </remarks>
     public static IReadOnlyList<Type> All { get; } =
     [
         typeof(AbortAgentRequest),
+        typeof(BindSessionRequest),
+        typeof(ClearProviderApiKeyRequest),
         typeof(ConnectRequest),
         typeof(CreateSessionRequest),
         typeof(DeleteSessionRequest),
         typeof(DisconnectRequest),
+        typeof(ForkSessionRequest),
+        typeof(GetAuthStatusRequest),
         typeof(GetMessagesPageRequest),
         typeof(GetMessagesRequest),
+        typeof(GetPanelDataRequest),
         typeof(GetSessionRequest),
+        typeof(GetSessionStatsRequest),
+        typeof(GetSessionTreeRequest),
+        typeof(GetSettingsRequest),
+        typeof(GetTranscriptRequest),
         typeof(ListAgentsRequest),
         typeof(ListModelsRequest),
         typeof(ListProvidersRequest),
+        typeof(ListSessionsPageRequest),
         typeof(ListSessionsRequest),
         typeof(ListToolsRequest),
         typeof(PskAuthRequest),
+        typeof(RespondApprovalRequest),
+        typeof(RespondQuestionRequest),
+        typeof(RetitleSessionRequest),
+        typeof(RewindSessionRequest),
+        typeof(SearchSessionsRequest),
         typeof(SendPromptRequest),
+        typeof(SetProviderApiKeyRequest),
         typeof(StartAgentRequest),
+        typeof(SteerAgentRequest),
         typeof(SubscribeToEventsRequest),
+        typeof(TestProviderRequest),
         typeof(UpdateSessionRequest),
+        typeof(UpdateSettingsRequest),
     ];
 
     /// <summary>

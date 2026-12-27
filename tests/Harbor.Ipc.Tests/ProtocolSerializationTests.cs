@@ -42,6 +42,25 @@ namespace Harbor.Ipc.Tests;
     [Arguments(typeof(ConnectRequest))]
     [Arguments(typeof(DisconnectRequest))]
     [Arguments(typeof(PskAuthRequest))]
+    [Arguments(typeof(RespondApprovalRequest))]
+    [Arguments(typeof(RespondQuestionRequest))]
+    [Arguments(typeof(SteerAgentRequest))]
+    [Arguments(typeof(BindSessionRequest))]
+    [Arguments(typeof(ListSessionsPageRequest))]
+    [Arguments(typeof(GetSessionStatsRequest))]
+    [Arguments(typeof(GetSessionTreeRequest))]
+    [Arguments(typeof(ForkSessionRequest))]
+    [Arguments(typeof(RewindSessionRequest))]
+    [Arguments(typeof(RetitleSessionRequest))]
+    [Arguments(typeof(SearchSessionsRequest))]
+    [Arguments(typeof(GetTranscriptRequest))]
+    [Arguments(typeof(GetSettingsRequest))]
+    [Arguments(typeof(UpdateSettingsRequest))]
+    [Arguments(typeof(GetAuthStatusRequest))]
+    [Arguments(typeof(SetProviderApiKeyRequest))]
+    [Arguments(typeof(ClearProviderApiKeyRequest))]
+    [Arguments(typeof(TestProviderRequest))]
+    [Arguments(typeof(GetPanelDataRequest))]
     public async Task Request_Subtype_RoundTrips_Through_MessagePack(Type requestType)
     {
         // Construct via parameterless or default-arg constructor.
@@ -161,7 +180,19 @@ namespace Harbor.Ipc.Tests;
             new HarborEventCompactionCompleted("s1", 5, 1000),
             new HarborEventSessionStats("s1", null),
             new HarborEventToolUpdate("tc1", "partial", 1, 3, 0.5),
-            new HarborEventCompactionFailed("s1", "tokenizer blew up")
+            new HarborEventCompactionFailed("s1", "tokenizer blew up"),
+            new HarborEventInteractionRequested(
+                "s1",
+                "apr-1",
+                0,
+                "bash",
+                "rm -rf *",
+                "{\"command\":\"ls\"}",
+                ["always-allow"],
+                "inv-1",
+                1,
+                null,
+                null)
         ];
 
         foreach (var sample in samples)
@@ -282,8 +313,8 @@ namespace Harbor.Ipc.Tests;
             count++;
         }
 
-        await Assert.That(count).IsEqualTo(14)
-            .Because("the fixture covers every HarborEventData union tag 0..13");
+        await Assert.That(count).IsEqualTo(15)
+            .Because("the fixture covers every HarborEventData union tag 0..14");
     }
 
     [Test]
@@ -295,6 +326,7 @@ namespace Harbor.Ipc.Tests;
         DaemonHandshakeInfo? back = WireCodec.DeserializeDaemonHandshake(bytes);
 
         await Assert.That(back).IsEqualTo(handshake);
+        await Assert.That(back!.ProtocolVersion).IsEqualTo(HarborProtocol.CurrentVersion);
         await Assert.That(WireCodec.DeserializeDaemonHandshake(null)).IsNull();
         await Assert.That(WireCodec.DeserializeDaemonHandshake([])).IsNull();
     }

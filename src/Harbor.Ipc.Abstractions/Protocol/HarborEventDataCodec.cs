@@ -115,6 +115,21 @@ internal static class HarborEventDataCodec
                 DomainWire.WriteString(ref writer, e.SessionId);
                 DomainWire.WriteString(ref writer, e.Error);
                 break;
+            case HarborEventInteractionRequested e:
+                writer.WriteInt32(14);
+                writer.WriteArrayHeader(11);
+                DomainWire.WriteString(ref writer, e.SessionId);
+                DomainWire.WriteString(ref writer, e.RequestId);
+                writer.WriteInt32(e.Kind);
+                DomainWire.WriteString(ref writer, e.Permission);
+                DomainWire.WriteString(ref writer, e.Pattern);
+                DomainWire.WriteString(ref writer, e.ArgsJson);
+                WriteNullableStringArray(ref writer, e.AlwaysOptions);
+                DomainWire.WriteString(ref writer, e.InvocationId);
+                writer.WriteInt32(e.Generation);
+                DomainWire.WriteBytes(ref writer, e.QuestionsBytes);
+                DomainWire.WriteNullableLong(ref writer, e.TimeoutMs);
+                break;
             default:
                 throw new MessagePackSerializationException(
                     $"Unsupported HarborEventData subtype {value.GetType().Name}.");
@@ -156,8 +171,83 @@ internal static class HarborEventDataCodec
             11 => ReadSessionStats(ref reader, fields),
             12 => ReadToolUpdate(ref reader, fields),
             13 => ReadCompactionFailed(ref reader, fields),
+            14 => ReadInteractionRequested(ref reader, ref state, fields),
             _ => throw new MessagePackSerializationException($"Unknown HarborEventData tag {tag}.")
         };
+    }
+
+    private static void WriteNullableStringArray<TWriteBuffer>(
+        ref TWriteBuffer writer,
+        string[]? values)
+        where TWriteBuffer : struct, IWriteBuffer, allows ref struct
+    {
+        if (values is null)
+        {
+            writer.WriteNil();
+            return;
+        }
+
+        writer.WriteArrayHeader(values.Length);
+        for (int i = 0; i < values.Length; i++)
+        {
+            DomainWire.WriteString(ref writer, values[i]);
+        }
+    }
+
+    private static string[]? ReadNullableStringArray<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
+    {
+        if (reader.TryReadNil())
+        {
+            return null;
+        }
+
+        int count = reader.ReadArrayHeader(ref state);
+        var values = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+            values[i] = DomainWire.ReadString(ref reader) ?? string.Empty;
+        }
+
+        return values;
+    }
+
+    private static HarborEventInteractionRequested ReadInteractionRequested<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state,
+        int fields)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
+    {
+        string sessionId = fields > 0 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
+        string requestId = fields > 1 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
+        int kind = fields > 2 ? reader.ReadInt32() : 0;
+        string? permission = fields > 3 ? DomainWire.ReadString(ref reader) : null;
+        string? pattern = fields > 4 ? DomainWire.ReadString(ref reader) : null;
+        string? argsJson = fields > 5 ? DomainWire.ReadString(ref reader) : null;
+        string[]? alwaysOptions = fields > 6 ? ReadNullableStringArray(ref reader, ref state) : null;
+        string? invocationId = fields > 7 ? DomainWire.ReadString(ref reader) : null;
+        int generation = fields > 8 ? reader.ReadInt32() : 1;
+        byte[]? questionsBytes = fields > 9 ? DomainWire.ReadBytes(ref reader) : null;
+        long? timeoutMs = fields > 10 ? DomainWire.ReadNullableLong(ref reader) : null;
+        for (int i = 11; i < fields; i++)
+        {
+            reader.Skip();
+        }
+
+        return new HarborEventInteractionRequested(
+            sessionId,
+            requestId,
+            kind,
+            permission,
+            pattern,
+            argsJson,
+            alwaysOptions,
+            invocationId,
+            generation,
+            questionsBytes,
+            timeoutMs);
     }
 
     private static HarborEventAgentStarted ReadAgentStarted<TReadBuffer>(
