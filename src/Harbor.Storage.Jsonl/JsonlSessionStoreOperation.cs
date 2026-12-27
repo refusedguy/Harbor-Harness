@@ -39,12 +39,12 @@ public sealed partial class JsonlSessionStore
 
         return await Result.Try(async () =>
         {
-            var semaphore = await GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
+            var semaphore = await _sessionLocks.AcquireAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
                 ct.ThrowIfCancellationRequested();
-                _messageCache.TryGetValue(sessionId, out SessionCacheEntry? cached);
+                _cache.TryGetMessage(sessionId, out SessionCacheEntry? cached);
                 SessionFileStat preStat = default;
                 if (cached is not null)
                     preStat = SessionFileStat.Read(sessionFile);
@@ -54,9 +54,9 @@ public sealed partial class JsonlSessionStore
                 await File.AppendAllBytesAsync(sessionFile, line, ct).ConfigureAwait(false);
 
                 if (cached is not null
-                    && !TryRefreshMessageCacheAfterNonMessageAppend(sessionId, sessionFile, cached, preStat, line.Length))
+                    && !_cache.TryRefreshAfterNonMessageAppend(sessionId, sessionFile, cached, preStat, line.Length))
                 {
-                    RemoveMessageCacheEntry(sessionId);
+                    _cache.InvalidateSession(sessionId);
                 }
             }
             finally

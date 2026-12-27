@@ -45,7 +45,7 @@ public class JsonlMessageCacheTests
         try
         {
             var sessionIds = new List<string>();
-            int total = JsonlSessionStore.MessageCacheCapacity + 5;
+            int total = JsonlSessionCache.MessageCacheCapacity + 5;
             for (int i = 0; i < total; i++)
             {
                 var session = (await store.CreateAsync("/test", "code", "p", "m")).Value;
@@ -58,7 +58,7 @@ public class JsonlMessageCacheTests
                 var read = await store.GetMessagesAsync(session.Id);
                 await Assert.That(read).IsSuccessful();
                 await Assert.That(read.Value.Count).IsEqualTo(1);
-                await Assert.That(store.CachedSessionCount).IsLessThanOrEqualTo(JsonlSessionStore.MessageCacheCapacity);
+                await Assert.That(store.Cache.CachedSessionCount).IsLessThanOrEqualTo(JsonlSessionCache.MessageCacheCapacity);
             }
 
             // A warm hit returns the same cached surface without a reparse.
@@ -76,7 +76,7 @@ public class JsonlMessageCacheTests
                 await Assert.That(read).IsSuccessful();
                 await Assert.That(read.Value.Count).IsEqualTo(1);
                 await Assert.That(((UserMessage)read.Value[0]).Content).IsEqualTo($"message {i}");
-                await Assert.That(store.CachedSessionCount).IsLessThanOrEqualTo(JsonlSessionStore.MessageCacheCapacity);
+                await Assert.That(store.Cache.CachedSessionCount).IsLessThanOrEqualTo(JsonlSessionCache.MessageCacheCapacity);
             }
         }
         finally
@@ -154,7 +154,7 @@ public class JsonlMessageCacheTests
     public async Task MessageCache_EvictsByByteBudget_AndNeverStoresAnEntryOverBudget()
     {
         var store = CreateStore();
-        store.MessageCacheByteLimit = 8_000;
+        store.Cache.MessageCacheByteLimit = 8_000;
         try
         {
             string firstId = (await store.CreateAsync("/test", "code", "p", "m")).Value.Id;
@@ -163,8 +163,8 @@ public class JsonlMessageCacheTests
                 TestMessages.User(new string('a', 5_000), id: "first", sessionId: firstId, createdAt: Epoch.AddSeconds(1)));
             var firstRead = await store.GetMessagesAsync(firstId);
             await Assert.That(firstRead).IsSuccessful();
-            await Assert.That(store.CachedByteCount).IsGreaterThan(0L);
-            await Assert.That(store.CachedByteCount).IsLessThanOrEqualTo(8_000L);
+            await Assert.That(store.Cache.CachedByteCount).IsGreaterThan(0L);
+            await Assert.That(store.Cache.CachedByteCount).IsLessThanOrEqualTo(8_000L);
 
             string secondId = (await store.CreateAsync("/test", "code", "p", "m")).Value.Id;
             await store.AppendMessageAsync(
@@ -172,9 +172,9 @@ public class JsonlMessageCacheTests
                 TestMessages.User(new string('b', 5_000), id: "second", sessionId: secondId, createdAt: Epoch.AddSeconds(2)));
             var secondRead = await store.GetMessagesAsync(secondId);
             await Assert.That(secondRead).IsSuccessful();
-            await Assert.That(store.CachedSessionCount).IsLessThanOrEqualTo(1)
+            await Assert.That(store.Cache.CachedSessionCount).IsLessThanOrEqualTo(1)
                 .Because("two ~5 KiB entries exceed the 8 KiB budget");
-            await Assert.That(store.CachedByteCount).IsLessThanOrEqualTo(8_000L);
+            await Assert.That(store.Cache.CachedByteCount).IsLessThanOrEqualTo(8_000L);
 
             // Both sessions still read correctly after the budget eviction.
             var rereadFirst = await store.GetMessagesAsync(firstId);
@@ -188,7 +188,7 @@ public class JsonlMessageCacheTests
                 TestMessages.User(new string('c', 20_000), id: "oversized", sessionId: oversizedId, createdAt: Epoch.AddSeconds(3)));
             var oversizedRead = await store.GetMessagesAsync(oversizedId);
             await Assert.That(oversizedRead).IsSuccessful();
-            await Assert.That(store.CachedByteCount).IsLessThanOrEqualTo(8_000L);
+            await Assert.That(store.Cache.CachedByteCount).IsLessThanOrEqualTo(8_000L);
             var oversizedReadAgain = await store.GetMessagesAsync(oversizedId);
             await Assert.That(oversizedReadAgain).IsSuccessful();
             await Assert.That(ReferenceEquals(oversizedRead.Value, oversizedReadAgain.Value)).IsFalse()

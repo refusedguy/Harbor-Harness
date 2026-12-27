@@ -37,8 +37,8 @@ public class JsonlLargeSessionPagingTests
             await Assert.That(tail.Value.Messages[^1].Id).IsEqualTo("m4999");
             await Assert.That(tail.Value.HasEarlier).IsTrue();
             await Assert.That(tail.Value.NextCursor).IsEqualTo("m4950");
-            await Assert.That(store.CachedTailSessionCount).IsEqualTo(1);
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0)
+            await Assert.That(store.Cache.CachedTailSessionCount).IsEqualTo(1);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0)
                 .Because("tail paging must not populate the full-message cache");
 
             var earlier = await store.GetMessagesPageAsync(sessionId, 50, tail.Value.NextCursor);
@@ -46,12 +46,12 @@ public class JsonlLargeSessionPagingTests
             await Assert.That(earlier.Value.Messages.Count).IsEqualTo(50);
             await Assert.That(earlier.Value.Messages[0].Id).IsEqualTo("m4900");
             await Assert.That(earlier.Value.Messages[^1].Id).IsEqualTo("m4949");
-            await Assert.That(store.CachedTailSessionCount).IsEqualTo(1);
+            await Assert.That(store.Cache.CachedTailSessionCount).IsEqualTo(1);
 
             var full = await store.GetMessagesAsync(sessionId);
             await Assert.That(full).IsSuccessful();
             await Assert.That(full.Value.Count).IsEqualTo(SeedMessages);
-            await Assert.That(store.CachedSessionCount).IsEqualTo(1);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(1);
 
             var stats = await store.GetStatsAsync(sessionId);
             await Assert.That(stats).IsSuccessful();
@@ -67,7 +67,7 @@ public class JsonlLargeSessionPagingTests
                     agent: "code",
                     model: "claude-opus-4"));
             await Assert.That(appended).IsSuccessful();
-            await Assert.That(store.CachedSessionCount).IsEqualTo(1)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(1)
                 .Because("appending to a warm cache must refresh it incrementally instead of dropping it");
 
             var afterAppend = await store.GetMessagesAsync(sessionId);

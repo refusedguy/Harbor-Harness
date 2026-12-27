@@ -14,9 +14,9 @@
 // stores now share one acquire/evict implementation so the semantics cannot
 // drift (e.g. forgetting the CT guard or the delete-time eviction).
 //
-// Ownership note: the strip dictionary itself stays a private field of each
-// store (<c>_sessionLocks</c> — pinned by name via reflection in
-// JsonlSessionStoreConcurrencyTests). These helpers only operate on it.
+// Ownership note: the strip dictionary belongs to each store: the JSONL store
+// keeps it in JsonlSessionLockRegistry, and the SQLite store keeps its private
+// <c>_sessionLocks</c> field. These helpers only operate on it.
 
 using System.Collections.Concurrent;
 using System.Threading;

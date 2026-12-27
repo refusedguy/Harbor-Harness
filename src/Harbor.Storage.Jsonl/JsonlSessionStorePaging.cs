@@ -32,20 +32,12 @@ public sealed partial class JsonlSessionStore : IPagedSessionStore
     {
         if (!File.Exists(sessionFile))
         {
-            RemoveMessageCacheEntry(sessionId);
+            _cache.InvalidateSession(sessionId);
             return Result.Failure<SessionMessagePage>(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
         var stat = SessionFileStat.Read(sessionFile);
-        SessionTailScanWindow? cachedWindow = null;
-        if (_tailCache.TryGetValue(sessionId, out SessionTailCacheEntry? cached) && cached.IsFreshFor(stat))
-        {
-            cachedWindow = cached.Window;
-        }
-        else if (cached is not null)
-        {
-            RemoveTailCacheEntry(sessionId);
-        }
+        SessionTailScanWindow? cachedWindow = _cache.GetFreshTailWindow(sessionId, stat);
 
         Result<int> generation = cachedWindow is null
             ? SessionFileReader.ReadFormatGeneration(sessionFile, sessionId)
@@ -66,21 +58,21 @@ public sealed partial class JsonlSessionStore : IPagedSessionStore
             var after = SessionFileStat.Read(sessionFile);
             if (after.Matches(stat))
             {
-                StoreTailCacheEntry(sessionId, new SessionTailCacheEntry(
+                _cache.StoreTailEntry(sessionId, new SessionTailCacheEntry(
                     stat.LastWriteUtc,
                     stat.Length,
                     result.Window));
             }
             else
             {
-                RemoveTailCacheEntry(sessionId);
+                _cache.RemoveTailEntry(sessionId);
             }
 
             IReadOnlyList<AgentMessage> pageMessages = result.Page.Messages;
-            if (_spillStore is not null)
+            if (_writes.SpillStore is not null)
             {
                 pageMessages = await SessionFileReader.HydrateMessagesAsync(
-                    pageMessages, sessionId, _spillStore, _logger, ct).ConfigureAwait(false);
+                    pageMessages, sessionId, _writes.SpillStore, _logger, ct).ConfigureAwait(false);
             }
 
             return Result.Success(new SessionMessagePage(

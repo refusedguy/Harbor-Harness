@@ -240,12 +240,12 @@ public class JsonlSessionPagingBenchmark
             throw new InvalidOperationException(appended.Error);
         }
 
-        if (expectRefresh && _appendStore.CachedSessionCount != 1)
+        if (expectRefresh && _appendStore.Cache.CachedSessionCount != 1)
         {
             throw new InvalidOperationException("warm append did not refresh the cached surface");
         }
 
-        return _appendStore.CachedSessionCount;
+        return _appendStore.Cache.CachedSessionCount;
     }
 
     private async Task<int> AppendThenReadAsync()

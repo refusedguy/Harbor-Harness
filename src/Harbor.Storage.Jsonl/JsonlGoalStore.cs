@@ -51,11 +51,14 @@ namespace Harbor.Storage.Jsonl;
 /// </summary>
 internal sealed class JsonlGoalStore : ISessionGoalStore
 {
-    /// <summary>
-    ///     The store this axis belongs to: its per-session lock strip and its
-    ///     parsed-message cache. The axis borrows them, never copies.
-    /// </summary>
-    private readonly JsonlSessionStore _owner;
+    /// <summary>The store's per-session lock strip; shared, never copied.</summary>
+    private readonly JsonlSessionLockRegistry _locks;
+
+    /// <summary>The store's parsed-message cache; shared, never copied.</summary>
+    private readonly JsonlSessionCache _cache;
+
+    /// <summary>The store's write-side scrub policy; shared, never copied.</summary>
+    private readonly JsonlSessionWritePolicy _writes;
 
     /// <summary>
     ///     Root directory of the session files — the store's own, so a goal
@@ -69,14 +72,23 @@ internal sealed class JsonlGoalStore : ISessionGoalStore
     private readonly ILogger _logger;
 
     /// <summary>
-    ///     Bind the axis to its store.
+    ///     Bind the axis to the store's lock, cache and write-policy owners.
     /// </summary>
-    /// <param name="owner">The store that owns the session files.</param>
+    /// <param name="locks">The store's per-session lock registry.</param>
+    /// <param name="cache">The store's parsed-message cache.</param>
+    /// <param name="writes">The store's write-side scrub policy.</param>
     /// <param name="rootDirectory">Root directory of the session files.</param>
     /// <param name="logger">Logger of the owning store.</param>
-    internal JsonlGoalStore(JsonlSessionStore owner, string rootDirectory, ILogger logger)
+    internal JsonlGoalStore(
+        JsonlSessionLockRegistry locks,
+        JsonlSessionCache cache,
+        JsonlSessionWritePolicy writes,
+        string rootDirectory,
+        ILogger logger)
     {
-        _owner = owner;
+        _locks = locks;
+        _cache = cache;
+        _writes = writes;
         _rootDirectory = rootDirectory;
         _logger = logger;
     }
@@ -155,7 +167,7 @@ internal sealed class JsonlGoalStore : ISessionGoalStore
 
         return await Result.Try(async () =>
         {
-            var semaphore = await _owner.GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
+            var semaphore = await _locks.AcquireAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -178,12 +190,12 @@ internal sealed class JsonlGoalStore : ISessionGoalStore
                     // them as easily as in a tool result.
                     SessionGoalMapperKit.ToRow(goal with
                     {
-                        Objective = _owner.ScrubTextForWrite(goal.Objective),
-                        BlockedReason = _owner.ScrubOptionalTextForWrite(goal.BlockedReason),
+                        Objective = _writes.ScrubTextForWrite(goal.Objective),
+                        BlockedReason = _writes.ScrubOptionalTextForWrite(goal.BlockedReason),
                     }),
                     JsonlCodecContext.Default.GoalEntry);
                 await File.AppendAllBytesAsync(sessionFile, line, ct).ConfigureAwait(false);
-                _owner.InvalidateMessageCache(sessionId);
+                _cache.InvalidateSession(sessionId);
                 return Result.Success(goal);
             }
             finally
@@ -207,7 +219,7 @@ internal sealed class JsonlGoalStore : ISessionGoalStore
     {
         return await Result.Try(async () =>
         {
-            var semaphore = await _owner.GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
+            var semaphore = await _locks.AcquireAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -238,7 +250,7 @@ internal sealed class JsonlGoalStore : ISessionGoalStore
             {
                 if (!File.Exists(path))
                 {
-                    _owner.InvalidateMessageCache(sessionId);
+                    _cache.InvalidateSession(sessionId);
                     return Result.Failure<string>(SessionStoreErrors.SessionNotFound(sessionId));
                 }
 

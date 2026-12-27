@@ -51,10 +51,19 @@ namespace Harbor.Storage.Jsonl;
 internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
 {
     /// <summary>
-    ///     The store this axis belongs to: its per-session lock strip and
-    ///     its parsed-message cache. The axis borrows them, never copies.
+    ///     The store this axis belongs to: its message read path. The axis
+    ///     borrows it, never copies.
     /// </summary>
     private readonly JsonlSessionStore _owner;
+
+    /// <summary>The store's per-session lock strip; shared, never copied.</summary>
+    private readonly JsonlSessionLockRegistry _locks;
+
+    /// <summary>The store's parsed-message cache; shared, never copied.</summary>
+    private readonly JsonlSessionCache _cache;
+
+    /// <summary>The store's write-side scrub policy; shared, never copied.</summary>
+    private readonly JsonlSessionWritePolicy _writes;
 
     /// <summary>
     ///     Root directory of the session files — the store's own, so a
@@ -71,11 +80,23 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
     ///     Bind the axis to its store.
     /// </summary>
     /// <param name="owner">The store that owns the session files.</param>
+    /// <param name="locks">The store's per-session lock registry.</param>
+    /// <param name="cache">The store's parsed-message cache.</param>
+    /// <param name="writes">The store's write-side scrub policy.</param>
     /// <param name="rootDirectory">Root directory of the session files.</param>
     /// <param name="logger">Logger of the owning store.</param>
-    internal JsonlFeedbackStore(JsonlSessionStore owner, string rootDirectory, ILogger logger)
+    internal JsonlFeedbackStore(
+        JsonlSessionStore owner,
+        JsonlSessionLockRegistry locks,
+        JsonlSessionCache cache,
+        JsonlSessionWritePolicy writes,
+        string rootDirectory,
+        ILogger logger)
     {
         _owner = owner;
+        _locks = locks;
+        _cache = cache;
+        _writes = writes;
         _rootDirectory = rootDirectory;
         _logger = logger;
     }
@@ -143,7 +164,7 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
 
         return await Result.Try(async () =>
         {
-            var semaphore = await _owner.GetSessionLockAsync(rating.SessionId, ct).ConfigureAwait(false);
+            var semaphore = await _locks.AcquireAsync(rating.SessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -176,10 +197,10 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
                     // #1740: the note is free text the user typed, and a
                     // credential can be in it as easily as in a tool result.
                     SessionFeedbackMapperKit.ToRow(
-                        rating with { Note = _owner.ScrubOptionalTextForWrite(rating.Note) }),
+                        rating with { Note = _writes.ScrubOptionalTextForWrite(rating.Note) }),
                     JsonlCodecContext.Default.MessageRatingEntry);
                 await File.AppendAllBytesAsync(sessionFile, line, ct).ConfigureAwait(false);
-                _owner.InvalidateMessageCache(rating.SessionId);
+                _cache.InvalidateSession(rating.SessionId);
                 return Result.Success(rating);
             }
             finally
@@ -242,7 +263,7 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
 
         return await Result.Try(async () =>
         {
-            var semaphore = await _owner.GetSessionLockAsync(remark.SessionId, ct).ConfigureAwait(false);
+            var semaphore = await _locks.AcquireAsync(remark.SessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -252,10 +273,10 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
                     // #1740: the remark is free text about the session, and it
                     // leaves the machine with the rest of the log.
                     SessionFeedbackMapperKit.ToRow(
-                        remark with { Text = _owner.ScrubTextForWrite(remark.Text) }),
+                        remark with { Text = _writes.ScrubTextForWrite(remark.Text) }),
                     JsonlCodecContext.Default.SessionRemarkEntry);
                 await File.AppendAllBytesAsync(sessionFile, line, ct).ConfigureAwait(false);
-                _owner.InvalidateMessageCache(remark.SessionId);
+                _cache.InvalidateSession(remark.SessionId);
                 return Result.Success(remark);
             }
             finally
@@ -311,7 +332,7 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
 
         return await Result.Try(async () =>
         {
-            var semaphore = await _owner.GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
+            var semaphore = await _locks.AcquireAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -347,7 +368,7 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
             {
                 if (!File.Exists(path))
                 {
-                    _owner.InvalidateMessageCache(sessionId);
+                    _cache.InvalidateSession(sessionId);
                     return Result.Failure<string>(SessionStoreErrors.SessionNotFound(sessionId));
                 }
 

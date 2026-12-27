@@ -9,10 +9,10 @@
 // Verbatim move: the bodies below are the store's own, unchanged apart from
 // three owner-threaded seams, each marked in place:
 //
-//   * the per-session lock  -> _owner.GetSessionLockAsync(...) — the STORE's
+//   * the per-session lock  -> _locks.AcquireAsync(...) — the STORE's
 //     lock strip, not a copy: a checkpoint append still serializes against a
 //     message append on the same session.
-//   * the parse cache       -> _owner.InvalidateMessageCache(...) — the
+//   * the parse cache       -> _cache.InvalidateSession(...) — the
 //     STORE's cache, so a checkpoint write drops the same entry a message
 //     write does.
 //   * the originator        -> _owner.CaptureCheckpointAsync /
@@ -54,10 +54,15 @@ namespace Harbor.Storage.Jsonl;
 internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
 {
     /// <summary>
-    ///     The store this axis belongs to: its per-session lock strip, its
-    ///     parsed-message cache and its originator (#1551 Memento).
+    ///     The store this axis belongs to: its originator (#1551 Memento).
     /// </summary>
     private readonly JsonlSessionStore _owner;
+
+    /// <summary>The store's per-session lock strip; shared, never copied.</summary>
+    private readonly JsonlSessionLockRegistry _locks;
+
+    /// <summary>The store's parsed-message cache; shared, never copied.</summary>
+    private readonly JsonlSessionCache _cache;
 
     /// <summary>
     ///     Root directory of the session files — the store's own, so a
@@ -71,15 +76,24 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
     private readonly ILogger _logger;
 
     /// <summary>
-    ///     Bind the axis to its store. The store's own state (lock strip,
-    ///     parse cache, originator) is borrowed, never copied.
+    ///     Bind the axis to its store. The store's own state (lock registry,
+    ///     cache owner, originator) is shared, never copied.
     /// </summary>
     /// <param name="owner">The store that owns the session files.</param>
+    /// <param name="locks">The store's per-session lock registry.</param>
+    /// <param name="cache">The store's parsed-message cache.</param>
     /// <param name="rootDirectory">Root directory of the session files.</param>
     /// <param name="logger">Logger of the owning store.</param>
-    internal JsonlCheckpointStore(JsonlSessionStore owner, string rootDirectory, ILogger logger)
+    internal JsonlCheckpointStore(
+        JsonlSessionStore owner,
+        JsonlSessionLockRegistry locks,
+        JsonlSessionCache cache,
+        string rootDirectory,
+        ILogger logger)
     {
         _owner = owner;
+        _locks = locks;
+        _cache = cache;
         _rootDirectory = rootDirectory;
         _logger = logger;
     }
@@ -121,7 +135,7 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
         string sessionFile = resolved.Value; // guarded: returned above on failure.
         if (!File.Exists(sessionFile))
         {
-            _owner.InvalidateMessageCache(sessionId);
+            _cache.InvalidateSession(sessionId);
             return Result.Failure<SessionCheckpoint>(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
@@ -147,7 +161,7 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
         string sessionFile = resolved.Value; // guarded: returned above on failure.
         if (!File.Exists(sessionFile))
         {
-            _owner.InvalidateMessageCache(sessionId);
+            _cache.InvalidateSession(sessionId);
             return Task.FromResult(Result.Failure<IReadOnlyList<SessionCheckpoint>>(
                 SessionStoreErrors.SessionNotFound(sessionId)));
         }
@@ -167,7 +181,7 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
             ct.ThrowIfCancellationRequested();
             // Span locals cannot live in an async method (CS4012), so the
             // byte-level scan is a sync helper; the only await is the lock.
-            var semaphore = await _owner.GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
+            var semaphore = await _locks.AcquireAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -218,7 +232,7 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
         string sessionFile = resolved.Value; // guarded: returned above on failure.
         if (!File.Exists(sessionFile))
         {
-            _owner.InvalidateMessageCache(sessionId);
+            _cache.InvalidateSession(sessionId);
             return Result.Failure<SessionRewindOutcome>(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
@@ -238,7 +252,7 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
     {
         return await Result.Try(async () =>
         {
-            var semaphore = await _owner.GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
+            var semaphore = await _locks.AcquireAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -251,7 +265,7 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
                 semaphore.Release();
             }
 
-            _owner.InvalidateMessageCache(sessionId);
+            _cache.InvalidateSession(sessionId);
         }, ResultErrors.Message)
             .TapError(e => JsonlSessionStoreLog.AppendCheckpointFailed(_logger, sessionId, e));
     }

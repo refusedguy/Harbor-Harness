@@ -8,6 +8,16 @@ A session log on disk, one file per session, in the order the records were writt
 
 The store owns the on-disk schema and nothing else. It does not decide what a session IS, and it does not talk to a provider: a message arrives at `AppendMessageAsync` already built, and the store writes it.
 
+## Internal ownership
+
+`JsonlSessionStore` is a composition root plus the public contract surface. Its internal state lives in focused owners:
+
+- `JsonlSessionLockRegistry` — per-session `SemaphoreSlim` strip shared by message, checkpoint, feedback and goal writes.
+- `JsonlSessionCache` — bounded parsed-message and paged-tail caches plus incremental append refresh.
+- `JsonlSessionWritePolicy` — keyless-tier scrub, header tier marker and oversized tool-output spill.
+
+Session lifecycle lives in `JsonlSessionStoreSessions.cs`, message records in `JsonlSessionStoreMessages.cs`, and the compaction, operation, paging and snapshot axes keep their own partial files.
+
 ## Layer
 
 Infrastructure — session/persistence backend. References `Harbor.Abstractions` (Domain) only.
