@@ -62,7 +62,9 @@ public sealed class OverlayStateTests
         state = OverlayReducer.Reduce(state, new OverlayMsg.CloseTop());
         await Assert.That(state.IsActive(OverlayIds.WhichKey)).IsFalse();
         await Assert.That(state.TopModalId).IsEqualTo(OverlayIds.Dialog);
-        await Assert.That(state.FocusedId).IsEqualTo(OverlayIds.Toast);
+        // Focus stays on an unrelated focused overlay; only closing the focused
+        // overlay hands focus to the highest remaining seat.
+        await Assert.That(state.FocusedId).IsEqualTo(OverlayIds.Dialog);
 
         state = OverlayReducer.Reduce(state, new OverlayMsg.Toggle(OverlayIds.Dialog));
         await Assert.That(state.IsActive(OverlayIds.Dialog)).IsFalse();
