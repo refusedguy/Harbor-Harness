@@ -76,7 +76,6 @@ public class UiFrameworkNullabilityRules
         "src/Harbor.Ui.Framework.Projection",
         "src/Harbor.Ui.Framework.Rendering",
         "src/Harbor.Ui.Framework.Services",
-        "src/Harbor.Ui.Framework.Sessions",
         "src/Harbor.Ui.Framework.State",
         "src/Harbor.Ui.Framework.ViewModels",
     ];
@@ -175,7 +174,7 @@ public class UiFrameworkNullabilityRules
         await Assert.That(RepoPaths.RepoRoot).IsNotNull()
             .Because("Harbor.slnx must sit above the test host, or the null-forgiving gate checks nothing.");
         await Assert.That(sources.Count).IsGreaterThan(100)
-            .Because($"expected the full TEA slice (9 projects, >100 files); found {sources.Count}.");
+            .Because($"expected the full TEA slice (>100 files); found {sources.Count}.");
     }
 
     /// <summary>

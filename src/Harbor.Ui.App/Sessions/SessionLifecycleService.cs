@@ -4,7 +4,6 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
-using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Ui.App.Sessions;

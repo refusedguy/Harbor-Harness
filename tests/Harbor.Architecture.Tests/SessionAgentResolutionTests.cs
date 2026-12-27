@@ -4,7 +4,7 @@
 // -------------------------------------------
 // The issue was filed against a tree where "resolve an AgentDefinition, falling back to a
 // default" appeared to be hand-rolled eight times: five inside
-// src/Harbor.Ui.Framework.Sessions and four in apps/Harbor.App.Cli. Both numbers have
+// src/Harbor.Ui.App/Sessions and four in apps/Harbor.App.Cli. Both numbers have
 // moved since, in this repo's favour, and the honest count is not eight — so the issue's
 // headline is wrong in a way that matters, because "collapse eight copies" is a different
 // change from "close the one hole the other seven left open".
@@ -52,7 +52,7 @@
 //      register must bind the agent SessionFactory.ResolveDefaultAgentDefinition names, and
 //      must report that method's empty-registry diagnostic rather than a LINQ one.
 //
-//   2. SOURCE. Inside src/Harbor.Ui.Framework.Sessions, IAgentRegistry.GetAllAgents() is
+//   2. SOURCE. Inside src/Harbor.Ui.App/Sessions, IAgentRegistry.GetAllAgents() is
 //      read on exactly one file — SessionFactory.cs. The "named agent, else the default"
 //      lookup is therefore spelled once, and a fourth site cannot be added without this
 //      test going red on the commit that adds it.
@@ -117,7 +117,6 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
-using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -126,7 +125,7 @@ namespace Harbor.Architecture.Tests;
 /// <summary>
 ///     Issue #596: "the session names an agent this host does not register — open it on the
 ///     agent the default policy names" is answered in one place in
-///     <c>Harbor.Ui.Framework.Sessions</c>, and that place is the one
+///     <c>Harbor.Ui.App.Sessions</c>, and that place is the one
 ///     <c>SessionFactory.ResolveDefaultAgentDefinition</c> already owns.
 /// </summary>
 public sealed class SessionAgentResolutionTests
@@ -137,7 +136,6 @@ public sealed class SessionAgentResolutionTests
     ///     this specific project.
     /// </summary>
     private const string SessionsProjectDir = "Harbor.Ui.App";
-    private const string LegacySessionsProjectDir = "Harbor.Ui.Framework.Sessions";
     private const string SessionsSliceDir = SessionsProjectDir + "/Sessions";
 
     /// <summary>
@@ -415,7 +413,6 @@ public sealed class SessionAgentResolutionTests
         return
         [
             .. RepoPaths.EnumerateCsFiles(SessionsSliceDir)
-                .Concat(RepoPaths.EnumerateCsFiles(LegacySessionsProjectDir))
                 .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/'))
                 .Distinct(StringComparer.Ordinal)
                 .OrderBy(p => p, StringComparer.Ordinal)

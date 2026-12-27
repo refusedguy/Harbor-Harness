@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Services;
-namespace Harbor.Ui.Framework.Sessions;
+using Harbor.Ui.App.Services;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Read-only session queries: the active session, per-session contexts
 ///     for event routing, and cached git info. Implemented by

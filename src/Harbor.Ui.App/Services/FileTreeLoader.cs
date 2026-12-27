@@ -7,7 +7,7 @@ using Harbor.Ui.Framework.State;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Microsoft.Extensions.Logging;
 
-namespace Harbor.Ui.Framework.Services;
+namespace Harbor.Ui.App.Services;
 
 /// <summary>
 ///     Owns the file-tree listing load: what is in flight, what cancels it, and

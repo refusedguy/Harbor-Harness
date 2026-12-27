@@ -23,7 +23,7 @@ public sealed record IdentityConfig(
     /// </summary>
     /// <remarks>
     ///     #683: derived from <see cref="AgentName.Fallback" /> rather than spelled
-    ///     again. The UI slice (<c>Harbor.Ui.Framework.Sessions</c>) decides which agent
+    ///     again. The UI slice (<c>Harbor.Ui.App.Sessions</c>) decides which agent
     ///     is the default and cannot reference this assembly, so it reads the constant in
     ///     <c>Harbor.Abstractions.Contracts</c> — the innermost layer, where both sides
     ///     meet. Two layers declaring the same policy means the day one is renamed and

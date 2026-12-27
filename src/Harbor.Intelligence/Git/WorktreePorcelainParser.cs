@@ -10,7 +10,7 @@ namespace Harbor.Application.Git;
 /// <para>
 ///     This is <c>WorktreeJumpSeeder.ParsePorcelain</c>, moved. The parser was
 ///     always pure — BCL-only, no Harbor dependencies, no process — but it lived
-///     in <c>Harbor.Ui.Framework.Services</c> because that is where the spawn was,
+///     in <c>Harbor.Ui.App.Overlays</c> (moved from Services in ADR-088 F2) because that is where the spawn was,
 ///     and the spawn was the thing that had to move. Leaving the parser behind
 ///     would have meant one of two worse shapes: the Domain contract returning
 ///     porcelain text so <c>ProcessGitQuery</c> could hand the wire format back

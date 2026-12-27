@@ -1,8 +1,9 @@
 # Harbor.Ui.App
 
 The Harbor UI application layer for renderer-agnostic UI state, ports, commands,
-strings and session orchestration. It is the home for Harbor product code that
-must stay out of the reusable `Harbor.Ui.Framework` library (ADR-088).
+strings, palettes, services and session orchestration. It is the home for Harbor
+product code that must stay out of the reusable `Harbor.Ui.Framework` library
+(ADR-088).
 
 ## Layer
 
@@ -21,9 +22,9 @@ implementations.
 | `Forking/` | `ISessionForker` and `SessionForked` - narrow port over the core session fork operation. |
 | `Navigation/` | `IWorkspaceCommands` and `OverlayIds` - Harbor workspace command and overlay identifier contracts. |
 | `Strings/` | `UiStrings`, `UiStringsCatalog` and their neutral/Russian resources - the product string catalogue and DI singleton. |
-| `Services/` | `UiStringsRegistration.AddUiStrings` - composition-root registration for `IUiStrings`. |
-| `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` - the builtin system-command palette rows. |
-| `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope` and `SessionManager` - the port-consuming session orchestration cluster. |
+| `Services/` | `UiStringsRegistration.AddUiStrings`, `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker` - Harbor file-tree loading, git status projection, session status projection and string registration. |
+| `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` plus the plugin, provider, session-list, session-sidebar, session-tree and worktree-jump palette models. |
+| `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`, `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`, `SessionContext`, `SessionLog`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`, `ISessionQueries` and `ISessionStatusTracker` - the full harbor session orchestration cluster. |
 
 ## Public API
 
@@ -40,15 +41,26 @@ implementations.
 - `UiStringsRegistration.AddUiStrings(IServiceCollection)` registers the
   catalogue singleton.
 - `SystemCommandProvider.Defaults` projects the builtin system-command rows.
+- `PluginPanelModel`, `ProviderPanelModel`, `SessionListSearchModel`,
+  `SessionSidebarState`, `SessionTreePanelModel`, `WorktreeJumpPaletteModel` and
+  `WorktreeJumpSeeder` own the Harbor palette, picker, sidebar and worktree-jump
+  state and filtering.
+- `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker`
+  own Harbor file-tree demand loading, git status mapping, session git info and
+  session status projection.
 - `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`,
-  `SessionLifecycleScope` and `SessionManager` orchestrate sessions over
-  `Harbor.Abstractions` and the generic UI framework contracts.
+  `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`,
+  `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`,
+  `SessionContext`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`,
+  `ISessionQueries` and `ISessionStatusTracker` orchestrate Harbor sessions
+  over `Harbor.Abstractions` and the generic UI framework contracts.
 
 ## Wiring
 
-`Harbor.Hosting` registers `AddUiStrings()` and the session/services types.
-`Harbor.App.Cli`, `Harbor.Tui.CellForge` and the tests reference this project
-directly. No environment variable or `HARBOR_TUI` value activates the project
+`Harbor.Hosting` registers `AddUiStrings()`, the session cluster and the
+file-tree/git services. `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
+`Harbor.Tui.CellForge.UiDebug` (through CellForge) and the tests reference this
+project. No environment variable or `HARBOR_TUI` value activates the project
 itself; `HARBOR_LOCALE` selects the UI locale used by `UiStrings`.
 
 ## Usage
@@ -65,12 +77,11 @@ string title = UiStrings.Get("Settings_Title", "en");
 
 | Project | Why |
 |---------|-----|
-| `Harbor.Abstractions` | Agent, session and model contracts |
-| `Harbor.Extensions` | `Ensure` guard helpers |
+| `Harbor.Abstractions` | Agent, session, git, filesystem, permission and model contracts |
+| `Harbor.Extensions` | Shared guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
-| `Harbor.Ui.Framework.Services` | `GitSessionInfo` shared session contract |
-| `Harbor.Ui.Framework.Sessions` | Remaining session contracts and collaborators |
-| `Harbor.Ui.Framework.State` | `UiStore` and panel contracts |
+| `Harbor.Ui.Framework.State` | `UiStore`, state records and panel contracts |
+| `Harbor.Ui.Framework.ViewModels` | `StatusMappers` used by `SessionContext.StatusText` |
 
 | Package | Why |
 |---------|-----|
@@ -79,14 +90,15 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Microsoft.Extensions.Logging.Abstractions` | `ILogger` contracts |
 
 Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
-`Harbor.Ui.Framework.Tests`, `Harbor.Tui.CellForge.Tests`,
-`Harbor.App.Cli.Tests` and `Harbor.Architecture.Tests`.
+`Harbor.Ui.Framework.Tests`, `Harbor.Tui.Tests`, `Harbor.Tui.CellForge.Tests`,
+`Harbor.TestKit.Tui`, `Harbor.App.Cli.Tests` and `Harbor.Architecture.Tests`.
 
 ## Known limitations
 
 - Non-packable product layer: not a reusable NuGet package and not shipped to
   external consumers.
-- `Sessions/` currently holds only the port-consuming cluster; the rest of
-  `Harbor.Ui.Framework.Sessions` moves here in ADR-088 F2.
 - `SlashCommandCatalog` remains the single command registry until the ADR-088
   S1 metadata registry unifies help and palette surfaces.
+- Generic framework state and view-model types move here in ADR-088 F4/F5; this
+  project still depends on the temporary generic `Harbor.Ui.Framework.State` and
+  `Harbor.Ui.Framework.ViewModels` shapes.

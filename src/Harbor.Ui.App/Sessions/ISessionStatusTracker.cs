@@ -1,5 +1,5 @@
 using Harbor.Abstractions.Models;
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Per-session status tracking: get/set status plus message-count pushes.
 ///     Implemented by <see cref="SessionStatusService" /> (and forwarded by

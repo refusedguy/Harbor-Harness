@@ -1,9 +1,10 @@
 // UiFrameworkPollutionRules.cs — ADR-088 Phase 0 shrink-only anti-pollution
 // ledger for the reusable Harbor.Ui.Framework* library.
 //
-// Today's tree is not generic: the live inventory has 122 files and 202
-// top-level Harbor-specific types under src/Harbor.Ui.Framework*. Moving them
-// is the F1-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
+// Today's tree is not generic: the live inventory has 84 files and 144
+// top-level Harbor-specific types under src/Harbor.Ui.Framework* (after ADR-088
+// F1/F2 moved Abstractions/Services/Sessions debt to Harbor.Ui.App). Moving it
+// is the F3-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
 // assembly reference, forbidden project/package edge or InternalsVisibleTo
 // friend can land before the migration. Every ledger row names the exact file,
 // exact top-level types and why the debt exists; removing or moving a type
@@ -19,7 +20,6 @@ namespace Harbor.Architecture.Tests;
 internal static class UiFrameworkPollutionProbe
 {
     internal const string ProjectionProject = "Harbor.Ui.Framework.Projection";
-    internal const string SessionsProject = "Harbor.Ui.Framework.Sessions";
 
     /// <summary>References to the Harbor domain facade or its contract models.</summary>
     private static readonly Regex HarborDomainReference = new(
@@ -76,7 +76,7 @@ internal static class UiFrameworkPollutionProbe
     internal static bool IsHarborSpecific(string repoRelativePath, string rawSource)
     {
         string project = ProjectOf(repoRelativePath);
-        if (project is ProjectionProject or SessionsProject)
+        if (project is ProjectionProject)
         {
             return true;
         }
@@ -177,7 +177,6 @@ public sealed class UiFrameworkPollutionRules
             "Harbor.Ui.Framework.Abstractions",
             "Harbor.Ui.Framework.Projection",
             "Harbor.Ui.Framework.Services",
-            "Harbor.Ui.Framework.Sessions",
             "Harbor.Ui.Framework.State",
             "Harbor.Ui.Framework.ViewModels",
         ],
@@ -193,16 +192,7 @@ public sealed class UiFrameworkPollutionRules
         ["Harbor.Ui.Framework.Rendering"] = ["Harbor.Abstractions.Contracts", "Harbor.DesignSystem", "Harbor.Extensions"],
         ["Harbor.Ui.Framework.Services"] =
         [
-            "Harbor.Abstractions",
-            "Harbor.Extensions",
             "Harbor.Ui.Framework.State",
-        ],
-        ["Harbor.Ui.Framework.Sessions"] =
-        [
-            "Harbor.Abstractions",
-            "Harbor.Ui.Framework.Services",
-            "Harbor.Ui.Framework.State",
-            "Harbor.Ui.Framework.ViewModels",
         ],
         ["Harbor.Ui.Framework.State"] =
         [
@@ -227,8 +217,7 @@ public sealed class UiFrameworkPollutionRules
         ["Harbor.Ui.Framework.Abstractions"] = ["Microsoft.Extensions.Logging.Abstractions"],
         ["Harbor.Ui.Framework.Projection"] = ["Microsoft.Extensions.Logging.Abstractions"],
         ["Harbor.Ui.Framework.Rendering"] = [],
-        ["Harbor.Ui.Framework.Services"] = ["Microsoft.Extensions.Logging.Abstractions"],
-        ["Harbor.Ui.Framework.Sessions"] = ["CSharpFunctionalExtensions", "Microsoft.Extensions.Logging.Abstractions"],
+        ["Harbor.Ui.Framework.Services"] = ["CSharpFunctionalExtensions"],
         ["Harbor.Ui.Framework.State"] =
             ["CommunityToolkit.Mvvm", "CSharpFunctionalExtensions", "Microsoft.Extensions.Logging.Abstractions"],
         ["Harbor.Ui.Framework.ViewModels"] = ["CommunityToolkit.Mvvm", "Microsoft.Extensions.Logging.Abstractions"],
@@ -274,24 +263,14 @@ public sealed class UiFrameworkPollutionRules
                 ],
                 "Legacy pre-split desktop and contrib friend list on the generic services; trim to documented friends in ADR-088 F7."
             ),
-            ["Harbor.Ui.Framework.Sessions"] =
-            (
-                [
-                    "Harbor.App.Avalonia", "Harbor.App.Avalonia.Tests", "Harbor.App.Blazor", "Harbor.App.Cli",
-                    "Harbor.App.Maui", "Harbor.App.Wpf", "Harbor.E2E.App.Avalonia", "Harbor.Tui.RazorConsole",
-                    "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui",
-                ],
-                "Legacy pre-split desktop and contrib friend list; the project moves to Harbor.Ui.App.Sessions in ADR-088 F2."
-            ),
             ["Harbor.Ui.Framework.State"] =
             (
                 [
                     "Harbor.App.Avalonia", "Harbor.App.Avalonia.Tests", "Harbor.App.Blazor", "Harbor.App.Cli",
                     "Harbor.App.Maui", "Harbor.App.Wpf", "Harbor.E2E.App.Avalonia", "Harbor.Tui.RazorConsole",
                     "Harbor.Tui.SpectreTui", "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui", "Harbor.Tui.Tests",
-                    "Harbor.Ui.Framework.Sessions",
                 ],
-                "Legacy pre-split desktop, contrib and test friends plus the Sessions sibling; trim in ADR-088 F5/F7."
+                "Legacy pre-split desktop, contrib and test friends; trim in ADR-088 F5/F7."
             ),
             ["Harbor.Ui.Framework.ViewModels"] =
             (
@@ -335,9 +314,9 @@ public sealed class UiFrameworkPollutionRules
 
         await Assert.That(sources.Count).IsGreaterThan(100)
             .Because($"the Ui.Framework source walk must see >100 files; saw {sources.Count}");
-        await Assert.That(current.Count).IsGreaterThanOrEqualTo(100)
-            .Because($"the Harbor-specificity detector must see the frozen debt (122 files today); saw {current.Count}");
-        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(150)
+        await Assert.That(current.Count).IsGreaterThanOrEqualTo(80)
+            .Because($"the Harbor-specificity detector must see the frozen debt (84 files today); saw {current.Count}");
+        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(140)
             .Because("the detector must still find the Harbor-specific types in the frozen ledger");
 
         var unlistedFiles = current.Keys
@@ -414,7 +393,7 @@ public sealed class UiFrameworkPollutionRules
     public async Task Detector_FiresOnPlantedHarborSpecificCode_AndStaysQuietOnGenericCode()
     {
         // Positive controls: domain namespace reference, marker vocabulary, and a
-        // type in a project the ADR moves wholesale (Projection/Sessions).
+        // type in a project the ADR moves wholesale (Projection).
         await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(
                 "src/Harbor.Ui.Framework.State/Probe.cs",
                 "using Harbor.Abstractions.Models;\npublic sealed record ProbeState;"))
@@ -429,11 +408,6 @@ public sealed class UiFrameworkPollutionRules
                 "src/Harbor.Ui.Framework.Projection/Projection/Probe.cs",
                 "public sealed record GenericScreenModel;"))
             .IsTrue().Because("the whole Projection project is frozen debt in the ledger");
-
-        await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(
-                "src/Harbor.Ui.Framework.Sessions/Sessions/Probe.cs",
-                "public sealed record GenericSessionModel;"))
-            .IsTrue().Because("the whole Sessions project is frozen debt in the ledger");
 
         // Negative controls: generic primitives, comments and the allowed helper leaf.
         await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(

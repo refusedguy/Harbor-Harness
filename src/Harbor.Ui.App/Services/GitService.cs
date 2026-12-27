@@ -1,7 +1,7 @@
 using Harbor.Abstractions.Git;
 using Microsoft.Extensions.Logging;
 
-namespace Harbor.Ui.Framework.Services;
+namespace Harbor.Ui.App.Services;
 
 /// <summary>
 ///     Reactive wrapper that adapts <see cref="IGitQuery" /> to the session

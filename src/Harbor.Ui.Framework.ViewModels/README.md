@@ -36,7 +36,7 @@ Shared ViewModels, converters, and animation helpers for the Harbor UI Framework
 |---------|---------|
 | `Harbor.Abstractions` | Domain types |
 | `Harbor.Ui.Framework.State` | State records |
-| `Harbor.Ui.Framework.Services` | `SessionStatusTracker` |
+| `Harbor.Ui.Framework.Services` | `IDispatcherAdapter` (generic dispatcher contract; Harbor services moved to `Harbor.Ui.App` in ADR-088 F2) |
 | `Harbor.Ui.Framework.Abstractions` | Contracts |
 
 ## Tests

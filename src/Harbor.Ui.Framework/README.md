@@ -1,6 +1,6 @@
 # Harbor.Ui.Framework
 
-Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces no code of its own — consumers reference this single project to get the full TEA/ELM UI framework (State, ViewModels, Services, Projection, Sessions, Abstractions).
+Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces no code of its own — consumers reference this single project to get the generic TEA/ELM UI framework (State, ViewModels, Services, Projection, Abstractions).
 
 ## Layer
 
@@ -12,10 +12,11 @@ Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces n
 |------------------|---------|
 | `Harbor.Ui.Framework.Abstractions` | Generic contracts: diagnostics panel, shell chrome, navigation, locale/string interfaces, tool-call state |
 | `Harbor.Ui.Framework.State` | TEA state machine: `UiStore`, `UiState`, `AppReducer`, `AppMsg`, panels |
-| `Harbor.Ui.Framework.Services` | Platform services: dispatcher, dialogs, theme, toast, file picker, overlays, git |
+| `Harbor.Ui.Framework.Services` | Generic platform services: dispatcher, dialogs, theme, toast, file picker, overlays, select/fuzzy helpers |
 | `Harbor.Ui.Framework.ViewModels` | Shared VMs: chat lines, tool calls, diff, session rows, token usage |
 | `Harbor.Ui.Framework.Projection` | Renderer-agnostic projection of `UiState` → `UiScreenModel` |
-| `Harbor.Ui.Framework.Sessions` | Session orchestration: factory, manager, switcher, git tracker |
+
+Harbor product UI code — commands, strings, overlay ids, palette models, file-tree/git/session services and session orchestration — lives in `Harbor.Ui.App` (ADR-088 F1/F2).
 
 ## Public API summary
 

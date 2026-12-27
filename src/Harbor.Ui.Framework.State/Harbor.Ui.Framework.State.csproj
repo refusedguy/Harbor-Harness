@@ -37,7 +37,6 @@
     <InternalsVisibleTo Include="Harbor.Tui.RazorConsole"/>
     <InternalsVisibleTo Include="Harbor.Tui.SpectreTui"/>
     <InternalsVisibleTo Include="Harbor.Tui.Tests"/>
-    <InternalsVisibleTo Include="Harbor.Ui.Framework.Sessions"/>
     <InternalsVisibleTo Include="Harbor.App.Avalonia.Tests"/>
     <InternalsVisibleTo Include="Harbor.E2E.App.Avalonia"/>
   </ItemGroup>

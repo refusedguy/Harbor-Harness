@@ -201,8 +201,8 @@
     "src/Harbor.Tui.CellForge/Chat/Widgets/UiSettings.cs": 2,
     "src/Harbor.Tui.CellForge.UiDebug/UiDebugScenario.cs": 3,
     "src/Harbor.Tui.CellForge.UiDebug/UiDebugStepExecutor.cs": 2,
-    "src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs": 3,
-    "src/Harbor.Ui.Framework.Sessions/Sessions/SessionLifecycleService.cs": 9,
+    "src/Harbor.Ui.App/Sessions/SessionFactory.cs": 3,
+    "src/Harbor.Ui.App/Sessions/SessionLifecycleService.cs": 9,
     "src/Harbor.Ui.Framework.State/State/TuiEffectHost.cs": 1
   },
   "survivors": 182,

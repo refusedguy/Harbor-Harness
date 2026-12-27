@@ -158,8 +158,8 @@ public sealed class TestKitCompositionRules
     ///     <para>
     ///         The four families are the ones the UI doubles dragged in:
     ///         <c>Harbor.Ui.Framework*</c> (the framework itself and its
-    ///         Abstractions/State/Services/ViewModels/Projection/Rendering/
-    ///         Sessions siblings), <c>Harbor.Desktop.*</c> (the desktop view-model
+    ///         Abstractions/State/Services/ViewModels/Projection/Rendering siblings and
+    ///         the product Harbor.Ui.App), <c>Harbor.Desktop.*</c> (the desktop view-model
     ///         bases, the animation library and the desktop shell),
     ///         <c>Harbor.Terminal.Abstractions</c> (the terminal contracts), and
     ///         <c>Harbor.Application</c> (which

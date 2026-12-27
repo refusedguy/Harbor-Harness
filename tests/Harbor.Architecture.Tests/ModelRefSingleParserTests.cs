@@ -359,7 +359,7 @@ public sealed class ModelRefSingleParserTests
     ///     <b>true</b> answer — and the rule passed having never looked at the file. This is
     ///     the #591 shape (a plausible 0) reached through a swallowed exception rather
     ///     than a bad matcher, and it is load-bearing here because the consumer this
-    ///     rule names is a path constant: <c>src/Harbor.Ui.Framework.Sessions/…</c>
+    ///     rule names is a path constant: <c>src/Harbor.Ui.App/Sessions/…</c>
     ///     is exactly the kind of path a refactor moves, and #439 measured that move
     ///     as live. Two of the three call sites cannot notice (a missing file makes
     ///     them red); only the <c>== 0</c> one can, so it is the one checked here.

@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Permissions;
-using Harbor.Ui.Framework.Services;
+using Harbor.Ui.App.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 

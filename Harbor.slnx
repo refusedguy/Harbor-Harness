@@ -50,7 +50,6 @@
         <Project Path="src/Harbor.Ui.Framework.Services/Harbor.Ui.Framework.Services.csproj"/>
         <Project Path="src/Harbor.Ui.Framework.Projection/Harbor.Ui.Framework.Projection.csproj"/>
         <Project Path="src/Harbor.Ui.Framework.Rendering/Harbor.Ui.Framework.Rendering.csproj"/>
-        <Project Path="src/Harbor.Ui.Framework.Sessions/Harbor.Ui.Framework.Sessions.csproj"/>
     </Folder>
 
     <Folder Name="/src/Providers/">

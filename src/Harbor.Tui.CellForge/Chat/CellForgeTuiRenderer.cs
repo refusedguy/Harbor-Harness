@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Sessions;
 using System.Collections.Immutable;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
@@ -16,7 +17,6 @@ using EngineCells = Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.DesignSystem;

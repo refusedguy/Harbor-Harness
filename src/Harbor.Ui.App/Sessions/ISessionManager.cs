@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 using Harbor.Ui.Framework.Panels;
 /// <summary>
 ///     Facade that owns the active session and delegates creation, switching,

@@ -1,6 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Session lifecycle: create/open/branch/delete/rename plus git refresh
 ///     and config rebind. Implemented by <c>SessionLifecycleService</c>

@@ -1,6 +1,7 @@
-// UiAppLayerBoundaryRules.cs — ADR-088 Phase 0 boundary for the future
-// Harbor.Ui.App project. The project does not exist yet, so the rules discover
-// src/Harbor.Ui.App* by directory name and activate the moment it is added;
+// UiAppLayerBoundaryRules.cs — ADR-088 boundary for Harbor.Ui.App*.
+// The project was added by ADR-088 F1 and now holds Harbor services and
+// session orchestration too (F2); the rules discover src/Harbor.Ui.App* by
+// directory name, fail if the live project disappears from discovery, and
 // planted synthetic project graphs and synthetic sources prove every rule can
 // fire while today's tree stays green.
 
@@ -198,7 +199,7 @@ internal static class UiAppBoundaryProbe
     }
 }
 
-/// <summary>Future-project boundary guard for Harbor.Ui.App*.</summary>
+/// <summary>Boundary guard for Harbor.Ui.App*.</summary>
 public sealed class UiAppLayerBoundaryRules
 {
     private static string RequireRoot() =>
@@ -219,12 +220,15 @@ public sealed class UiAppLayerBoundaryRules
     }
 
     [Test]
-    public async Task CurrentTree_UiAppProjects_AreAbsentOrInsideTheBoundary()
+    public async Task CurrentTree_UiAppProjects_AreInsideTheBoundary()
     {
         _ = RequireRoot();
         IReadOnlyList<UiProjectFact> projects = UiArchitectureProjectFacts.DiscoverUiAppProjects();
         Dictionary<string, string[]> edges = BuildSrcEdges();
         var findings = new List<UiBoundaryViolation>();
+
+        await Assert.That(projects.Any(p => string.Equals(p.Name, "Harbor.Ui.App", StringComparison.Ordinal))).IsTrue()
+            .Because("Harbor.Ui.App exists since ADR-088 F1; discovery losing it would make this guard vacuous");
 
         foreach (UiProjectFact project in projects)
         {

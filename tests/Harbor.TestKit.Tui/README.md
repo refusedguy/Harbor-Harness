@@ -60,8 +60,7 @@ part follows it.
 
 This project references `Harbor.Ui.Framework.Services`,
 `Harbor.Ui.Framework.State`, `Harbor.Ui.Framework.ViewModels`,
-`Harbor.Desktop.ViewModels` (#1899 moved the desktop view-models out of
-`Harbor.Desktop.Abstractions`), `Harbor.Terminal.Abstractions` and
-`Harbor.Tui.CellForge.Engine`. `Harbor.Desktop.ViewModels` is where
-`ChatViewModelBase` and `DiffViewModelBase` live; #1835 owns moving
-them into `Harbor.Ui.Framework.ViewModels`, and the edge goes with them.
+`Harbor.Ui.App` (the session orchestration and git-info types used by
+`FakeSessionManager`), `Harbor.Terminal.Abstractions` and
+`Harbor.Tui.CellForge.Engine`. `Harbor.Ui.App` replaced the deleted
+`Harbor.Ui.Framework.Sessions` project in ADR-088 F2.

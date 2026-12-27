@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Services;
-namespace Harbor.Ui.Framework.Sessions;
+using Harbor.Ui.App.Services;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Per-session status + message-count tracking behind the narrow
 ///     <see cref="ISessionStatusTracker" /> contract. Extracted from the

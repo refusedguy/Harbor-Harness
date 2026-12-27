@@ -1,6 +1,6 @@
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Overlays;
+namespace Harbor.Ui.App.Overlays;
 
 /// <summary>
 ///     Plugin-panel status. The host derives it from the installed files on

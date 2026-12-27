@@ -1,7 +1,6 @@
 using Harbor.Abstractions.Permissions;
-using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.ViewModels;
-namespace Harbor.Ui.Framework.Sessions;
+using Harbor.Ui.App.Services;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Optional (host-only) session collaborators as explicit Func-factories.
 ///     Replaces the <see cref="IServiceProvider" /> Service Locator previously

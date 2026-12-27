@@ -84,7 +84,6 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
-using Harbor.Ui.Framework.Sessions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Harbor.Registries.Agents;
 
@@ -198,7 +197,7 @@ public sealed class MapErrorFailureShapeTests
                 + "sub-run rail has its own payload type; the three trailer sites also wrap the text in "
                 + "SubAgentFailureFormat.WithResumeTrailer, which is still a function of `e` and would "
                 + "compose with MapError the moment the types line up."),
-        // src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs is deliberately
+        // src/Harbor.Ui.App/Sessions/SessionFactory.cs is deliberately
         // NOT here any more (#600). Its two re-type sites are now
         // `ConvertFailure<Session>().MapError(…)` — a re-type the library CAN express,
         // so the exemption had nothing left to exempt. See
@@ -271,7 +270,6 @@ public sealed class MapErrorFailureShapeTests
     [Test]
     public async Task SessionsSlice_HasNoHandBuiltFailureMessage()
     {
-        const string slice = "src/Harbor.Ui.Framework.Sessions/";
         const string appSlice = "src/Harbor.Ui.App/Sessions/";
 
         int scanned = 0;
@@ -279,7 +277,7 @@ public sealed class MapErrorFailureShapeTests
 
         foreach ((string relative, string text) in ScanGuardedTrees())
         {
-            if (!relative.StartsWith(slice, StringComparison.Ordinal) && !relative.StartsWith(appSlice, StringComparison.Ordinal))
+            if (!relative.StartsWith(appSlice, StringComparison.Ordinal))
             {
                 continue;
             }

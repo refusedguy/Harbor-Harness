@@ -8,10 +8,10 @@
 // copies. The defaults match the strictest clone (dictionary contexts,
 // idle-unknown status, no gateway facts, failing lifecycle results).
 
+using Harbor.Ui.App.Sessions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.Sessions;
+using Harbor.Ui.App.Services;
 
 namespace Harbor.TestKit;
 

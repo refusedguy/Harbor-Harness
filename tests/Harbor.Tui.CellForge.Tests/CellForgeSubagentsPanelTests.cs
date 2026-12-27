@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Sessions;
 using System.Collections.Immutable;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
@@ -8,7 +9,6 @@ using Harbor.Ui.App.Navigation;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
