@@ -1,4 +1,5 @@
 using Harbor.Ui.Framework.Rendering;
+using Harbor.Ui.Framework.ViewModels;
 
 namespace Harbor.Ui.Framework.State;
 
@@ -27,7 +28,7 @@ namespace Harbor.Ui.Framework.State;
 /// <typeparam name="TState">Immutable snapshot type (reference type for the no-op short-circuit).</typeparam>
 /// <typeparam name="TMsg">Message type folded by the reducer.</typeparam>
 /// <typeparam name="TEffect">Side-effect type returned to the host.</typeparam>
-public sealed class UiStore<TState, TMsg, TEffect>
+public sealed class UiStore<TState, TMsg, TEffect> : IStateSource<TState>
     where TState : class
 {
     private readonly IUiReducer<TState, TMsg, TEffect> _reducer;
@@ -39,6 +40,8 @@ public sealed class UiStore<TState, TMsg, TEffect>
     private readonly List<EventHandler<UiStoreChangedEventArgs<TState>>> _subscribers = [];
     private volatile EventHandler<UiStoreChangedEventArgs<TState>>[] _delivery =
         Array.Empty<EventHandler<UiStoreChangedEventArgs<TState>>>();
+    private readonly List<EventHandler<TState>> _stateSubscribers = [];
+    private volatile EventHandler<TState>[] _stateDelivery = Array.Empty<EventHandler<TState>>();
 
     /// <summary>Construct a store with its initial snapshot.</summary>
     /// <param name="reducer">Pure reducer that folds messages.</param>
@@ -123,10 +126,51 @@ public sealed class UiStore<TState, TMsg, TEffect>
         }
     }
 
-    private void PublishDeliveryLocked() =>
+    /// <summary>
+    ///     Generic state stream required by <see cref="IStateSource{TState}" />:
+    ///     raised on the dispatching thread with the new snapshot for consumers
+    ///     that do not need event args or revision ordering.
+    /// </summary>
+    public event EventHandler<TState>? StateChanged
+    {
+        add
+        {
+            if (value is null)
+                return;
+            lock (_subscribersGate)
+            {
+                _stateSubscribers.Add(value);
+                PublishDeliveryLocked();
+            }
+        }
+        remove
+        {
+            if (value is null)
+                return;
+            lock (_subscribersGate)
+            {
+                for (int i = _stateSubscribers.Count - 1; i >= 0; i--)
+                {
+                    if (!_stateSubscribers[i].Equals(value))
+                        continue;
+                    _stateSubscribers.RemoveAt(i);
+                    break;
+                }
+
+                PublishDeliveryLocked();
+            }
+        }
+    }
+
+    private void PublishDeliveryLocked()
+    {
         _delivery = _subscribers.Count == 0
             ? Array.Empty<EventHandler<UiStoreChangedEventArgs<TState>>>()
             : _subscribers.ToArray();
+        _stateDelivery = _stateSubscribers.Count == 0
+            ? Array.Empty<EventHandler<TState>>()
+            : _stateSubscribers.ToArray();
+    }
 
     /// <summary>
     ///     Fold one message and commit the result. Returns the effect the reducer
@@ -170,21 +214,34 @@ public sealed class UiStore<TState, TMsg, TEffect>
     private void Notify(TState next, long revision)
     {
         var delivery = _delivery;
-        if (delivery.Length == 0)
-            return;
+        if (delivery.Length != 0)
+        {
+            var args = new UiStoreChangedEventArgs<TState>(next, revision);
+            for (int i = 0; i < delivery.Length; i++)
+            {
+                try
+                {
+                    delivery[i](this, args);
+                }
+                catch
+                {
+                    // Isolated per subscriber (issue #81): notification fan-out
+                    // must survive a failing renderer. No logging here — the store
+                    // is framework-free by design; renderers own error reporting.
+                }
+            }
+        }
 
-        var args = new UiStoreChangedEventArgs<TState>(next, revision);
-        for (int i = 0; i < delivery.Length; i++)
+        var stateDelivery = _stateDelivery;
+        for (int i = 0; i < stateDelivery.Length; i++)
         {
             try
             {
-                delivery[i](this, args);
+                stateDelivery[i](this, next);
             }
             catch
             {
-                // Isolated per subscriber (issue #81): notification fan-out
-                // must survive a failing renderer. No logging here — the store
-                // is framework-free by design; renderers own error reporting.
+                // Isolated per subscriber, matching Changed.
             }
         }
     }

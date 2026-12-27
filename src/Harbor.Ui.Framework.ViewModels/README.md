@@ -15,7 +15,7 @@ Generic view-model base and tooling for the Harbor UI Framework. Renderer-agnost
 ## Public API summary
 
 - **`StoreSubscriberViewModel<TState>`**: base class that subscribes to an `IStateSource<TState>` stream, selects slices of `TState`, and applies changed values to properties. `OnStoreChanged`/`OnAfterSelectorsApplied` are the subscription hooks; `Select`/`ApplySelectors`/`ResetSelectors` are the protected selector API.
-- **`IStateSource<TState>`**: generic `StateChanged` event seam a host adapts its dispatcher/store to; ADR-088 F5a replaces the pre-generic dispatcher event with a generic store implementation.
+- **`IStateSource<TState>`**: generic `StateChanged` event seam implemented by `UiStore<TState, TMsg, TEffect>` and inherited by `IDispatcherAdapter`.
 - **`DiffViewModel`**: unified diff view-model with `Before`, `After`, `ComputeDiff()`, `CopyAsync(copyToClipboard)`.
 - **`SideBySideDiffViewModel`**: `ObservableCollection<DiffRowViewModel>` with per-row `BrushKey`. Named for its projection since #570 — the desktop `Harbor.Desktop.Abstractions.ViewModels.DiffViewModel` is a different surface, and both compute their diff with the shared `LineDiff` engine.
 - **`QueryHistory`** and **`CommandPalettePolicies`**: prefix-scoped query history, invocation ranking, exact-query aliases and weighted scoring shared by desktop and terminal palettes.
@@ -46,4 +46,4 @@ dotnet build src/Harbor.Ui.Framework.ViewModels/Harbor.Ui.Framework.ViewModels.c
 ## Known limitations
 
 - `StoreSubscriberViewModel<TState>` uses `IEqualityComparer<T>` for selector deduplication — incorrect comparers can cause missed updates or infinite loops.
-- The state-source seam is generic, but the concrete Harbor store (`UiStore`/`UiState`) is still pre-generic until ADR-088 F5a; `Harbor.Ui.App` bridges it through `IStateSource<UiState>`.
+- The state-source seam is generic; the Harbor-specific `UiState` store binding remains in `Harbor.Ui.App`/`Harbor.Ui.Framework.State` until the F5b move.

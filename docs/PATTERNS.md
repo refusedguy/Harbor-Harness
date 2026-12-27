@@ -587,7 +587,7 @@ consistent throughout:
 | state | `State/UiState.cs` (immutable record) |
 | messages | `State/AppMsg.cs`, `State/ChatAppMsg.cs` |
 | transitions | `State/AppReducer.cs`, `State/ChatAppReducer.cs` |
-| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs::PublishDeliveryLocked` `Dispatch` → `:170` `Notify`, with a store-owned revision and a stale-drop guard |
+| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs::PublishDeliveryLocked` `Dispatch` → `:214` `Notify`, with a store-owned revision and a stale-drop guard |
 | consumption | `CellForgeTuiRenderer.cs::PumpProjection` dispatch, `:291` `PumpProjection()` — the renderer reads the fold **as data** |
 
 The split is deliberate: the generic engine (`UiStore<TState, TMsg, TEffect>` +

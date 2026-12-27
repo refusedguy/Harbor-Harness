@@ -166,6 +166,7 @@ public sealed class UiFrameworkPollutionRules
         ["Harbor.Ui.Framework.Services"] =
         [
             "Harbor.Ui.Framework.State",
+            "Harbor.Ui.Framework.ViewModels",
         ],
         ["Harbor.Ui.Framework.State"] =
         [
@@ -173,6 +174,7 @@ public sealed class UiFrameworkPollutionRules
             "Harbor.Extensions",
             "Harbor.Ui.Framework.Abstractions",
             "Harbor.Ui.Framework.Rendering",
+            "Harbor.Ui.Framework.ViewModels",
         ],
         ["Harbor.Ui.Framework.ViewModels"] = ["Harbor.Ui.Framework.Rendering"],
     };

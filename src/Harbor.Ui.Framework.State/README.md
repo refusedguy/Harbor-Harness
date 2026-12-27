@@ -17,13 +17,13 @@ composition only.
 
 ## Layer
 
-**Presentation (framework state).** Innermost UI Framework project after Abstractions. Depends on `Harbor.Ui.Framework.Abstractions`, `Harbor.Ui.Framework.Rendering`, and `Harbor.Extensions`; the surviving Harbor state files still bind `Harbor.Abstractions` until ADR-088 F5b moves them out.
+**Presentation (framework state).** Innermost UI Framework project after Abstractions. Depends on `Harbor.Ui.Framework.Abstractions`, `Harbor.Ui.Framework.Rendering`, `Harbor.Ui.Framework.ViewModels` (for `IStateSource<TState>`), and `Harbor.Extensions`; the surviving Harbor state files still bind `Harbor.Abstractions` until ADR-088 F5b moves them out.
 
 ## What's in it
 
 | Subfolder / File | Purpose |
 |------------------|---------|
-| `State/UiStore.cs` | Generic Elm-style store `UiStore<TState, TMsg, TEffect>`: immutable snapshot, store-owned revision, CAS dispatch with a no-op reference short-circuit, changed event carrying revision and stale-drop guard, subscriber isolation, damage ledger. |
+| `State/UiStore.cs` | Generic Elm-style store `UiStore<TState, TMsg, TEffect>` implementing `IStateSource<TState>`: immutable snapshot, store-owned revision, CAS dispatch with a no-op reference short-circuit, `Changed` event carrying revision and stale-drop guard, subscriber isolation, damage ledger. |
 | `State/IUiReducer.cs` | Generic `IUiReducer<TState, TMsg, TEffect>`, `IReducerPlugin<TState, TMsg, TEffect>`, `ReduceResult<TState, TEffect>`. |
 | `State/IEffectRunner.cs` | Generic `IEffectRunner<in TEffect>`. |
 | `State/FrameworkUiState.cs` | Minimal generic shell state: input, focus, viewports, panel layout and quit. |
@@ -50,7 +50,7 @@ composition only.
 
 ## Public API summary
 
-- **`UiStore<TState, TMsg, TEffect>`**: `State`, `Revision`, `Dispatch(TMsg)`, `Changed` carrying `UiStoreChangedEventArgs<TState>` with `State`, `Revision`, `IsStale(lastAppliedRevision)`.
+- **`UiStore<TState, TMsg, TEffect>`**: implements `IStateSource<TState>`; `State`, `Revision`, `Dispatch(TMsg)`, `Changed` carrying `UiStoreChangedEventArgs<TState>` with `State`, `Revision`, `IsStale(lastAppliedRevision)`, and `StateChanged` for the generic source seam.
 - **`IUiReducer` / `IReducerPlugin` / `ReduceResult` / `IEffectRunner<in TEffect>`**: generic reducer and effect contracts; the reducer may return the same state reference to short-circuit a no-op.
 - **`FrameworkUiState`**: generic input/focus/scroll/viewport/panel/quit shell state.
 - **`AppReducer.Update`**: Harbor reducer composition; the optional `IReducerPlugin<UiState, AppMsg, TuiEffect>` argument is the extension point (claim → generic → plugin post-fold).
@@ -76,6 +76,7 @@ composition only.
 | `Harbor.Extensions` | `Ensure` guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | Contracts |
 | `Harbor.Ui.Framework.Rendering` | `Rect` damage primitive and key vocabulary (`UiKeyDto`) via `KeyEventAdapter` |
+| `Harbor.Ui.Framework.ViewModels` | `IStateSource<TState>` implemented by `UiStore<TState, TMsg, TEffect>` |
 
 ## Tests
 

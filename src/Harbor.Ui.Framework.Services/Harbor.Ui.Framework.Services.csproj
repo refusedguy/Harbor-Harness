@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
+    <!-- ADR-088 F5a: IDispatcherAdapter implements IStateSource<UiState>. -->
+    <ProjectReference Include="..\Harbor.Ui.Framework.ViewModels\Harbor.Ui.Framework.ViewModels.csproj"/>
   </ItemGroup>
 
   <ItemGroup>

@@ -89,7 +89,7 @@ public abstract partial class ChatViewModelBase : StoreSubscriberViewModel<UiSta
     /// <param name="dispatcher">UI-thread marshaller / store binder.</param>
     /// <param name="logger">Logger.</param>
     protected ChatViewModelBase(IDispatcherAdapter dispatcher, ILogger logger)
-        : base(new DispatcherStateSource(dispatcher), logger)
+        : base(dispatcher, logger)
     {
         Select(state => state.Chat.IsStreaming, v => IsStreaming = v);
         Select(state => state.Chat.IsAgentRunning, v => IsAgentRunning = v);

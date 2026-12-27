@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.ViewModels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
@@ -160,6 +161,22 @@ public class GenericUiStoreTests
         await Assert.That(revisions.Count).IsEqualTo(Total);
         await Assert.That(revisions.Max()).IsEqualTo(Total);
         await Assert.That(revisions.All(r => r is >= 1 and <= Total)).IsTrue();
+    }
+
+    [Test]
+    public async Task Store_ImplementsIStateSource()
+    {
+        var store = new UiStore<CounterState, CounterMsg, CounterEffect>(
+            new CounterReducer(),
+            new CounterState(0));
+        IStateSource<CounterState> source = store;
+        var seen = new List<CounterState>();
+        source.StateChanged += (_, state) => seen.Add(state);
+
+        store.Dispatch(new CounterMsg.Increment(3));
+
+        await Assert.That(seen.Count).IsEqualTo(1);
+        await Assert.That(seen[0].Count).IsEqualTo(3);
     }
 
     [Test]

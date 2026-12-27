@@ -337,7 +337,9 @@ public class FullLayerMatrixTests
                 // #33 T1: KeyEventAdapter consumes the BCL-only UiKeyDto key
                 // vocabulary (Rendering.Input) — the reversed edge replacing the
                 // old Rendering→State one; Presentation→Presentation conforms.
-                "Harbor.Ui.Framework.Rendering", "Harbor.Extensions"]),
+                "Harbor.Ui.Framework.Rendering", "Harbor.Extensions",
+                // ADR-088 F5a: UiStore implements IStateSource<TState>.
+                "Harbor.Ui.Framework.ViewModels"]),
         // #594 removed the `Harbor.Ui.Framework.Reducers` row outright. It was
         // the second home for the AgentEvent → UI-state fold, and nothing ever
         // built a renderer on it: no composition root constructed its AppStore,
@@ -355,7 +357,9 @@ public class FullLayerMatrixTests
         // so Services now binds only the generic Ui.Framework.State dispatcher
         // contract (IDispatcherAdapter); it is a Presentation leaf over State.
         ["Harbor.Ui.Framework.Services"] = new(Layer.Presentation,
-            ["Harbor.Ui.Framework.State"]),
+            ["Harbor.Ui.Framework.State",
+                // ADR-088 F5a: IDispatcherAdapter implements IStateSource<UiState>.
+                "Harbor.Ui.Framework.ViewModels"]),
         // ADR-088 F4 moved the Harbor-specific view-models (chat, tool, session,
         // token, diff base, status mappers, cost animator) to Harbor.Ui.App.
         // What remains is generic: StoreSubscriberViewModel<TState>, QueryHistory,
