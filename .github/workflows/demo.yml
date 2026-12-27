@@ -118,6 +118,7 @@ on:
     # (tests/Harbor.Architecture.Tests/DemoGifTriggerSurfaceTests.cs).
     paths:
       - "src/Harbor.Tui.**"
+      - "src/Harbor.Ui*/**"
       - "src/Harbor.Terminal.Abstractions/**"
       - "apps/Harbor.App.Cli/**"
       - "demo/**"
