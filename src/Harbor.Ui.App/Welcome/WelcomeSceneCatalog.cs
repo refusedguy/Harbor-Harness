@@ -113,7 +113,7 @@ public static class WelcomeSceneCatalog
     public static bool TryNormalizeMascot(string? raw, out string canonical)
     {
         string value = (raw ?? string.Empty).Trim().ToLowerInvariant();
-        if (MascotAliases.TryGetValue(value, out string matched))
+        if (MascotAliases.TryGetValue(value, out string? matched) && matched is not null)
         {
             canonical = matched;
             return true;
