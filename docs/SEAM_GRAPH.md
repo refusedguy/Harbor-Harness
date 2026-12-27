@@ -95,7 +95,7 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `ITool` | [`src/Harbor.Abstractions/Tools/ITool.cs`](../src/Harbor.Abstractions/Tools/ITool.cs) | `FileHistoryToolDecorator`, `SandboxedPluginTool`, `TelemetryToolDecorator`, `AskUserQuestionTool`, `BashTool` (+26 more) / `HelloTool (plugins-cs)`, `SessionBroadcastTool`, `SessionInboxTool` (+57 more) | 74 | none | 38 |
 | `ISessionStore` | [`src/Harbor.Abstractions/Sessions/ISessionStore.cs`](../src/Harbor.Abstractions/Sessions/ISessionStore.cs) | `RemoteSessionStore`, `AttachSessionStore`, `JsonlSessionStore`, `MemorySessionStore`, `SqliteSessionStore` (+2 more) / `StoreDouble`, `CancelOnSubSpawnStore`, `ScriptedStore` (+15 more) | 95 | a factory | 14 |
 | `IEventBus` | [`src/Harbor.Abstractions/Events/IEventBus.cs`](../src/Harbor.Abstractions/Events/IEventBus.cs) | `DeferredEventBus`, `IpcEventBus`, `NullEventBus`, `InMemoryEventBus`, `NullDebugEventBus` / `CancelHonoringBus`, `CancelOnTurnStartBus`, `ThrowingUpdateBus` (+4 more) | 71 | a factory | 9 |
-| `ILlmClient` | [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs) | `RemoteProviderModelClient`, `RetryLlmClientDecorator`, `InstrumentedLlmClient` / `HangingLlmClient (Harbor.Application.Tests)`, `TokenCapturingLlmClient`, `ScriptedStreamClient` (+19 more) | 69 | none | 3 |
+| `ILlmClient` | [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs) | `RemoteProviderModelClient`, `RetryLlmClientDecorator`, `InstrumentedLlmClient` / `HangingLlmClient (Harbor.Application.Tests)`, `TokenCapturingLlmClient`, `ScriptedStreamClient` (+18 more) | 68 | none | 3 |
 | `IProviderRegistry` | [`src/Harbor.Abstractions/Providers/IProviderRegistry.cs`](../src/Harbor.Abstractions/Providers/IProviderRegistry.cs) | `ClientProviderRegistry`, `ProviderRegistry (Harbor.Registries)`, `InstrumentedProviderRegistry` / `CatalogRegistry`, `StubProviderRegistry (Harbor.App.Cli.Tests)`, `BlockingCatalogRegistry` (+10 more) | 65 | a factory | 7 |
 | `IAgentRegistry` | [`src/Harbor.Abstractions/Agents/AgentDefinition.cs`](../src/Harbor.Abstractions/Agents/AgentDefinition.cs) | `ClientAgentRegistry`, `AgentRegistry` / `FixedRegistry`, `FixedOrderAgentRegistry`, `BenchAgentRegistry` (+2 more) | 56 | a factory | 7 |
 | `IAgent` | [`src/Harbor.Abstractions/Agents/IAgent.cs`](../src/Harbor.Abstractions/Agents/IAgent.cs) | `ThinAttachAgent`, `RemoteAgent`, `DefaultAgent`, `TracingAgentProxy` / `FakeAgent (Harbor.App.Cli.Tests)`, `ScriptedAgent`, `FaultingAgent` (+6 more) | 51 | a factory | 6 |
@@ -172,7 +172,7 @@ Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Ab
   - `RemoteProviderModelClient`, [`apps/Harbor.App.Cli/Commands/AttachClientRuntime.cs`](../apps/Harbor.App.Cli/Commands/AttachClientRuntime.cs)
   - `RetryLlmClientDecorator`, [`src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs`](../src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs)
   - `InstrumentedLlmClient`, [`src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs`](../src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs)
-- **Out-of-tree implementations** (22):
+- **Out-of-tree implementations** (21):
   - `HangingLlmClient (Harbor.Application.Tests)`, [`tests/Harbor.Application.Tests/ExecutionTreeTests.cs`](../tests/Harbor.Application.Tests/ExecutionTreeTests.cs)
   - `TokenCapturingLlmClient`, [`tests/Harbor.Application.Tests/RunBudgetTests.cs`](../tests/Harbor.Application.Tests/RunBudgetTests.cs)
   - `ScriptedStreamClient`, [`tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs`](../tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs)
@@ -183,7 +183,6 @@ Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Ab
   - `StubLlmClient (Harbor.Benchmarks)`, [`tests/Harbor.Benchmarks/ProviderRegistryBenchmark.cs`](../tests/Harbor.Benchmarks/ProviderRegistryBenchmark.cs)
   - `FakeCatalogClient`, [`tests/Harbor.Config.Tests/OnboardingWizardTests.cs`](../tests/Harbor.Config.Tests/OnboardingWizardTests.cs)
   - `UsageSummaryClient`, [`tests/Harbor.Core.Tests/CompactionAccountingTests.cs`](../tests/Harbor.Core.Tests/CompactionAccountingTests.cs)
-  - `CountingCatalogClient (Harbor.Core.Tests)`, [`tests/Harbor.Core.Tests/CompactionModelResolverTests.cs`](../tests/Harbor.Core.Tests/CompactionModelResolverTests.cs)
   - `ScriptedLlmClient (Harbor.Core.Tests)`, [`tests/Harbor.Core.Tests/CompactionSummaryRetryTests.cs`](../tests/Harbor.Core.Tests/CompactionSummaryRetryTests.cs)
   - `CapturingLlmClient`, [`tests/Harbor.Core.Tests/CompactionTestBase.cs`](../tests/Harbor.Core.Tests/CompactionTestBase.cs)
   - `ScriptedSummaryClient`, [`tests/Harbor.Core.Tests/CompactionValidationTests.cs`](../tests/Harbor.Core.Tests/CompactionValidationTests.cs)
@@ -195,7 +194,7 @@ Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Ab
   - `ScriptedLlmClient (Harbor.TestKit)`, [`tests/Harbor.TestKit/Fakes/ILlmClient.cs`](../tests/Harbor.TestKit/Fakes/ILlmClient.cs)
   - `ThrowingLlmClient`, [`tests/Harbor.TestKit/Fakes/ILlmClient.cs`](../tests/Harbor.TestKit/Fakes/ILlmClient.cs)
   - `RecordedSessionLlmClient`, [`tests/Harbor.TestKit/Fakes/RecordedSessionLlmClient.cs`](../tests/Harbor.TestKit/Fakes/RecordedSessionLlmClient.cs)
-- **Named by** 69 file(s) in 27 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Benchmarks, Harbor.Config.Tests, Harbor.Core.Tests, Harbor.Hosting
+- **Named by** 68 file(s) in 27 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Benchmarks, Harbor.Config.Tests, Harbor.Core.Tests, Harbor.Hosting
 - **Registered in the container**: **no DI registration**
 - **Bypassed**: 3 direct construction(s) of the concrete type, 0 signature(s) naming the concrete type where the interface was the contract:
   - `RemoteProviderModelClient` instead of `ILlmClient`, construction at [`apps/Harbor.App.Cli/Commands/AttachClientRuntime.cs`](../apps/Harbor.App.Cli/Commands/AttachClientRuntime.cs):292
