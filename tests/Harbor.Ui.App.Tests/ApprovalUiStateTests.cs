@@ -156,7 +156,8 @@ public sealed class ApprovalUiStateTests
         ApprovalGateState editing = gate.BeginReasonEntry();
         await Assert.That(editing.EditingReason).IsTrue();
         editing = editing.AppendReason("no").AppendReason("t");
-        editing = editing.BackspaceReason().AppendReason("!").Decide(ApprovalChoice.Deny, editing.ReasonInput);
+        editing = editing.BackspaceReason().AppendReason("!");
+        editing = editing.Decide(ApprovalChoice.Deny, editing.ReasonInput);
         await Assert.That(editing.Decision).IsEqualTo(ApprovalChoice.Deny);
         await Assert.That(editing.RejectReason).IsEqualTo("not!");
         await Assert.That(editing.EditingReason).IsFalse();
@@ -165,6 +166,15 @@ public sealed class ApprovalUiStateTests
         await Assert.That(cancelled.IsPending).IsTrue();
         await Assert.That(cancelled.EditingReason).IsFalse();
         await Assert.That(cancelled.ReasonInput).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task PermissionPresentation_FormatAlwaysLines_CapsRows()
+    {
+        var lines = PermissionPresentation.FormatAlwaysLines(["bash:*", "edit:*", "read:*"], max: 2);
+        await Assert.That(lines.Count).IsEqualTo(2);
+        await Assert.That(lines[0]).IsEqualTo("bash:*");
+        await Assert.That(PermissionPresentation.FormatAlwaysLines(null)).IsEmpty();
     }
 
     [Test]

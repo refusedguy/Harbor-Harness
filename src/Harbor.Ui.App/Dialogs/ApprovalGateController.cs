@@ -321,7 +321,7 @@ public sealed class ApprovalGateController
 /// </summary>
 public static class ApprovalDiffNavigation
 {
-    public static bool TryCreateMessage(ChatAction action, out HarborAppMsg message)
+    public static bool TryCreateMessage(ChatAction action, out HarborAppMsg? message)
     {
         switch (action)
         {
@@ -332,11 +332,8 @@ public static class ApprovalDiffNavigation
                 message = new HarborAppMsg.KeyInput(ChatAction.ScrollUpLine, new UiKey(UiKeyCode.Up));
                 return true;
             default:
-                message = null!;
+                message = null;
                 return false;
         }
     }
-
-    public static bool IsDiffNavigationAction(ChatAction action) =>
-        action is ChatAction.ScrollDownLine or ChatAction.ScrollUpLine;
 }

@@ -78,8 +78,8 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
     {
         ApprovalGateState gateState = ApprovalGateFactory.Create(
             toolName, SanitizeGateDetail(detail, isStreaming), invocationId, generation);
-        _controller.QueueGate(gateState);
         ApprovalGateView view = Bind(gateState);
+        _controller.QueueGate(gateState);
         status.SignalMascot(MascotReaction.ApprovalWiggle);
         return view;
     }
@@ -191,7 +191,7 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
     /// </summary>
     public void RouteDiffNavigation(DiffPreviewViewModel diffVm, ChatAction action)
     {
-        if (!ApprovalDiffNavigation.TryCreateMessage(action, out HarborAppMsg message))
+        if (!ApprovalDiffNavigation.TryCreateMessage(action, out HarborAppMsg? message) || message is null)
         {
             return;
         }

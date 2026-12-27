@@ -81,7 +81,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
     /// <summary>
     ///     Store/controller-backed gate: <paramref name="getState" /> reads the
-    ///     current slice record and <paramref name="setState" /> publishes every
+    ///     current slice snapshot and <paramref name="setState" /> publishes every
     ///     transition to the controller.
     /// </summary>
     public ApprovalGateView(

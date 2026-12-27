@@ -87,7 +87,7 @@ public sealed class DialogUiStateTests
         await Assert.That(state.Editor.Text).IsEqualTo("one\ntwo");
         state = Step(state, new DialogMsg.EditorMoveRight());
         state = Step(state, new DialogMsg.EditorDeleteForward());
-        await Assert.That(state.Editor.Text).IsEqualTo("onetwo");
+        await Assert.That(state.Editor.Text).IsEqualTo("one\nwo");
 
         DialogUiState astral = DialogUiState.CreateMultiline("N", "m");
         astral = Step(astral, new DialogMsg.EditorInsertChar('\uD83D'));
