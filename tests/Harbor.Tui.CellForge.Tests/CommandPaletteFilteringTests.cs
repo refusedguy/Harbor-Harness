@@ -70,7 +70,7 @@ public class CommandPaletteFilteringTests
         var palette = Open();
         Type(palette, "diag");
 
-        await Assert.That(palette.State.Results.Count).IsEqualTo(1);
+        await Assert.That(palette.State.Results.Length).IsEqualTo(1);
         await Assert.That(palette.State.Results[0].Id).IsEqualTo("diagnostics");
 
         var buffer = TestRender.Buffer(80, 12);
@@ -103,7 +103,7 @@ public class CommandPaletteFilteringTests
         var palette = Open(mixed);
         Type(palette, "diag");
 
-        await Assert.That(palette.State.Results.Count).IsEqualTo(3);
+        await Assert.That(palette.State.Results.Length).IsEqualTo(3);
         await Assert.That(palette.State.Results[0].Id).IsEqualTo("diagnostics");
         var buffer = TestRender.Buffer(80, 12);
         palette.Paint(buffer, new Rect(0, 0, 80, 10));
@@ -137,7 +137,7 @@ public class CommandPaletteFilteringTests
         var palette = Open(scoped);
         Type(palette, "app");
 
-        await Assert.That(palette.State.Results.Count).IsEqualTo(2);
+        await Assert.That(palette.State.Results.Length).IsEqualTo(2);
         await Assert.That(palette.State.Results.All(r => r.Group == "App")).IsTrue();
 
         var buffer = TestRender.Buffer(80, 12);
@@ -164,14 +164,14 @@ public class CommandPaletteFilteringTests
         await Assert.That(palette.State.SelectedIndex).IsEqualTo(2);
 
         Type(palette, "theme");
-        await Assert.That(palette.State.Results.Count).IsEqualTo(1);
+        await Assert.That(palette.State.Results.Length).IsEqualTo(1);
         await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
         await Assert.That(palette.State.Results[0].Id).IsEqualTo("theme");
 
         var none = new CommandPaletteView();
         none.Controller.Show(GroupedItems);
         Type(none, "zzzz");
-        await Assert.That(none.State.Results.Count).IsEqualTo(0);
+        await Assert.That(none.State.Results.Length).IsEqualTo(0);
         await Assert.That(none.State.SelectedIndex).IsEqualTo(0);
 
         var buffer = TestRender.Buffer(60, 10);

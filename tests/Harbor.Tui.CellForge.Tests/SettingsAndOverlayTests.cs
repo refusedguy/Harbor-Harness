@@ -518,12 +518,12 @@ public class SettingsAndOverlayTests
             _ = palette.HandleKey(KeyEvent.Char(new Rune(c)));
         }
 
-        await Assert.That(palette.State.Results.Count).IsGreaterThanOrEqualTo(1);
+        await Assert.That(palette.State.Results.Length).IsGreaterThanOrEqualTo(1);
         await Assert.That(palette.State.Results[0].Id).IsEqualTo("settings");
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         _ = await palette.Controller.ExecutePendingAsync(CancellationToken.None);
         await Assert.That(committed!.Id).IsEqualTo("settings");
-        await Assert.That(palette.State.RecentItems.Count).IsEqualTo(1);
+        await Assert.That(palette.State.RecentItems.Length).IsEqualTo(1);
 
         palette.Controller.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
         string recentArt = TestRender.Art(Paint(palette, 60, 14));

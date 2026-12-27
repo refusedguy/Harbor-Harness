@@ -197,7 +197,7 @@ public class SlashPanelsCommandTests
         await new PanelsCommand().ExecuteAsync(new TuiCommandContext(host, "panels"), CancellationToken.None);
 
         await Assert.That(host.Palette.State.Visible).IsTrue();
-        await Assert.That(host.Palette.State.Results.Count).IsEqualTo(2);
+        await Assert.That(host.Palette.State.Results.Length).IsEqualTo(2);
         // Empty-query palette sorts by title: Logs before Todo.
         await Assert.That(host.Palette.State.Results[0].Title).IsEqualTo("Logs");
         await Assert.That(host.Palette.State.Results[0].Detail).Contains("closed");
@@ -251,7 +251,7 @@ public class SlashPanelsCommandTests
         await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.State.Results.Count).IsEqualTo(10);
+        await Assert.That(rig.Runner._palette.State.Results.Length).IsEqualTo(10);
         CommandItem help = rig.Runner._palette.State.Results.Single(i => i.Id == "help");
         await Assert.That(help.Title).IsEqualTo("Help");
         await Assert.That(help.Detail).Contains("closed");
@@ -260,7 +260,7 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Runner._palette.State.Results.Single(i => i.Id == "terminal").Title).IsEqualTo("Terminal");
 
         PaletteKeys.Type(rig.Runner._palette, "token");
-        await Assert.That(rig.Runner._palette.State.Results.Count).IsEqualTo(1);
+        await Assert.That(rig.Runner._palette.State.Results.Length).IsEqualTo(1);
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(await rig.Runner._palette.Controller.ExecutePendingAsync(CancellationToken.None)).IsTrue();
 
@@ -287,7 +287,7 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         int tokenIndex = -1;
-        for (int i = 0; i < rig.Runner._palette.State.Results.Count; i++)
+        for (int i = 0; i < rig.Runner._palette.State.Results.Length; i++)
         {
             if (rig.Runner._palette.State.Results[i].Id == "token-breakdown")
             {
@@ -554,7 +554,7 @@ public class SlashPanelsCommandTests
     {
         await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         PaletteKeys.Type(rig.Runner._palette, filter);
-        await Assert.That(rig.Runner._palette.State.Results.Count).IsEqualTo(1);
+        await Assert.That(rig.Runner._palette.State.Results.Length).IsEqualTo(1);
         await Assert.That(rig.Runner._palette.State.Results[0].Id).IsEqualTo(expectedId);
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(await rig.Runner._palette.Controller.ExecutePendingAsync(CancellationToken.None)).IsTrue();

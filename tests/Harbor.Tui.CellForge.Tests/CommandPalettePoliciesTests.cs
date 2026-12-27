@@ -66,7 +66,7 @@ public class CommandPalettePoliciesTests
         Type(palette, "beta");
         _ = palette.HandleKey(Key(KeyCode.Enter));
 
-        await Assert.That(palette.State.RecentQueries.Count).IsEqualTo(1);
+        await Assert.That(palette.State.RecentQueries.Length).IsEqualTo(1);
         await Assert.That(palette.State.RecentQueries[0]).IsEqualTo("beta");
 
         palette.Controller.Show(Commands);
@@ -109,7 +109,7 @@ public class CommandPalettePoliciesTests
 
         Type(palette, "quit");
 
-        await Assert.That(palette.State.Results.Count).IsEqualTo(1);
+        await Assert.That(palette.State.Results.Length).IsEqualTo(1);
         await Assert.That(palette.State.Results[0].Id).IsEqualTo("exit");
     }
 

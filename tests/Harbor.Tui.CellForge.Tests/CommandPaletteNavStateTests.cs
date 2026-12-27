@@ -41,7 +41,7 @@ public class CommandPaletteNavStateTests
         await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
         palette.Controller.Hide();
         await Assert.That(palette.State.SelectableCount).IsEqualTo(0);
-        await Assert.That(palette.State.Results.Count).IsEqualTo(0);
+        await Assert.That(palette.State.Results.Length).IsEqualTo(0);
     }
 
     [Test]

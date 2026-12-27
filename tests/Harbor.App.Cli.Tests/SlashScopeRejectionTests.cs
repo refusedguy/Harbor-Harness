@@ -63,7 +63,7 @@ public class SlashScopeRejectionTests
         await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Title == "Terminal")).IsTrue();
 
         int target = -1;
-        for (int i = 0; i < rig.Runner._palette.State.Results.Count; i++)
+        for (int i = 0; i < rig.Runner._palette.State.Results.Length; i++)
         {
             if (rig.Runner._palette.State.Results[i].Id == "panel:diagnostics")
             {
@@ -105,7 +105,7 @@ public class SlashScopeRejectionTests
         rig.Runner.Commands.OpenCommandPalette();
 
         int target = -1;
-        for (int i = 0; i < rig.Runner._palette.State.Results.Count; i++)
+        for (int i = 0; i < rig.Runner._palette.State.Results.Length; i++)
         {
             if (rig.Runner._palette.State.Results[i].Id == "panel:diagnostics")
             {

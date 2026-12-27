@@ -119,7 +119,7 @@ public class CommandPaletteCompactTests
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
         await Assert.That(palette.State.Query).IsEqualTo("m");
         await Assert.That(palette.State.SelectedIndex).IsEqualTo(1);
-        await Assert.That(palette.State.Results.Count).IsGreaterThan(1);
+        await Assert.That(palette.State.Results.Length).IsGreaterThan(1);
         string expectedId = palette.State.Results[1].Id;
 
         var buffer = TestRender.Buffer(60, 10);

@@ -277,7 +277,7 @@ public class PaletteCatalogTests
         palette.Controller.ShowDefaultCatalog();
 
         await Assert.That(palette.State.Visible).IsTrue();
-        await Assert.That(palette.State.Results.Count)
+        await Assert.That(palette.State.Results.Length)
             .IsEqualTo(CommandPaletteCatalog.SlashCatalog.Count + 10);
         await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
 

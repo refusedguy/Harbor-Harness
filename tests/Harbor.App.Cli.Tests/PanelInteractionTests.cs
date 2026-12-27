@@ -78,7 +78,7 @@ public class PanelInteractionTests
         }
 
         await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
-        await Assert.That(rig.Runner._palette.State.Results.Count).IsEqualTo(providers.Count);
+        await Assert.That(rig.Runner._palette.State.Results.Length).IsEqualTo(providers.Count);
         foreach (var row in rig.Runner._palette.State.Results)
         {
             await Assert.That(expected.ContainsKey(row.Id)).IsTrue();

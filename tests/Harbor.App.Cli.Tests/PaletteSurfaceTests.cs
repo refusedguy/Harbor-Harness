@@ -26,7 +26,7 @@ public class PaletteSurfaceTests
         rig.Runner.Commands.OpenSlashPalette();
 
         await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.State.Results.Count > 0).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Results.Length > 0).IsTrue();
         foreach (CommandItem item in rig.Runner._palette.State.Results)
         {
             await Assert.That(item.Title.StartsWith('/', StringComparison.Ordinal)).IsTrue();
