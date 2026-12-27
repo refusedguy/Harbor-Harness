@@ -29,17 +29,17 @@ public class CellWidgetLayerCompositionTests
         vm.SetUsage(12_000, 3_400, 0.0125m);
         vm.SetContext(60, 100);
 
-        Span<StatusSeg> built = stackalloc StatusSeg[8];
-        int count = vm.BuildSegments(built);
+        var built = new StatusSeg[8];
+        int count = vm.BuildSegments(built.AsSpan());
         await Assert.That(count).IsGreaterThan(0);
 
-        Span<StatusSeg> fitted = stackalloc StatusSeg[8];
-        built[..count].CopyTo(fitted);
-        int kept = StatusBarLayout.Fit(fitted[..count], 80);
+        var fitted = new StatusSeg[8];
+        built.AsSpan(0, count).CopyTo(fitted);
+        int kept = StatusBarLayout.Fit(fitted.AsSpan(0, count), 80);
         await Assert.That(kept).IsGreaterThan(0);
 
         var buffer = TestRender.Buffer(80, 1);
-        StatusBarWidget.Paint(buffer, new Rect(0, 0, 80, 1), fitted[..kept]);
+        StatusBarWidget.Paint(buffer, new Rect(0, 0, 80, 1), fitted.AsSpan(0, kept));
         string art = ScreenFixtures.Art(buffer);
         await Assert.That(art).Contains("kilocode/hy3")
             .Because("the moved widget paints through the generic StatusBarWidget over the shared ScreenBuffer");
