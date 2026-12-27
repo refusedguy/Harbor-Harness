@@ -210,7 +210,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 break;
 
             case InputEventKind.Capability when evt.Capability.Kind == CapabilityEventKind.Osc11BackgroundReport:
-                host.Lifecycle.ApplyAutoTheme(evt.Capability);
+                host.Theme.ApplyAutoTheme(evt.Capability);
                 break;
 
             case InputEventKind.Capability when evt.Capability.Kind == CapabilityEventKind.Osc99NotifyReport:
@@ -268,7 +268,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // layout the clamp depends on settles only inside PrepareFrame.
                 int resizeW = Math.Max(1, evt.Resize.Width);
                 host.ScreenSession.Resize(resizeW, Math.Max(1, evt.Resize.Height));
-                host.Lifecycle.ApplySidebarResizePolicy(resizeW);
+                host.Shell.ApplySidebarResizePolicy(resizeW);
                 break;
 
             case InputEventKind.Mouse:

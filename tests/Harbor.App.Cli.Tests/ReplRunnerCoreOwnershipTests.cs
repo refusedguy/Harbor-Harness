@@ -111,4 +111,59 @@ public class ReplRunnerCoreOwnershipTests
         await Assert.That(sessions.RecallScroll("alpha")).IsEqualTo(12);
         await Assert.That(sessions.RecallScroll("missing")).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task Runner_OwnsRendererFrameActionsAndContextWindowLookup()
+    {
+        using var rig = ReplTestRig.Create();
+        ReplFrameRenderer renderer = rig.Runner.Renderer;
+        await Assert.That(rig.Runner.Renderer).IsSameReferenceAs(renderer);
+
+        int ran = 0;
+        Task posted = rig.Runner.PostFrameActionAsync(
+            _ =>
+            {
+                ran++;
+                return Task.CompletedTask;
+            },
+            CancellationToken.None);
+        await Assert.That(ran).IsEqualTo(0);
+        await rig.Runner.DrainFrameActionsAsync(CancellationToken.None);
+        await posted;
+        await Assert.That(ran).IsEqualTo(1);
+
+        int window = await rig.Runner.ResolveContextWindowAsync("missing", "missing-model", CancellationToken.None);
+        await Assert.That(window).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ThemeController_OwnsThemeSourcesAndReloadLine()
+    {
+        using var rig = ReplTestRig.Create();
+        ReplThemeController theme = rig.Runner.Theme;
+        await Assert.That(rig.Runner.Theme).IsSameReferenceAs(theme);
+        await Assert.That(theme.TakeReloadLine()).IsNull();
+        await Assert.That(theme.TakeReloadLine()).IsNull();
+    }
+
+    [Test]
+    public async Task WelcomePresenter_OwnsStartupPreparation()
+    {
+        using var rig = ReplTestRig.Create();
+        await rig.Runner.Welcome.PrepareStartupAsync();
+        string model = $"{rig.SessionModel.ProviderId}/{rig.SessionModel.Model}";
+        await Assert.That(rig.Status.Model).IsEqualTo(model);
+        await Assert.That(rig.Screen.Timeline.Welcome.Enabled).IsTrue();
+        await Assert.That(rig.Screen.Timeline.Welcome.ModelLine).IsEqualTo("model: " + model);
+    }
+
+    [Test]
+    public async Task ShellCoordinator_OwnsSidebarResizePolicy()
+    {
+        using var rig = ReplTestRig.Create(cols: 120, rows: 40);
+        rig.Runner.Shell.ApplySidebarResizePolicy(120);
+        rig.Runner.Shell.ApplySidebarResizePolicy(121);
+        rig.Runner.Shell.ApplySidebarResizePolicy(121);
+        await Assert.That(rig.Screen.Sidebar).IsNotNull();
+    }
 }

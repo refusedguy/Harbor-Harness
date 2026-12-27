@@ -23,6 +23,24 @@ internal sealed class ReplWelcomePresenter(CellForgeReplRunner host)
     private int _transitionCols = -1;
     private int _transitionRows = -1;
 
+    /// <summary>
+    ///     Computes the startup model line, enables the welcome splash and stage,
+    ///     seeds the status model before the first frame and hydrates the sidebar
+    ///     chrome. The status model seeds assistant bubble headers because the
+    ///     bridge reads it.
+    /// </summary>
+    internal async Task PrepareStartupAsync()
+    {
+        string model = $"{host.SessionModel.ProviderId}/{host.SessionModel.Model}";
+        host.EnableWelcomeSplash($"model: {model}");
+
+        // Sidebar context (sprint UI-V2 P4): session identity + model before
+        // the first frame paints; tokens arrive via the pipeline feed per turn.
+        // StatusViewModel.Model seeds assistant bubble headers (bridge reads it).
+        host._status.Model = model;
+        await host.Sessions.SeedWelcomeChromeAsync(model).ConfigureAwait(false);
+    }
+
     private bool Empty =>
         host._timeline.Count == 0
         && host._replStore.State.Chat.Lines.Length == 0

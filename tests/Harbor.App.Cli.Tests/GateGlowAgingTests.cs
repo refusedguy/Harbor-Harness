@@ -7,7 +7,7 @@
 // That test flaked, was diagnosed as a palette race, and was fixed in #703. It is
 // a good test on the wrong half of the pipeline.
 //
-// The half a person actually sees is the CONSUMER: `ReplLifecycle.ArmGateGlow`,
+// The half a person actually sees is the CONSUMER: `ReplFrameRenderer.ArmGateGlow`,
 // which turns the ledger into `ScreenSession.Effects.Set(i, …)` and then DRAINS
 // the slots the ledger stopped feeding. Before this file, `ArmGateGlow`,
 // `_glowScratch` and `_glowEffects` appeared nowhere under `tests/`. Delete the
@@ -82,7 +82,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
-/// Drives the real <c>ReplLifecycle.ArmGateGlow</c> against a real
+/// Drives the real <c>ReplFrameRenderer.ArmGateGlow</c> against a real
 /// <see cref="VirtualizedChatTimeline" />, a real <see cref="ApprovalGateView" />, a real
 /// <see cref="PostFxPipeline" /> and a real <see cref="ScreenSession" />, and asserts that a
 /// glow slot which the ledger stops feeding actually goes dark.
@@ -127,8 +127,8 @@ public sealed class GateGlowAgingTests
     /// transforms a cell inside the armed region.
     /// </summary>
     /// <remarks>
-    ///     The accent and the region are read back from <c>runner._glowScratch</c> and
-    ///     <c>runner._glowEffects</c> AFTER <c>ArmGateGlow</c> has run, so they are the values the
+    ///     The accent and the region are read back from <c>renderer._glowScratch</c> and
+    ///     <c>renderer._glowEffects</c> AFTER <c>ArmGateGlow</c> has run, so they are the values the
     ///     consumer actually armed — not a re-derivation, and not a second probe pass whose
     ///     palette projection could differ from this frame's. Injecting the test cell with
     ///     <em>that</em> accent at <em>that</em> origin is what makes the byte assertion
@@ -149,7 +149,7 @@ public sealed class GateGlowAgingTests
         gate.BeginWarnPulse(100);
         timeline.CurrentTick = 100 + (PanelFx.PulseFrames / 4); // the pulse peak
 
-        var lifecycle = new ReplLifecycle(runner);
+        var renderer = runner.Renderer;
 
         EngineCells.PackedColor accent;
         EngineCells.Rect region;
@@ -158,7 +158,7 @@ public sealed class GateGlowAgingTests
         {
             Solve(runner);
             PaintFrame(runner, screen);
-            lifecycle.ArmGateGlow();
+            renderer.ArmGateGlow();
 
             // ONE slot, not eight: the consumer arms the slots the ledger feeds and leaves the
             // rest alone for the drain to clear.
@@ -166,13 +166,13 @@ public sealed class GateGlowAgingTests
                 .Because("the ledger published exactly one region (one pending gate at the pulse "
                        + "peak), so the consumer arms exactly one slot");
 
-            var effect = runner._glowEffects[0];
+            var effect = renderer._glowEffects[0];
             await Assert.That(effect).IsNotNull()
                 .Because("the consumer's persistent effect array is filled in place — it reuses the "
                        + "instance rather than allocating, which is what makes arming allocation-free");
             region = effect!.Region;
-            accent = runner._glowScratch[0].Accent;
-            intensity = runner._glowScratch[0].Intensity;
+            accent = renderer._glowScratch[0].Accent;
+            intensity = renderer._glowScratch[0].Intensity;
 
             await Assert.That(region.Width).IsGreaterThan(0)
                 .Because("an empty region would make the glow invisible for a reason that has "
@@ -250,7 +250,7 @@ public sealed class GateGlowAgingTests
         gate.BeginWarnPulse(100);
         timeline.CurrentTick = 100 + (PanelFx.PulseFrames / 4);
 
-        var lifecycle = new ReplLifecycle(runner);
+        var renderer = runner.Renderer;
 
         EngineCells.PackedColor accent;
         EngineCells.Rect region;
@@ -259,10 +259,10 @@ public sealed class GateGlowAgingTests
         {
             Solve(runner);
             PaintFrame(runner, screen);
-            lifecycle.ArmGateGlow();
-            region = runner._glowEffects[0]!.Region;
-            accent = runner._glowScratch[0].Accent;
-            intensity = runner._glowScratch[0].Intensity;
+            renderer.ArmGateGlow();
+            region = renderer._glowEffects[0]!.Region;
+            accent = renderer._glowScratch[0].Accent;
+            intensity = renderer._glowScratch[0].Intensity;
             screen.PaintBuffer.SetText(region.X, region.Y, "GLOW", new UIR.CellStyle(UIR.PackedColor.FromRaw(accent.Value), attrs: UIR.StyleAttr.Bold));
             await frame.FlushAsync();
         }
@@ -296,7 +296,7 @@ public sealed class GateGlowAgingTests
             // left is a slot the consumer failed to drain.
             screen.PaintBuffer.SetText(region.X, region.Y, "GLOW", new UIR.CellStyle(UIR.PackedColor.FromRaw(accent.Value), attrs: UIR.StyleAttr.Bold));
 
-            lifecycle.ArmGateGlow();
+            renderer.ArmGateGlow();
 
             await Assert.That(screen.Effects.Count).IsEqualTo(0)
                 .Because(
@@ -310,7 +310,7 @@ public sealed class GateGlowAgingTests
             // The instance is still in the consumer's array with its region intact: the pipeline
             // dropped the SLOT, nothing reallocated the scratch. This is what separates "the drain
             // is missing" from "the drain points at the wrong place".
-            var stale = runner._glowEffects[0];
+            var stale = renderer._glowEffects[0];
             await Assert.That(stale).IsNotNull()
                 .Because("_glowEffects is persistent by design; the drain clears the pipeline, not the "
                        + "cache, so a null here would mean the array was reallocated instead");
@@ -339,7 +339,7 @@ public sealed class GateGlowAgingTests
 
     /// <summary>
     /// The production frame steps this test reproduces, in the order
-    /// <c>ReplLifecycle.RenderFrameAsync</c> runs them: solve the layout, measure the frame, then
+    /// <c>ReplFrameRenderer.RenderFrameAsync</c> runs them: solve the layout, measure the frame, then
     /// paint. Only these three — everything else in that method is chrome, status projection or
     /// damage hints, none of which the glow pipeline reads.
     /// </summary>

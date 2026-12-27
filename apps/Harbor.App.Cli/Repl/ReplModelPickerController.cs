@@ -190,7 +190,7 @@ internal sealed class ReplModelPickerController(CellForgeReplRunner host)
                 sb.State = sb.State with
                 {
                     Model = canonicalModel,
-                    ContextWindow = await host.Lifecycle.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None).ConfigureAwait(false),
+                    ContextWindow = await host.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None).ConfigureAwait(false),
                 };
             }
 

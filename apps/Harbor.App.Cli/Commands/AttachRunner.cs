@@ -281,7 +281,7 @@ internal static class AttachRunner
                 }
 
                 sessionStore.MarkReady();
-                await runner.Lifecycle.PostFrameActionAsync(async token =>
+                await runner.PostFrameActionAsync(async token =>
                 {
                     clientAgents.SetSession(session);
                     remoteAgent.Initialize(session, agentDefinition);

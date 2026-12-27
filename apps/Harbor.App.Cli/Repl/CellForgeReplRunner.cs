@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Threading.Channels;
 using System.Linq;
@@ -109,6 +110,47 @@ internal sealed class CellForgeReplRunner(
     internal readonly Channel<AgentEvent> _events = Channel.CreateUnbounded<AgentEvent>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
 
+    private readonly ConcurrentQueue<Func<CancellationToken, Task>> _frameActions = new();
+
+    /// <summary>
+    ///     Queue work that must touch screen/timeline state on the frame-loop
+    ///     thread (attach handshake/session replay runs on a background task).
+    /// </summary>
+    internal Task PostFrameActionAsync(Func<CancellationToken, Task> action, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _frameActions.Enqueue(async token =>
+        {
+            try
+            {
+                await action(token).ConfigureAwait(false);
+                completion.TrySetResult();
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                completion.TrySetCanceled(token);
+            }
+            catch (Exception ex)
+            {
+                completion.TrySetException(ex);
+            }
+        });
+        _wake.Writer.TryWrite(null);
+        return completion.Task.WaitAsync(ct);
+    }
+
+    internal async Task DrainFrameActionsAsync(CancellationToken ct)
+    {
+        while (_frameActions.TryDequeue(out Func<CancellationToken, Task>? frameAction))
+        {
+            if (frameAction is not null)
+            {
+                await frameAction(ct).ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>TEA accumulator (epic C): every agent event is dual-written here
     /// alongside the bridge. Nothing paints from it yet (status does in step 3) —
     /// it only accumulates Lines/Cost/Status so projection has real state later.</summary>
@@ -176,6 +218,16 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Owns welcome stage activation, transition, tiles and painted state.</summary>
     internal ReplWelcomePresenter Welcome => _welcome ??= new ReplWelcomePresenter(this);
 
+    private ReplFrameRenderer? _renderer;
+
+    /// <summary>Owns frame rendering, damage hints, gate-glow slots and frame heartbeat cadence.</summary>
+    internal ReplFrameRenderer Renderer => _renderer ??= new ReplFrameRenderer(this);
+
+    private ReplThemeController? _theme;
+
+    /// <summary>Owns custom theme watchers and OSC 11 auto-theme application.</summary>
+    internal ReplThemeController Theme => _theme ??= new ReplThemeController(this);
+
     // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
     IAgent IReplHost.Agent => core.Agent;
 
@@ -215,7 +267,42 @@ internal sealed class CellForgeReplRunner(
     Task IReplHost.ExecuteInfoAsync(string text, CancellationToken ct) => Commands.ExecuteInfoCommandAsync(text, ct);
     Task IReplHost.SyncSessionsToStoreAsync(CancellationToken ct) => Sessions.SyncSessionsToStoreAsync(ct);
     Task<int> IReplHost.ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct)
-        => Lifecycle.ResolveContextWindowAsync(providerId, modelId, ct);
+        => ResolveContextWindowAsync(providerId, modelId, ct);
+
+    /// <summary>
+    ///     Resolve the model's context window from the cached provider catalog
+    ///     (no network — cache only). Unknown model/provider yields 0.
+    /// </summary>
+    internal async Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct)
+    {
+        // Best-effort: hosts without a provider registry (smoke tests) get 0.
+        if (ProviderRegistry is not { } registry)
+        {
+            return 0;
+        }
+
+        var pid = ProviderId.TryCreate(providerId);
+        if (pid.IsFailure)
+        {
+            return 0;
+        }
+
+        var models = await registry.GetModelsCachedAsync(pid.Value, ct).ConfigureAwait(false);
+        if (models.IsFailure)
+        {
+            return 0;
+        }
+
+        foreach (var m in models.Value)
+        {
+            if (string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase))
+            {
+                return Math.Max(0, m.ContextWindow);
+            }
+        }
+
+        return 0;
+    }
     IConfigStore IReplHost.ConfigStore => core.ConfigStore;
     IProviderRegistry IReplHost.ProviderRegistry => core.ProviderRegistry;
     IAgentRegistry IReplHost.AgentRegistry => core.AgentRegistry;
@@ -256,13 +343,6 @@ internal sealed class CellForgeReplRunner(
         ApplySessionTitle);
     private SessionTitleService? _titles;
     internal SessionTitleService Titles => _titles ??= new SessionTitleService(this, core.Logger);
-    internal ThemeFileWatcher? _themeWatcher;
-
-    /// <summary>Themes-directory live-reload (#622) — the additive half of the
-    /// theme axis: a theme is a file in <c>~/.harbor/themes</c>, so adding one
-    /// edits no code. Mutually exclusive with <see cref="_themeWatcher" />, which
-    /// watches the single <c>HARBOR_THEME_FILE</c> that takes precedence.</summary>
-    internal ThemeDirectoryWatcher? _themeDirectoryWatcher;
     private ReplInputLoop? _input;
     internal ReplInputLoop Input => _input ??= new ReplInputLoop(this);
     private SessionPromptHistory? _promptHistory;
@@ -342,11 +422,6 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Leader digit hand-off: the quick-switch chord resolves into a
     /// session switch on the frame loop (async work can't run inside Bind actions).</summary>
     internal char? _quickSwitchChord;
-
-    /// <summary>Theme live-reload hand-off: the watcher's poll timer thread
-    /// writes the line, the frame loop drains and appends it — the bridge is
-    /// touched from the frame thread only.</summary>
-    internal volatile string? _themeReloadLine;
 
     /// <summary>
     /// Setup-checklist damage hand-off (issue #383): a completion detected off
@@ -558,10 +633,6 @@ internal sealed class CellForgeReplRunner(
     Task IProviderAuthHost.OpenProviderAuthAsync(string? providerId, CancellationToken ct) =>
         Overlays.ProviderAuth.OpenAsync(providerId, ct);
 
-    /// <summary>True when a custom theme file exists — it owns the palette and
-    /// the OSC 11 auto-detect must not override it (file wins, P3.2 > P3.3).</summary>
-    internal bool _themeFileApplied;
-
     internal int _timelineViewportH;
 
     internal void ApplySessionTitle()
@@ -669,25 +740,6 @@ internal sealed class CellForgeReplRunner(
     internal readonly List<UIR.Rect> _damageRectScratch = [];
     internal readonly UIR.Rect[] _fxDamageScratch = new UIR.Rect[VirtualizedChatTimeline.MaxFxDamage];
 
-    /// <summary>Post-render glow slots (renderer-moat T3): preallocated effect
-    /// instances + the frame's glow-region scratch — the pipeline itself lives
-    /// on the <see cref="ScreenSession"/> and is refreshed per frame.</summary>
-    internal readonly GlowEffect[] _glowEffects = new GlowEffect[VirtualizedChatTimeline.MaxFxDamage];
-    internal readonly GlowRegion[] _glowScratch = new GlowRegion[VirtualizedChatTimeline.MaxFxDamage];
-
-    /// <summary>Width the sidebar spring policy was last applied for (P1.6
-    /// spring resize): 0 until the first frame so cold start snaps instead
-    /// of replaying the static geometry as motion.</summary>
-    internal int _sidebarPolicyCols;
-    internal SidebarMode _sidebarPolicyMode = SidebarMode.Auto;
-    internal int _sidebarPolicyWidth = SideBarLayout.DefaultWidth;
-    internal SidebarSide _sidebarPolicySide = SidebarSide.Right;
-
-    /// <summary>False until the first policy application — cold start snaps
-    /// (static solve already matches the targets), only real width changes
-    /// afterwards are animated.</summary>
-    internal bool _sidebarPolicyWasApplied;
-
     internal bool _quitRequested;
     internal int? _slashExitCode;
 
@@ -733,7 +785,7 @@ internal sealed class CellForgeReplRunner(
     {
         var scope = new ExternalEditorScope(
             ModeController,
-            leaveScreen: token => Backend.WriteAsync(ReplLifecycle.Utf8(SeqLeaveAltScreen), token),
+            leaveScreen: token => Backend.WriteAsync(Encoding.UTF8.GetBytes(SeqLeaveAltScreen), token),
             enterScreenAndRepaint: ResumeAfterExternalEditorAsync,
             stdinRedirected: null,
             getEnv: null,
@@ -755,7 +807,7 @@ internal sealed class CellForgeReplRunner(
         string argument = line > 0 ? $"{path}:{line}" : path;
         var scope = new ExternalEditorScope(
             ModeController,
-            leaveScreen: token => Backend.WriteAsync(ReplLifecycle.Utf8(SeqLeaveAltScreen), token),
+            leaveScreen: token => Backend.WriteAsync(Encoding.UTF8.GetBytes(SeqLeaveAltScreen), token),
             enterScreenAndRepaint: ResumeAfterExternalEditorAsync,
             stdinRedirected: null,
             getEnv: null,
@@ -781,20 +833,11 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     private async ValueTask ResumeAfterExternalEditorAsync(CancellationToken ct)
     {
-        await Backend.WriteAsync(ReplLifecycle.Utf8(SeqEnterAltScreen), ct).ConfigureAwait(false);
+        await Backend.WriteAsync(Encoding.UTF8.GetBytes(SeqEnterAltScreen), ct).ConfigureAwait(false);
         ScreenSession.Front.BlankAll();
         ScreenSession.DamageAll();
         _replStore.DamageAll();
         _frameDirtySeq++;
         _wake.Writer.TryWrite(null);
     }
-
-    /// <summary>
-    /// Heartbeat condition (#170): the Running/Compacting spinner plus any
-    /// mascot reaction/latch still playing out in Idle — the error/success face
-    /// revives by itself once the latch expires instead of freezing mid-sequence
-    /// forever. Internal for the heartbeat unit tests (InternalsVisibleTo).
-    /// </summary>
-    internal static bool ShouldKeepHeartbeat(StatusBarMode mode, bool mascotAnimating, bool windowFocused = true, bool animationDebt = false) =>
-        ReplLifecycle.ShouldKeepHeartbeat(mode, mascotAnimating, windowFocused, animationDebt);
 }

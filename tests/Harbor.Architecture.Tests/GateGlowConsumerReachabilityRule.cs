@@ -695,7 +695,7 @@ public sealed class GateGlowConsumerReachabilityRule
     /// </summary>
     private static readonly string[] MeasuredConsumers =
     [
-        "ArmGateGlow (apps/Harbor.App.Cli/Repl/ReplLifecycle.cs, arm=1 disarm=1)",
+        "ArmGateGlow (apps/Harbor.App.Cli/Repl/ReplFrameRenderer.cs, arm=1 disarm=1)",
     ];
 
     /// <summary>
@@ -782,7 +782,7 @@ public sealed class GateGlowConsumerReachabilityRule
                 "a product method that turns the gate-glow ledger into post-fx slot writes has NO test "
                 + "calling it. The ledger's PRODUCER half is covered (PostFxTests asserts the region "
                 + "count goes to zero once the gate is decided); the CONSUMER half is "
-                + "ReplLifecycle.ArmGateGlow, and nothing under tests/ calls it. That matters more "
+                + "ReplFrameRenderer.ArmGateGlow, and nothing under tests/ calls it. That matters more "
                 + "than an average uncovered method because PostFxPipeline's slot table is persistent "
                 + "and Flush runs every armed effect, so the drain loop at the tail of ArmGateGlow is "
                 + "the only thing that turns the glow off. Delete it and PostFxTests stays green while "

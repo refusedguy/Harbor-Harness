@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Events;
@@ -48,12 +47,14 @@ namespace Harbor.App.Cli.Repl;
 /// <summary>
 ///     Terminal lifecycle + frame loop behind the CellForge REPL (G2 split
 ///     of <see cref="CellForgeReplRunner"/>, issue #174): screen enter/leave,
-///     the event-driven frame loop and the post-render glow pipeline, theme
-///     probing and welcome text. Frame rendering itself (gated frame, status
-///     snapshot, solve/paint/flush, damage hints) lives on
+///     the event-driven loop and terminal title projection. Frame rendering
+///     (gated frame, status snapshot, solve/paint/flush, damage hints,
+///     gate-glow slots and heartbeat cadence) lives on
 ///     <see cref="ReplFrameRenderer"/> (#95 slice, issue #1506), with the
-///     pure frame model on <see cref="ReplFrameModel"/> and welcome stage
-///     state on <see cref="ReplWelcomePresenter"/>.
+///     pure frame model on <see cref="ReplFrameModel"/>, welcome stage state
+///     on <see cref="ReplWelcomePresenter"/>, startup theme sources on
+///     <see cref="ReplThemeController"/> and sidebar spring policy on
+///     <see cref="ReplShellCoordinator"/>.
 ///     Inline-image capability wiring (issue #387) lives here too: the probe
 ///     verdict is handed to the session's image layer and to the timeline at
 ///     startup.
@@ -63,39 +64,8 @@ namespace Harbor.App.Cli.Repl;
 /// </summary>
 internal sealed class ReplLifecycle(CellForgeReplRunner host)
 {
-    /// <summary>Frame-render path (#95 slice, issue #1506) — see <see cref="ReplFrameRenderer"/>.</summary>
-    private readonly ReplFrameRenderer _frames = new(host);
-    private readonly ConcurrentQueue<Func<CancellationToken, Task>> _frameActions = new();
     private string? _lastConnectionBanner;
     private bool _attachConnectedOnce;
-
-    /// <summary>
-    ///     Queue work that must touch screen/timeline state on the frame-loop
-    ///     thread (attach handshake/session replay runs on a background task).
-    /// </summary>
-    internal Task PostFrameActionAsync(Func<CancellationToken, Task> action, CancellationToken ct)
-    {
-        ArgumentNullException.ThrowIfNull(action);
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _frameActions.Enqueue(async token =>
-        {
-            try
-            {
-                await action(token).ConfigureAwait(false);
-                completion.TrySetResult();
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                completion.TrySetCanceled(token);
-            }
-            catch (Exception ex)
-            {
-                completion.TrySetException(ex);
-            }
-        });
-        host._wake.Writer.TryWrite(null);
-        return completion.Task.WaitAsync(ct);
-    }
 
     private static bool IsThinAttach(CellForgeReplRunner runner)
     {
@@ -127,26 +97,26 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             ReplLifecycleLog.RequiresTty(host.Log, ex);
             return 1;
         }
-        await host.Backend.WriteAsync(Utf8(CellForgeReplRunner.SeqEnterAltScreen), ct).ConfigureAwait(false);
+        await host.Backend.WriteAsync(Encoding.UTF8.GetBytes(CellForgeReplRunner.SeqEnterAltScreen), ct).ConfigureAwait(false);
 
         // OSC 11 auto-theme probe (sprint UI-V2 P3.3): ask the terminal for its
         // background; the answer surfaces as a Capability event and flips the
-        // palette before the first frame. A custom JSON theme (ArmThemeWatcher)
+        // palette before the first frame. A custom JSON theme (ReplThemeController)
         // applied later always wins over the auto pick.
-        await host.Backend.WriteAsync(Utf8(DsProbe.Query), ct).ConfigureAwait(false);
+        await host.Backend.WriteAsync(Encoding.UTF8.GetBytes(DsProbe.Query), ct).ConfigureAwait(false);
 
         // OSC 99 notification capability probe (osc-sprint §777): terminals
         // without the protocol ignore the query silently — answers flip the
         // notify transport to kitty's native family; the urxvt 777 family is
         // the env-detected fallback at fire time.
-        await host.Backend.WriteAsync(Utf8(TerminalQueries.Osc99NotifyProbe), ct).ConfigureAwait(false);
+        await host.Backend.WriteAsync(Encoding.UTF8.GetBytes(TerminalQueries.Osc99NotifyProbe), ct).ConfigureAwait(false);
 
         host.SettingsFlow.ApplyStartupSettings();
         host.ScreenSession.SetDeltaClock(() => Environment.TickCount64);
-        await PrintWelcomeAsync().ConfigureAwait(false);
+        await host.Welcome.PrepareStartupAsync().ConfigureAwait(false);
         host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
         await host.LoadInitialHistoryAsync(ct).ConfigureAwait(false);
-        ArmThemeWatcher();
+        host.Theme.ArmWatcher();
 
         // Inline-image capability (issue #387): the probe ran once at startup,
         // so hand its verdict to the session's image layer and to the timeline
@@ -237,7 +207,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         // the protocol ignore it and never report focus. The session then keeps
         // animating as before. CSI I / CSI O arrive as typed Focus input events
         // and park the heartbeat while the window is unfocused.
-        await host.Backend.WriteAsync(Utf8(TerminalQueries.FocusTrackingEnable), ct).ConfigureAwait(false);
+        await host.Backend.WriteAsync(Encoding.UTF8.GetBytes(TerminalQueries.FocusTrackingEnable), ct).ConfigureAwait(false);
 
         // One spinner heartbeat while the status bar animates; re-armed per frame.
         using var spinnerTimer = new Timer(
@@ -272,8 +242,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
 
             host.Screen.Status.AnimationClock = null;
             host.DisposePipeline();
-            host._themeWatcher?.Dispose();
-            host._themeDirectoryWatcher?.Dispose();
+            host.Theme.Dispose();
             host._settingsFlow?.Dispose();
             // #674: stop pushing core diagnostics into a store the REPL is
             // leaving. The aggregator outlives the REPL (it is a process
@@ -284,7 +253,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 // #2218: drop focus reporting before leaving the alternate
                 // screen so a stale ?1004h never survives into the caller's
                 // shell. The leave sequence itself stays byte-identical.
-                await host.Backend.WriteAsync(Utf8(TerminalQueries.FocusTrackingDisable + CellForgeReplRunner.SeqLeaveAltScreen), CancellationToken.None).ConfigureAwait(false);
+                await host.Backend.WriteAsync(Encoding.UTF8.GetBytes(TerminalQueries.FocusTrackingDisable + CellForgeReplRunner.SeqLeaveAltScreen), CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -337,13 +306,13 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     {
         var inputReader = host.InputSource.Events;
 
-        await _frames.RenderFrameAsync(ct).ConfigureAwait(false);
+        await host.Renderer.RenderFrameAsync(ct).ConfigureAwait(false);
         Harbor.App.Cli.Hosting.StartupProbe.MarkFirstFrame();
         Harbor.App.Cli.Hosting.StartupProbe.Checkpoint("first-frame");
         Harbor.App.Cli.Hosting.StartupProbe.ReportOnce(host.Log);
         host.FrameModel.SnapshotFrameModel();
         host._frameTicker.MarkRendered(Environment.TickCount64);
-        ArmSpinner(spinnerTimer, animationClock);
+        host.Renderer.ArmSpinner(spinnerTimer, animationClock);
 
         // EOF (pipe closed / Ctrl+D) stops INPUT waiting but must not cut off
         // an in-flight turn: the loop exits only when the queue is quiet.
@@ -408,7 +377,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                     // one visible warning line, never a new cost computation here.
                     if (agentEvt is SessionStatsEvent stats)
                     {
-                        NotifyCostAlert(host._catalog.CostAlerts, stats, host.Bridge.AppendSystemLine);
+                        host._catalog.CostAlerts.Notify(stats, host.Bridge.AppendSystemLine);
                     }
 
                     // Issue #2219: zero-width terminal reports. OSC 7501 says
@@ -465,13 +434,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 eventsChanged = true;
             }
 
-            while (_frameActions.TryDequeue(out Func<CancellationToken, Task>? frameAction))
-            {
-                if (frameAction is not null)
-                {
-                    await frameAction(ct).ConfigureAwait(false);
-                }
-            }
+            await host.DrainFrameActionsAsync(ct).ConfigureAwait(false);
 
             host.SyncAboutPalette();
 
@@ -552,9 +515,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             host.Bridge.Tick(Environment.TickCount64);
             string? retryBefore = host._status.Retry;
             host.Pipeline.UpdateRetryCountdown();
-            if (host._themeReloadLine is { } themeLine)
+            if (host.Theme.TakeReloadLine() is { } themeLine)
             {
-                host._themeReloadLine = null;
                 host.Bridge.AppendSystemLine(themeLine);
                 host._replStore.DamageAll(); // live theme swap re-projects every style
                 themeChanged = true;
@@ -564,7 +526,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             // thread, written here where backend ownership lives.
             if (host.Pipeline.TakeNotifySequence() is { } notifySeq)
             {
-                await host.Backend.WriteAsync(Utf8(notifySeq), ct).ConfigureAwait(false);
+                await host.Backend.WriteAsync(Encoding.UTF8.GetBytes(notifySeq), ct).ConfigureAwait(false);
                 host.Bridge.AppendSystemLine("⏱ ход идёт дольше 30 с — уведомление отправлено");
                 host._replStore.DamageAll();
                 notified = true;
@@ -600,84 +562,15 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 host._frameDirtySeq++;
             }
 
-            await _frames.RenderFrameGatedAsync(animationClock, ct).ConfigureAwait(false);
+            await host.Renderer.RenderFrameGatedAsync(animationClock, ct).ConfigureAwait(false);
             Harbor.App.Cli.Hosting.StartupProbe.NotifyFrameRendered();
-            ArmSpinner(spinnerTimer, animationClock);
+            host.Renderer.ArmSpinner(spinnerTimer, animationClock);
 
             if (inputClosed && !host.Pipeline.IsBusy)
             {
                 ReplLifecycleLog.StdinEofExiting(host.Log);
                 break;
             }
-        }
-    }
-
-    /// <summary>
-    /// Spring-driven sidebar resize policy (P1.6, Bubble Tea harmonica):
-    /// re-pins the 42-column sidebar with spring physics on every width
-    /// change, and on a crossing of the auto-show threshold glides the
-    /// show/hide transition over frames — min-width spring to/from 0 plus
-    /// the timeline/sidebar ratio — instead of the solver's binary collapse.
-    /// Idempotent per width: settled springs make repeat calls no-ops.
-    /// </summary>
-    internal void ApplySidebarResizePolicy(int cols)
-    {
-        if (host.Screen.Sidebar is null || host.Screen.Shell.SupportsShell)
-        {
-            return;
-        }
-
-        UiSettings current = host.SettingsFlow.Current;
-        SidebarMode mode = current.Sidebar;
-        int width = SideBarLayout.ClampWidth(current.SidebarWidth);
-        SidebarSide side = current.SidebarSide;
-        if (mode == SidebarMode.Rail || mode == SidebarMode.Top)
-        {
-            // W16 presets are owned by the shell layout in ReplShellCoordinator.Sync.
-            return;
-        }
-        if (cols == host._sidebarPolicyCols && mode == host._sidebarPolicyMode
-            && width == host._sidebarPolicyWidth && side == host._sidebarPolicySide)
-        {
-            return;
-        }
-
-        host._sidebarPolicyCols = cols;
-        host._sidebarPolicyMode = mode;
-        host._sidebarPolicyWidth = width;
-        host._sidebarPolicySide = side;
-        host.Screen.Shell.SetSidebarSide(side);
-        if (host._sidebarPolicyWasApplied || mode != SidebarMode.Auto)
-        {
-            AnimateSidebarPolicy(cols, mode, width);
-        }
-
-        host._sidebarPolicyWasApplied = true;
-    }
-
-    /// <summary>Drives the springs toward the policy targets for
-    /// <paramref name="cols" />. Cold start skips this unless an explicit
-    /// sidebar setting overrides the auto rule: the static solve already
-    /// produces the auto geometry (collapse below the threshold, clamp-pinned
-    /// 42 columns above), so springs would only replay it.</summary>
-    private void AnimateSidebarPolicy(int cols, SidebarMode mode, int width)
-    {
-        bool shown = mode switch
-        {
-            SidebarMode.Always => true,
-            SidebarMode.Hidden => false,
-            _ => cols >= SideBarLayout.AutoShowMinWidth,
-        };
-        if (shown)
-        {
-            host.Screen.Sidebar?.SetWidthFloor(width);
-            host.Screen.Tree.SetFixedSize(SideBarPanel.DefaultId, width, SplitDir.Horizontal);
-            host.Screen.Tree.AnimateMinWidth(SideBarPanel.DefaultId, width);
-        }
-        else
-        {
-            host.Screen.Tree.SetFixedSize(SideBarPanel.DefaultId, 0, SplitDir.Horizontal);
-            host.Screen.Tree.AnimateMinWidth(SideBarPanel.DefaultId, 0);
         }
     }
 
@@ -693,86 +586,6 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         _ = drained; // count intentionally unused; coalescing is the point
     }
 
-    /// <summary>Fastest frame cadence while live animation/frame debt is present (~60 fps cap).</summary>
-    private const int FastHeartbeatMs = 16;
-
-    /// <summary>Heartbeat cadence while a spinner/mascot reaction runs (12.5 Hz).</summary>
-    private const int StandardHeartbeatMs = 80;
-
-    /// <summary>Heartbeat while any animation is on screen and the terminal window
-    /// has focus (#2218). Debt from timeline entrance/smooth-scroll/approval
-    /// pulses and status/composer transitions keeps it armed at frame cadence;
-    /// unfocused sessions stop both the heartbeat and the animation clock.</summary>
-    private void ArmSpinner(Timer spinnerTimer, AnimationClock animationClock)
-    {
-        bool fxDebt = host._timeline.HasActiveAnimation
-            || host.Screen.Status.IsAnimating
-            || host.Screen.Composer.IsAnimating
-            || !host.Screen.Toasts.IsEmpty;
-        bool idleMicro = host.Screen.Status.WantsIdleMicroMotion;
-        bool mascot = host.Bridge.IsMascotAnimating;
-        bool reconnecting = host.Connection.Status.IsReconnecting;
-        bool keep = ShouldKeepHeartbeat(
-            host._status.Mode,
-            mascot || idleMicro,
-            host._windowFocused,
-            fxDebt,
-            reconnecting);
-        int intervalMs = !keep
-            ? Timeout.Infinite
-            : reconnecting
-                ? 250
-                : fxDebt || host.Bridge.IsStreaming || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting
-                    ? FastHeartbeatMs
-                    : idleMicro && !mascot
-                        ? host.Screen.Status.IdleMicroMotionDelayMs
-                        : StandardHeartbeatMs;
-        spinnerTimer.Change(keep ? intervalMs : Timeout.Infinite, Timeout.Infinite);
-
-        // ENG5: the background animation clock lives exactly as long as the
-        // frame heartbeat — no timer thread in quiet Idle. Start is idempotent.
-        if (keep)
-        {
-            animationClock.Start();
-        }
-        else
-        {
-            animationClock.Stop();
-        }
-    }
-
-    /// <summary>
-    /// Heartbeat condition (#170): the Running/Compacting spinner plus any
-    /// mascot reaction/latch still playing out in Idle — the error/success face
-    /// revives by itself once the latch expires instead of freezing mid-sequence
-    /// forever. #2218 adds the focus gate: an unfocused window never keeps a
-    /// heartbeat, regardless of mode, so animation pauses in the background.
-    /// Animation debt (entrance, smooth scroll, approval pulse, status/composer
-    /// transitions) also keeps frames flowing until it settles.
-    /// Internal for the heartbeat unit tests (InternalsVisibleTo).
-    /// </summary>
-    internal static bool ShouldKeepHeartbeat(
-        StatusBarMode mode,
-        bool mascotAnimating,
-        bool windowFocused = true,
-        bool animationDebt = false,
-        bool reconnecting = false) =>
-        windowFocused && (mode is StatusBarMode.Running or StatusBarMode.Compacting || mascotAnimating || animationDebt || reconnecting);
-
-    private static bool IsRunActive(CellForgeReplRunner host) =>
-        host._replStore.State.Chat.IsAgentRunning
-        || host._replStore.State.Chat.Status == "running"
-        || host.Bridge.IsStreaming
-        || host.Pipeline.IsBusy
-        || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting;
-
-    private static async ValueTask EndInterruptedRunAsync(CellForgeReplRunner host, string notice, CancellationToken ct)
-    {
-        host.Bridge.AppendSystemLine(notice);
-        var ended = new AgentEndEvent([], Cancelled: true);
-        _ = host._replStore.Dispatch(new ChatAppMsg.Agent(ended));
-        await host.Bridge.AcceptAsync(ended, ct).ConfigureAwait(false);
-    }
 
     /// <summary>
     ///     Projects a session switch/create onto the window title through the
@@ -782,21 +595,6 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     {
         string subject = string.IsNullOrWhiteSpace(model.Title) ? "Harbor" : model.Title;
         session.SetTerminalTitle(subject, AgentTitleGlyph.For(model.Agent), state);
-    }
-
-    /// <summary>
-    ///     #3109: compares a fresh stats snapshot with the threshold set by
-    ///     <c>/cost-alert</c> and writes the warning into the chat timeline.
-    ///     The monitor owns the once-per-crossing rule. Internal for the
-    ///     behavior test (InternalsVisibleTo).
-    /// </summary>
-    internal static void NotifyCostAlert(CostAlertMonitor monitor, SessionStatsEvent stats, Action<string> writeLine)
-    {
-        string? warning = monitor.Observe(stats.Metadata.Cost);
-        if (warning is not null)
-        {
-            writeLine(warning);
-        }
     }
 
     /// <summary>
@@ -816,229 +614,6 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             session.SetTerminalTitle("Harbor", null, TerminalActivityState.Done);
         }
     }
-
-    /// <summary>
-    /// Post-render glow (renderer-moat T3): translates the timeline's gate
-    /// glow ledger into the session's effect pipeline — warning accents on
-    /// pending approval gates bloom toward a hot tone after the diff selects
-    /// them and before SGR encoding. Zero pending gates → empty pipeline →
-    /// frames byte-identical to the plain path.
-    /// </summary>
-    /// <remarks>
-    /// Internal for the slot-aging unit tests (InternalsVisibleTo) — #889. This is the
-    /// CONSUMER half of the gate glow: <c>PostFxTests</c> covers the ledger this reads
-    /// (<c>VirtualizedChatTimeline.ConsumeGlowRegions</c>) and nothing covered the method
-    /// that acts on it, so the drain below could be deleted with a fully green suite.
-    /// It could not be reached from a test otherwise: the only other path in is
-    /// <c>LoopAsync</c> → <c>RenderFrameGatedAsync</c>, which is gated by a 60 fps frame
-    /// ticker, a version-equality short-circuit and an animation clock — a wall-clock
-    /// test in the one domain that has already produced a flake (#648). This method
-    /// touches no clock, no timer and no async, so opening it is the whole cost.
-    /// </remarks>
-    internal void ArmGateGlow()
-    {
-        int count = host._timeline.ConsumeGlowRegions(host._glowScratch);
-        for (int i = 0; i < count; i++)
-        {
-            (host._glowEffects[i] ??= new GlowEffect()).Update(host._glowScratch[i]);
-            host.ScreenSession.Effects.Set(i, host._glowEffects[i]);
-        }
-
-        for (int i = count; i < VirtualizedChatTimeline.MaxFxDamage; i++)
-        {
-            host.ScreenSession.Effects.Set(i, null);
-        }
-    }
-
-    /// <summary>OSC 11 auto-theme (sprint UI-V2 P3.3): bright terminal
-    /// background → HarborLight, dark → HarborDark. Runs before any custom
-    /// theme file applies, so an explicit theme always wins.</summary>
-    internal void ApplyAutoTheme(CapabilityEvent report)
-    {
-        if (host._themeFileApplied || host.SettingsFlow.ThemePaletteApplied)
-        {
-            return; // custom JSON or an explicit settings theme owns the palette
-        }
-
-        var background = new DsRgb(
-            (byte)Math.Clamp(report.Red, 0, 255),
-            (byte)Math.Clamp(report.Green, 0, 255),
-            (byte)Math.Clamp(report.Blue, 0, 255));
-        var theme = DsProbe.RelativeLuminance(background)
-                    >= DsProbe.LightLuminanceThreshold
-            ? HarborTheme.HarborLight
-            : HarborTheme.HarborDark;
-        TerminalColorPalette.Apply(theme);
-    }
-
-    /// <summary>
-    ///     Resolve the model's context window from the cached provider catalog
-    ///     (no network — cache only). Unknown model/provider yields 0.
-    /// </summary>
-    internal async Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct)
-    {
-        // Best-effort: hosts without a provider registry (smoke tests) get 0.
-        if (host.ProviderRegistry is not { } registry)
-        {
-            return 0;
-        }
-
-        var pid = ProviderId.TryCreate(providerId);
-        if (pid.IsFailure)
-        {
-            return 0;
-        }
-
-        var models = await registry.GetModelsCachedAsync(pid.Value, ct).ConfigureAwait(false);
-        if (models.IsFailure)
-        {
-            return 0;
-        }
-
-        foreach (var m in models.Value)
-        {
-            if (string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase))
-            {
-                return Math.Max(0, m.ContextWindow);
-            }
-        }
-
-        return 0;
-    }
-
-    private async Task PrintWelcomeAsync()
-    {
-        string model = $"{host.SessionModel.ProviderId}/{host.SessionModel.Model}";
-        host.EnableWelcomeSplash($"model: {model}");
-
-        // Sidebar context (sprint UI-V2 P4): session identity + model before
-        // the first frame paints; tokens arrive via the pipeline feed per turn.
-        // StatusViewModel.Model seeds assistant bubble headers (bridge reads it).
-        host._status.Model = model;
-        await host.Sessions.SeedWelcomeChromeAsync(model).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    ///     Custom JSON theme with live-reload (sprint UI-V2 P3.2): the file
-    ///     applies once at startup, later edits flow through the watcher's
-    ///     poll timer (parse failures keep the last applied theme). Path:
-    ///     <c>HARBOR_THEME_FILE</c>, else <c>~/.harbor/theme.json</c> when present.
-    /// </summary>
-    // TODO(principles)[DIP]: the READ half now goes through IThemeStore (#668),
-    // so the apply/watch roles are the only ones still wired directly. Routing
-    // those needs IThemeService in DI, and Watch still swallows errors and
-    // ThemeJsonApplied carries string.Empty, so direct wiring keeps behavior.
-    private void ArmThemeWatcher()
-    {
-        string path = HarborEnv.Get(HarborEnv.ThemeFile)
-                      ?? Path.Combine(HarborPaths.GetHarborHome(), "theme.json");
-        if (File.Exists(path))
-        {
-            ArmThemeFile(path);
-            return;
-        }
-
-        // #622: no explicit theme file, so the themes DIRECTORY is the axis. This
-        // is the half of the theme extension point that was unreachable from any
-        // product: `ThemeStore` and `ThemeDirectoryWatcher` existed, were
-        // documented in docs/UI_AND_DESIGN.md as a live marketplace, and nothing
-        // outside their own test file ever constructed them. A user who followed
-        // the documentation — drop a .json into ~/.harbor/themes/ — got no theme,
-        // which is what makes an additive axis read as a frozen one.
-        ArmThemeDirectory();
-    }
-
-    /// <summary>
-    ///     #622 — arm the themes directory (<c>~/.harbor/themes</c>, override with
-    ///     <c>HARBOR_THEMES_DIR</c>) so a theme is added by dropping a file into
-    ///     it. This is the whole point of #622's carve-out from the #555 freeze: the
-    ///     theme axis is DATA, so adding one must edit no code. (The freeze itself
-    ///     was lifted on 2026-10-20; what #622 carved out is a new theme SOURCE,
-    ///     which is still a new axis and a decision of its own.)
-    /// </summary>
-    /// <remarks>
-    ///     <para>
-    ///         <c>Poll()</c> is called once synchronously rather than waiting for
-    ///         the watcher's first 500 ms tick. The OSC 11 auto-detect is in flight
-    ///         at this point and stands down only via <c>_themeFileApplied</c>, so
-    ///         the applied theme has to be installed before the response can land —
-    ///         the same ordering the single-file arm above relies on. The initial
-    ///         poll records the directory's stamps, so the timer's first tick finds
-    ///         nothing changed and does not re-apply.
-    ///     </para>
-    ///     <para>
-    ///         <b>Which theme wins.</b> <c>Poll</c> applies every parseable
-    ///         <c>*.json</c> in name order, so with several files present the last
-    ///         one alphabetically is the effective theme. That ordering is
-    ///         <see cref="ThemeDirectoryWatcher" />'s own existing contract, not a
-    ///         choice made here: the alternative was to re-derive a selection rule
-    ///         in the REPL and hold two answers to one question. A user who wants
-    ///         a specific theme names it — one file, or <c>HARBOR_THEME_FILE</c>,
-    ///         which takes the branch above.
-    ///     </para>
-    /// </remarks>
-    private void ArmThemeDirectory()
-    {
-        var store = new ThemeStore();
-        if (!Directory.Exists(store.ThemesDirectory))
-        {
-            return;
-        }
-
-        host._themeDirectoryWatcher = new ThemeDirectoryWatcher(
-            store.ThemesDirectory,
-            store,
-            onApplied: theme =>
-            {
-                host._themeReloadLine = $"theme: live-reload → {theme.Name}";
-                host._wake.Writer.TryWrite(null);
-            },
-            onError: error =>
-            {
-                host._themeReloadLine = "! theme: " + error;
-                host._wake.Writer.TryWrite(null);
-            });
-
-        host._themeDirectoryWatcher.Poll();
-
-        // Stands the OSC 11 auto-detect down exactly as the single-file arm does:
-        // a theme the user placed wins over a theme the terminal guessed.
-        if (host._themeDirectoryWatcher.LastApplied is { } applied)
-        {
-            host._themeFileApplied = true;
-            host.Bridge.AppendSystemLine(
-                $"theme: {applied.Name} ({store.ThemesDirectory})");
-        }
-    }
-
-    private void ArmThemeFile(string path)
-    {
-        host._themeFileApplied = true;
-
-        IThemeStore store = new ThemeStore();
-        ThemeParseResult initial = store.LoadFile(path);
-        if (initial.IsSuccess)
-        {
-            TerminalColorPalette.Apply(initial.Theme);
-            host.Bridge.AppendSystemLine($"theme: {initial.Theme.Name} ({path})");
-        }
-
-        host._themeWatcher = new ThemeFileWatcher(
-            path,
-            store,
-            onApplied: theme =>
-            {
-                host._themeReloadLine = $"theme: live-reload → {theme.Name}";
-                host._wake.Writer.TryWrite(null);
-            },
-            onError: error =>
-            {
-                host._themeReloadLine = "! theme: " + error;
-                host._wake.Writer.TryWrite(null);
-            });
-    }
-
-    internal static ReadOnlyMemory<byte> Utf8(string s) => Encoding.UTF8.GetBytes(s);
 }
 
 /// <summary>

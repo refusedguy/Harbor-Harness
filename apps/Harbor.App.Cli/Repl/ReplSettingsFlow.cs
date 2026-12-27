@@ -309,7 +309,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
             host._status.Model = canonical;
             if (host.Screen.Sidebar is { } sidebar)
             {
-                int window = host.Lifecycle.ResolveContextWindowAsync(edit.Provider, edit.Model, CancellationToken.None)
+                int window = host.ResolveContextWindowAsync(edit.Provider, edit.Model, CancellationToken.None)
                     .ConfigureAwait(false).GetAwaiter().GetResult();
                 sidebar.State = sidebar.State with
                 {
