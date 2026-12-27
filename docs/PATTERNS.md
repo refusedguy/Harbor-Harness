@@ -23,7 +23,7 @@
 > The distinction matters because of one measured fact about this repo:
 >
 > > The repo is conventional in the composition root (`Harbor.Hosting/Modules`)
-> > and in UI-state (`Harbor.Ui.Framework.State`), but only selectively in the
+> > and in Harbor UI state (`Harbor.Ui.App.State`), but only selectively in the
 > > layers AGENTS.md points at as canonical (`src/Harbor.Tui.CellForge/`, the
 > > REPL, plugins). **A new feature comes out wrong not because the pattern is
 > > absent, but because the canonical code path is not the place where the
@@ -128,7 +128,7 @@ one bad day must not silently stop receiving events.
 ### The two UI seams — state this to yourself before writing a renderer
 
 1. **Store seam (the convention).** An `AgentEvent` enters UI state through
-   `ChatAppMsg.Agent` → `ChatAppReducer` → `UiStore`, and a renderer reads the
+   `HarborAppMsg.Agent` → `HarborChatReducer` → `HarborUiStore`, and a renderer reads the
    result **as data**. Canonical:
    `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs::PumpProjection`
    (`_ = ActiveStore.Dispatch(new ChatAppMsg.Agent(@event));`).
@@ -152,7 +152,7 @@ follows that hop, because the bridge dispatches into the same `UiStore`.
 There were **three** mechanisms for one event stream: 21 `IAgentEventHandler`
 objects across 5 renderer families, one hand-written 21-arm
 `switch (AgentEvent)` in `ChatScreenBridge`, and 5 renderers routing through
-`UiStore.Dispatch` + `ChatAppReducer`.
+`HarborUiStore.Dispatch` + `HarborChatReducer`.
 
 `ChatScreenBridge.HandleEvent` (`src/Harbor.Tui.CellForge/Chat/Streaming/ChatScreenBridge.cs::Subscription`,
 15 outer arms at `:131-390` plus a nested `switch (update.LlmEvent)` with 6 more
@@ -181,7 +181,7 @@ event type needed three edits in three shapes — or zero, if you only knew abou
 the mechanism your own renderer used.
 
 > **Visitor is NOT the convention here.** The repo's best implementation is the
-> store + reducer (`Harbor.Ui.Framework.State` is the model), not a visitor.
+> store + reducer (`Harbor.Ui.Framework.State` + `Harbor.Ui.App.State` are the model), not a visitor.
 > Do not go looking for a `Visitor` to copy.
 
 **Guard:** `tests/Harbor.Architecture.Tests/RendererEventSeamRule.cs` — every
@@ -421,8 +421,8 @@ Two more live instances of the banned direction:
   `OnEventAsync(...) => Task.CompletedTask`, and the hook has **zero callers**.
   `BaseTuiRenderer` only calls `view.RenderAsync`
   (`BaseTuiRenderer.cs::StatusBar`). Key and event handling moved to the reducer
-  (`AppMsg.KeyInput` via `src/Harbor.Ui.Framework.State/State/KeyEventAdapter.cs::ToKeyInput`,
-  `ChatAppMsg.Agent` via `CellForgeTuiRenderer.cs::PumpProjection`), but the old hooks stayed
+  (`HarborAppMsg.KeyInput` via `src/Harbor.Ui.App/State/KeyEventAdapter.cs::ToKeyInput`,
+  `HarborAppMsg.Agent` via `CellForgeTuiRenderer.cs::PumpProjection`), but the old hooks stayed
   on the interface with a no-op default, so the compiler will not tell anyone
   they are dead. A plugin author following `ITuiPlugin`'s `RegisterTui`
   (`src/Harbor.Terminal.Abstractions/Plugins/ITuiPlugin.cs::RegisterTui`, and note `:11`: that whole
@@ -579,21 +579,22 @@ exhaustiveness they were not claiming.
 **The convention.** UI state is an immutable record; transitions are pure
 functions of `(state, message)`; the store owns the revision ledger.
 
-`src/Harbor.Ui.Framework.State/` is the reference implementation and it is
+`src/Harbor.Ui.Framework.State/` holds the generic engine and
+`src/Harbor.Ui.App/State/` holds Harbor's concrete TEA types; the convention is
 consistent throughout:
 
 | role | site |
 |---|---|
-| state | `State/UiState.cs` (immutable record) |
-| messages | `State/AppMsg.cs`, `State/ChatAppMsg.cs` |
-| transitions | `State/AppReducer.cs`, `State/ChatAppReducer.cs` |
-| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs::PublishDeliveryLocked` `Dispatch` → `:214` `Notify`, with a store-owned revision and a stale-drop guard |
+| state | `src/Harbor.Ui.App/State/HarborUiState.cs` (immutable record) |
+| messages | `src/Harbor.Ui.App/State/HarborAppMsg.cs`, `src/Harbor.Ui.App/State/HarborAppMsg.Chat.cs` |
+| transitions | `src/Harbor.Ui.App/State/HarborAppReducer.cs`, `src/Harbor.Ui.App/State/HarborChatReducer.cs` |
+| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs::PublishDeliveryLocked` `Dispatch` → `:214` `Notify`, with a store-owned revision and a stale-drop guard; `HarborUiStore` in `Harbor.Ui.App/State/HarborUiStore.cs` is the single root |
 | consumption | `CellForgeTuiRenderer.cs::PumpProjection` dispatch, `:291` `PumpProjection()` — the renderer reads the fold **as data** |
 
 The split is deliberate: the generic engine (`UiStore<TState, TMsg, TEffect>` +
 `IUiReducer`/`IReducerPlugin`/`ReduceResult`/`IEffectRunner`) is domain-free,
-`AppReducer` folds the Harbor `AppMsg`/`UiState` arms, and the chat half plugs
-in through `IReducerPlugin<UiState, AppMsg, TuiEffect>`.
+`HarborAppReducer` folds the Harbor `HarborAppMsg`/`HarborUiState` arms, and the
+chat half plugs in through `IReducerPlugin<HarborUiState, HarborAppMsg, HarborEffect>`.
 
 ### The known trap (#576): two State objects for one session, and no lifetime contract
 

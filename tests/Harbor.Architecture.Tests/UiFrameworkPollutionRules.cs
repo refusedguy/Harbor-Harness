@@ -1,14 +1,16 @@
 // UiFrameworkPollutionRules.cs — ADR-088 Phase 0 shrink-only anti-pollution
 // ledger for the reusable Harbor.Ui.Framework* library.
 //
-// Today's tree is not generic: the live inventory has 49 files and 78
+// Today's tree is not generic: the live inventory has 2 files and 4
 // top-level Harbor-specific types under src/Harbor.Ui.Framework* (after ADR-088
 // F1/F2/F3/F4/F6 moved Abstractions/Services/Sessions/Projection, Harbor
 // view-model debt and the Rendering cell widgets to Harbor.Ui.App / CellForge,
-// and F5a moved the generic TEA engine contracts out of the Harbor debt). Moving
-// it is the F5b-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
-// assembly reference, forbidden project/package edge or InternalsVisibleTo
-// friend can land before the migration. Every ledger row names the exact file,
+// F5a moved the generic TEA engine contracts out of the Harbor debt, and F5b
+// moved the Harbor state, reducers, effects, question-form models and panel
+// contracts to Harbor.Ui.App). Moving the last two rows is the F7 phase;
+// Phase 0 freezes the debt so no new Harbor type, domain assembly reference,
+// forbidden project/package edge or InternalsVisibleTo friend can land before
+// the migration. Every ledger row names the exact file,
 // exact top-level types and why the debt exists; removing or moving a type
 // requires removing its row in the same PR. The detector, freeze tables and
 // ledger comparison are driven by synthetic controls too, so a matcher that
@@ -34,6 +36,7 @@ internal static class UiFrameworkPollutionProbe
     private static readonly Regex ProductVocabulary = new(
         @"\b(?:"
         + @"ChatDomainState|ChatAppMsg|ChatAppReducer|ChatAction|ChatKeyMap|EnterKeyPolicy|ChatRole|ChatLine|"
+        + @"HarborUiState|HarborAppMsg|HarborAppReducer|HarborChatReducer|HarborChatReducerPlugin|HarborUiStore|HarborEffect\w*|"
         + @"QuestionForm\w*|Mascot\w*|AgentPhase|AgentReducer|AgentEvent|AgentState|"
         + @"SessionId|SessionStatus\w*|SessionInfo|SessionTab|SessionTree\w*|SessionSidebar\w*|SessionList\w*|"
         + @"SessionFactory|SessionManager|SessionSwitcher|SessionLifecycle\w*|SessionGitTracker|SessionLog|"
@@ -170,9 +173,6 @@ public sealed class UiFrameworkPollutionRules
         ],
         ["Harbor.Ui.Framework.State"] =
         [
-            "Harbor.Abstractions",
-            "Harbor.Extensions",
-            "Harbor.Ui.Framework.Abstractions",
             "Harbor.Ui.Framework.Rendering",
             "Harbor.Ui.Framework.ViewModels",
         ],
@@ -186,7 +186,7 @@ public sealed class UiFrameworkPollutionRules
         ["Harbor.Ui.Framework.Rendering"] = [],
         ["Harbor.Ui.Framework.Services"] = ["CSharpFunctionalExtensions"],
         ["Harbor.Ui.Framework.State"] =
-            ["CommunityToolkit.Mvvm", "CSharpFunctionalExtensions", "Microsoft.Extensions.Logging.Abstractions"],
+            ["CSharpFunctionalExtensions", "Microsoft.Extensions.Logging.Abstractions"],
         ["Harbor.Ui.Framework.ViewModels"] = ["CommunityToolkit.Mvvm", "Microsoft.Extensions.Logging.Abstractions"],
     };
 
@@ -272,10 +272,10 @@ public sealed class UiFrameworkPollutionRules
 
         await Assert.That(sources.Count).IsGreaterThan(100)
             .Because($"the Ui.Framework source walk must see >100 files; saw {sources.Count}");
-        await Assert.That(current.Count).IsGreaterThanOrEqualTo(49)
-            .Because($"the Harbor-specificity detector must see the frozen debt (49 files today); saw {current.Count}");
-        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(78)
-            .Because("the detector must still find the Harbor-specific types in the frozen ledger (78 after F4, F5a and F6)");
+        await Assert.That(current.Count).IsGreaterThanOrEqualTo(2)
+            .Because($"the Harbor-specificity detector must see the frozen debt (2 files today); saw {current.Count}");
+        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(4)
+            .Because("the detector must still find the Harbor-specific types in the frozen ledger (4 after F6 and F5b)");
 
         var unlistedFiles = current.Keys
             .Where(file => !ledger.ContainsKey(file))

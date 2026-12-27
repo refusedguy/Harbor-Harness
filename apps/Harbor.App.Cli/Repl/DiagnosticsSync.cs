@@ -1,14 +1,14 @@
 using Harbor.Abstractions.Models;
 using Harbor.Application.Diagnostics;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
 ///     Wires the headless core's <see cref="DiagnosticsAggregator" /> to the REPL's
 ///     UI store: every snapshot the core composes is dispatched as
-///     <see cref="ChatAppMsg.SyncDiagnostics" />, and the reducer stores it.
+///     <see cref="HarborAppMsg.SyncDiagnostics" />, and the reducer stores it.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -39,7 +39,7 @@ namespace Harbor.App.Cli.Repl;
 /// </remarks>
 internal sealed class DiagnosticsSync : IDisposable
 {
-    private readonly UiStore<UiState, AppMsg, TuiEffect> _store;
+    private readonly HarborUiStore _store;
     private readonly DiagnosticsAggregator? _aggregator;
     private readonly ILogger _logger;
     private bool _disposed;
@@ -52,7 +52,7 @@ internal sealed class DiagnosticsSync : IDisposable
     ///     empty snapshot, which is honest: nothing was reported.
     /// </param>
     /// <param name="logger">Sink for dispatch failures.</param>
-    public DiagnosticsSync(UiStore<UiState, AppMsg, TuiEffect> store, DiagnosticsAggregator? aggregator, ILogger logger)
+    public DiagnosticsSync(HarborUiStore store, DiagnosticsAggregator? aggregator, ILogger logger)
     {
         _store = store;
         _logger = logger;
@@ -91,7 +91,7 @@ internal sealed class DiagnosticsSync : IDisposable
         // silently stops arriving. Log it and let the next change try again.
         try
         {
-            _ = _store.Dispatch(new ChatAppMsg.SyncDiagnostics([.. snapshot]));
+            _ = _store.Dispatch(new HarborAppMsg.SyncDiagnostics([.. snapshot]));
         }
         catch (Exception ex)
         {

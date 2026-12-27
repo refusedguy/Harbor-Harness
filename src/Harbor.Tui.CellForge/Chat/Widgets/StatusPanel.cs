@@ -5,8 +5,7 @@ using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -16,7 +15,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// (sprint UI-V2 P6.1 — the mascot is ambient, so it never competes with
 /// status segments on narrow rows).
 /// CF-D-002: when <see cref="ProjectedState"/> is set, segments come from
-/// <see cref="StatusProjectorPanel"/> over <see cref="UiState"/> (glyphs +
+/// <see cref="StatusProjectorPanel"/> over <see cref="HarborUiState"/> (glyphs +
 /// scroll from <c>StatusProjector</c>, numbers via <c>StatusMappers</c>)
 /// instead of <see cref="StatusViewModel.BuildSegments"/>; geometry, spinner
 /// rhythm mapping, truncation and mascot behavior are unchanged.
@@ -47,7 +46,7 @@ public sealed class StatusPanel : Panel
     /// present, otherwise the view model. The status bar and mascot both read
     /// this value so they cannot disagree about Running/Idle.
     /// </summary>
-    internal static StatusBarMode ResolveMode(UiState? projected, StatusViewModel vm) =>
+    internal static StatusBarMode ResolveMode(HarborUiState? projected, StatusViewModel vm) =>
         projected is not null ? StatusProjectorPanel.MapMode(projected.Chat.Status) : vm.Mode;
 
     /// <summary>
@@ -112,7 +111,7 @@ public sealed class StatusPanel : Panel
     /// Mascot mood/phase still derive from <see cref="Vm"/>; only the mode
     /// (spinner rhythm + flip crossfade) derives from the projected status.
     /// </summary>
-    public UiState? ProjectedState { get; set; }
+    public HarborUiState? ProjectedState { get; set; }
 
     /// <summary>
     /// Precomputed <see cref="RetryCountdown.Line"/> text for the projected
@@ -156,7 +155,7 @@ public sealed class StatusPanel : Panel
     public void SetProjectedRetry(int attempt, int maxAttempts, int secondsRemaining) =>
         ProjectedRetry = RetryCountdown.Line(attempt, maxAttempts, secondsRemaining);
 
-    private UiState? _projectedCacheState;
+    private HarborUiState? _projectedCacheState;
     private string? _projectedCacheRetry;
     private TimeSpan? _projectedCacheElapsed;
     private SkillFreshnessSummary? _projectedCacheSkills;
@@ -189,13 +188,13 @@ public sealed class StatusPanel : Panel
     }
 
     /// <summary>
-    /// Cached projection: <see cref="UiState"/> snapshots are immutable, so a
+    /// Cached projection: <see cref="HarborUiState"/> snapshots are immutable, so a
     /// steady frame reuses the last row (zero-alloc); only the spinner slot
     /// above it is tick-dependent. Invalidated on snapshot/retry/elapsed/skills
     /// change.
     /// </summary>
     private int ProjectProjected(
-        UiState state, Span<StatusSeg> target, TimeSpan? elapsedOverride = null, int contextUsed = 0, int contextWindow = 0)
+        HarborUiState state, Span<StatusSeg> target, TimeSpan? elapsedOverride = null, int contextUsed = 0, int contextWindow = 0)
     {
         string? retry = ProjectedRetry;
         TimeSpan? elapsed = elapsedOverride ?? ProjectedElapsed;
@@ -330,9 +329,9 @@ public sealed class StatusPanel : Panel
 
         // Smooth state transition: on a mode flip (running ⇄ approval-wait ⇄
         // compaction …) crossfade the whole row in over the HDS micro fade.
-        // CF-D-002: the projected path derives the mode from UiState.Chat.Status.
+        // CF-D-002: the projected path derives the mode from HarborUiState.Chat.Status.
         bool reduced = MotionPreference.ReducedMotion;
-        UiState? projected = ProjectedState;
+        HarborUiState? projected = ProjectedState;
         StatusBarMode effectiveMode = ResolveMode(projected, Vm);
         byte mode = (byte)effectiveMode;
         if (!_modeSeen)

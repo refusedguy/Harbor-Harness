@@ -1,11 +1,11 @@
 using System.Reflection;
 using Harbor.Abstractions.Git;
 using Harbor.Ui.Framework.Diagnostics;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -20,7 +20,7 @@ namespace Harbor.Ui.Framework.Tests;
 public class PanelServicesTests
 {
     private static PanelContext Ctx(PanelServices? services) =>
-        new(new UiState(), 80, 24, services);
+        new(new HarborUiState(), 80, 24, services);
 
     /// <summary>A context built without a bag still hands the panel a usable (empty) one.</summary>
     [Test]
@@ -69,13 +69,13 @@ public class PanelServicesTests
     [Test]
     public async Task FromContainer_FillsRegisteredServices_AndNullsTheRest()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var registry = new PanelRegistry();
         var diagnostics = new InMemoryDiagnosticsPanel();
         var sessions = new StubGateway();
         var git = new StubGitQuery();
         var container = new StubContainer()
-            .Add<UiStore<UiState, AppMsg, TuiEffect>>(store)
+            .Add<HarborUiStore>(store)
             .Add<IPanelRegistry>(registry)
             .Add<IDiagnosticsPanel>(diagnostics)
             .Add<IPanelSessionGateway>(sessions)
@@ -116,8 +116,8 @@ public class PanelServicesTests
     [Test]
     public async Task WithStore_ReplacesOnlyTheStore()
     {
-        var original = ChatAppReducer.CreateStore();
-        var replacement = ChatAppReducer.CreateStore();
+        var original = HarborAppReducer.CreateStore();
+        var replacement = HarborAppReducer.CreateStore();
         var registry = new PanelRegistry();
         var deps = new PanelServices { Store = original, PanelRegistry = registry };
 

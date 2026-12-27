@@ -7,7 +7,6 @@ using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
 using EngineInput = Harbor.Tui.CellForge.Input;
@@ -16,8 +15,9 @@ using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 public class ShellChromeTests

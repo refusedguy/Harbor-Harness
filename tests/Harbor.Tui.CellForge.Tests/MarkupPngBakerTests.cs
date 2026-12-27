@@ -1,8 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

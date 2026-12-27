@@ -3,9 +3,10 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.Ui.App.ViewModels;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -49,7 +50,7 @@ public class PagedHistoryUiTests
     [Test]
     public async Task PrependLines_PutsOlderLinesAhead_AndKeepsScrollState()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with { ScrollOffset = 12 },
             Chat = ChatDomainState.Empty with
@@ -57,9 +58,9 @@ public class PagedHistoryUiTests
                 Lines = ImmutableArray.Create(new ChatLine(ChatRole.User, "newer")),
             },
         };
-        ReduceResult<UiState, TuiEffect> result = ChatAppReducer.Update(
+        ReduceResult<HarborUiState, HarborEffect> result = HarborChatReducer.Update(
             state,
-            new ChatAppMsg.PrependLines(ImmutableArray.Create(
+            new HarborAppMsg.PrependLines(ImmutableArray.Create(
                 new ChatLine(ChatRole.User, "older"),
                 new ChatLine(ChatRole.Assistant, "middle"))));
 
@@ -80,7 +81,7 @@ public class PagedHistoryUiTests
 
         const string unified = "--- a/src/app.cs\n+++ b/src/app.cs\n@@ -1 +1 @@\n-a\n+b";
         lines.Add(new ChatLine(ChatRole.ToolResult, unified, "tc1"));
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with { Lines = lines.ToImmutable() },
         };

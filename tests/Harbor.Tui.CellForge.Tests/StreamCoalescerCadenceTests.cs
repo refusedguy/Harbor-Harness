@@ -3,8 +3,7 @@ using Harbor.Abstractions.Models;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

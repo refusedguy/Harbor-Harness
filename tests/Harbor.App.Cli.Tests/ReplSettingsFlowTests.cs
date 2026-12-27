@@ -12,7 +12,7 @@ using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Microsoft.Extensions.Logging.Abstractions;

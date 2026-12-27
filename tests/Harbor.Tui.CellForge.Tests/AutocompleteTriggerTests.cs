@@ -1,9 +1,10 @@
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

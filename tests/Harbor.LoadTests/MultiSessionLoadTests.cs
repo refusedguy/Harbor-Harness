@@ -5,10 +5,10 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.E2E.Framework;
 using Harbor.Registries.Events;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.LoadTests;
 
 /// <summary>
@@ -373,9 +373,9 @@ public sealed class MultiSessionLoadTests
     {
         await Assert.That(harness.Stores.Count).IsEqualTo(sessions);
 
-        foreach (UiStore<UiState, AppMsg, TuiEffect> store in harness.Stores)
+        foreach (HarborUiStore store in harness.Stores)
         {
-            UiState state = store.State;
+            HarborUiState state = store.State;
             await Assert.That(state.Chat.IsStreaming).IsFalse();
             await Assert.That(state.Chat.IsAgentRunning).IsFalse();
             await Assert.That(state.Chat.Status).IsEqualTo("idle");

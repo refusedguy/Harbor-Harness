@@ -38,9 +38,9 @@
 // apart again.
 
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>

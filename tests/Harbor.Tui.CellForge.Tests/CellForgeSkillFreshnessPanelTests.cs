@@ -1,8 +1,8 @@
 using Harbor.Tui.CellForge.Panels;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -14,7 +14,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class CellForgeSkillFreshnessPanelTests
 {
-    private static PanelContext Ctx(UiState state, int width = 80, int height = 24, PanelServices? services = null) =>
+    private static PanelContext Ctx(HarborUiState state, int width = 80, int height = 24, PanelServices? services = null) =>
         new(state, width, height, services);
 
     private static CellForgeSkillFreshnessPanel WithModel(out SkillFreshnessModel model)
@@ -40,14 +40,14 @@ public class CellForgeSkillFreshnessPanelTests
     [Test]
     public async Task Build_Returns_CellRows_NotSpectreWidgets()
     {
-        object? widget = new CellForgeSkillFreshnessPanel().Build(Ctx(new UiState()));
+        object? widget = new CellForgeSkillFreshnessPanel().Build(Ctx(new HarborUiState()));
         await Assert.That(widget is IReadOnlyList<string>).IsTrue();
     }
 
     [Test]
     public async Task Build_Empty_RendersPlaceholder()
     {
-        string text = WidgetFixtures.Joined(new CellForgeSkillFreshnessPanel().Build(Ctx(new UiState())));
+        string text = WidgetFixtures.Joined(new CellForgeSkillFreshnessPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("Skills (0)");
         await Assert.That(text).Contains("No skills installed.");
     }
@@ -56,7 +56,7 @@ public class CellForgeSkillFreshnessPanelTests
     public async Task Build_WithEntries_RendersPillRows()
     {
         var panel = WithModel(out _);
-        string text = WidgetFixtures.Joined(panel.Build(Ctx(new UiState())));
+        string text = WidgetFixtures.Joined(panel.Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("✓ current  code-review");
         await Assert.That(text).Contains("● changed  drifted");
         await Assert.That(text).Contains("1 need attention");
@@ -67,7 +67,7 @@ public class CellForgeSkillFreshnessPanelTests
     {
         var panel = WithModel(out var model);
         model.SetSkills([new SkillFreshnessEntry("only", "aa", "aa")]);
-        string text = WidgetFixtures.Joined(panel.Build(Ctx(new UiState())));
+        string text = WidgetFixtures.Joined(panel.Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("Skills (1)");
         await Assert.That(text).Contains("All skills up to date.");
         await Assert.That(text).DoesNotContain("drifted");
@@ -77,7 +77,7 @@ public class CellForgeSkillFreshnessPanelTests
     public async Task Clipping_TinyViewport_NeverThrows()
     {
         var panel = WithModel(out _);
-        var rows = WidgetFixtures.Rows(panel.Build(Ctx(new UiState(), width: 10, height: 3, services: null)));
+        var rows = WidgetFixtures.Rows(panel.Build(Ctx(new HarborUiState(), width: 10, height: 3, services: null)));
         await Assert.That(rows.Count <= 3).IsTrue();
         foreach (string line in rows)
         {
@@ -89,7 +89,7 @@ public class CellForgeSkillFreshnessPanelTests
     public async Task OnKey_NeverConsumes()
     {
         var panel = WithModel(out _);
-        var ctx = Ctx(new UiState());
+        var ctx = Ctx(new HarborUiState());
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsFalse();
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsFalse();
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Escape), ctx)).IsFalse();

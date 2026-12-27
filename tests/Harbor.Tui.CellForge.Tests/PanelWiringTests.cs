@@ -3,17 +3,18 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
 /// CF-E-002 wiring (TOP-1 #27): the renderer owns a <see cref="CellForgePanelRegistry"/>
 /// with the 10 cell-native builtins in Spectre slot order,
-/// <c>InitializeAsync</c> seeds them into <see cref="UiState"/>,
+/// <c>InitializeAsync</c> seeds them into <see cref="HarborUiState"/>,
 /// <see cref="ChatScreenPanelDock"/> draws visible panels through
 /// <see cref="CellForgePanelAdapter"/> into <see cref="LayoutTree"/> dock regions
 /// (or the bottom-stack fallback), and focused-panel keys route to <c>OnKey</c>.
@@ -93,7 +94,7 @@ public class PanelWiringTests
         var backend = new RecordingBackend();
         using var renderer = Create(backend);
         await renderer.InitializeAsync();
-        _ = renderer.Store.Dispatch(new AppMsg.FocusPanel("logs"));
+        _ = renderer.Store.Dispatch(new HarborAppMsg.FocusPanel("logs"));
         await Assert.That(renderer.Store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Focused);
 
         var enabled = new HashSet<string>(StringComparer.Ordinal);
@@ -117,7 +118,7 @@ public class PanelWiringTests
         await Assert.That(renderer.Store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Hidden);
 
         // A live state survives a re-seed while its id stays enabled.
-        _ = renderer.Store.Dispatch(new AppMsg.FocusPanel("help"));
+        _ = renderer.Store.Dispatch(new HarborAppMsg.FocusPanel("help"));
         _ = renderer.Panels.EnsureSeeded(renderer.Store, enabledWithLogs);
         await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
     }
@@ -129,10 +130,10 @@ public class PanelWiringTests
         using var renderer = Create(backend);
         await renderer.InitializeAsync();
 
-        _ = renderer.Store.Dispatch(new AppMsg.TogglePanel("help"));
+        _ = renderer.Store.Dispatch(new HarborAppMsg.TogglePanel("help"));
         await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
 
-        _ = renderer.Store.Dispatch(new AppMsg.TogglePanel("help"));
+        _ = renderer.Store.Dispatch(new HarborAppMsg.TogglePanel("help"));
         await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
@@ -143,7 +144,7 @@ public class PanelWiringTests
         using var renderer = Create(backend);
         await renderer.InitializeAsync();
 
-        _ = renderer.Store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
+        _ = renderer.Store.Dispatch(new HarborAppMsg.TogglePanel("token-breakdown"));
 
         var screen = ScreenFixtures.BuildScreen();
         await Assert.That(ChatScreenPanelDock.HasDocks(screen)).IsFalse();
@@ -167,7 +168,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
-        var store = ChatAppReducer.CreateStore(new UiState
+        var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -175,7 +176,7 @@ public class PanelWiringTests
             }
         });
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("todo-list"));
 
         var screen = ScreenFixtures.BuildScreen();
         ChatScreenPanelDock.AttachPanels(
@@ -195,7 +196,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = ChatAppReducer.CreateStore(new UiState
+        var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -203,7 +204,7 @@ public class PanelWiringTests
             }
         });
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("token-breakdown"));
 
         var screen = ScreenFixtures.BuildScreen();
         ChatScreenPanelDock.AttachPanels(
@@ -231,7 +232,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = ChatAppReducer.CreateStore(new UiState
+        var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -239,7 +240,7 @@ public class PanelWiringTests
             }
         });
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("token-breakdown"));
 
         var screen = ScreenFixtures.BuildScreen();
         ChatScreenPanelDock.AttachPanels(
@@ -249,7 +250,7 @@ public class PanelWiringTests
         ScreenFixtures.PaintAll(screen, buffer);
         await Assert.That(TestRender.Art(buffer)).Contains("Token Breakdown");
 
-        UiState hidden = store.State with
+        HarborUiState hidden = store.State with
         {
             Ui = store.State.Ui with
             {
@@ -269,10 +270,10 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeHelpPanel());
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("help"));
-        _ = store.Dispatch(new AppMsg.FocusPanel("help"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("help"));
+        _ = store.Dispatch(new HarborAppMsg.FocusPanel("help"));
         var services = new PanelServices { Store = store };
 
         bool consumed = ChatScreenPanelDock.RoutePanelKey(
@@ -287,10 +288,10 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeLogsPanel());
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("logs"));
-        _ = store.Dispatch(new AppMsg.FocusPanel("logs"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("logs"));
+        _ = store.Dispatch(new HarborAppMsg.FocusPanel("logs"));
         var services = new PanelServices { Store = store };
 
         bool consumed = ChatScreenPanelDock.RoutePanelKey(
@@ -305,9 +306,9 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeHelpPanel());
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("help")); // Visible, never focused
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("help")); // Visible, never focused
         var services = new PanelServices { Store = store };
 
         bool consumed = ChatScreenPanelDock.RoutePanelKey(
@@ -322,9 +323,9 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeHelpPanel());
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.FocusPanel("help"));
+        _ = store.Dispatch(new HarborAppMsg.FocusPanel("help"));
         var services = new PanelServices { Store = store };
 
         bool consumed = ChatScreenPanelDock.RoutePanelKey(
@@ -338,9 +339,9 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.FocusPanel("token-breakdown"));
+        _ = store.Dispatch(new HarborAppMsg.FocusPanel("token-breakdown"));
         var services = new PanelServices { Store = store };
 
         // Token-breakdown is non-interactive: OnKey returns false, routing must surface it.
@@ -355,7 +356,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
-        var store = ChatAppReducer.CreateStore(new UiState
+        var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -363,7 +364,7 @@ public class PanelWiringTests
             },
         });
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("todo-list"));
 
         var screen = ScreenFixtures.BuildScreen();
         ChatScreenPanelDock.AttachPanels(
@@ -389,7 +390,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = ChatAppReducer.CreateStore(new UiState
+        var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -397,7 +398,7 @@ public class PanelWiringTests
             }
         });
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("token-breakdown"));
 
         var screen = ScreenFixtures.BuildScreen();
         screen.Tree.Solve(100, 40);

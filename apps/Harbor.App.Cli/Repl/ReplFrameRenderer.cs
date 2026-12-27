@@ -9,7 +9,6 @@ using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Rendering;
@@ -42,6 +41,7 @@ using EngineCells = Harbor.Tui.CellForge.Rendering;
 using DsProbe = Harbor.DesignSystem.TerminalBackgroundProbe;
 using DsRgb = Harbor.Ui.Framework.Projection.RgbColor;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>

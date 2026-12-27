@@ -1,14 +1,14 @@
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
 ///     Cell-native todo-list panel: the freshest <c>[ ]</c> / <c>[~]</c> /
 ///     <c>[x]</c> block parsed from the transcript via
-///     <see cref="PanelExtractors.ExtractTodos(UiState)"/>. Rows are selectable;
+///     <see cref="PanelExtractors.ExtractTodos(HarborUiState)"/>. Rows are selectable;
 ///     <c>f</c> cycles the status filter and j/k/PgUp/PgDn scroll the visible
 ///     window without leaving the panel.
 /// </summary>

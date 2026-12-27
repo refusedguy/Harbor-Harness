@@ -1,7 +1,6 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -304,7 +303,7 @@ public async Task AppendWhileScrolledUp_LeavesTheViewportPut()
 ///     Store offset 0 means "pinned to the live tail" — the same convention
 ///     <c>ApplyStoreState</c> maps with <c>ScrollY = max - offset</c>.
 /// </summary>
-private static UiState StoreAt(int offset) => new()
+private static HarborUiState StoreAt(int offset) => new()
 {
     Ui = TerminalUiState.Empty with { ScrollOffset = offset, ViewportLines = 10 },
 };

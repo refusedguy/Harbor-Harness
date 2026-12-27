@@ -1,8 +1,8 @@
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.AnsiPlain;
 
 using Harbor.Abstractions.Contracts;
 using Harbor.Tui.AnsiPlain.EscapeCodes;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 [TuiRenderer(Backend = "plain")]
 public sealed partial class PlainTuiRenderer : AnsiPlainTuiRenderer
 {
-    public PlainTuiRenderer(TextWriter? writer = null, UiStore<UiState, AppMsg, TuiEffect>? store = null)
+    public PlainTuiRenderer(TextWriter? writer = null, HarborUiStore? store = null)
         : base(
             writer ?? Console.Out,
             ownsWriter: writer is not null,

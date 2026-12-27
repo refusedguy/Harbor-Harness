@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 
 namespace Harbor.Tui.CellForge.Widgets;
 

@@ -1,8 +1,8 @@
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.AnsiPlain;
 
 using Harbor.Abstractions.Contracts;
 using Harbor.Tui.AnsiPlain.EscapeCodes;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 
 /// <summary>
@@ -26,7 +26,7 @@ using Microsoft.Extensions.Logging;
 [TuiRenderer(Backend = "ansi")]
 public partial class AnsiTuiRenderer : AnsiPlainTuiRenderer
 {
-    public AnsiTuiRenderer(ILogger<AnsiTuiRenderer> logger, UiStore<UiState, AppMsg, TuiEffect>? store = null)
+    public AnsiTuiRenderer(ILogger<AnsiTuiRenderer> logger, HarborUiStore? store = null)
         : base(Console.Out, ownsWriter: false, AnsiEscapeStrategy.Instance, logger, store)
     {
     }
@@ -35,7 +35,7 @@ public partial class AnsiTuiRenderer : AnsiPlainTuiRenderer
     ///     ANSI mode over a caller-supplied writer (golden-frame tests, string
     ///     capture). Production code keeps using <see cref="Console.Out"/>.
     /// </summary>
-    public AnsiTuiRenderer(ILogger<AnsiTuiRenderer> logger, TextWriter writer, UiStore<UiState, AppMsg, TuiEffect>? store = null)
+    public AnsiTuiRenderer(ILogger<AnsiTuiRenderer> logger, TextWriter writer, HarborUiStore? store = null)
         : base(writer, ownsWriter: false, AnsiEscapeStrategy.Instance, logger, store)
     {
     }

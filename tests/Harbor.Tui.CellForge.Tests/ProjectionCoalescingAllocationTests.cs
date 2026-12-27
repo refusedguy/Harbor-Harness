@@ -8,10 +8,11 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -85,8 +86,8 @@ public class ProjectionCoalescingAllocationTests
         return builder.ToImmutable();
     }
 
-    private static UiStore<UiState, AppMsg, TuiEffect> PrivateStore(CellForgeTuiRenderer renderer) =>
-        (UiStore<UiState, AppMsg, TuiEffect>)typeof(CellForgeTuiRenderer)
+    private static HarborUiStore PrivateStore(CellForgeTuiRenderer renderer) =>
+        (HarborUiStore)typeof(CellForgeTuiRenderer)
             .GetField("_store", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(renderer)!;
 
@@ -112,27 +113,27 @@ public class ProjectionCoalescingAllocationTests
         await Assert.That(renderer.Screen!.Sidebar).IsNotNull();
 
         var store = PrivateStore(renderer);
-        store.Dispatch(new ChatAppMsg.ConfigureRuntime("m-1", "prov-1", "code"));
-        store.Dispatch(new ChatAppMsg.SyncSessions(SessionList(), SessionId.Create("session-7")));
-        store.Dispatch(new AppMsg.InputText(new string('d', DraftChars)));
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.AgentStart()));
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(Partial())));
+        store.Dispatch(new HarborAppMsg.ConfigureRuntime("m-1", "prov-1", "code"));
+        store.Dispatch(new HarborAppMsg.SyncSessions(SessionList(), SessionId.Create("session-7")));
+        store.Dispatch(new HarborAppMsg.InputText(new string('d', DraftChars)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.AgentStart()));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(Partial())));
         _ = renderer.PumpProjection();
         await Assert.That(renderer.PromptBuffer.Length).IsEqualTo(DraftChars);
         return renderer;
     }
 
-    private static readonly ChatAppMsg.Agent[] DeltaBurst = BuildBurst();
+    private static readonly HarborAppMsg.Agent[] DeltaBurst = BuildBurst();
 
-    private static ChatAppMsg.Agent[] BuildBurst()
+    private static HarborAppMsg.Agent[] BuildBurst()
     {
         var partial = Partial();
-        var messages = new ChatAppMsg.Agent[Deltas];
+        var messages = new HarborAppMsg.Agent[Deltas];
         for (int i = 0; i < Deltas; i++)
         {
             // Hoisted out of the measured region on purpose: the gate is about
             // what the notification costs, not what constructing an event costs.
-            messages[i] = new ChatAppMsg.Agent(
+            messages[i] = new HarborAppMsg.Agent(
                 TestEvents.TextDeltaUpdate("t1", "token", partial));
         }
 
@@ -243,7 +244,7 @@ public class ProjectionCoalescingAllocationTests
         long best = long.MaxValue;
         for (int round = 0; round < 3; round++)
         {
-            var store = ChatAppReducer.CreateStore();
+            var store = HarborAppReducer.CreateStore();
             var status = new StatusBarViewModel();
             var chat = new ChatHistoryViewModel();
             var buffer = new PromptBuffer();
@@ -252,13 +253,13 @@ public class ProjectionCoalescingAllocationTests
 
             // Seed before the handler is attached: the legacy code projected on
             // every notification, so seeding through it would only add warm-up.
-            store.Dispatch(new ChatAppMsg.ConfigureRuntime("m-1", "prov-1", "code"));
-            store.Dispatch(new ChatAppMsg.SyncSessions(SessionList(), SessionId.Create("session-7")));
-            store.Dispatch(new AppMsg.InputText(new string('d', DraftChars)));
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.AgentStart()));
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
+            store.Dispatch(new HarborAppMsg.ConfigureRuntime("m-1", "prov-1", "code"));
+            store.Dispatch(new HarborAppMsg.SyncSessions(SessionList(), SessionId.Create("session-7")));
+            store.Dispatch(new HarborAppMsg.InputText(new string('d', DraftChars)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.AgentStart()));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
 
-            void LegacyProject(UiState state)
+            void LegacyProject(HarborUiState state)
             {
                 if (!string.IsNullOrEmpty(state.Chat.Status)) status.Status = state.Chat.Status;
                 if (!string.IsNullOrEmpty(state.Chat.Model)) status.Model = state.Chat.Model;
@@ -292,11 +293,11 @@ public class ProjectionCoalescingAllocationTests
             // the invocation list — wrapped around the projection. It walks
             // the PROJECTION's list, not the store's, so the single store
             // subscriber cannot re-enter itself.
-            EventHandler<UiStoreChangedEventArgs<UiState>> project = (_, e) => LegacyProject(e.State);
+            EventHandler<UiStoreChangedEventArgs<HarborUiState>> project = (_, e) => LegacyProject(e.State);
             store.Changed += (_, e) =>
             {
-                foreach (EventHandler<UiStoreChangedEventArgs<UiState>> single
-                         in project.GetInvocationList().Cast<EventHandler<UiStoreChangedEventArgs<UiState>>>())
+                foreach (EventHandler<UiStoreChangedEventArgs<HarborUiState>> single
+                         in project.GetInvocationList().Cast<EventHandler<UiStoreChangedEventArgs<HarborUiState>>>())
                 {
                     single(store, e);
                 }
@@ -364,7 +365,7 @@ public class ProjectionCoalescingAllocationTests
         var renderer = await CreateAsync();
         var store = PrivateStore(renderer);
         long before = renderer.ProjectionCount;
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.TextDeltaUpdate("t1", "last", Partial())));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.TextDeltaUpdate("t1", "last", Partial())));
         await Assert.That(renderer.HasPendingProjection).IsTrue();
 
         renderer.Dispose();
@@ -406,10 +407,10 @@ public class ProjectionCoalescingAllocationTests
             foreach (var evt in stream)
             {
                 // Eager: drain after every notification (the pre-#466 cadence).
-                _ = PrivateStore(eager).Dispatch(new ChatAppMsg.Agent(evt));
+                _ = PrivateStore(eager).Dispatch(new HarborAppMsg.Agent(evt));
                 _ = eager.PumpProjection();
                 // Coalesced: dispatch only — the frame tick comes at the end.
-                _ = PrivateStore(coalesced).Dispatch(new ChatAppMsg.Agent(evt));
+                _ = PrivateStore(coalesced).Dispatch(new HarborAppMsg.Agent(evt));
             }
 
             _ = coalesced.PumpProjection();
@@ -509,7 +510,7 @@ public class SideBarProjectionCacheTests
         var cache = new SideBarProjectionCache();
         var sessions = Many(200);
         var first = SideBarProjection.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7")), cache);
-        // A new UiState with the SAME session inputs — what a text delta
+        // A new HarborUiState with the SAME session inputs — what a text delta
         // produces — must not re-scan or re-copy.
         var second = SideBarProjection.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7")), cache);
 
@@ -576,7 +577,7 @@ public class SideBarProjectionCacheTests
         var active = SessionId.Create("s7");
         var first = SideBarProjection.Project(WidgetFixtures.StateWithSessions(sessions, active), cache);
 
-        var withCost = new UiState
+        var withCost = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

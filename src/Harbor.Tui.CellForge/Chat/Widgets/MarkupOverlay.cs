@@ -2,8 +2,7 @@ using System.Text;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -60,7 +59,7 @@ public sealed class MarkupOverlay
     /// reducer is pure, so saving and sending stay host effects
     /// (see the save/send paths in the REPL loop).
     /// </summary>
-    public AppMsg? HandleKey(in KeyEvent key)
+    public HarborAppMsg? HandleKey(in KeyEvent key)
     {
         if (!Visible)
         {
@@ -76,33 +75,33 @@ public sealed class MarkupOverlay
         switch (key.Key)
         {
             case KeyCode.Escape:
-                return new ChatAppMsg.CloseMarkup();
+                return new HarborAppMsg.CloseMarkup();
             case KeyCode.Enter:
-                return new ChatAppMsg.MarkupPlace();
+                return new HarborAppMsg.MarkupPlace();
             case KeyCode.Tab when key.Modifiers.IsUnmodified():
-                return new ChatAppMsg.MarkupSelectNext();
+                return new HarborAppMsg.MarkupSelectNext();
             case KeyCode.Up:
                 return ShiftDown(key.Modifiers)
-                    ? new ChatAppMsg.MarkupResize(0, -KeyStep)
+                    ? new HarborAppMsg.MarkupResize(0, -KeyStep)
                     : MoveOrCursor(0, -KeyStep);
             case KeyCode.Down:
                 return ShiftDown(key.Modifiers)
-                    ? new ChatAppMsg.MarkupResize(0, KeyStep)
+                    ? new HarborAppMsg.MarkupResize(0, KeyStep)
                     : MoveOrCursor(0, KeyStep);
             case KeyCode.Left:
                 return ShiftDown(key.Modifiers)
-                    ? new ChatAppMsg.MarkupResize(-KeyStep, 0)
+                    ? new HarborAppMsg.MarkupResize(-KeyStep, 0)
                     : MoveOrCursor(-KeyStep, 0);
             case KeyCode.Right:
                 return ShiftDown(key.Modifiers)
-                    ? new ChatAppMsg.MarkupResize(KeyStep, 0)
+                    ? new HarborAppMsg.MarkupResize(KeyStep, 0)
                     : MoveOrCursor(KeyStep, 0);
             case KeyCode.Delete:
-                return new ChatAppMsg.MarkupDeleteSelected();
+                return new HarborAppMsg.MarkupDeleteSelected();
             case KeyCode.Backspace:
                 return markup.PendingText.Length > 0 && markup.ActiveTool == MarkupKind.Text
-                    ? new ChatAppMsg.MarkupSetPendingText(markup.PendingText[..^1])
-                    : new ChatAppMsg.MarkupDeleteSelected();
+                    ? new HarborAppMsg.MarkupSetPendingText(markup.PendingText[..^1])
+                    : new HarborAppMsg.MarkupDeleteSelected();
             case KeyCode.Char:
                 return HandleChar(key, markup);
             default:
@@ -116,7 +115,7 @@ public sealed class MarkupOverlay
     /// the cell falls outside the image box — the host still swallows while
     /// open. Wheel never annotates.
     /// </summary>
-    public AppMsg? HandleMouse(in MouseEvent mouse, Rect viewport)
+    public HarborAppMsg? HandleMouse(in MouseEvent mouse, Rect viewport)
     {
         if (!Visible || mouse.Button != MouseButton.Left)
         {
@@ -139,10 +138,10 @@ public sealed class MarkupOverlay
         double y = (double)(mouse.Row - image.Y) / (image.Height - 1);
         return mouse.Type switch
         {
-            MouseEventType.Press => new ChatAppMsg.MarkupPressAt(x, y),
-            MouseEventType.Click => new ChatAppMsg.MarkupSelectAt(x, y),
-            MouseEventType.Drag => new ChatAppMsg.MarkupDragTo(x, y),
-            MouseEventType.Release => new ChatAppMsg.MarkupReleaseAt(x, y),
+            MouseEventType.Press => new HarborAppMsg.MarkupPressAt(x, y),
+            MouseEventType.Click => new HarborAppMsg.MarkupSelectAt(x, y),
+            MouseEventType.Drag => new HarborAppMsg.MarkupDragTo(x, y),
+            MouseEventType.Release => new HarborAppMsg.MarkupReleaseAt(x, y),
             _ => null,
         };
     }
@@ -264,7 +263,7 @@ public sealed class MarkupOverlay
         buffer.SetText(box.X + 1, footerY, UnicodeTruncation.Truncate(Hints, innerW, string.Empty), ChatPalette.Dim);
     }
 
-    private AppMsg? HandleChar(in KeyEvent key, MarkupOverlayState markup)
+    private HarborAppMsg? HandleChar(in KeyEvent key, MarkupOverlayState markup)
     {
         if (key.Modifiers.IsCommandModifier())
         {
@@ -272,7 +271,7 @@ public sealed class MarkupOverlay
             string chord = key.Character.ToString();
             if ((key.Modifiers & KeyModifiers.Ctrl) != 0 && (chord == "r" || chord == "R"))
             {
-                return new ChatAppMsg.MarkupRedo();
+                return new HarborAppMsg.MarkupRedo();
             }
 
             return null;
@@ -282,34 +281,34 @@ public sealed class MarkupOverlay
         switch (text)
         {
             case "u":
-                return new ChatAppMsg.MarkupUndo();
+                return new HarborAppMsg.MarkupUndo();
             case "q" when markup.ActiveTool != MarkupKind.Text:
                 // Second dismiss gesture (the viewer closes on q too); while
                 // the text tool is armed every printable feeds the buffer.
-                return new ChatAppMsg.CloseMarkup();
+                return new HarborAppMsg.CloseMarkup();
             case "1":
-                return new ChatAppMsg.MarkupSelectTool(MarkupKind.Arrow);
+                return new HarborAppMsg.MarkupSelectTool(MarkupKind.Arrow);
             case "2":
-                return new ChatAppMsg.MarkupSelectTool(MarkupKind.Rectangle);
+                return new HarborAppMsg.MarkupSelectTool(MarkupKind.Rectangle);
             case "3":
-                return new ChatAppMsg.MarkupSelectTool(MarkupKind.Text);
+                return new HarborAppMsg.MarkupSelectTool(MarkupKind.Text);
             case "n":
             case " ":
-                return new ChatAppMsg.MarkupPlace();
+                return new HarborAppMsg.MarkupPlace();
             default:
                 if (markup.ActiveTool == MarkupKind.Text && IsTypable(key.Character))
                 {
-                    return new ChatAppMsg.MarkupSetPendingText(markup.PendingText + text);
+                    return new HarborAppMsg.MarkupSetPendingText(markup.PendingText + text);
                 }
 
                 return null;
         }
     }
 
-    private AppMsg MoveOrCursor(double dx, double dy) =>
+    private HarborAppMsg MoveOrCursor(double dx, double dy) =>
         _snapshot.Model.SelectedId is not null
-            ? new ChatAppMsg.MarkupNudge(dx, dy)
-            : new ChatAppMsg.MarkupMoveCursor(dx, dy);
+            ? new HarborAppMsg.MarkupNudge(dx, dy)
+            : new HarborAppMsg.MarkupMoveCursor(dx, dy);
 
     private static bool ShiftDown(KeyModifiers modifiers) => (modifiers & KeyModifiers.Shift) != 0;
 
@@ -384,8 +383,8 @@ public sealed class MarkupOverlay
 
     internal static void PaintRect(ScreenBuffer buffer, Rect image, NormalizedPoint a, NormalizedPoint b, CellStyle style)
     {
-        var (x0, y0) = MarkupAnnotationModel.ProjectToCells(a, image);
-        var (x1, y1) = MarkupAnnotationModel.ProjectToCells(b, image);
+        var (x0, y0) = MarkupAnnotationModel.ProjectToCells(a, image.X, image.Y, image.Width, image.Height);
+        var (x1, y1) = MarkupAnnotationModel.ProjectToCells(b, image.X, image.Y, image.Width, image.Height);
         int left = Math.Min(x0, x1);
         int right = Math.Max(x0, x1);
         int top = Math.Min(y0, y1);
@@ -414,8 +413,8 @@ public sealed class MarkupOverlay
 
     internal static void PaintArrow(ScreenBuffer buffer, Rect image, NormalizedPoint a, NormalizedPoint b, CellStyle style)
     {
-        var (x0, y0) = MarkupAnnotationModel.ProjectToCells(a, image);
-        var (x1, y1) = MarkupAnnotationModel.ProjectToCells(b, image);
+        var (x0, y0) = MarkupAnnotationModel.ProjectToCells(a, image.X, image.Y, image.Width, image.Height);
+        var (x1, y1) = MarkupAnnotationModel.ProjectToCells(b, image.X, image.Y, image.Width, image.Height);
         if (x0 == x1 && y0 == y1)
         {
             Plot(buffer, image, x0, y0, 'o', style);
@@ -486,7 +485,7 @@ public sealed class MarkupOverlay
             return;
         }
 
-        var (x, y) = MarkupAnnotationModel.ProjectToCells(anchor, image);
+        var (x, y) = MarkupAnnotationModel.ProjectToCells(anchor, image.X, image.Y, image.Width, image.Height);
         int max = Math.Min(text.Length, image.Right - x);
         for (int i = 0; i < max; i++)
         {
@@ -496,7 +495,7 @@ public sealed class MarkupOverlay
 
     private static void PaintCursor(ScreenBuffer buffer, Rect image, NormalizedPoint cursor)
     {
-        var (x, y) = MarkupAnnotationModel.ProjectToCells(cursor, image);
+        var (x, y) = MarkupAnnotationModel.ProjectToCells(cursor, image.X, image.Y, image.Width, image.Height);
         Plot(buffer, image, x, y, '+', new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold));
     }
 

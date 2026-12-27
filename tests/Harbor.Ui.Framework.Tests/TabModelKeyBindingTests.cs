@@ -1,7 +1,8 @@
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -17,19 +18,19 @@ public class TabModelKeyBindingTests
 
     private static SessionId Sid(string id) => SessionId.Create(id);
 
-    private static UiStore<UiState, AppMsg, TuiEffect> StoreWithTabs(int count)
+    private static HarborUiStore StoreWithTabs(int count)
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         for (int i = 0; i < count; i++)
-            _ = store.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid($"s{i}"), $"session {i}")));
+            _ = store.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(Sid($"s{i}"), $"session {i}")));
 
         if (count > 0)
-            _ = store.Dispatch(new ChatAppMsg.ActivateTab(Sid("s0")));
+            _ = store.Dispatch(new HarborAppMsg.ActivateTab(Sid("s0")));
         return store;
     }
 
-    private static TuiEffect Press(UiStore<UiState, AppMsg, TuiEffect> store, UiKey key) =>
-        store.Dispatch(new AppMsg.KeyInput(Map.Resolve(key, store.State), key));
+    private static HarborEffect Press(HarborUiStore store, UiKey key) =>
+        store.Dispatch(new HarborAppMsg.KeyInput(Map.Resolve(key, store.State), key));
 
     private static UiKey Ctrl(char c) => UiKey.ForChar(c, KeyModifierSet.Ctrl);
 
@@ -37,7 +38,7 @@ public class TabModelKeyBindingTests
 
     private static UiKey AltShift(UiKeyCode code) => new(code, KeyModifierSet.Alt | KeyModifierSet.Shift);
 
-    private static string Active(UiStore<UiState, AppMsg, TuiEffect> store) => store.State.Chat.TabStrip.ActiveTabId?.Value ?? "<none>";
+    private static string Active(HarborUiStore store) => store.State.Chat.TabStrip.ActiveTabId?.Value ?? "<none>";
 
     // ── reopen (Ctrl+Shift+T) ────────────────────────────────────────────
 
@@ -52,7 +53,7 @@ public class TabModelKeyBindingTests
 
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(2);
         await Assert.That(Active(store)).IsEqualTo("s0");
-        await Assert.That(effect).IsTypeOf<TuiEffect.ActivateSession>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.ActivateSession>();
     }
 
     [Test]
@@ -63,7 +64,7 @@ public class TabModelKeyBindingTests
         await Assert.That(Map.Resolve(Ctrl('t'), store.State)).IsEqualTo(ChatAction.OpenTab);
         var effect = Press(store, Ctrl('t'));
 
-        await Assert.That(effect).IsTypeOf<TuiEffect.RequestOpenSession>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.RequestOpenSession>();
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(2);
     }
 
@@ -77,7 +78,7 @@ public class TabModelKeyBindingTests
         var effect = Press(store, CtrlShift('t'));
 
         await Assert.That(store.State).IsSameReferenceAs(before);
-        await Assert.That(effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -96,29 +97,29 @@ public class TabModelKeyBindingTests
     public async Task AltShiftDown_FocusesNextUnreadTab()
     {
         var store = StoreWithTabs(3);
-        _ = store.Dispatch(new ChatAppMsg.MarkTabUnread(Sid("s2"), IsError: false));
+        _ = store.Dispatch(new HarborAppMsg.MarkTabUnread(Sid("s2"), IsError: false));
 
         await Assert.That(Map.Resolve(AltShift(UiKeyCode.Down), store.State))
             .IsEqualTo(ChatAction.NextUnreadTab);
         var effect = Press(store, AltShift(UiKeyCode.Down));
 
         await Assert.That(Active(store)).IsEqualTo("s2");
-        await Assert.That(effect).IsTypeOf<TuiEffect.ActivateSession>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.ActivateSession>();
     }
 
     [Test]
     public async Task AltShiftUp_FocusesPreviousUnreadTab()
     {
         var store = StoreWithTabs(3);
-        _ = store.Dispatch(new ChatAppMsg.ActivateTab(Sid("s2")));
-        _ = store.Dispatch(new ChatAppMsg.MarkTabUnread(Sid("s0"), IsError: true));
+        _ = store.Dispatch(new HarborAppMsg.ActivateTab(Sid("s2")));
+        _ = store.Dispatch(new HarborAppMsg.MarkTabUnread(Sid("s0"), IsError: true));
 
         await Assert.That(Map.Resolve(AltShift(UiKeyCode.Up), store.State))
             .IsEqualTo(ChatAction.PreviousUnreadTab);
         var effect = Press(store, AltShift(UiKeyCode.Up));
 
         await Assert.That(Active(store)).IsEqualTo("s0");
-        await Assert.That(effect).IsTypeOf<TuiEffect.ActivateSession>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.ActivateSession>();
     }
 
     [Test]
@@ -155,7 +156,7 @@ public class TabModelKeyBindingTests
         var effect = Press(store, Ctrl('2'));
 
         await Assert.That(Active(store)).IsEqualTo("s1");
-        await Assert.That(effect).IsTypeOf<TuiEffect.ActivateSession>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.ActivateSession>();
     }
 
     [Test]
@@ -167,7 +168,7 @@ public class TabModelKeyBindingTests
         var effect = Press(store, Ctrl('9'));
 
         await Assert.That(store.State).IsSameReferenceAs(before);
-        await Assert.That(effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]

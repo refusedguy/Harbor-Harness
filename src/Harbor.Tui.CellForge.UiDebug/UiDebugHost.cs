@@ -9,9 +9,8 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>
@@ -30,7 +29,7 @@ internal sealed class UiDebugHost : IDisposable
     private readonly ComposerController _composer = new();
     private readonly StatusViewModel _statusVm;
     private readonly ChatScreen _screen;
-    private readonly UiStore<UiState, AppMsg, TuiEffect> _store = ChatAppReducer.CreateStore();
+    private readonly HarborUiStore _store = HarborAppReducer.CreateStore();
     private readonly ChatScreenBridge _bridge;
     private readonly CommandPaletteView _palette = new();
     private readonly DebugPaletteLayer _paletteLayer;
@@ -242,7 +241,7 @@ internal sealed class UiDebugHost : IDisposable
             tabs.Dispatch = msg => _ = DispatchMessage(msg);
         }
 
-        _ = _store.Dispatch(new ChatAppMsg.ConfigureRuntime(
+        _ = _store.Dispatch(new HarborAppMsg.ConfigureRuntime(
             scenario.Model,
             scenario.Provider,
             scenario.Agent));
@@ -266,7 +265,7 @@ internal sealed class UiDebugHost : IDisposable
 
     internal ChatScreen Screen => _screen;
 
-    internal UiStore<UiState, AppMsg, TuiEffect> Store => _store;
+    internal HarborUiStore Store => _store;
 
     internal ChatScreenBridge Bridge => _bridge;
 
@@ -447,22 +446,22 @@ internal sealed class UiDebugHost : IDisposable
         if (parsed.IsSuccess
             && !string.Equals(_store.State.Chat.ActiveSessionId?.Value, sessionId, StringComparison.Ordinal))
         {
-            _ = _store.Dispatch(new ChatAppMsg.SyncSessions(
+            _ = _store.Dispatch(new HarborAppMsg.SyncSessions(
                 _store.State.Chat.Sessions,
                 parsed.Value));
         }
     }
 
-    internal TuiEffect DispatchMessage(AppMsg msg)
+    internal HarborEffect DispatchMessage(HarborAppMsg msg)
     {
-        TuiEffect effect = _store.Dispatch(msg);
+        HarborEffect effect = _store.Dispatch(msg);
         ApplyEffect(effect);
         return effect;
     }
 
-    private void ApplyEffect(TuiEffect effect)
+    private void ApplyEffect(HarborEffect effect)
     {
-        if (effect is TuiEffect.ActivateSession activate)
+        if (effect is HarborEffect.ActivateSession activate)
         {
             SetActiveSession(activate.SessionId.Value);
         }
@@ -528,7 +527,7 @@ internal sealed class UiDebugHost : IDisposable
                 _store);
         }
 
-        UiState state = _store.State;
+        HarborUiState state = _store.State;
         IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, state);
         if (active is not null && _screen.Shell.Mode != ChatScreenMode.Workspace && !_screen.Shell.SupportsShell)
         {

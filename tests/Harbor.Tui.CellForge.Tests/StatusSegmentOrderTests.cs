@@ -1,9 +1,9 @@
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -34,7 +34,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </remarks>
 public class StatusSegmentOrderTests
 {
-    private static UiState State(
+    private static HarborUiState State(
         string status = "running",
         string provider = "prov",
         string model = "m",
@@ -63,7 +63,7 @@ public class StatusSegmentOrderTests
         };
 
     /// <summary>The projected cells, in the order the one ordering function returns them.</summary>
-    private static string[] Ordered(UiState state)
+    private static string[] Ordered(HarborUiState state)
     {
         var ordered = StatusSegmentOrdering.Ordered(StatusProjector.ProjectStatusBar(state).Segments);
         var texts = new string[ordered.Count];
@@ -80,7 +80,7 @@ public class StatusSegmentOrderTests
     ///     row has (retry, the freshness pill, run duration) — those are not
     ///     part of the projection and are not what this test is about.
     /// </summary>
-    private static string[] Footer(UiState state)
+    private static string[] Footer(HarborUiState state)
     {
         var workspace = new StatusSeg[StatusProjectorPanel.MaxSegments];
         int n = StatusProjectorPanel.BuildSegments(state, workspace);

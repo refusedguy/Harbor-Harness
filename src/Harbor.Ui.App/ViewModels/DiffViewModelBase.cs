@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.ViewModels;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.ViewModels;
 
 /// <summary>
@@ -15,7 +15,7 @@ namespace Harbor.Ui.App.ViewModels;
 ///     (Avalonia <c>AvaloniaEdit</c> diff, WPF <c>AvalonEdit</c> diff, Blazor
 ///     Monaco diff editor).
 /// </summary>
-public abstract partial class DiffViewModelBase : StoreSubscriberViewModel<UiState>
+public abstract partial class DiffViewModelBase : StoreSubscriberViewModel<HarborUiState>
 {
     /// <summary>File path being diffed (display only).</summary>
     [ObservableProperty]
@@ -45,7 +45,7 @@ public abstract partial class DiffViewModelBase : StoreSubscriberViewModel<UiSta
     /// <summary>Construct a <see cref="DiffViewModelBase" />.</summary>
     /// <param name="dispatcher">UI-thread marshaller / store binder.</param>
     /// <param name="logger">Logger.</param>
-    protected DiffViewModelBase(IDispatcherAdapter dispatcher, ILogger logger)
+    protected DiffViewModelBase(IDispatcherAdapter<HarborUiState> dispatcher, ILogger logger)
         : base(dispatcher, logger)
     {
         Select(s =>
@@ -117,8 +117,8 @@ public abstract partial class DiffViewModelBase : StoreSubscriberViewModel<UiSta
     /// <summary>
     ///     Apply declared selectors against the new state snapshot.
     /// </summary>
-    /// <param name="state">The current <see cref="UiState" /> snapshot.</param>
-    protected override void OnStoreChanged(UiState state)
+    /// <param name="state">The current <see cref="HarborUiState" /> snapshot.</param>
+    protected override void OnStoreChanged(HarborUiState state)
     {
         ApplySelectors(state);
     }

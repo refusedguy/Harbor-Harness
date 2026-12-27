@@ -3,8 +3,7 @@ using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 [NotInParallel("pty")]
@@ -124,7 +123,7 @@ public class SideBarAndMascotRegressionTests
 
         // Far beyond the 60s sleep threshold while the projected snapshot says Running.
         clock.AdvanceMs(StatusPanel.MascotSleepAfterMs + 5_000);
-        screen.Status.ProjectedState = new UiState
+        screen.Status.ProjectedState = new HarborUiState
         {
             Chat = ChatDomainState.Empty with { Status = "running", Model = "m" },
         };

@@ -2,7 +2,6 @@ using Harbor.Ui.App.Services;
 using System.Collections.Frozen;
 using Harbor.Abstractions.Env;
 using Harbor.Hosting.Rendering;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
@@ -11,6 +10,7 @@ using Harbor.Application.Git;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Hosting;
 
 internal static class TuiModule
@@ -90,7 +90,7 @@ internal static class TuiModule
         // always passed null and restore-across-swap was silently dead.
         // Renderers keep their own private stores; the pipeline reads this
         // shared snapshot, never writes it.
-        services.AddSingleton<UiStore<UiState, AppMsg, TuiEffect>>(_ => ChatAppReducer.CreateStore());
+        services.AddSingleton<HarborUiStore>(_ => HarborAppReducer.CreateStore());
 
         // #667: the file-tree seam. `SystemDirectoryLister` is the only place in
         // the harness that walks a directory for a UI view, and it lives in
@@ -126,7 +126,7 @@ internal static class TuiModule
         services.AddSingleton<IGitQuery, ProcessGitQuery>();
 
         // Phase 6.3: hot-swappable renderer runtime. The pipeline owns the
-        // published renderer (CAS-gated swaps), restores the UiState snapshot
+        // published renderer (CAS-gated swaps), restores the HarborUiState snapshot
         // into the new backend, and disposes the old one exactly once. The
         // ITuiRenderer registration above stays the startup backend; the
         // pipeline publishes it as the initial slot.
@@ -135,7 +135,7 @@ internal static class TuiModule
             var pipeline = new RendererPipeline(
                 sp.GetRequiredService<ITuiRenderer>(),
                 tui,
-                sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>(),
+                sp.GetRequiredService<HarborUiStore>(),
                 sp.GetRequiredService<ILogger<RendererPipeline>>());
 
             // #584: the swap table is derived from the same registry the startup

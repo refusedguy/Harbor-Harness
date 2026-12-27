@@ -22,7 +22,7 @@
     <ProjectReference Include="../../src/Harbor.Storage.Memory/Harbor.Storage.Memory.csproj"/>
     <ProjectReference Include="../../src/Harbor.Storage.Jsonl/Harbor.Storage.Jsonl.csproj"/>
     <ProjectReference Include="../../src/Harbor.Storage.Sqlite/Harbor.Storage.Sqlite.csproj"/>
-    <ProjectReference Include="../../src/Harbor.Ui.Framework.State/Harbor.Ui.Framework.State.csproj"/>
+    <ProjectReference Include="../../src/Harbor.Ui.App/Harbor.Ui.App.csproj"/>
     <ProjectReference Include="../Harbor.E2E.Framework/Harbor.E2E.Framework.csproj"/>
     <!-- #1773: the shared test helpers (the three scopes and the
          Abstractions-level doubles). The sibling references

@@ -1,3 +1,4 @@
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.RendererTests;
 
 using System.Text.Json;
@@ -5,7 +6,6 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.AnsiPlain;
 using Harbor.Tui.RendererTests.Support;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.TestKit;
@@ -72,7 +72,7 @@ public class RendererVisitorRegressionTests
     public async Task AnsiPlain_UnhandledEvents_WriteNothing()
     {
         using var writer = new StringWriter();
-        var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
+        var renderer = new PlainTuiRenderer(writer, HarborAppReducer.CreateStore());
         try
         {
             await renderer.InitializeAsync();
@@ -94,7 +94,7 @@ public class RendererVisitorRegressionTests
     public async Task AnsiPlain_HandledEvents_ProduceLiveMarkers()
     {
         using var writer = new StringWriter();
-        var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
+        var renderer = new PlainTuiRenderer(writer, HarborAppReducer.CreateStore());
         try
         {
             await renderer.InitializeAsync();
@@ -116,7 +116,7 @@ public class RendererVisitorRegressionTests
     public async Task AnsiPlain_FullEventSweep_DoesNotThrow()
     {
         using var writer = new StringWriter();
-        var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
+        var renderer = new PlainTuiRenderer(writer, HarborAppReducer.CreateStore());
         try
         {
             await renderer.InitializeAsync();

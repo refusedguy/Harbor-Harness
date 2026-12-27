@@ -1,7 +1,8 @@
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
@@ -17,7 +18,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///         <see cref="PanelContext" /> (state + width + height + the typed
 ///         <see cref="PanelServices" /> bag) is
 ///         passed through untouched — the adapter never mutates
-///         <see cref="UiState" /> and never interprets the widget type.
+///         <see cref="HarborUiState" /> and never interprets the widget type.
 ///     </para>
 ///     <para>
 ///         CellForge-native providers (CF-E-002…E-006) may later return
@@ -67,7 +68,7 @@ public static class CellForgePanelAdapter
     /// </summary>
     public static IReadOnlyList<string> RenderToRows(
         IPanelProvider provider,
-        UiState state,
+        HarborUiState state,
         int width,
         int height,
         PanelServices? services = null)
@@ -95,7 +96,7 @@ public static class CellForgePanelAdapter
     /// </summary>
     internal static IReadOnlyList<PanelLine> RenderToStyledRows(
         IPanelProvider provider,
-        UiState state,
+        HarborUiState state,
         int width,
         int height,
         PanelServices? services = null)

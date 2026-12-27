@@ -1,9 +1,9 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Panels;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -33,7 +33,7 @@ public class PanelWidgetDecoderTests
 
     private static string Joined(object? widget) =>
         string.Join("\n", CellForgePanelAdapter.RenderToRows(
-            new TestPanelProvider("stub-decoder", "Stub Decoder", widget), new PanelContext(new UiState(), 80, 24)));
+            new TestPanelProvider("stub-decoder", "Stub Decoder", widget), new PanelContext(new HarborUiState(), 80, 24)));
 
     [Test]
     public async Task LegacyForms_Still_Pass_Through()
@@ -105,7 +105,7 @@ public class PanelWidgetDecoderTests
 
         bool claimed = decoder.TryDecode(
             new PanelForm("opts", [("k", "v")]),
-            new PanelContext(new UiState(), 80, 24),
+            new PanelContext(new HarborUiState(), 80, 24),
             out IReadOnlyList<string>? rows);
 
         await Assert.That(claimed).IsFalse();

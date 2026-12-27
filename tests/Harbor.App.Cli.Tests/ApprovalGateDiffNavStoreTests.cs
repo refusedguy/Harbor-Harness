@@ -5,9 +5,10 @@ using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using Harbor.Registries.Events;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -19,12 +20,12 @@ namespace Harbor.App.Cli.Tests;
 /// </summary>
 public class ApprovalGateDiffNavStoreTests
 {
-    private static (ApprovalGateRouter Router, ChatTimelinePanel Panel, UiStore<UiState, AppMsg, TuiEffect> Store) MakeRouterWithStore()
+    private static (ApprovalGateRouter Router, ChatTimelinePanel Panel, HarborUiStore Store) MakeRouterWithStore()
     {
         var panel = new ChatTimelinePanel("chat", 40, 6);
-        var store = ChatAppReducer.CreateStore();
-        store.Dispatch(new AppMsg.Viewport(10));
-        store.Dispatch(new AppMsg.HistoryMeasured(100));
+        var store = HarborAppReducer.CreateStore();
+        store.Dispatch(new HarborAppMsg.Viewport(10));
+        store.Dispatch(new HarborAppMsg.HistoryMeasured(100));
         var router = new ApprovalGateRouter(panel, new StatusViewModel()) { Store = store };
         return (router, panel, store);
     }
@@ -42,7 +43,7 @@ public class ApprovalGateDiffNavStoreTests
     {
         var (router, _, store) = MakeRouterWithStore();
         var vm = TwoDiffs();
-        _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.ScrollUpLine, new UiKey(UiKeyCode.Up)));
+        _ = store.Dispatch(new HarborAppMsg.KeyInput(ChatAction.ScrollUpLine, new UiKey(UiKeyCode.Up)));
 
         router.RouteDiffNavigation(vm, ChatAction.ScrollDownLine);
 
@@ -55,8 +56,8 @@ public class ApprovalGateDiffNavStoreTests
     {
         var (router, _, store) = MakeRouterWithStore();
         var vm = TwoDiffs();
-        _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.ScrollDownLine, new UiKey(UiKeyCode.Down)));
-        _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.ScrollDownLine, new UiKey(UiKeyCode.Down)));
+        _ = store.Dispatch(new HarborAppMsg.KeyInput(ChatAction.ScrollDownLine, new UiKey(UiKeyCode.Down)));
+        _ = store.Dispatch(new HarborAppMsg.KeyInput(ChatAction.ScrollDownLine, new UiKey(UiKeyCode.Down)));
 
         router.RouteDiffNavigation(vm, ChatAction.ScrollUpLine);
 
@@ -95,10 +96,10 @@ public class ApprovalGateDiffNavStoreTests
     {
         var panel = new ChatTimelinePanel("chat", 40, 6);
         using var bridge = new ChatScreenBridge(new InMemoryEventBus(), panel, new StatusViewModel(), autoSubscribe: false);
-        var store = ChatAppReducer.CreateStore();
-        store.Dispatch(new AppMsg.Viewport(10));
-        store.Dispatch(new AppMsg.HistoryMeasured(100));
-        _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.ScrollUpLine, new UiKey(UiKeyCode.Up)));
+        var store = HarborAppReducer.CreateStore();
+        store.Dispatch(new HarborAppMsg.Viewport(10));
+        store.Dispatch(new HarborAppMsg.HistoryMeasured(100));
+        _ = store.Dispatch(new HarborAppMsg.KeyInput(ChatAction.ScrollUpLine, new UiKey(UiKeyCode.Up)));
         bridge.Store = store;
         var vm = TwoDiffs();
 

@@ -1,7 +1,7 @@
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -11,8 +11,8 @@ namespace Harbor.Ui.Framework.Tests;
 /// </summary>
 public class MarkupReducerTests
 {
-    private static UiState Open() =>
-        ChatAppReducer.Update(new UiState(), new ChatAppMsg.OpenMarkup(
+    private static HarborUiState Open() =>
+        HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.OpenMarkup(
             "/shots/broken.png", "broken.png", 800, 600, ScrollOffset: 12)).State;
 
     [Test]
@@ -31,7 +31,7 @@ public class MarkupReducerTests
     [Test]
     public async Task Close_DiscardsSession()
     {
-        var state = ChatAppReducer.Update(Open(), new ChatAppMsg.CloseMarkup()).State;
+        var state = HarborChatReducer.Update(Open(), new HarborAppMsg.CloseMarkup()).State;
 
         await Assert.That(state.Chat.Markup.IsOpen).IsFalse();
         await Assert.That(state.Chat.Markup).IsEqualTo(MarkupOverlayState.Closed);
@@ -40,15 +40,15 @@ public class MarkupReducerTests
     [Test]
     public async Task Close_RestoresSavedScrollOffset()
     {
-        var opened = ChatAppReducer.Update(
-            new UiState
+        var opened = HarborChatReducer.Update(
+            new HarborUiState
             {
                 Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 50, ScrollOffset = 12 }
             },
-            new ChatAppMsg.OpenMarkup("/shots/broken.png", "broken.png", 800, 600, ScrollOffset: 12)).State;
+            new HarborAppMsg.OpenMarkup("/shots/broken.png", "broken.png", 800, 600, ScrollOffset: 12)).State;
         var drifted = opened with { Ui = opened.Ui.SetScroll(30) };
 
-        var closed = ChatAppReducer.Update(drifted, new ChatAppMsg.CloseMarkup()).State;
+        var closed = HarborChatReducer.Update(drifted, new HarborAppMsg.CloseMarkup()).State;
 
         await Assert.That(closed.Ui.ScrollOffset).IsEqualTo(12);
     }
@@ -56,7 +56,7 @@ public class MarkupReducerTests
     [Test]
     public async Task Place_AddsActiveTool_AtCursor()
     {
-        var state = ChatAppReducer.Update(Open(), new ChatAppMsg.MarkupPlace()).State;
+        var state = HarborChatReducer.Update(Open(), new HarborAppMsg.MarkupPlace()).State;
 
         await Assert.That(state.Chat.Markup.Model.Items.Length).IsEqualTo(1);
         await Assert.That(state.Chat.Markup.Model.Items[0].Kind).IsEqualTo(MarkupKind.Arrow);
@@ -66,12 +66,12 @@ public class MarkupReducerTests
     [Test]
     public async Task TextPlace_NeedsPendingText_AndClearsIt()
     {
-        var tooEarly = ChatAppReducer.Update(Open(), new ChatAppMsg.MarkupSelectTool(MarkupKind.Text)).State;
-        tooEarly = ChatAppReducer.Update(tooEarly, new ChatAppMsg.MarkupPlace()).State;
+        var tooEarly = HarborChatReducer.Update(Open(), new HarborAppMsg.MarkupSelectTool(MarkupKind.Text)).State;
+        tooEarly = HarborChatReducer.Update(tooEarly, new HarborAppMsg.MarkupPlace()).State;
         await Assert.That(tooEarly.Chat.Markup.Model.Items.Length).IsEqualTo(0);
 
-        var typed = ChatAppReducer.Update(tooEarly, new ChatAppMsg.MarkupSetPendingText("here")).State;
-        var placed = ChatAppReducer.Update(typed, new ChatAppMsg.MarkupPlace()).State;
+        var typed = HarborChatReducer.Update(tooEarly, new HarborAppMsg.MarkupSetPendingText("here")).State;
+        var placed = HarborChatReducer.Update(typed, new HarborAppMsg.MarkupPlace()).State;
         await Assert.That(placed.Chat.Markup.Model.Items.Length).IsEqualTo(1);
         await Assert.That(placed.Chat.Markup.Model.Items[0].Text).IsEqualTo("here");
         await Assert.That(placed.Chat.Markup.PendingText).IsEmpty();
@@ -81,16 +81,16 @@ public class MarkupReducerTests
     public async Task Nudge_Undo_Redo_RoundTrip()
     {
         var state = Open();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupPlace()).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupPlace()).State;
         double before = state.Chat.Markup.Model.Items[0].From.X;
 
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupNudge(0.1, 0)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupNudge(0.1, 0)).State;
         await Assert.That(state.Chat.Markup.Model.Items[0].From.X).IsEqualTo(before + 0.1);
 
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupUndo()).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupUndo()).State;
         await Assert.That(state.Chat.Markup.Model.Items[0].From.X).IsEqualTo(before);
 
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupRedo()).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupRedo()).State;
         await Assert.That(state.Chat.Markup.Model.Items[0].From.X).IsEqualTo(before + 0.1);
     }
 
@@ -98,12 +98,12 @@ public class MarkupReducerTests
     public async Task MouseDrag_PlacesRectangle_ThroughDraft()
     {
         var state = Open();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupSelectTool(MarkupKind.Rectangle)).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupPressAt(0.2, 0.2)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupSelectTool(MarkupKind.Rectangle)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupPressAt(0.2, 0.2)).State;
         await Assert.That(state.Chat.Markup.Draft is not null).IsTrue();
 
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupDragTo(0.4, 0.5)).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupReleaseAt(0.4, 0.5)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupDragTo(0.4, 0.5)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupReleaseAt(0.4, 0.5)).State;
 
         var markup = state.Chat.Markup;
         await Assert.That(markup.Draft is null).IsTrue();
@@ -116,18 +116,18 @@ public class MarkupReducerTests
     public async Task Click_SelectsHit_OrMovesCursor()
     {
         var state = Open();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupPlace()).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupPlace()).State;
         var first = state.Chat.Markup.Model.Items[0];
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupSelectTool(MarkupKind.Rectangle)).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupPlace()).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupSelectTool(MarkupKind.Rectangle)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupPlace()).State;
         await Assert.That(state.Chat.Markup.Model.SelectedId).IsEqualTo(2);
 
         // Click on the first arrow selects it…
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupSelectAt(first.From.X, first.From.Y)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupSelectAt(first.From.X, first.From.Y)).State;
         await Assert.That(state.Chat.Markup.Model.SelectedId).IsEqualTo(first.Id);
 
         // …click on empty space moves the cursor instead.
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupSelectAt(0.95, 0.95)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupSelectAt(0.95, 0.95)).State;
         await Assert.That(state.Chat.Markup.Cursor).IsEqualTo(NormalizedPoint.Create(0.95, 0.95));
         await Assert.That(state.Chat.Markup.Model.SelectedId).IsEqualTo(first.Id);
     }
@@ -136,10 +136,10 @@ public class MarkupReducerTests
     public async Task Failed_SetsInlineError_Saved_ClearsIt()
     {
         var state = Open();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupFailed("unreadable PNG")).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupFailed("unreadable PNG")).State;
         await Assert.That(state.Chat.Markup.Error).IsEqualTo("unreadable PNG");
 
-        state = ChatAppReducer.Update(state, new ChatAppMsg.MarkupSaved("/shots/broken.annotated.png")).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.MarkupSaved("/shots/broken.annotated.png")).State;
         await Assert.That(state.Chat.Markup.Error).IsEmpty();
         await Assert.That(state.Chat.Markup.SavedPath).IsEqualTo("/shots/broken.annotated.png");
     }
@@ -147,8 +147,8 @@ public class MarkupReducerTests
     [Test]
     public async Task Arms_NoOp_WhenClosed()
     {
-        var closed = new UiState();
-        var result = ChatAppReducer.Update(closed, new ChatAppMsg.MarkupPlace());
+        var closed = new HarborUiState();
+        var result = HarborChatReducer.Update(closed, new HarborAppMsg.MarkupPlace());
 
         await Assert.That(result.State).IsSameReferenceAs(closed);
     }

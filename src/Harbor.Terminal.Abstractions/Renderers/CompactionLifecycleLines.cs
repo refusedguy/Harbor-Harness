@@ -17,7 +17,7 @@ namespace Harbor.Terminal.Abstractions.Renderers;
 ///     <para>
 ///         <b>Why the wording lives here and not in one renderer.</b> #773 fixed the
 ///         status cell and put this sentence in
-///         <c>ChatAppReducer.OnCompactionFailed</c>. The four renderers that own their
+///         <c>HarborChatReducer.OnCompactionFailed</c>. The four renderers that own their
 ///         own compaction output would each have retyped it — and the two console
 ///         handlers are already near-copies of one another, so a divergence between
 ///         them would be invisible until somebody compared two transcripts. This is
@@ -33,7 +33,7 @@ namespace Harbor.Terminal.Abstractions.Renderers;
 ///         visual-regression change to three surfaces, which is not this issue.
 ///     </para>
 ///     <para>
-///         <b>The known second copy.</b> <c>ChatAppReducer.OnCompactionFailed</c> still
+///         <b>The known second copy.</b> <c>HarborChatReducer.OnCompactionFailed</c> still
 ///         holds its own literal, and it has to:
 ///         <c>Harbor.Ui.Framework.State</c> sits <i>below</i> this assembly and cannot
 ///         reference it without a cycle. Two copies by construction of the layering,

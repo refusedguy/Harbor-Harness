@@ -2,10 +2,10 @@ using System.Collections.Immutable;
 using System.Text;
 using Harbor.Tui.CellForge.Generic;
 using Harbor.Tui.CellForge.Generic.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 [NotInParallel("pty")]
@@ -75,7 +75,7 @@ public class GenericScreenTests
         var screen = GenericScreen.Build([
             new GenericNodeSpec { Id = "main", Title = "neutral screen", Lines = ["row one", "row two"] },
         ]);
-        using var renderer = new GenericTuiRenderer(ChatAppReducer.CreateStore(), screen);
+        using var renderer = new GenericTuiRenderer(HarborAppReducer.CreateStore(), screen);
         var buffer = renderer.Render(40, 8);
         string art = ScreenFixtures.Art(buffer);
         await Assert.That(art.Contains("neutral screen")).IsTrue();
@@ -86,8 +86,8 @@ public class GenericScreenTests
     [Test]
     public async Task Renderer_Dispatch_GenericFocus_ReachesStore()
     {
-        var store = ChatAppReducer.CreateStore();
-        _ = store.Dispatch(new AppMsg.SeedPanels(
+        var store = HarborAppReducer.CreateStore();
+        _ = store.Dispatch(new HarborAppMsg.SeedPanels(
             ["p1", "p2"],
             ImmutableDictionary<string, TuiPanelState>.Empty
                 .Add("p1", TuiPanelState.Visible)
@@ -107,7 +107,7 @@ public class GenericScreenTests
     [Test]
     public async Task Renderer_Quit_SetsShouldQuit()
     {
-        using var renderer = new GenericTuiRenderer(ChatAppReducer.CreateStore());
+        using var renderer = new GenericTuiRenderer(HarborAppReducer.CreateStore());
         _ = renderer.Quit();
         await Assert.That(renderer.ShouldQuit).IsTrue();
     }

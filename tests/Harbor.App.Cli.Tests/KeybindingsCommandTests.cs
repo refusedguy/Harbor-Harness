@@ -2,7 +2,7 @@ using Harbor.App.Cli.Repl;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -72,8 +72,8 @@ public class KeybindingsCommandTests
         foreach (HelpKeymap.Entry row in HelpKeymap.Rows)
         {
             await Assert.That(rig.Runner._palette.Model.Results.Any(
-                item => item.Title.Contains(row.Key, StringComparison.Ordinal))).IsTrue()
-                .Because($"Keybindings should cover {row.Key}.");
+                item => item.Title.Contains(row.Gesture, StringComparison.Ordinal))).IsTrue()
+                .Because($"Keybindings should cover {row.Gesture}.");
         }
     }
 

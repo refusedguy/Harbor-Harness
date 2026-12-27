@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Ui.Framework.State;
 
 /// <summary>
@@ -29,7 +27,7 @@ public static class AsyncDataBinder
     /// <typeparam name="TItem">Row type held by the bound collection.</typeparam>
     public static void Apply<TItem>(AsyncData<IReadOnlyList<TItem>> data, IAsyncDataSink<TItem> sink)
     {
-        Ensure.NotNull(sink);
+        ArgumentNullException.ThrowIfNull(sink);
 
         switch (data.Status)
         {

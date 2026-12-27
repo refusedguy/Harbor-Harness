@@ -1,9 +1,9 @@
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.RendererTests;
 
 using Harbor.Abstractions.Events;
 using Harbor.Tui.AnsiPlain;
 using Harbor.Tui.RendererTests.Support;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.TestKit;
@@ -16,7 +16,7 @@ using Harbor.TestKit;
 /// <remarks>
 ///     <para>
 ///         <b>This is a different guard from #839's, on purpose.</b> #773/#839
-///         guarded the status <b>cell</b>: <c>ChatAppReducer.Reduce</c> and
+///         guarded the status <b>cell</b>: <c>HarborChatReducer.Reduce</c> and
 ///         <c>StatusBarViewModel.UpdateFromEventAsync</c> read a <b>status
 ///         string</b> off a projection. Both of those arms landed in #839, and
 ///         this file must not restate them — a reducer or view-model assertion
@@ -33,7 +33,7 @@ using Harbor.TestKit;
 ///     <para>
 ///         <b>The wording is the contract.</b> <c>compaction failed: … —
 ///         continuing on truncated history</c> is #839's
-///         <c>ChatAppReducer.OnCompactionFailed</c> string, asserted here as a
+///         <c>HarborChatReducer.OnCompactionFailed</c> string, asserted here as a
 ///         literal rather than read back from whatever formatter produces it: a
 ///         guard that compared the renderer to the formatter would pass on any
 ///         wording at all, which is exactly the thing that has to be pinned.
@@ -62,7 +62,7 @@ public class CompactionLifecycleLineTests
     public async Task AnsiPlain_CompactionFailed_WritesTheTruncationWarning()
     {
         using var writer = new StringWriter();
-        using var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
+        using var renderer = new PlainTuiRenderer(writer, HarborAppReducer.CreateStore());
         await renderer.InitializeAsync();
 
         await renderer.RenderAsync(Failure());
@@ -79,7 +79,7 @@ public class CompactionLifecycleLineTests
     public async Task AnsiPlain_CompactionFailed_KeepsTheFailureOffTheSuccessLine()
     {
         using var writer = new StringWriter();
-        using var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
+        using var renderer = new PlainTuiRenderer(writer, HarborAppReducer.CreateStore());
         await renderer.InitializeAsync();
 
         await renderer.RenderAsync(TestEvents.CompactionStarted());
@@ -138,7 +138,7 @@ public class CompactionLifecycleLineTests
                  members.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
             using var writer = new StringWriter();
-            using var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
+            using var renderer = new PlainTuiRenderer(writer, HarborAppReducer.CreateStore());
             await renderer.InitializeAsync();
 
             await renderer.RenderAsync(make());

@@ -2,10 +2,10 @@ using System.Collections.Immutable;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -18,9 +18,9 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class SingleActivePanelTests
 {
-    private static UiStore<UiState, AppMsg, TuiEffect> SeededStore(CellForgePanelRegistry owner)
+    private static HarborUiStore SeededStore(CellForgePanelRegistry owner)
     {
-        var store = ChatAppReducer.CreateStore(new UiState
+        var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -71,12 +71,12 @@ public class SingleActivePanelTests
         await Assert.That(winner).IsNull();
     }
 
-    private static UiState LegacyMultiState()
+    private static HarborUiState LegacyMultiState()
     {
         var panels = ImmutableDictionary<string, TuiPanelState>.Empty
             .SetItem("todo-list", TuiPanelState.Visible)
             .SetItem("token-breakdown", TuiPanelState.Visible);
-        return new UiState
+        return new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -92,7 +92,7 @@ public class SingleActivePanelTests
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
-        UiState state = LegacyMultiState();
+        HarborUiState state = LegacyMultiState();
         state = state with
         {
             Ui = state.Ui with
@@ -114,7 +114,7 @@ public class SingleActivePanelTests
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -148,7 +148,7 @@ public class SingleActivePanelTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
-        UiState state = LegacyMultiState() with
+        HarborUiState state = LegacyMultiState() with
         {
             Ui = LegacyMultiState().Ui with
             {
@@ -170,9 +170,9 @@ public class SingleActivePanelTests
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
         var store = SeededStore(owner);
-        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
-        _ = store.Dispatch(new AppMsg.FocusPanel("token-breakdown"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("todo-list"));
+        _ = store.Dispatch(new HarborAppMsg.TogglePanel("token-breakdown"));
+        _ = store.Dispatch(new HarborAppMsg.FocusPanel("token-breakdown"));
 
         await Assert.That(store.State.Ui.PanelStates["todo-list"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(store.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
@@ -187,7 +187,7 @@ public class SingleActivePanelTests
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
-        UiState state = LegacyMultiState();
+        HarborUiState state = LegacyMultiState();
         state = state with
         {
             Ui = state.Ui with

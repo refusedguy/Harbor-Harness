@@ -1,8 +1,7 @@
 using System.Globalization;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.ViewModels;
 /// <summary>
 ///     Platform-agnostic helpers that map view-model state to resource
@@ -34,7 +33,7 @@ public static class StatusMappers
     ///     "compacting", "error") to the resource key for the status-bar
     ///     accent brush.
     /// </summary>
-    /// <param name="statusText">Raw status text from <c>UiState.Chat.Status</c>.</param>
+    /// <param name="statusText">Raw status text from <c>HarborUiState.Chat.Status</c>.</param>
     /// <returns>Resource key string. Defaults to <c>StatusIdleBrush</c>.</returns>
     public static string StatusToBrushKey(string? statusText) => statusText switch
     {

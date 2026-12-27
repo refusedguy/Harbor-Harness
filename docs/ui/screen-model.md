@@ -2,8 +2,8 @@
 
 ## Overview
 
-`UiScreenModel` is the framework-agnostic projection of `UiState` into a form that
-each renderer can consume. It is produced by `IUiProjector.Project(UiState, long revision = 0)` — a pure
+`UiScreenModel` is the framework-agnostic projection of `HarborUiState` into a form that
+each renderer can consume. It is produced by `IUiProjector.Project(HarborUiState, long revision = 0)` — a pure
 function with no I/O, no dispatcher, no framework references; the caller passes
 the store revision so the stale-drop guard and fingerprint keep store ordering.
 

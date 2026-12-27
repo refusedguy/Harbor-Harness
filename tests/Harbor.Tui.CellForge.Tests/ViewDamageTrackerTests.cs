@@ -1,13 +1,13 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Protocol;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
 using UIR = Harbor.Ui.Framework.Rendering;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -112,7 +112,7 @@ public class ViewDamageTrackerTests
     [Test]
     public async Task Store_Ledger_Narrows_Broad_Input_Mark_To_One_View()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         store.DamageAll(); // conservative mark on input entry
         store.Damage("chat.status"); // another mark from a prior frame
         await Assert.That(store.DamageLedger.PendingCount).IsEqualTo(2);
@@ -135,7 +135,7 @@ public class ViewDamageTrackerTests
     [Test]
     public async Task Store_Ledger_Broad_Mark_Swallows_Precise_Ones()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         store.Damage("chat.composer");
         store.Damage(new UIR.Rect(0, 5, 10, 2));
         store.DamageAll();

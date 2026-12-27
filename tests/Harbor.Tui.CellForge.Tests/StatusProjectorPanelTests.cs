@@ -1,12 +1,11 @@
 using System.Text;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-/// CF-D-002: the status footer projects from <see cref="UiState"/> via
+/// CF-D-002: the status footer projects from <see cref="HarborUiState"/> via
 /// <see cref="StatusProjectorPanel"/> (glyphs + scroll from
 /// <c>StatusProjector</c>, numbers via <c>StatusMappers</c>) instead of
 /// hand-assembled view-model strings. Panel geometry and truncation behavior
@@ -14,7 +13,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class StatusProjectorPanelTests
 {
-    private static UiState MockState(
+    private static HarborUiState MockState(
         string status = "idle",
         string provider = "prov",
         string model = "m",
@@ -42,7 +41,7 @@ public class StatusProjectorPanelTests
             }
         };
 
-    private static int Build(UiState state, StatusSeg[] workspace, string? retry = null, TimeSpan? elapsed = null) =>
+    private static int Build(HarborUiState state, StatusSeg[] workspace, string? retry = null, TimeSpan? elapsed = null) =>
         StatusProjectorPanel.BuildSegments(state, workspace, retry, elapsed);
 
     private static string Joined(StatusSeg[] workspace, int count)

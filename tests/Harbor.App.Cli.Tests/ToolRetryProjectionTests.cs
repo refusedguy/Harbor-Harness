@@ -17,12 +17,12 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -108,7 +108,7 @@ public class ToolRetryProjectionTests
         public IAgent Agent { get; } = agent;
         public Session SessionModel { get; set; } = null!;
         public ChatScreenBridge Bridge => null!;
-        public UiStore<UiState, AppMsg, TuiEffect> Store => null!;
+        public HarborUiStore Store => null!;
         public CommandPaletteView Palette => null!;
         public StatusViewModel Status { get; } = status;
         public ChatScreen Screen => null!;
@@ -124,7 +124,7 @@ public class ToolRetryProjectionTests
         public Harbor.Hosting.PluginReloadService? PluginReload => null;
         public IProviderHealthCheck? HealthCheck => null;
         public IGitQuery? Git => null;
-        public Harbor.Ui.Framework.Panels.IPanelRegistry? PanelRegistry => null;
+        public Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry => null;
         public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
         public void WakeUp() { }
         public void OpenSlashPalette() { }

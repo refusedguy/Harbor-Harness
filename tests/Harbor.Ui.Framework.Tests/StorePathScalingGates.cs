@@ -177,12 +177,13 @@ using System.Diagnostics;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -556,7 +557,7 @@ public sealed class StorePathScalingGates
     ///     <para>
     ///         Row 1 is the #60 measurement, so the function is anchored to a
     ///         real run of this path. Rows 4 and 5 are the shapes the gate
-    ///         exists to reject — including the pre-#594 <c>AppReducer</c>
+    ///         exists to reject — including the pre-#594 <c>HarborAppReducer</c>
     ///         behaviour that made the streaming path quadratic in the first
     ///         place. Rows 6 and 7 are the #591 shape: a rule weakened far
     ///         enough to divide by anything must not report a pass on a
@@ -569,7 +570,7 @@ public sealed class StorePathScalingGates
         ("linear with headroom: 500 -> 1400", 500.0, 1400.0, 3.0, true),
         ("exactly at the bound: 500 -> 1500", 500.0, 1500.0, 3.0, true),
         ("quadratic: 500 -> 2000", 500.0, 2000.0, 3.0, false),
-        ("pre-#594 AppReducer shape: 1720 -> 7000", 1720.0, 7000.0, 3.0, false),
+        ("pre-#594 HarborAppReducer shape: 1720 -> 7000", 1720.0, 7000.0, 3.0, false),
         ("zero baseline — nothing was measured", 0.0, 0.0, 3.0, false),
         ("negative baseline — a broken measurement", -1.0, 10.0, 3.0, false),
     ];
@@ -611,7 +612,7 @@ public sealed class StorePathScalingGates
     /// </remarks>
     private static Drive DriveCost(int deltas)
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
         string chunk = new('x', ChunkChars);
@@ -630,21 +631,21 @@ public sealed class StorePathScalingGates
         int projects = 0;
         for (int m = 0; m < Messages; m++)
         {
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
             dispatches++;
             _ = projector.Project(store.State, store.Revision);
             projects++;
 
             for (int i = 0; i < perMessage; i++)
             {
-                store.Dispatch(new ChatAppMsg.Agent(
+                store.Dispatch(new HarborAppMsg.Agent(
                     TestEvents.TextDeltaUpdate("m", chunk, partial)));
                 dispatches++;
                 _ = projector.Project(store.State, store.Revision);
                 projects++;
             }
 
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageEnd(partial)));
             dispatches++;
             _ = projector.Project(store.State, store.Revision);
             projects++;
@@ -678,7 +679,7 @@ public sealed class StorePathScalingGates
     /// </summary>
     private static Drive DriveShape(int deltas)
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
         string chunk = new('x', ChunkChars);
@@ -694,7 +695,7 @@ public sealed class StorePathScalingGates
         int lineRestyles = 0;
 
         // The documented flush policy, replayed independently over the same
-        // chunk sizes. This mirrors ChatAppReducer.WithTextDelta exactly: append
+        // chunk sizes. This mirrors HarborChatReducer.WithTextDelta exactly: append
         // to pending, then ask ShouldFlush whether to materialise. Replayed per
         // message because OnMessageStart resets both lengths.
         int policySynced = 0;
@@ -792,7 +793,7 @@ public sealed class StorePathScalingGates
 
         for (int m = 0; m < Messages; m++)
         {
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
             dispatches++;
             Observe();
 
@@ -801,7 +802,7 @@ public sealed class StorePathScalingGates
 
             for (int i = 0; i < perMessage; i++)
             {
-                store.Dispatch(new ChatAppMsg.Agent(
+                store.Dispatch(new HarborAppMsg.Agent(
                     TestEvents.TextDeltaUpdate("m", chunk, partial)));
                 dispatches++;
 
@@ -816,7 +817,7 @@ public sealed class StorePathScalingGates
                 Observe();
             }
 
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageEnd(partial)));
             dispatches++;
             folds++;
 

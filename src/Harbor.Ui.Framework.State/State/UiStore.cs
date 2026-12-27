@@ -28,7 +28,7 @@ namespace Harbor.Ui.Framework.State;
 /// <typeparam name="TState">Immutable snapshot type (reference type for the no-op short-circuit).</typeparam>
 /// <typeparam name="TMsg">Message type folded by the reducer.</typeparam>
 /// <typeparam name="TEffect">Side-effect type returned to the host.</typeparam>
-public sealed class UiStore<TState, TMsg, TEffect> : IStateSource<TState>
+public class UiStore<TState, TMsg, TEffect> : IStateSource<TState>
     where TState : class
 {
     private readonly IUiReducer<TState, TMsg, TEffect> _reducer;

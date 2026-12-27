@@ -1,11 +1,11 @@
 using BenchmarkDotNet.Attributes;
 using System.Collections.Immutable;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.App.State;
 namespace Harbor.Benchmarks;
 
 /// <summary>
-///     Benchmarks structural equality and diffing of <see cref="UiState" />
+///     Benchmarks structural equality and diffing of <see cref="HarborUiState" />
 ///     snapshots — the operation renderers perform to decide whether a
 ///     full repaint is necessary. Measures <see cref="EqualityComparer" />
 ///     on immutable record trees of varying depth, plus manual field-by-field
@@ -16,15 +16,15 @@ namespace Harbor.Benchmarks;
 ///     the flat pre-split record that #594's deletion left producer-less. The
 ///     measurement is unchanged in kind and the payload is unchanged in shape:
 ///     <c>AppState</c>'s transcript/status/streaming fields are
-///     <c>UiState.Chat</c>'s, and its input/focus/scroll fields are
-///     <c>UiState.Ui</c>'s. What is measured is now the state every renderer
+///     <c>HarborUiState.Chat</c>'s, and its input/focus/scroll fields are
+///     <c>HarborUiState.Ui</c>'s. What is measured is now the state every renderer
 ///     actually reads, so the number prices the real fold rather than a shape
 ///     nothing constructs.
 /// </para>
 /// <para><b>Measurement contract (#408)</b> — what this number includes:</para>
 /// <list type="bullet">
 ///          <item><c>Operation:</c> one structural equality check between two <see
-///          cref="UiState" /> snapshots (identical reference, changed value), one hand-rolled
+///          cref="HarborUiState" /> snapshots (identical reference, changed value), one hand-rolled
 ///          early-exit field comparison, or one line-count delta.</item>
 ///          <item><c>Payload:</c> a <c>LineCount</c>-line transcript; the "changed" snapshot
 ///          differs in <c>Chat.Status</c>, <c>Chat.IsStreaming</c>, <c>Chat.Active.TextBuffer</c>
@@ -43,9 +43,9 @@ namespace Harbor.Benchmarks;
 [SimpleJob(warmupCount: 3, iterationCount: 5)]
 public class StateDiffingBenchmark
 {
-    private UiState _oldState = null!;
-    private UiState _newState = null!;
-    private UiState _identicalState = null!;
+    private HarborUiState _oldState = null!;
+    private HarborUiState _newState = null!;
+    private HarborUiState _identicalState = null!;
 
     [Params(0, 100, 1000)]
     public int LineCount;
@@ -64,7 +64,7 @@ public class StateDiffingBenchmark
                 default);
         }
 
-        _oldState = new UiState
+        _oldState = new HarborUiState
         {
             Ui = new TerminalUiState
             {

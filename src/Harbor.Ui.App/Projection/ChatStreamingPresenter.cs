@@ -1,11 +1,10 @@
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Derives session status and streaming-presentation state from a
-///     <see cref="UiState" /> snapshot. Registered as a singleton in
+///     <see cref="HarborUiState" /> snapshot. Registered as a singleton in
 ///     <c>AppHost</c>.
 /// </summary>
 public sealed class ChatStreamingPresenter
@@ -37,7 +36,7 @@ public sealed class ChatStreamingPresenter
     ///     </para>
     ///     <para>
     ///         The decision now happens once, on the transition that establishes
-    ///         it, in <see cref="ChatAppReducer" />: the core publishes
+    ///         it, in <see cref="HarborChatReducer" />: the core publishes
     ///         <c>AgentErrorEvent</c> for a failure,
     ///         <c>AgentEndEvent(Cancelled: true)</c> for an abort, and a clean
     ///         <c>AgentEndEvent</c> for a finish. The projection reads that.
@@ -45,7 +44,7 @@ public sealed class ChatStreamingPresenter
     ///         <c>tests/Harbor.Architecture.Tests/</c> is the guard.
     ///     </para>
     /// </remarks>
-    /// <param name="state">The current UiState.</param>
+    /// <param name="state">The current HarborUiState.</param>
     /// <returns>The status the reducer decided for the active session.</returns>
-    public SessionStatus DeriveStatus(UiState state) => state.Chat.SessionStatus;
+    public SessionStatus DeriveStatus(HarborUiState state) => state.Chat.SessionStatus;
 }

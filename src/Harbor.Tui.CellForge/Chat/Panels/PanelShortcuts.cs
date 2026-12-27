@@ -1,6 +1,6 @@
 using Harbor.Ui.Framework.Rendering.Input;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>One parsed panel shortcut chord (modifiers plus a char or named key).</summary>

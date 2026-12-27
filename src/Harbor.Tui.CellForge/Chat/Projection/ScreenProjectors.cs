@@ -6,12 +6,11 @@ using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge;
 
 /// <summary>
-/// Per-screen projector (epic #1195, issue #1202): folds one <see cref="UiState"/>
+/// Per-screen projector (epic #1195, issue #1202): folds one <see cref="HarborUiState"/>
 /// snapshot into the widgets of the screen named by <see cref="ScreenId"/>.
 /// In-tree only — this is NOT a plugin axis: the renderer owns the
 /// registry, implementations live beside the screens they serve, and nothing
@@ -23,7 +22,7 @@ namespace Harbor.Tui.CellForge;
 /// renderer calls <see cref="ScreenProjectorRegistry.Project"/> and never
 /// names a slice; each screen brings the projector that knows its own.
 /// </summary>
-/// <typeparam name="TState">Snapshot type (today always <see cref="UiState"/>).</typeparam>
+/// <typeparam name="TState">Snapshot type (today always <see cref="HarborUiState"/>).</typeparam>
 public interface IProjector<in TState>
 {
     /// <summary>
@@ -42,13 +41,13 @@ public interface IProjector<in TState>
 
 /// <summary>
 /// Renderer-owned projector routing (epic #1195, issue #1202): maps a screen id
-/// to its <see cref="IProjector{UiState}"/> so the frame tick projects without
+/// to its <see cref="IProjector{HarborUiState}"/> so the frame tick projects without
 /// knowing any screen. Unknown ids are a no-op <c>false</c>, never a throw —
 /// a screen that brings no projector simply paints what it already holds.
 /// </summary>
 public sealed class ScreenProjectorRegistry
 {
-    private readonly Dictionary<string, IProjector<UiState>> _byScreenId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, IProjector<HarborUiState>> _byScreenId = new(StringComparer.Ordinal);
 
     /// <summary>Registered projector count.</summary>
     public int Count => _byScreenId.Count;
@@ -57,7 +56,7 @@ public sealed class ScreenProjectorRegistry
     public IReadOnlyCollection<string> ScreenIds => _byScreenId.Keys;
 
     /// <summary>Registers (or replaces) the projector for its <see cref="IProjector{TState}.ScreenId"/>.</summary>
-    public void Register(IProjector<UiState> projector)
+    public void Register(IProjector<HarborUiState> projector)
     {
         Ensure.NotNull(projector);
         Ensure.NotBlank(projector.ScreenId);
@@ -65,14 +64,14 @@ public sealed class ScreenProjectorRegistry
     }
 
     /// <summary>Projector for <paramref name="screenId"/>, or false when none is registered.</summary>
-    public bool TryGet(string screenId, out IProjector<UiState>? projector) =>
+    public bool TryGet(string screenId, out IProjector<HarborUiState>? projector) =>
         _byScreenId.TryGetValue(screenId, out projector);
 
     /// <summary>
     /// Projects <paramref name="state"/> through the registered projector.
     /// Returns false (no-op) when <paramref name="screenId"/> has none.
     /// </summary>
-    public bool Project(string screenId, UiState state)
+    public bool Project(string screenId, HarborUiState state)
     {
         Ensure.NotNull(state);
         if (!_byScreenId.TryGetValue(screenId, out var projector))
@@ -84,13 +83,13 @@ public sealed class ScreenProjectorRegistry
 
 /// <summary>
 /// Chat-screen projection (epic #1195, issue #1202): the one chat implementation
-/// of <see cref="IProjector{UiState}"/>, extracted verbatim from
+/// of <see cref="IProjector{HarborUiState}"/>, extracted verbatim from
 /// <c>CellForgeTuiRenderer.ProjectStateIntoWidgets</c> so the renderer keeps the
 /// frame tick (park→pump) and this class owns every chat slice it folds:
 /// status bar, streaming tail, composer/input sync, session list, host screen.
 /// New screens bring their own projector; the renderer never names these slices.
 /// </summary>
-public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
+public sealed class ChatScreenProjector : IProjector<HarborUiState>, IDisposable
 {
     /// <summary>Registry key the chat renderer projects under.</summary>
     public const string ChatScreenId = "chat";
@@ -144,7 +143,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
     }
 
     /// <inheritdoc/>
-    public void Project(UiState state)
+    public void Project(HarborUiState state)
     {
         Ensure.NotNull(state);
         ProjectStatus(state);
@@ -160,7 +159,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
     /// no INPC — but each is still a virtual property write, so the slice
     /// is skipped outright when none of its inputs moved.
     /// </summary>
-    private void ProjectStatus(UiState state)
+    private void ProjectStatus(HarborUiState state)
     {
         if (_statusVm is not StatusBarViewModel svm)
             return;
@@ -200,7 +199,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
     /// the projected tail is usually the same string instance — and
     /// comparing the instance (not the contents) skips the whole slice.
     /// </summary>
-    private void ProjectStreaming(UiState state)
+    private void ProjectStreaming(HarborUiState state)
     {
         if (_chatVm is not ChatHistoryViewModel chvm)
             return;
@@ -231,7 +230,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
     /// a fresh <see cref="SessionId" /> for the same session and re-running
     /// the pass would be pure waste.
     /// </summary>
-    private void ProjectSessions(UiState state)
+    private void ProjectSessions(HarborUiState state)
     {
         SessionsSnapshot = state.Chat.Sessions;
         ActiveSessionIdSnapshot = state.Chat.ActiveSessionId;
@@ -256,7 +255,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
     /// previous instance while its fingerprint holds — the active-session
     /// scan and the session-array copy it would otherwise repeat per frame.
     /// </summary>
-    private void ProjectScreen(UiState state)
+    private void ProjectScreen(HarborUiState state)
     {
         if (_screen() is not { } screen)
             return;
@@ -291,7 +290,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
         internal string? AgentName;
         internal CostSnapshot Cost;
 
-        internal static StatusSlice Capture(UiState state) => new()
+        internal static StatusSlice Capture(HarborUiState state) => new()
         {
             Initialized = true,
             Status = state.Chat.Status,
@@ -310,7 +309,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
         internal string? TextBuffer;
         internal string? ThinkBuffer;
 
-        internal static StreamingSlice Capture(UiState state) => new()
+        internal static StreamingSlice Capture(HarborUiState state) => new()
         {
             Initialized = true,
             IsStreaming = state.Chat.IsStreaming,
@@ -326,7 +325,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
         internal ImmutableArray<SessionInfo> Sessions;
         internal SessionId? ActiveSessionId;
 
-        internal static SessionSlice Capture(UiState state) => new()
+        internal static SessionSlice Capture(HarborUiState state) => new()
         {
             Initialized = true,
             Sessions = state.Chat.Sessions,
@@ -336,7 +335,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
 
     /// <summary>
     /// Store → VM + composer-buffer sync: draft text and idle/busy placeholder
-    /// flow from <see cref="UiState"/> (the source of truth). The
+    /// flow from <see cref="HarborUiState"/> (the source of truth). The
     /// <c>_syncingInput</c> flag suppresses the <see cref="OnInputVmChanged"/>
     /// echo while VM properties are being applied.
     /// NOTE(CF-B-005): <c>InputModel.History/HistoryIndex</c> are intentionally
@@ -346,7 +345,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
     /// (in place, no string copy) because this runs on every store change,
     /// i.e. per keystroke AND per streamed token.
     /// </summary>
-    private void SyncInputFromState(UiState state)
+    private void SyncInputFromState(HarborUiState state)
     {
         _syncingInput = true;
         try

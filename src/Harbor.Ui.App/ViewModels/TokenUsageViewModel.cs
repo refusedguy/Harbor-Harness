@@ -2,9 +2,9 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging;
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.ViewModels;
 /// <summary>
 ///     Token-usage chart view-model. Records a snapshot per turn (input/output tokens
@@ -13,7 +13,7 @@ namespace Harbor.Ui.App.ViewModels;
 /// <remarks>
 ///     <para>
 ///         <b>vm-dedup canon (audit 27-G):</b> canonical TEA-projection token VM for
-///         Avalonia (<c>RecordUsage</c> over UiState; <c>Clear</c>/<c>Reset</c> shared
+///         Avalonia (<c>RecordUsage</c> over HarborUiState; <c>Clear</c>/<c>Reset</c> shared
 ///         with the session-switch path). Not the same as the Desktop
 ///         token-usage selector base — removed in #1835, it had no implementor —
 ///         or the shell-local WPF/Blazor chart VMs: do not merge without a logic
@@ -101,7 +101,7 @@ public sealed partial class TokenUsageViewModel : ObservableObject
     /// </summary>
     public ObservableCollection<double> RecentOutputTokens { get; } = new();
 
-    /// <summary>Sample the current UiState and append a new bar when tokens changed.</summary>
+    /// <summary>Sample the current HarborUiState and append a new bar when tokens changed.</summary>
     /// <param name="state">Current UI snapshot.</param>
     /// <remarks>
     ///     This method is called from <see cref="MainViewModel.OnStoreChanged" />,
@@ -111,7 +111,7 @@ public sealed partial class TokenUsageViewModel : ObservableObject
     ///     tests where no dispatcher is pumping). Callers from a background
     ///     thread are responsible for marshaling.
     /// </remarks>
-    public void RecordUsage(UiState state)
+    public void RecordUsage(HarborUiState state)
     {
         // #942: the money cell is synced BEFORE the token guard below, not after
         // it. That guard exists to add one bar per turn, so it correctly skips a
@@ -164,7 +164,7 @@ public sealed partial class TokenUsageViewModel : ObservableObject
     ///     Clear all bars + sparkline + baseline. Called when the user
     ///     switches sessions so the chart reflects only the active
     ///     session's token usage (not the cumulative total across all
-    ///     sessions — a <see cref="AppMsg.Reset" /> zeroes Cost, but the previous
+    ///     sessions — a <see cref="HarborAppMsg.Reset" /> zeroes Cost, but the previous
     ///     session's bars would otherwise linger).
     /// </summary>
     /// <remarks>

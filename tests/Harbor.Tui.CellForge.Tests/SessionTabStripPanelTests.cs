@@ -4,9 +4,9 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -331,20 +331,20 @@ public class SessionTabStripPanelTests
     public async Task Mutations_GoThroughDispatchNotLocalState()
     {
         var strip = WidgetFixtures.Strip(0, Tab("a", "alpha"), Tab("b", "beta"));
-        var store = ChatAppReducer.CreateStore();
-        store.Dispatch(new ChatAppMsg.OpenTab(strip.Tabs[0]));
-        store.Dispatch(new ChatAppMsg.OpenTab(strip.Tabs[1]));
+        var store = HarborAppReducer.CreateStore();
+        store.Dispatch(new HarborAppMsg.OpenTab(strip.Tabs[0]));
+        store.Dispatch(new HarborAppMsg.OpenTab(strip.Tabs[1]));
 
         // OpenTab focuses what it opens, so the projected strip is on the
         // SECOND tab — snapshot it here so the final assertion can prove the
         // interactions below moved the store and not the panel's own copy.
         var projected = store.State.Chat.TabStrip;
         var panel = WidgetFixtures.StripPanel(projected);
-        // The sink is typed Action<AppMsg> (the widest message type, so the
+        // The sink is typed Action<HarborAppMsg> (the widest message type, so the
         // panel can carry generic messages too), which is wider than
-        // List<ChatAppMsg>.Add — hence the narrowing lambda.
-        var seen = new List<ChatAppMsg>();
-        panel.Dispatch = m => seen.Add((ChatAppMsg)m);
+        // List<HarborAppMsg>.Add — hence the narrowing lambda.
+        var seen = new List<HarborAppMsg>();
+        panel.Dispatch = m => seen.Add((HarborAppMsg)m);
 
         var buffer = Painted(panel, 60, 2);
         _ = ScreenFixtures.Row(buffer, 0, 60);
@@ -352,19 +352,19 @@ public class SessionTabStripPanelTests
         // A click on the first tab asks the reducer; the panel keeps nothing.
         await Assert.That(panel.ActivateAt(panel.LastPlan.Cells[0].X + 1)).IsTrue();
         await Assert.That(seen.Count).IsEqualTo(1);
-        await Assert.That(seen[0]).IsTypeOf<ChatAppMsg.ActivateTab>();
+        await Assert.That(seen[0]).IsTypeOf<HarborAppMsg.ActivateTab>();
 
         seen.Clear();
         await Assert.That(panel.CloseAt(panel.LastPlan.Cells[1].X + 1)).IsTrue();
-        await Assert.That(seen[0]).IsTypeOf<ChatAppMsg.CloseTab>();
+        await Assert.That(seen[0]).IsTypeOf<HarborAppMsg.CloseTab>();
 
         seen.Clear();
         await Assert.That(panel.Next()).IsTrue();
-        await Assert.That(seen[0]).IsTypeOf<ChatAppMsg.CycleNextTab>();
+        await Assert.That(seen[0]).IsTypeOf<HarborAppMsg.CycleNextTab>();
 
         seen.Clear();
         await Assert.That(panel.Previous()).IsTrue();
-        await Assert.That(seen[0]).IsTypeOf<ChatAppMsg.CyclePreviousTab>();
+        await Assert.That(seen[0]).IsTypeOf<HarborAppMsg.CyclePreviousTab>();
 
         // Nothing moved the panel's own copy: it is still the projected state.
         await Assert.That(panel.Strip.ActiveTabId!.Value).IsEqualTo(projected.ActiveTabId!.Value);
@@ -395,7 +395,7 @@ public class SessionTabStripPanelTests
     public async Task EachTab_PaintsCloseGlyph_InsideItsHitArea_AndClickRoutesToClose()
     {
         var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, Tab("a", "alpha"), Tab("b", "beta")));
-        var seen = new List<AppMsg>();
+        var seen = new List<HarborAppMsg>();
         panel.Dispatch = seen.Add;
         var buffer = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
         string row = ScreenFixtures.Row(buffer, 0, 60);
@@ -409,7 +409,7 @@ public class SessionTabStripPanelTests
 
         var first = panel.LastPlan.Cells[0];
         await Assert.That(panel.CloseAt(first.CloseX)).IsTrue();
-        await Assert.That(seen.Single()).IsTypeOf<ChatAppMsg.CloseTab>();
+        await Assert.That(seen.Single()).IsTypeOf<HarborAppMsg.CloseTab>();
     }
 
     [Test]

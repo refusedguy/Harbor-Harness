@@ -1,8 +1,8 @@
 using System.Reflection;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -16,7 +16,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///         position of its own. The census measured on this tree, not asserted
 ///         from the issue:
 ///         <list type="bullet">
-///             <item>five places build status text from a <see cref="UiState" /> —
+///             <item>five places build status text from a <see cref="HarborUiState" /> —
 ///                 <c>StatusBarFacts.Of</c>, <c>StatusProjector.ProjectStatusBar</c>,
 ///                 <c>StatusProjectorPanel.BuildSegments</c>, <c>StatusViewModel.BuildSegments</c>
 ///                 and <c>StatusBarViewModel.Formatted</c>;

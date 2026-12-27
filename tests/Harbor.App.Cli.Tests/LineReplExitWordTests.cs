@@ -11,10 +11,10 @@ using Harbor.Terminal.Abstractions.Renderers;
 using Harbor.TestKit;
 using FakeAgentBase = Harbor.TestKit.Generated.FakeAgent; // #1769: generated double
 
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

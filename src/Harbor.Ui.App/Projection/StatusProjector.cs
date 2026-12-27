@@ -1,11 +1,10 @@
 using System.Collections.Immutable;
 using System.Linq;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Projection;
 
 /// <summary>
-///     Projects the chrome regions of <see cref="UiState" />. The status bar is
+///     Projects the chrome regions of <see cref="HarborUiState" />. The status bar is
 ///     packed from <see cref="StatusBarFacts" /> — the one place the cells are
 ///     derived (#488) — so this class never formats a value itself and the
 ///     CellForge footer can read the same cells without going through here.
@@ -37,7 +36,7 @@ public static class StatusProjector
     ///     owns that, and a renderer that wants a specific sequence asks for it
     ///     rather than keeping its own.
     /// </summary>
-    public static UiStatusBarModel ProjectStatusBar(UiState state)
+    public static UiStatusBarModel ProjectStatusBar(HarborUiState state)
     {
         var facts = StatusBarFacts.Of(state);
         var segments = ImmutableArray.CreateBuilder<UiStatusSegment>();
@@ -130,7 +129,7 @@ public static class StatusProjector
         return new UiStatusBarModel(Segments: segments.ToImmutable());
     }
 
-    public static string ProjectFooter(UiState state)
+    public static string ProjectFooter(HarborUiState state)
     {
         var statusBar = ProjectStatusBar(state);
         var ordered = StatusSegmentOrdering.Ordered(statusBar.Segments);

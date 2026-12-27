@@ -1,10 +1,10 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -34,8 +34,8 @@ public class RunLimitPrintTests
     [Test]
     public async Task AgentEnd_WithTimeoutLimit_PrintsWallClockLineAndIsNotAborted()
     {
-        var ended = ChatAppReducer.Update(
-            new UiState(), new ChatAppMsg.Agent(TestEvents.AgentEnd(limit: RunLimitKind.Timeout))).State;
+        var ended = HarborChatReducer.Update(
+            new HarborUiState(), new HarborAppMsg.Agent(TestEvents.AgentEnd(limit: RunLimitKind.Timeout))).State;
 
         await Assert.That(ended.Chat.SessionStatus).IsEqualTo(SessionStatus.Done);
         await Assert.That(ended.Chat.SessionStatus).IsNotEqualTo(SessionStatus.Aborted);
@@ -49,8 +49,8 @@ public class RunLimitPrintTests
     [Test]
     public async Task AgentEnd_WithMaxStepsLimit_PrintsStepLineAndIsNotAborted()
     {
-        var ended = ChatAppReducer.Update(
-            new UiState(), new ChatAppMsg.Agent(TestEvents.AgentEnd(limit: RunLimitKind.MaxSteps))).State;
+        var ended = HarborChatReducer.Update(
+            new HarborUiState(), new HarborAppMsg.Agent(TestEvents.AgentEnd(limit: RunLimitKind.MaxSteps))).State;
 
         await Assert.That(ended.Chat.SessionStatus).IsEqualTo(SessionStatus.Done);
         await Assert.That(ended.Chat.SessionStatus).IsNotEqualTo(SessionStatus.Aborted);
@@ -72,8 +72,8 @@ public class RunLimitPrintTests
         ];
         foreach ((RunLimitKind kind, string word) in cases)
         {
-            var ended = ChatAppReducer.Update(
-                new UiState(), new ChatAppMsg.Agent(TestEvents.AgentEnd(limit: kind))).State;
+            var ended = HarborChatReducer.Update(
+                new HarborUiState(), new HarborAppMsg.Agent(TestEvents.AgentEnd(limit: kind))).State;
 
             await Assert.That(ended.Chat.SessionStatus).IsEqualTo(SessionStatus.Done);
             await Assert.That(ended.Chat.Lines.Length).IsEqualTo(1);
@@ -88,8 +88,8 @@ public class RunLimitPrintTests
     {
         // NON-VACUITY. A run that did its work must leave the transcript
         // alone, or the assertions above would hold on any tree that ends.
-        var ended = ChatAppReducer.Update(
-            new UiState(), new ChatAppMsg.Agent(TestEvents.AgentEnd())).State;
+        var ended = HarborChatReducer.Update(
+            new HarborUiState(), new HarborAppMsg.Agent(TestEvents.AgentEnd())).State;
 
         await Assert.That(ended.Chat.SessionStatus).IsEqualTo(SessionStatus.Done);
         await Assert.That(ended.Chat.Lines).IsEmpty();

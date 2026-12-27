@@ -18,9 +18,9 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -59,10 +59,10 @@ internal sealed class ReplTestRig : IDisposable
         TerminalInputSource input,
         ISessionStore? sessionStore,
         Harbor.App.Cli.Update.UpdateService? updateService,
-        Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
+        Harbor.Ui.App.Panels.IFileTreeLoader? fileTrees = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
-        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null,
-        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null,
+        Harbor.Ui.App.Panels.IPanelSessionGateway? panelSessions = null,
+        Harbor.Ui.App.Panels.IPanelRegistry? panelRegistry = null,
         IProviderHealthCheck? healthCheck = null)
     {
         _bus = bus;
@@ -166,10 +166,10 @@ internal sealed class ReplTestRig : IDisposable
         IAgentRegistry? agentRegistry = null,
         ShellChromeConfig? shell = null,
         Harbor.App.Cli.Update.UpdateService? updateService = null,
-        Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
+        Harbor.Ui.App.Panels.IFileTreeLoader? fileTrees = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
-        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null,
-        Harbor.Ui.Framework.Panels.IPanelRegistry? panelRegistry = null,
+        Harbor.Ui.App.Panels.IPanelSessionGateway? panelSessions = null,
+        Harbor.Ui.App.Panels.IPanelRegistry? panelRegistry = null,
         IProviderHealthCheck? healthCheck = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");

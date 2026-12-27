@@ -3,12 +3,11 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge;
 
 /// <summary>
-///     Projects <see cref="UiState"/> session data into a <see cref="SideBarState"/>.
+///     Projects <see cref="HarborUiState"/> session data into a <see cref="SideBarState"/>.
 ///     The active session's chrome (title, id, model, tokens, cost) populates the
 ///     top-level sidebar fields; the full session list is attached for the
 ///     sessions section rendered by <see cref="SideBarView"/>.
@@ -16,20 +15,20 @@ namespace Harbor.Tui.CellForge;
 public static class SideBarProjection
 {
     /// <summary>
-    ///     Projects <see cref="UiState"/> session data into a <see cref="SideBarState"/>
+    ///     Projects <see cref="HarborUiState"/> session data into a <see cref="SideBarState"/>
     ///     without a cache. The active session's chrome (title, id, model, tokens,
     ///     cost) populates the top-level sidebar fields; the full session list is
     ///     attached for the sessions section rendered by <see cref="SideBarView"/>.
     /// </summary>
-    public static SideBarState ProjectFromStore(UiState state) => Project(state, null);
+    public static SideBarState ProjectFromStore(HarborUiState state) => Project(state, null);
 
     /// <summary>
-    ///     <see cref="ProjectFromStore(UiState)"/> through a
+    ///     <see cref="ProjectFromStore(HarborUiState)"/> through a
     ///     <paramref name="cache"/>: the linear active-session scan and the
     ///     session-list array copy are skipped while the fingerprint is unchanged
     ///     (issue #466).
     /// </summary>
-    public static SideBarState Project(UiState state, SideBarProjectionCache? cache)
+    public static SideBarState Project(HarborUiState state, SideBarProjectionCache? cache)
     {
         if (cache is not null && cache.TryGet(state, out SideBarState cached))
         {

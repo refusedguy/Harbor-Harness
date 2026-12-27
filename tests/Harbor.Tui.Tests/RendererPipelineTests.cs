@@ -1,3 +1,4 @@
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.Tests;
 
 using CSharpFunctionalExtensions;
@@ -8,7 +9,6 @@ using Harbor.Terminal.Abstractions.Renderers;
 using Harbor.Abstractions.Tui;
 using Harbor.Hosting.Rendering;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
@@ -16,7 +16,7 @@ using TUnit.Assertions.Extensions;
 
 /// <summary>
 ///     Lock-free hot-swappable renderer runtime tests (renderer-unification
-///     sprint Phase 6.3): the UiState snapshot survives a swap, the old
+///     sprint Phase 6.3): the HarborUiState snapshot survives a swap, the old
 ///     renderer disposes exactly once, swaps are CAS-serialized, and a
 ///     canceling RendererSwapping handler keeps the current backend.
 /// </summary>
@@ -25,7 +25,7 @@ public class RendererPipelineTests
     [Test]
     public async Task Swap_RestoresUiStateLines_IntoNewRenderer()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         StreamAssistantLine(store, "Hello");
         StreamAssistantLine(store, "World");
 
@@ -38,7 +38,7 @@ public class RendererPipelineTests
         await Assert.That(swapped).IsTrue();
         var next = (CountingRenderer)pipeline.Current;
         // Both streamed lines were replayed into the new renderer — no token
-        // lost across the swap (UiState.Chat.Lines.Length invariant).
+        // lost across the swap (HarborUiState.Chat.Lines.Length invariant).
         await Assert.That(next.WrittenLines.Count).IsEqualTo(2);
         await Assert.That(next.WrittenLines[0]).IsEqualTo("Hello");
         await Assert.That(next.WrittenLines[1]).IsEqualTo("World");
@@ -47,7 +47,7 @@ public class RendererPipelineTests
     [Test]
     public async Task Swap_DisposesOldRenderer_ExactlyOnce()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var initial = new CountingRenderer();
         using var pipeline = new RendererPipeline(initial, "initial", store, NullLogger<RendererPipeline>.Instance);
         pipeline.Register("next", () => new CountingRenderer());
@@ -61,7 +61,7 @@ public class RendererPipelineTests
     [Test]
     public async Task ConcurrentSwaps_AreCasSerialized_ExactlyOneWins()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var initial = new CountingRenderer();
         using var pipeline = new RendererPipeline(initial, "initial", store, NullLogger<RendererPipeline>.Instance);
         pipeline.Register("next", () => new CountingRenderer());
@@ -79,7 +79,7 @@ public class RendererPipelineTests
     [Test]
     public async Task SwappingHandler_Cancel_KeepsCurrentRenderer()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var initial = new CountingRenderer();
         using var pipeline = new RendererPipeline(initial, "initial", store, NullLogger<RendererPipeline>.Instance);
         pipeline.Register("next", () => new CountingRenderer());
@@ -147,12 +147,12 @@ public class RendererPipelineTests
     }
 
     /// <summary>Drives a real MessageStart → TextDelta → MessageEnd round trip so the store's reducer commits a chat line.</summary>
-    private static void StreamAssistantLine(UiStore<UiState, AppMsg, TuiEffect> store, string text)
+    private static void StreamAssistantLine(HarborUiStore store, string text)
     {
         var partial = AssistantMessage.Empty("s1", $"stub-{store.State.Chat.Lines.Length}");
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.TextDeltaUpdate("0", text, partial)));
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.TextDeltaUpdate("0", text, partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageEnd(partial)));
     }
 
     /// <summary>Minimal renderer double recording WriteLineAsync traffic.</summary>

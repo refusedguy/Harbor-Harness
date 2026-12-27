@@ -2,9 +2,9 @@ using BenchmarkDotNet.Attributes;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Benchmarks;
 
 /// <summary>
@@ -46,11 +46,11 @@ public class StreamingDeltaFrequencyBenchmark
     [Benchmark(Description = "Dispatch+project per delta; returns frequency counts")]
     public (int Dispatches, int Projects, int FastPath, int TailRebuilds, int HistoryRebuilds, int Lines) StreamDeltas()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("sess", "m");
 
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
         int dispatches = 1;
 
         int projects = 0;
@@ -64,7 +64,7 @@ public class StreamingDeltaFrequencyBenchmark
 
         for (int i = 0; i < DeltaCount; i++)
         {
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.TextDeltaUpdate("m", chunk, partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.TextDeltaUpdate("m", chunk, partial)));
             dispatches++;
 
             var state = store.State;
@@ -92,7 +92,7 @@ public class StreamingDeltaFrequencyBenchmark
             prevScreen = screen;
         }
 
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageEnd(partial)));
         dispatches++;
         var endScreen = projector.Project(store.State, store.Revision);
         projects++;

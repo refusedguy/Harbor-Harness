@@ -1,7 +1,7 @@
 using Harbor.Tui.CellForge.Generic;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using TUnit.Core;
 
 namespace Harbor.Tui.CellForge.Tests;

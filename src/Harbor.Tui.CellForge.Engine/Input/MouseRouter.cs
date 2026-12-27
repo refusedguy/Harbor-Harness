@@ -96,7 +96,7 @@ public sealed class MouseRouter
     // A wheel tick becomes a BCL-only UiKeyDto — the vocabulary #162 put in
     // Rendering.Input — and the HOST decides what a scroll key means. #435
     // deleted the Harbor.Ui.Framework.State edge this method used to ride, and
-    // the deletion is the design: this method used to return AppMsg.KeyInput,
+    // the deletion is the design: this method used to return HarborAppMsg.KeyInput,
     // which made "a wheel scrolled up by one line" a fact about the chat store.
     // It is not. A wheel tick carries a DIRECTION; that the direction scrolls a
     // transcript by a line is the host's policy, and it lives next to the other
@@ -110,7 +110,7 @@ public sealed class MouseRouter
     /// the reducer drops. Sign only — the magnitude stays host-side, because a
     /// host may accelerate by dispatching several keys per tick. The host turns
     /// the result into a store message through
-    /// <c>Harbor.Ui.Framework.State.KeyEventAdapter</c>, the single
+    /// <c>Harbor.Ui.App.State.KeyEventAdapter</c>, the single
     /// Rendering→State crossing point (#33/T1).
     /// </summary>
     public static UiKeyDto WheelToKey(int delta)

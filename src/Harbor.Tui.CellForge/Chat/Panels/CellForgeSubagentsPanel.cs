@@ -1,10 +1,10 @@
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.Ui.App.Navigation;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
@@ -534,7 +534,7 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
     {
         if (ctx.Deps.Store is { } store)
         {
-            _ = store.Dispatch(new AppMsg.TogglePanel(OverlayIds.Subagents));
+            _ = store.Dispatch(new HarborAppMsg.TogglePanel(OverlayIds.Subagents));
         }
     }
 

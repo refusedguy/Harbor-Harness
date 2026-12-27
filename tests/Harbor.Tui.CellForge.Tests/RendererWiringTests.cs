@@ -7,16 +7,16 @@ using Harbor.Terminal.Abstractions;
 using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.Terminal.Abstractions.Views;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
 /// CF-F-001 + CF-B-011 wiring: the placement-filter override is gone, the base
 /// filter paints ChatHistory/Input, <see cref="InputViewModel"/> is projected
-/// from <see cref="UiState"/> and bound two-way with the composer buffer,
+/// from <see cref="HarborUiState"/> and bound two-way with the composer buffer,
 /// session snapshots are captured, and a full <c>RenderAsync</c> pass lands in
 /// <see cref="RecordingBackend"/>.
 /// </summary>
@@ -70,7 +70,7 @@ public class RendererWiringTests
         var inputVm = new InputViewModel();
         using var renderer = Create(backend, inputVm);
 
-        renderer.ProjectStateIntoWidgets(new UiState
+        renderer.ProjectStateIntoWidgets(new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -82,7 +82,7 @@ public class RendererWiringTests
         await Assert.That(inputVm.Placeholder).IsEqualTo(CellForgeTuiRenderer.IdlePlaceholder);
         await Assert.That(renderer.PromptBuffer.SnapshotText()).IsEqualTo("draft");
 
-        renderer.ProjectStateIntoWidgets(new UiState
+        renderer.ProjectStateIntoWidgets(new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -104,7 +104,7 @@ public class RendererWiringTests
         var inputVm = new InputViewModel();
         using var renderer = Create(backend, inputVm);
 
-        renderer.ProjectStateIntoWidgets(new UiState
+        renderer.ProjectStateIntoWidgets(new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -143,7 +143,7 @@ public class RendererWiringTests
         var now = DateTimeOffset.UtcNow;
         var info = new SessionInfo(id, "work", now, now, "active");
 
-        renderer.ProjectStateIntoWidgets(new UiState
+        renderer.ProjectStateIntoWidgets(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

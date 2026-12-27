@@ -32,9 +32,10 @@
 
 using System.Diagnostics;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>

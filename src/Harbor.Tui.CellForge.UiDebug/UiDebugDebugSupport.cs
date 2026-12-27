@@ -5,10 +5,11 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Diagnostics;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>In-memory preferences store used by headless UI debug sessions.</summary>
@@ -63,7 +64,7 @@ internal sealed class UiDebugDiagnosticsPanel : IDiagnosticsPanel
 /// <summary>Deterministic in-memory file tree source for the File Tree panel.</summary>
 internal sealed class UiDebugFileTreeLoader : IFileTreeLoader
 {
-    public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store)
+    public void Request(string panelId, string directory, HarborUiStore? store)
     {
         if (string.IsNullOrEmpty(panelId) || string.IsNullOrEmpty(directory) || store is null)
         {
@@ -76,7 +77,7 @@ internal sealed class UiDebugFileTreeLoader : IFileTreeLoader
             return;
         }
 
-        _ = store.Dispatch(new AppMsg.SetFileTreeLoaded(panelId, directory, BuildEntries(directory)));
+        _ = store.Dispatch(new HarborAppMsg.SetFileTreeLoaded(panelId, directory, BuildEntries(directory)));
     }
 
     public void CancelPanelLoad(string panelId)

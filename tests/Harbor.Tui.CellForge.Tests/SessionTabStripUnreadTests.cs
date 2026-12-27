@@ -3,10 +3,10 @@ using System.Text;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -129,7 +129,7 @@ public class SessionTabStripUnreadTests
     public async Task DispatchHelpers_SendTheModelMessages()
     {
         var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, Tab("a", "alpha"), Tab("b", "beta"), Tab("c", "gamma")));
-        var received = new List<AppMsg>();
+        var received = new List<HarborAppMsg>();
         panel.Dispatch = received.Add;
 
         await Assert.That(panel.Reopen()).IsTrue();
@@ -141,10 +141,10 @@ public class SessionTabStripUnreadTests
         await Assert.That(panel.ActivateSlot(99)).IsFalse();
 
         await Assert.That(received.Count).IsEqualTo(4);
-        await Assert.That(received[0]).IsTypeOf<ChatAppMsg.ReopenTab>();
-        await Assert.That(received[1]).IsTypeOf<ChatAppMsg.CycleNextUnreadTab>();
-        await Assert.That(received[2]).IsTypeOf<ChatAppMsg.CyclePreviousUnreadTab>();
-        var slot = (ChatAppMsg.ActivateTabSlot)received[3];
+        await Assert.That(received[0]).IsTypeOf<HarborAppMsg.ReopenTab>();
+        await Assert.That(received[1]).IsTypeOf<HarborAppMsg.CycleNextUnreadTab>();
+        await Assert.That(received[2]).IsTypeOf<HarborAppMsg.CyclePreviousUnreadTab>();
+        var slot = (HarborAppMsg.ActivateTabSlot)received[3];
         await Assert.That(slot.Slot).IsEqualTo(2);
     }
 

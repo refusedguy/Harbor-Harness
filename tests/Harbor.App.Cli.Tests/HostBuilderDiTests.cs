@@ -8,7 +8,7 @@ using Harbor.App.Cli.Configuration;
 using Harbor.Application.Configuration;
 using Harbor.Application.Sessions;
 using Harbor.Terminal.Abstractions;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 // Alias avoids CS0104 ambiguity between Harbor.App.Cli.Hosting.HostBuilder (the

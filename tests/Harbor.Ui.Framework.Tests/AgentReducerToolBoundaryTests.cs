@@ -27,12 +27,12 @@ using System.Diagnostics;
 using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -60,17 +60,17 @@ public class AgentReducerToolBoundaryTests
 
     // ── drivers ───────────────────────────────────────────────────────────
 
-    private static UiState ReduceStart(string argsJson)
+    private static HarborUiState ReduceStart(string argsJson)
     {
         using var argsDoc = JsonDocument.Parse(argsJson);
         return AgentReducer.Reduce(
-            new UiState(),
+            new HarborUiState(),
             ToolExecutionStartEvent.Create("tc1", "read", argsDoc.RootElement));
     }
 
-    private static UiState ReducePair(string argsJson, string output, bool isError = false)
+    private static HarborUiState ReducePair(string argsJson, string output, bool isError = false)
     {
-        UiState state = ReduceStart(argsJson);
+        HarborUiState state = ReduceStart(argsJson);
         // The event's THIRD positional parameter is the event's own IsError
         // (ToolCallId, Result, IsError) — it cannot be derived from the result,
         // so the error flavour must pass isError explicitly; a literal false
@@ -85,7 +85,7 @@ public class AgentReducerToolBoundaryTests
     [Test]
     public async Task StartLine_AndSnapshot_ShareTheRawArgs()
     {
-        UiState state = ReduceStart("""{"path":"src/AgentReducer.cs","limit":42}""");
+        HarborUiState state = ReduceStart("""{"path":"src/AgentReducer.cs","limit":42}""");
 
         await Assert.That(state.Chat.Lines[0].Role).IsEqualTo(ChatRole.Tool);
         await Assert.That(state.Chat.Lines[0].Text)
@@ -103,13 +103,13 @@ public class AgentReducerToolBoundaryTests
     [Test]
     public async Task StartLine_EmptyObjectArgs_AreHidden_AsBefore()
     {
-        UiState object_ = ReduceStart("{}");
+        HarborUiState object_ = ReduceStart("{}");
         await Assert.That(object_.Chat.Lines[0].Text).IsEqualTo("→ read");
         await Assert.That(object_.Chat.ToolCalls[0].ArgsPreview).IsEqualTo(string.Empty);
 
         // "[]" is a REAL payload to show, exactly as the old literal did: the
         // "{}" filter is an object-only hiding, not an empty-literal hiding.
-        UiState array_ = ReduceStart("[]");
+        HarborUiState array_ = ReduceStart("[]");
         await Assert.That(array_.Chat.Lines[0].Text).IsEqualTo("→ read  []");
         await Assert.That(array_.Chat.ToolCalls[0].ArgsPreview).IsEqualTo("[]");
     }
@@ -146,8 +146,8 @@ public class AgentReducerToolBoundaryTests
     {
         // Error path too: the glyph prefix is the only difference between the
         // two end-line flavours, so both assert the same reference preview.
-        UiState success = ReducePair("""{"path":"a.cs"}""", output, isError: false);
-        UiState error = ReducePair("""{"path":"a.cs"}""", output, isError: true);
+        HarborUiState success = ReducePair("""{"path":"a.cs"}""", output, isError: false);
+        HarborUiState error = ReducePair("""{"path":"a.cs"}""", output, isError: true);
 
         string expected = "✓ " + ReferencePreview(output).Trim();
         await Assert.That(success.Chat.Lines[1].Role).IsEqualTo(ChatRole.ToolResult);
@@ -180,12 +180,12 @@ public class AgentReducerToolBoundaryTests
         // output: 599 a's + ' ' are exactly 600 chars (the SHORT branch, whose
         // Trim() legitimately drops the trailing space), so the fixture grows
         // past the budget while the window itself still ends in the space.
-        UiState windowTrailingSpace = ReducePair(
+        HarborUiState windowTrailingSpace = ReducePair(
             """{"path":"a.cs"}""", new string('a', 599) + " " + new string('b', 10));
         await Assert.That(windowTrailingSpace.Chat.Lines[1].Text)
             .IsEqualTo("✓ " + new string('a', 599) + " ...");
 
-        UiState allWhitespaceWindow = ReducePair("""{"path":"a.cs"}""", new string(' ', 700));
+        HarborUiState allWhitespaceWindow = ReducePair("""{"path":"a.cs"}""", new string(' ', 700));
         await Assert.That(allWhitespaceWindow.Chat.Lines[1].Text).IsEqualTo("✓ ...");
     }
 }
@@ -235,7 +235,7 @@ public class AgentReducerToolBoundaryCostGates
     // per-unit bytes, which is what makes the info columns of this gate show
     // a double-encode as an absolute jump in docs/BENCHMARKS.md.
     private static readonly string ArgsPayloadJson =
-        "{\"path\":\"/repo/src/Harbor.Ui.Framework.State/Agent/AgentReducer.cs\","
+        "{\"path\":\"/repo/src/Harbor.Ui.App/State/AgentReducer.cs\","
         + "\"mode\":\"read\",\"limit\":24,\"context\":\"" + new string('a', 1900) + "\"}";
 
     // >600 chars and leading whitespace, so each measured end-event walks the
@@ -294,7 +294,7 @@ public class AgentReducerToolBoundaryCostGates
             "tc-probe", ToolName, probeArgs.RootElement);
         ToolExecutionEndEvent probeEnd = new(
             "tc-probe", new ToolResult(OutputPayload, IsError: false), IsError: false);
-        UiState probed = AgentReducer.Reduce(new UiState(), probeStart);
+        HarborUiState probed = AgentReducer.Reduce(new HarborUiState(), probeStart);
         probed = AgentReducer.Reduce(probed, probeEnd);
 
         await Assert.That(probed.Chat.ToolCalls[0].ArgsPreview).IsNotEmpty()
@@ -321,7 +321,7 @@ public class AgentReducerToolBoundaryCostGates
         long started = Stopwatch.GetTimestamp();
         for (int u = 0; u < units; u++)
         {
-            UiState state = AgentReducer.Reduce(new UiState(), start);
+            HarborUiState state = AgentReducer.Reduce(new HarborUiState(), start);
             state = AgentReducer.Reduce(state, end);
             // Consume the outputs so the reduce chain is not dead work.
             _ = state.Chat.Lines.Length + state.Chat.ToolCalls.Length;

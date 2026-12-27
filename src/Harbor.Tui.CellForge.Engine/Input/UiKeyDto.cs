@@ -62,7 +62,7 @@ public enum UiKeyMods : byte
 /// <summary>
 ///     Framework-neutral key press, free of any State reference. Renderers
 ///     produce this; the State-side <c>KeyEventAdapter</c> converts it into
-///     <c>UiKey</c> / <c>AppMsg.KeyInput</c>. BCL-only and AOT-compatible: no
+///     <c>UiKey</c> / <c>HarborAppMsg.KeyInput</c>. BCL-only and AOT-compatible: no
 ///     reflection, no allocations beyond the nullable wrapper.
 /// </summary>
 /// <param name="Kind">The abstract key kind.</param>

@@ -169,11 +169,12 @@
 
 using System.Runtime.CompilerServices;
 using Harbor.Tui.CellForge.Panels;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Architecture.Tests;
 
 /// <summary>
@@ -554,7 +555,7 @@ public sealed class PanelImplementationBoundaryRules
 internal sealed class SettableBag
 {
     /// <summary>A plain settable field — the shape the init-only detector must reject.</summary>
-    public UiStore<UiState, AppMsg, TuiEffect>? Store { get; set; }
+    public HarborUiStore? Store { get; set; }
 }
 
 /// <summary>Types used only by the positive control. See the file header.</summary>

@@ -1,5 +1,5 @@
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 
 namespace Harbor.Tui.CellForge.Tests;
 

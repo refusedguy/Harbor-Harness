@@ -31,7 +31,7 @@ namespace Harbor.Application.Tests;
 ///         <c>EndRun: true</c>, identically to the turn that finished the agent's
 ///         work, and the loop published a plain
 ///         <c>AgentEndEvent(Cancelled: false)</c> for both. Downstream that is
-///         indistinguishable from a completed run — <c>ChatAppReducer.CoreEndedRun</c>
+///         indistinguishable from a completed run — <c>HarborChatReducer.CoreEndedRun</c>
 ///         maps it to <c>SessionStatus.Done</c> — so a run cut off mid-work was
 ///         reported as a success. This is the #993 shape on the step axis: a
 ///         plausible value standing in for a fact nobody recorded.

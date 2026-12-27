@@ -12,7 +12,6 @@ using Harbor.Storage.Jsonl;
 using Harbor.Storage.Memory;
 using Harbor.Storage.Sqlite;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -20,6 +19,7 @@ using Harbor.Registries.Agents;
 using Harbor.Registries.Tools;
 using Harbor.Registries.Events;
 
+using Harbor.Ui.App.State;
 namespace Harbor.LoadTests;
 
 /// <summary>
@@ -67,7 +67,7 @@ public sealed class MultiSessionLoadHarness : IAsyncDisposable
     private readonly int _agentsPerSession;
     private readonly List<AgentDefinition> _agentDefs = [];
     private readonly List<IDisposable> _subscriptions = [];
-    private readonly List<UiStore<UiState, AppMsg, TuiEffect>> _uiStores = [];
+    private readonly List<HarborUiStore> _uiStores = [];
     private readonly List<LoadSessionContext> _contexts = [];
 
     private MultiSessionLoadHarness(
@@ -103,7 +103,7 @@ public sealed class MultiSessionLoadHarness : IAsyncDisposable
     public IReadOnlyList<LoadSessionContext> Contexts => _contexts;
 
     /// <summary>Per-session UiStores bound to the shared bus (concurrent reducer dispatch under load).</summary>
-    public IReadOnlyList<UiStore<UiState, AppMsg, TuiEffect>> Stores => _uiStores;
+    public IReadOnlyList<HarborUiStore> Stores => _uiStores;
 
     /// <summary>
     ///     Spin up the whole stack: mock server (echo mode, dilated chunk
@@ -168,7 +168,7 @@ public sealed class MultiSessionLoadHarness : IAsyncDisposable
         {
             // Each session gets its own UiStore bound to the shared bus — the
             // reducer's CAS loop must absorb 10 concurrent event streams.
-            var uiStore = ChatAppReducer.CreateStore();
+            var uiStore = HarborAppReducer.CreateStore();
             harness._uiStores.Add(uiStore);
             harness._subscriptions.Add(signals.SubscribeUiStore(bus, uiStore));
         }

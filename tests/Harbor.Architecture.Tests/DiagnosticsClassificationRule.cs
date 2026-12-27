@@ -518,7 +518,7 @@ public sealed class DiagnosticsClassificationRule
             .Because(
                 "a literal zero in an LspErrors/LspWarnings named argument is the signature of the "
                 + "never-connected path #674 found in SideBarProjection.Project — the counts have to come out "
-                + "of UiState, whatever that state currently holds (an empty snapshot included, which "
+                + "of HarborUiState, whatever that state currently holds (an empty snapshot included, which "
                 + "is honest: no language server has published anything). Offending sites: "
                 + (offenders.Count == 0 ? "(none)" : string.Join(" | ", offenders)));
     }

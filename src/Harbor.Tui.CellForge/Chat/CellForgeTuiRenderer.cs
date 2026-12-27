@@ -15,14 +15,15 @@ using Harbor.Tui.CellForge.Rendering;
 // engine namespace (aliases pin the bare names to Rendering).
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Capabilities;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge;
 
 /// <summary>
@@ -54,7 +55,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// </summary>
     public ChatScreen? Screen { get; set; }
 
-    private readonly UiStore<UiState, AppMsg, TuiEffect> _store;
+    private readonly HarborUiStore _store;
     private readonly ISessionManager? _sessions;
 
     /// <summary>
@@ -81,7 +82,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     ///     shadows the type inside this class.
     /// </summary>
     public PanelServices PanelDeps { get; }
-    private UiStore<UiState, AppMsg, TuiEffect>? _subscribedStore;
+    private HarborUiStore? _subscribedStore;
 
     /// <summary>
     ///     Mediator seam (issue #1556): owns the chat screen's three colleague
@@ -104,7 +105,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     ///     Revision of the last applied <see cref="UiStore" /> notification
     ///     (#94 stale-drop: CAS success and <c>Changed</c> delivery are not
     ///     atomic across threads, so a delayed notification must not rewind
-    ///     the widgets — see <see cref="UiStoreChangedEventArgs<UiState>.IsStale" />).
+    ///     the widgets — see <see cref="UiStoreChangedEventArgs<HarborUiState>.IsStale" />).
     /// </summary>
     private long _lastProjectedRevision;
 
@@ -116,7 +117,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     ///     only be conservative: <see cref="PumpProjection" /> returning false
     ///     leaves the state parked for the next tick.
     /// </summary>
-    private UiState? _pendingProjection;
+    private HarborUiState? _pendingProjection;
 
     private int _projectionPending;
 
@@ -124,7 +125,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// CF-E-002 wiring (TOP-1 #27): renderer-owned panel registry holding the 9
     /// cell-native builtin providers (see <see cref="RegisterBuiltinPanels"/>).
     /// Registration order is significant — Alt+1..9 hotkey slots follow it.
-    /// All visibility / focus / size state lives in <see cref="UiState"/> (seeded
+    /// All visibility / focus / size state lives in <see cref="HarborUiState"/> (seeded
     /// via <see cref="CellForgePanelRegistry.EnsureSeeded"/> in
     /// <see cref="InitializeAsync"/>); the registry itself is registration-only.
     /// </summary>
@@ -143,7 +144,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         StatusBarViewModel? statusVm = null,
         ChatHistoryViewModel? chatVm = null,
         InputViewModel? inputVm = null,
-        UiStore<UiState, AppMsg, TuiEffect>? store = null,
+        HarborUiStore? store = null,
         ISessionManager? sessions = null,
         PanelServices? panelServices = null,
         Func<AgentEvent, string?>? activityStatus = null)
@@ -161,7 +162,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         StatusBarViewModel? statusVm = null,
         ChatHistoryViewModel? chatVm = null,
         InputViewModel? inputVm = null,
-        UiStore<UiState, AppMsg, TuiEffect>? store = null,
+        HarborUiStore? store = null,
         ISessionManager? sessions = null,
         PanelServices? panelServices = null,
         Func<AgentEvent, string?>? activityStatus = null)
@@ -183,7 +184,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         StatusBarViewModel? statusVm,
         ChatHistoryViewModel? chatVm,
         InputViewModel? inputVm,
-        UiStore<UiState, AppMsg, TuiEffect>? store,
+        HarborUiStore? store,
         ISessionManager? sessions,
         PanelServices? panelServices,
         Func<string, string?>? environmentLookup,
@@ -195,7 +196,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         // (TuiModule) so chat writes land in the same instance the
         // RendererPipeline restores from. Null keeps the previous behaviour
         // (private store) for tests and non-composed hosts.
-        _store = store ?? ChatAppReducer.CreateStore();
+        _store = store ?? HarborAppReducer.CreateStore();
         // Track D (#27): per-session store from the session manager when a
         // composed host provides one; otherwise the fallback above.
         _sessions = sessions;
@@ -264,7 +265,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     ///     manager with an active context is present, otherwise the fallback
     ///     <see cref="_store" /> (injected shared store or private test seam).
     /// </summary>
-    private UiStore<UiState, AppMsg, TuiEffect> ActiveStore => _sessions?.ActiveContext?.Store ?? _store;
+    private HarborUiStore ActiveStore => _sessions?.ActiveContext?.Store ?? _store;
 
     /// <summary>
     ///     (Re)binds the <see cref="OnStoreChanged" /> projection to
@@ -276,7 +277,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// </summary>
     private void EnsureSubscribedToActiveStore()
     {
-        UiStore<UiState, AppMsg, TuiEffect> active = ActiveStore;
+        HarborUiStore active = ActiveStore;
         if (ReferenceEquals(_subscribedStore, active))
             return;
         if (_subscribedStore is not null)
@@ -284,7 +285,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         _subscribedStore = active;
         active.Changed += OnStoreChanged;
         // CF-E-002: seed registered panel ids + Hidden states + DefaultSizes
-        // into UiState so the reducer becomes the single source of truth.
+        // into HarborUiState so the reducer becomes the single source of truth.
         // Already-known states/sizes survive re-seeding (plugin reload path).
         _ = Panels.EnsureSeeded(active);
         // The new store's revision ledger starts over — adopt its revision so
@@ -298,7 +299,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         _ = PumpProjection();
     }
 
-    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e)
+    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<HarborUiState> e)
     {
         if (e.IsStale(_lastProjectedRevision))
             return;
@@ -389,7 +390,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     public override Task RenderAsync(AgentEvent @event, CancellationToken ct = default)
     {
         EnsureSubscribedToActiveStore();
-        _ = ActiveStore.Dispatch(new ChatAppMsg.Agent(@event));
+        _ = ActiveStore.Dispatch(new HarborAppMsg.Agent(@event));
         // The render pass IS the frame: drain the coalesced projection here,
         // before any placement paints, so the widgets a view reads are the
         // ones this event's state produced (#466).
@@ -407,11 +408,11 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         return base.RenderAsync(@event, ct);
     }
 
-    /// <summary>Composer buffer mirrored from <see cref="UiState.Ui.Input"/> (test seam).</summary>
+    /// <summary>Composer buffer mirrored from <see cref="HarborUiState.Ui.Input"/> (test seam).</summary>
     internal PromptBuffer PromptBuffer => _mediator.PromptBuffer;
 
     /// <summary>Fallback TEA store (test seam for panel-seeding assertions). The live path reads <see cref="ActiveStore"/>.</summary>
-    internal UiStore<UiState, AppMsg, TuiEffect> Store => _store;
+    internal HarborUiStore Store => _store;
 
     /// <summary>Last projected session list (test seam; SideBarView/QuickSwitchSlots wiring is CF-B-008).</summary>
     internal ImmutableArray<SessionInfo> SessionsSnapshot => _chatProjector.SessionsSnapshot;
@@ -428,7 +429,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// The renderer names no slice here — the chat slices live in the registered
     /// projector, and new screens project through their own registry entries.
     /// </summary>
-    internal void ProjectStateIntoWidgets(UiState state)
+    internal void ProjectStateIntoWidgets(HarborUiState state)
     {
         _ = Projectors.Project(ChatScreenProjector.ChatScreenId, state);
     }

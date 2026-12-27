@@ -1,13 +1,13 @@
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using System.Collections.Immutable;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -212,7 +212,7 @@ public class HunkVirtualizerTests
         await Assert.That(middle.TotalLines).IsEqualTo(2);
     }
 
-    private static PanelContext Ctx(UiState state, int width = 80, int height = 24) =>
+    private static PanelContext Ctx(HarborUiState state, int width = 80, int height = 24) =>
         new(state, width, height, null);
 
     private static string Joined(object? widget) => widget switch

@@ -61,11 +61,11 @@ using System.Diagnostics;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 [NotInParallel]
@@ -156,13 +156,13 @@ public sealed class ProjectHistoryScalingGates
     /// </remarks>
     private static PerfGateLeg DriveLineCost(int lines, int appends)
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         for (int i = 0; i < lines; i++)
         {
             // Distinct texts: the first-occurrence map's dedupe path is
             // exercised by the semantics test, and in this window every line
             // is unique like a real transcript's user/assistant turns.
-            store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"hist-{i:000000}"));
+            store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, $"hist-{i:000000}"));
         }
 
         var projector = new DefaultUiProjector();
@@ -195,11 +195,11 @@ public sealed class ProjectHistoryScalingGates
     }
 
     /// <summary>Append+Project pairs against a shared store. Returns the append count.</summary>
-    private static int DriveWindow(UiStore<UiState, AppMsg, TuiEffect> store, DefaultUiProjector projector, int appends, string prefix)
+    private static int DriveWindow(HarborUiStore store, DefaultUiProjector projector, int appends, string prefix)
     {
         for (int i = 0; i < appends; i++)
         {
-            store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"{prefix}-{i:0000}"));
+            store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, $"{prefix}-{i:0000}"));
             _ = projector.Project(store.State, store.Revision);
         }
 
@@ -221,10 +221,10 @@ public sealed class ProjectHistoryScalingGates
     /// </remarks>
     private async Task AssertAppendOnlyShape()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         for (int i = 0; i < TranscriptLines; i++)
         {
-            store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"hist-{i:000000}"));
+            store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, $"hist-{i:000000}"));
         }
 
         var projector = new DefaultUiProjector();
@@ -261,13 +261,13 @@ public sealed class ProjectHistoryScalingGates
     [Test]
     public async Task BlockIds_KeepFirstEqualWins_ThroughAppends_AndRebuilds()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
 
         // alpha, beta, alpha-dup: the duplicate's id must point at index 0.
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "alpha"));
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.Assistant, "beta"));
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "alpha"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "alpha"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.Assistant, "beta"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "alpha"));
 
         UiScreenModel screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
@@ -281,10 +281,10 @@ public sealed class ProjectHistoryScalingGates
         // Pure appends. The third append duplicates line 0 again — its
         // first-occurrence entry lives in the part of the map the extension
         // must carry over from the prefix, not re-derive.
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "appended-1"));
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "alpha"));
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.Tool, "call", "tc-1"));
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.ToolResult, "call-result", "tc-1"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "appended-1"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "alpha"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.Tool, "call", "tc-1"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.ToolResult, "call-result", "tc-1"));
 
         screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
@@ -312,7 +312,7 @@ public sealed class ProjectHistoryScalingGates
         // A left-over entry from the old map ("alpha" -> 0) would return a
         // stale index here: in the rewritten history gamma holds index 0.
         ImmutableArray<ChatLine> rewritten = store.State.Chat.Lines.SetItem(0, new ChatLine(ChatRole.User, "gamma"));
-        store.Dispatch(new ChatAppMsg.HydrateSession("model-x", "prov-x", "code", rewritten));
+        store.Dispatch(new HarborAppMsg.HydrateSession("model-x", "prov-x", "code", rewritten));
 
         screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
@@ -324,8 +324,8 @@ public sealed class ProjectHistoryScalingGates
                 + "and the stale entry was not reused forward.");
 
         // Appends after the rebuild extend the FRESH map.
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "gamma"));
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "appended-after-rebuild"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "gamma"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "appended-after-rebuild"));
         screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
         await Assert.That(screen.Transcript.RenderedLines[0].Id)
@@ -340,7 +340,7 @@ public sealed class ProjectHistoryScalingGates
     ///     wins mapper over the CURRENT <c>Chat.Lines</c> — computed
     ///     independently of <see cref="DefaultUiProjector" />.
     /// </summary>
-    private static async Task AssertIdsFollowFirstEqualWins(UiState state, UiScreenModel screen)
+    private static async Task AssertIdsFollowFirstEqualWins(HarborUiState state, UiScreenModel screen)
     {
         var lines = state.Chat.Lines;
         var first = new Dictionary<ChatLine, int>(lines.Length);

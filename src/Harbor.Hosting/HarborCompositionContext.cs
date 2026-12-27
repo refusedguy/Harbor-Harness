@@ -4,7 +4,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Abstractions.Events;
 using Harbor.Registries.Events;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;

@@ -1,3 +1,4 @@
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.RendererTests;
 
 using System.Text.Json;
@@ -5,7 +6,6 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.AnsiPlain;
 using Harbor.Tui.RendererTests.Support;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
@@ -25,7 +25,7 @@ public class AnsiPlainUiStoreTests
     [Test]
     public async Task Render_StreamsTranscriptIntoSharedStore()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         using var writer = new StringWriter();
         var renderer = new PlainTuiRenderer(writer, store);
         try
@@ -54,7 +54,7 @@ public class AnsiPlainUiStoreTests
     [Test]
     public async Task Render_ToolRoundTrip_LandsInSharedStore()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         using var writer = new StringWriter();
         var renderer = new PlainTuiRenderer(writer, store);
         try
@@ -84,8 +84,8 @@ public class AnsiPlainUiStoreTests
     [Test]
     public async Task Render_AnsiAndPlain_ConvergeToSameStoreState()
     {
-        var ansiStore = ChatAppReducer.CreateStore();
-        var plainStore = ChatAppReducer.CreateStore();
+        var ansiStore = HarborAppReducer.CreateStore();
+        var plainStore = HarborAppReducer.CreateStore();
         using var ansiWriter = new StringWriter();
         using var plainWriter = new StringWriter();
         var ansiRenderer = new AnsiTuiRenderer(NullLogger<AnsiTuiRenderer>.Instance, ansiWriter, ansiStore);

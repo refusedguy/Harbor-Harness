@@ -14,8 +14,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 internal enum PreviewKind
@@ -841,10 +840,10 @@ internal static class ScreenPreviewHarness
         status.SetUsage(12_400, 5_200, 0.0021m);
         status.SetCache(paidInputTokens: 700, cacheReadTokens: 9_300, cacheWriteTokens: 1_200);
 
-        UiState? projectedState = null;
+        HarborUiState? projectedState = null;
         if (scenario.ProjectedStatus)
         {
-            projectedState = new UiState
+            projectedState = new HarborUiState
             {
                 Ui = TerminalUiState.Empty with
                 {

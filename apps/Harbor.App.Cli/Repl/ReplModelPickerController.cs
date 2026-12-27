@@ -6,8 +6,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Application.Models;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -201,7 +200,7 @@ internal sealed class ReplModelPickerController(CellForgeReplRunner host)
                 Session updated = host.SessionModel with { ProviderId = providerId, Model = modelId };
                 host.SessionModel = updated;
                 host.Agent.Initialize(updated, agentDef.Value.WithModel(modelId, providerId));
-                _ = host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(updated.Model, providerId, updated.Agent));
+                _ = host._replStore.Dispatch(new HarborAppMsg.ConfigureRuntime(updated.Model, providerId, updated.Agent));
             }
             else
             {

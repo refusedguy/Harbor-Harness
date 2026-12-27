@@ -216,7 +216,7 @@ public interface ITuiPlugin
 
 ### `ITuiPanelPlugin` — adds a dockable TUI panel
 
-The final contract lives in `src/Harbor.Ui.Framework.State/Panels/ITuiPanelPlugin.cs`:
+The final contract lives in `src/Harbor.Ui.App/Panels/ITuiPanelPlugin.cs`:
 
 ```csharp
 public interface ITuiPanelPlugin : IPlugin
@@ -230,7 +230,7 @@ public interface ITuiPanelPlugin : IPlugin
 Panels may register lazily — even after the renderer has started — and appear in the
 next frame. Panel plugins MUST NOT reference `Harbor.Application` or
 `Harbor.Registries`: agent state flows in via
-`PanelContext.State` (an immutable `UiState`), side effects go through `UiStore.Dispatch`
+`PanelContext.State` (an immutable `HarborUiState`), side effects go through `HarborUiStore.Dispatch`
 read from `PanelContext.Deps.Store` — a typed, nullable field on the `PanelServices`
 bag the host attaches (#470; there is no service locator in the per-frame contract).
 
@@ -872,7 +872,7 @@ view — see the note under the fence.
 ```csharp
 // ~/.harbor/plugins/lsp_diag.cs
 using Harbor.Abstractions.Plugins;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.State;
 
 public sealed class LspDiagnosticsPlugin : ITuiPanelPlugin
@@ -936,7 +936,7 @@ public sealed class LspDiagnosticsPanel : IPanelProvider
 > **Two things this example deliberately does not do.**
 >
 > **It returns text, not a widget.** `IPanelProvider.Build` is typed `object?` so
-> that `Harbor.Ui.Framework.State` need not reference a TUI framework — but the
+> that `Harbor.Ui.App` need not reference a TUI framework — but the
 > only shipped renderer with a panel path is **CellForge**, and
 > `CellForgePanelAdapter.WidgetToRows` flattens a `string`, an
 > `IReadOnlyList<string>` or an `IEnumerable<string>` into rows. Anything else

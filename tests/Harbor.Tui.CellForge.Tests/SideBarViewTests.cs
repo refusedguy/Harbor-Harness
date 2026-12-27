@@ -2,8 +2,7 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 public class SideBarViewTests
@@ -162,11 +161,11 @@ public class SideBarViewTests
         string dump = Dump(buffer, rect);
         await Assert.That(dump).Contains("cache 50%");
 
-        var projected = SideBarProjection.ProjectFromStore(new UiState
+        var projected = SideBarProjection.ProjectFromStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
-                Cost = new Harbor.Ui.Framework.State.CostSnapshot(500, 100, 0.001m, false, 0, 500, 0),
+                Cost = new Harbor.Ui.App.State.CostSnapshot(500, 100, 0.001m, false, 0, 500, 0),
             },
         });
         await Assert.That(projected.TokensCacheRead).IsEqualTo(500);
@@ -184,7 +183,7 @@ public class SideBarViewTests
     [Test]
     public async Task Project_CountsTheLanguagesServerRowsInTheSnapshot()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -206,7 +205,7 @@ public class SideBarViewTests
     [Test]
     public async Task Project_DoesNotCountToolOutputAsLanguageServerDiagnostics()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -228,7 +227,7 @@ public class SideBarViewTests
     [Test]
     public async Task Project_AnEmptySnapshotCountsZero()
     {
-        await Assert.That(SideBarProjection.ProjectFromStore(new UiState()).LspErrors).IsEqualTo(0)
+        await Assert.That(SideBarProjection.ProjectFromStore(new HarborUiState()).LspErrors).IsEqualTo(0)
             .Because("zero is the right answer here and the wrong answer was, too. #674 could not tell "
                    + "them apart, which is why the architecture guard forbids pinning the literal.");
     }
@@ -237,7 +236,7 @@ public class SideBarViewTests
     public async Task ProjectionCache_ReProjectsWhenTheSnapshotChanges()
     {
         var cache = new SideBarProjectionCache();
-        var before = new UiState
+        var before = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -250,7 +249,7 @@ public class SideBarViewTests
 
         // Same session, same model, same cost — the fingerprint is unchanged on
         // every input the cache had before #674.
-        var after = new UiState
+        var after = new HarborUiState
         {
             Chat = before.Chat with
             {
@@ -273,7 +272,7 @@ public class SideBarViewTests
     public async Task ProjectionCache_StillServesTheSameStateWithoutRecomputing()
     {
         var cache = new SideBarProjectionCache();
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

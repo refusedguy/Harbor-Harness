@@ -97,16 +97,17 @@ public sealed class PluginAssemblyReferences
     ///     </para>
     ///     <para>
     ///         <c>Harbor.Ui.Framework.State</c> is on this list because
-    ///         <c>Harbor.Ui.Framework.Panels</c> lives in it, and the panel seam is the one
+    ///         <c>Harbor.Ui.App.Panels</c> lives in it, and the panel seam is the one
     ///         plugin axis still alive after #564 closed <c>ITuiPlugin</c>. That namespace
     ///         holds <c>ITuiPanelPlugin</c>, <c>IPanelRegistry</c>, <c>IPanelProvider</c>,
     ///         <c>PanelContext</c>, <c>UiKey</c> and <c>TuiPanelPlacement</c> — every type
     ///         <c>docs/PLUGIN_DEVELOPMENT.md</c> Example 5 names.
     ///     </para>
     ///     <para>
-    ///         It is the one entry that could not be a type-token pin. This project reaches
-    ///         the assembly TRANSITIVELY (Plugins.Abstractions -&gt; Terminal.Abstractions
-    ///         -&gt; Ui.Framework -&gt; State), and a transitive runtime dependency is absent
+    ///         These entries could not be type-token pins in the cold-process test. This
+    ///         project reaches the assemblies TRANSITIVELY (Plugins.Abstractions -&gt;
+    ///         Terminal.Abstractions -&gt; Ui.App -&gt; State), and a transitive runtime
+    ///         dependency is absent
     ///         from any process that has not touched it. The CLI has not touched it by
     ///         construction either: it happens to have the assembly loaded before the
     ///         collector runs, because <c>RegistriesModule</c> constructs a PanelRegistry
@@ -129,6 +130,7 @@ public sealed class PluginAssemblyReferences
         "Harbor.Abstractions",
         "Harbor.Abstractions.Contracts",
         "Harbor.Terminal.Abstractions",
+        "Harbor.Ui.App",
         "Harbor.Ui.Framework.State",
     ];
 

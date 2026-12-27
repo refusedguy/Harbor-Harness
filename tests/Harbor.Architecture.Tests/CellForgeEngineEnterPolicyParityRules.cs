@@ -7,7 +7,7 @@
 // BCL-only layer:
 //
 //     Harbor.Ui.Framework.Rendering.Input.EnterPolicy.Resolve(...)  ->  EnterDecision
-//     Harbor.Ui.Framework.State.EnterKeyPolicy.Resolve(...)        ->  ChatAction
+//     Harbor.Ui.App.State.EnterKeyPolicy.Resolve(...)        ->  ChatAction
 //
 // That is the #162 shape applied a second time (mirror low, adapt high), and it
 // is the only way #435 could go without either duplicating #359's policy or
@@ -70,9 +70,9 @@
 // data no amount of editing the product can make ambiguous.
 
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Architecture.Tests;
 
 /// <summary>

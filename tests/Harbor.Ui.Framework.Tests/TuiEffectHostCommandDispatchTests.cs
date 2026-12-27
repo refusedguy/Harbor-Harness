@@ -1,9 +1,9 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -12,9 +12,9 @@ namespace Harbor.Ui.Framework.Tests;
 /// </summary>
 public class TuiEffectHostCommandDispatchTests
 {
-    private sealed record ProbeEffect : TuiEffect;
+    private sealed record ProbeEffect : HarborEffect;
 
-    private sealed class ProbeHandler : ITuiEffectHandler<ProbeEffect>
+    private sealed class ProbeHandler : IHarborEffectHandler<ProbeEffect>
     {
         private readonly TaskCompletionSource<bool> _called =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -39,8 +39,8 @@ public class TuiEffectHostCommandDispatchTests
     [Test]
     public async Task RegisteredProbeEffect_DispatchesWithoutEditingRun()
     {
-        var store = ChatAppReducer.CreateStore();
-        var host = new TuiEffectHost(new NoopRunner(), store);
+        var store = HarborAppReducer.CreateStore();
+        var host = new HarborEffectHost(new NoopRunner(), store);
         var handler = new ProbeHandler();
 
         host.RegisterEffectHandler(handler);
@@ -53,11 +53,11 @@ public class TuiEffectHostCommandDispatchTests
     [Test]
     public async Task EffectWithoutHandler_IsNoOp()
     {
-        var store = ChatAppReducer.CreateStore();
-        var host = new TuiEffectHost(new NoopRunner(), store);
+        var store = HarborAppReducer.CreateStore();
+        var host = new HarborEffectHost(new NoopRunner(), store);
 
         // None has no registered handler. The former switch's default was a no-op.
-        host.Run(new TuiEffect.None());
+        host.Run(new HarborEffect.None());
 
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(0);
     }

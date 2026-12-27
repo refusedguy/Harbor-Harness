@@ -10,7 +10,7 @@ using Harbor.Plugins.Abstractions;
 using Harbor.Plugins.Hosting;
 using Harbor.Terminal.Abstractions;
 using Harbor.Terminal.Abstractions.Plugins;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

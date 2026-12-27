@@ -1,12 +1,12 @@
 using BenchmarkDotNet.Attributes;
 using System.Collections.Immutable;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.App.State;
 namespace Harbor.Benchmarks;
 
 /// <summary>
-///     Benchmarks selector-style computations over <see cref="UiState" /> —
+///     Benchmarks selector-style computations over <see cref="HarborUiState" /> —
 ///     the derived-data extractions that run on every dispatch to decide
 ///     what the UI should render. Measures the cost of scanning immutable
 ///     arrays, computing aggregates, and cloning sub-snapshots.
@@ -15,13 +15,13 @@ namespace Harbor.Benchmarks;
 ///     <b>Repointed by #597.</b> This benchmark used to measure <c>AppState</c>,
 ///     the flat pre-split record that #594's deletion left producer-less. The rows
 ///     are the same selectors over the same shapes: the transcript and status
-///     selectors read <c>UiState.Chat</c>, the scroll and panel selectors read
-///     <c>UiState.Ui</c>. The one row with no counterpart is
+///     selectors read <c>HarborUiState.Chat</c>, the scroll and panel selectors read
+///     <c>HarborUiState.Ui</c>. The one row with no counterpart is
 ///     <c>Select_CostSnapshot</c>, which is kept and reads <c>Chat.Cost</c>.
 /// </para>
 /// <para><b>Measurement contract (#408)</b> — what this number includes:</para>
 /// <list type="bullet">
-///          <item><c>Operation:</c> a derived-data extraction over <see cref="UiState" />,
+///          <item><c>Operation:</c> a derived-data extraction over <see cref="HarborUiState" />,
 ///          repeated 100× (or 1000× for the O(1) selectors) inside one op.</item>
 ///          <item><c>Payload:</c> a <c>LineCount</c>-line transcript with three interleaved
 ///          roles, built once in <c>Setup</c>.</item>
@@ -40,7 +40,7 @@ namespace Harbor.Benchmarks;
 [SimpleJob(warmupCount: 3, iterationCount: 5)]
 public class SelectorMemoizationBenchmark
 {
-    private UiState _state = null!;
+    private HarborUiState _state = null!;
 
     [Params(0, 100, 1000, 10000)]
     public int LineCount;
@@ -59,7 +59,7 @@ public class SelectorMemoizationBenchmark
                 default);
         }
 
-        _state = new UiState
+        _state = new HarborUiState
         {
             Ui = new TerminalUiState
             {

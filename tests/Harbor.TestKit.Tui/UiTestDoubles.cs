@@ -23,15 +23,15 @@
 
 using Harbor.Ui.App.ViewModels;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.TestKit;
 
 /// <summary>
-///     Test double for <see cref="IDispatcherAdapter" /> — no-ops so tests stay
+///     Test double for <see cref="IDispatcherAdapter<HarborUiState>" /> — no-ops so tests stay
 ///     synchronous, and lets a test drive a store transition by hand through
 ///     <see cref="Raise" />.
 /// </summary>
@@ -50,13 +50,13 @@ namespace Harbor.TestKit;
 ///         the projection synchronously — no waiting, no pumping a UI loop.
 ///     </para>
 /// </remarks>
-public sealed class TestDispatcherAdapter : IDispatcherAdapter, IStateSource<UiState>
+public sealed class TestDispatcherAdapter : IDispatcherAdapter<HarborUiState>, IStateSource<HarborUiState>
 {
     /// <summary>Raised when a test asks for a store transition.</summary>
-    public event EventHandler<UiState>? StateChanged;
+    public event EventHandler<HarborUiState>? StateChanged;
 
     /// <summary>Publish a state transition to every subscriber.</summary>
-    public void Raise(UiState state) => StateChanged?.Invoke(this, state);
+    public void Raise(HarborUiState state) => StateChanged?.Invoke(this, state);
 
     /// <summary>Runs the action inline — the point of the double.</summary>
     public void Post(Action action) => action();
@@ -65,12 +65,12 @@ public sealed class TestDispatcherAdapter : IDispatcherAdapter, IStateSource<UiS
     public T Invoke<T>(Func<T> func) => func();
 
     /// <summary>No-op: the double is not bound to a real store.</summary>
-    public void Bind(UiStore<UiState, AppMsg, TuiEffect> store)
+    public void Bind<TMsg, TEffect>(Harbor.Ui.Framework.State.UiStore<HarborUiState, TMsg, TEffect> store)
     {
     }
 
     /// <summary>No-op: the double is not bound to a real store.</summary>
-    public void Unbind(UiStore<UiState, AppMsg, TuiEffect> store)
+    public void Unbind<TMsg, TEffect>(Harbor.Ui.Framework.State.UiStore<HarborUiState, TMsg, TEffect> store)
     {
     }
 }
@@ -98,7 +98,7 @@ public sealed class TestDispatcherAdapter : IDispatcherAdapter, IStateSource<UiS
 ///         free.
 ///     </para>
 /// </remarks>
-public class CountingStoreSubscriberStub : StoreSubscriberViewModel<UiState>
+public class CountingStoreSubscriberStub : StoreSubscriberViewModel<HarborUiState>
 {
     private readonly TestDispatcherAdapter _dispatcher;
 
@@ -126,10 +126,10 @@ public class CountingStoreSubscriberStub : StoreSubscriberViewModel<UiState>
     public TestDispatcherAdapter DispatcherDouble => _dispatcher;
 
     /// <summary>Every state that reached <c>OnStoreChanged</c>, in order.</summary>
-    public List<UiState> OnStoreChangedStates { get; } = new();
+    public List<HarborUiState> OnStoreChangedStates { get; } = new();
 
     /// <summary>Every state that reached <c>OnAfterSelectorsApplied</c>, in order.</summary>
-    public List<UiState> OnAfterSelectorsAppliedStates { get; } = new();
+    public List<HarborUiState> OnAfterSelectorsAppliedStates { get; } = new();
 
     /// <summary>How many times <c>OnStoreChanged</c> ran.</summary>
     public int OnStoreChangedCount { get; private set; }
@@ -138,31 +138,31 @@ public class CountingStoreSubscriberStub : StoreSubscriberViewModel<UiState>
     public int OnAfterSelectorsAppliedCount { get; private set; }
 
     /// <inheritdoc />
-    protected override void OnStoreChanged(UiState state)
+    protected override void OnStoreChanged(HarborUiState state)
     {
         OnStoreChangedCount++;
         OnStoreChangedStates.Add(state);
     }
 
     /// <inheritdoc />
-    protected override void OnAfterSelectorsApplied(UiState state)
+    protected override void OnAfterSelectorsApplied(HarborUiState state)
     {
         OnAfterSelectorsAppliedCount++;
         OnAfterSelectorsAppliedStates.Add(state);
     }
 
     /// <summary>Registers a state→property projection.</summary>
-    public void RegisterSelector<T>(Func<UiState, T> read, Action<T> apply, IEqualityComparer<T>? cmp = null)
+    public void RegisterSelector<T>(Func<HarborUiState, T> read, Action<T> apply, IEqualityComparer<T>? cmp = null)
         => Select(read, apply, cmp);
 
     /// <summary>Applies every registered selector against a state snapshot.</summary>
-    public new void ApplySelectors(UiState state) => base.ApplySelectors(state);
+    public new void ApplySelectors(HarborUiState state) => base.ApplySelectors(state);
 
     /// <summary>Resets the selector caches so the next apply always fires.</summary>
     public new void ResetSelectors() => base.ResetSelectors();
 
     /// <summary>Publishes a state transition through the dispatcher.</summary>
-    public void SimulateStateChange(UiState state) => _dispatcher.Raise(state);
+    public void SimulateStateChange(HarborUiState state) => _dispatcher.Raise(state);
 }
 
 /// <summary>
@@ -208,20 +208,20 @@ public class CountingChatViewModelStub : ChatViewModelBase
     public int OnStoreChangedCallCount { get; private set; }
 
     /// <summary>Applies every registered selector against a state snapshot.</summary>
-    public new void ApplySelectors(UiState state) => base.ApplySelectors(state);
+    public new void ApplySelectors(HarborUiState state) => base.ApplySelectors(state);
 
     /// <inheritdoc />
-    protected override void OnStoreChanged(UiState state)
+    protected override void OnStoreChanged(HarborUiState state)
     {
         OnStoreChangedCallCount++;
         base.OnStoreChanged(state);
     }
 
     /// <summary>Feeds a state into the view-model as a store transition would.</summary>
-    public void TriggerStoreChanged(UiState state) => OnStoreChanged(state);
+    public void TriggerStoreChanged(HarborUiState state) => OnStoreChanged(state);
 
     /// <summary>Registers a state→property projection.</summary>
-    public void RegisterSelector<T>(Func<UiState, T> read, Action<T> apply, IEqualityComparer<T>? cmp = null)
+    public void RegisterSelector<T>(Func<HarborUiState, T> read, Action<T> apply, IEqualityComparer<T>? cmp = null)
         => Select(read, apply, cmp);
 }
 
@@ -263,8 +263,8 @@ public class DiffViewModelTestStub : DiffViewModelBase
     public TestDispatcherAdapter DispatcherDouble => _dispatcher;
 
     /// <summary>Feeds a state into the view-model as a store transition would.</summary>
-    public void TriggerStoreChanged(UiState state) => OnStoreChanged(state);
+    public void TriggerStoreChanged(HarborUiState state) => OnStoreChanged(state);
 
     /// <summary>Publishes a state transition through the dispatcher.</summary>
-    public void SimulateStateChange(UiState state) => _dispatcher.Raise(state);
+    public void SimulateStateChange(HarborUiState state) => _dispatcher.Raise(state);
 }

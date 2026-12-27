@@ -1,8 +1,7 @@
 using System.Text;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -14,7 +13,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 ///     Unlike the host-agnostic <c>Widgets.Tabs</c> block, this panel owns
 ///     <b>no selection state</b>: the focused tab is
 ///     <see cref="TabStripState.ActiveTabId" />, read fresh every frame, and
-///     every interaction is a <see cref="AppMsg" /> handed to the injected
+///     every interaction is a <see cref="HarborAppMsg" /> handed to the injected
 ///     <see cref="Dispatch" /> sink (the reducer decides, the store commits). The
 ///     panel raises no events and never mutates the state it was handed — a
 ///     mouse click and a keypress converge on the same transition.
@@ -144,7 +143,7 @@ public sealed class SessionTabStripPanel : Panel
     ///     that never open tabs) makes the panel read-only, which is the safe
     ///     default: a display widget must never be the only way to reach state.
     /// </summary>
-    public Action<AppMsg>? Dispatch { get; set; }
+    public Action<HarborAppMsg>? Dispatch { get; set; }
 
     /// <summary>Plan produced by the last <see cref="Paint" /> call (test seam).</summary>
     public TabStripPlan LastPlan { get; private set; } = TabStripPlan.Hidden;
@@ -307,19 +306,19 @@ public sealed class SessionTabStripPanel : Panel
     public bool CloseAt(int x) => Send(CloseTabOf(x));
 
     /// <summary>Dispatch <c>CycleNextTab</c>.</summary>
-    public bool Next() => Send(new ChatAppMsg.CycleNextTab());
+    public bool Next() => Send(new HarborAppMsg.CycleNextTab());
 
     /// <summary>Dispatch <c>CyclePreviousTab</c>.</summary>
-    public bool Previous() => Send(new ChatAppMsg.CyclePreviousTab());
+    public bool Previous() => Send(new HarborAppMsg.CyclePreviousTab());
 
     /// <summary>Dispatch <c>ReopenTab</c> — restore the most recently closed tab (#1173).</summary>
-    public bool Reopen() => Send(new ChatAppMsg.ReopenTab());
+    public bool Reopen() => Send(new HarborAppMsg.ReopenTab());
 
     /// <summary>Dispatch <c>CycleNextUnreadTab</c>.</summary>
-    public bool NextUnread() => Send(new ChatAppMsg.CycleNextUnreadTab());
+    public bool NextUnread() => Send(new HarborAppMsg.CycleNextUnreadTab());
 
     /// <summary>Dispatch <c>CyclePreviousUnreadTab</c>.</summary>
-    public bool PreviousUnread() => Send(new ChatAppMsg.CyclePreviousUnreadTab());
+    public bool PreviousUnread() => Send(new HarborAppMsg.CyclePreviousUnreadTab());
 
     /// <summary>
     ///     Dispatch <c>ActivateTabSlot</c> for one-based <paramref name="slot" />
@@ -327,14 +326,14 @@ public sealed class SessionTabStripPanel : Panel
     ///     when the slot is outside the strip on screen.
     /// </summary>
     public bool ActivateSlot(int slot) =>
-        slot >= 1 && slot <= 9 && slot <= Strip.Tabs.Length && Send(new ChatAppMsg.ActivateTabSlot(slot));
+        slot >= 1 && slot <= 9 && slot <= Strip.Tabs.Length && Send(new HarborAppMsg.ActivateTabSlot(slot));
 
     /// <summary>
     ///     Hands <paramref name="msg" /> to the sink, if one is wired. Named
     ///     <c>Send</c> rather than <c>Dispatch</c> so it cannot be confused with
     ///     the <see cref="Dispatch" /> property it reads.
     /// </summary>
-    private bool Send(AppMsg? msg)
+    private bool Send(HarborAppMsg? msg)
     {
         if (msg is null || Dispatch is not { } sink)
             return false;
@@ -342,14 +341,14 @@ public sealed class SessionTabStripPanel : Panel
         return true;
     }
 
-    private AppMsg? ActiveTabOf(int x) =>
+    private HarborAppMsg? ActiveTabOf(int x) =>
         HitTest(x) is var index && index >= 0 && index < Strip.Tabs.Length
-            ? new ChatAppMsg.ActivateTab(Strip.Tabs[index].SessionId)
+            ? new HarborAppMsg.ActivateTab(Strip.Tabs[index].SessionId)
             : null;
 
-    private AppMsg? CloseTabOf(int x) =>
+    private HarborAppMsg? CloseTabOf(int x) =>
         HitTest(x) is var index && index >= 0 && index < Strip.Tabs.Length
-            ? new ChatAppMsg.CloseTab(Strip.Tabs[index].SessionId)
+            ? new HarborAppMsg.CloseTab(Strip.Tabs[index].SessionId)
             : null;
 
     // ── painting helpers ────────────────────────────────────────────────────

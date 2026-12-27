@@ -264,8 +264,8 @@ public class FullLayerMatrixTests
                 "ITuiPlugin and ITuiRenderer are TUI vocabulary; the plugin contract surface must name them.",
                 ["IPluginLoadHost.cs", "IPluginBackendAxes.cs"]),
             new DocumentedException(
-                "Harbor.Ui.Framework.State",
-                "Plugin manifests describe TUI state projections (panel payloads).",
+                "Harbor.Ui.App",
+                "ADR-088 F5b moved the panel provider contracts to Harbor.Ui.App.Panels; plugin manifests describe those payloads.",
                 ["IPluginLoadHost.cs"]),
         ],
         ["Harbor.Plugins.Compilation"] =
@@ -282,8 +282,8 @@ public class FullLayerMatrixTests
                 "ITuiPlugin is TUI vocabulary; the registrar registers TUI plugins, the #1758 recorder forwards the same doors, and the #1722 marker table names the marker the registrar dispatches.",
                 ["PluginAxisMarkers.cs", "PluginRegistrar.cs", "RecordingPluginLoadHost.cs"]),
             new DocumentedException(
-                "Harbor.Ui.Framework.State",
-                "Registered TUI plugins carry view-model/state payloads; the #1758 recorder forwards the panel door, and the #1722 marker table names the panel marker.",
+                "Harbor.Ui.App",
+                "ADR-088 F5b moved the panel contracts to Harbor.Ui.App.Panels; registered TUI plugins carry those payloads, the #1758 recorder forwards the panel door, and the #1722 marker table names the panel marker.",
                 ["PanelRegistryPluginAdapter.cs", "PluginAxisMarkers.cs", "RecordingPluginLoadHost.cs"]),
         ],
         // #1722: the inventory decorator IMPLEMENTS the load host, so it has to
@@ -299,8 +299,8 @@ public class FullLayerMatrixTests
                 "The #1722 inventory decorator implements IPluginLoadHost, so it forwards the TUI and the renderer doors; the payload types are TUI vocabulary.",
                 ["PluginInventoryLoadHost.cs"]),
             new DocumentedException(
-                "Harbor.Ui.Framework.State",
-                "The #1722 inventory decorator implements IPluginLoadHost, so it forwards the panel door; the payload type carries the panel's state projection.",
+                "Harbor.Ui.App",
+                "ADR-088 F5b moved the panel contracts to Harbor.Ui.App.Panels; the #1722 inventory decorator implements IPluginLoadHost, so it forwards the panel door.",
                 ["PluginInventoryLoadHost.cs"]),
         ],
     };
@@ -333,13 +333,11 @@ public class FullLayerMatrixTests
         ["Harbor.Terminal.Abstractions"] = new(Layer.Presentation, ["Harbor.Abstractions", "Harbor.Extensions"]), // #1553 partial: Ensure.NotNull guard helper
         ["Harbor.Ui.Framework"] = new(Layer.Presentation, []),
         ["Harbor.Ui.Framework.State"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.Ui.Framework.Abstractions",
-                // #33 T1: KeyEventAdapter consumes the BCL-only UiKeyDto key
-                // vocabulary (Rendering.Input) — the reversed edge replacing the
-                // old Rendering→State one; Presentation→Presentation conforms.
-                "Harbor.Ui.Framework.Rendering", "Harbor.Extensions",
-                // ADR-088 F5a: UiStore implements IStateSource<TState>.
-                "Harbor.Ui.Framework.ViewModels"]),
+            [
+                // Adr-088 F5a/F5b: the generic store still keeps the damage
+                // rect primitive from Rendering and implements IStateSource<TState>
+                // from ViewModels; Harbor state/effects/panels moved to Ui.App.
+                "Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.ViewModels"]),
         // #594 removed the `Harbor.Ui.Framework.Reducers` row outright. It was
         // the second home for the AgentEvent → UI-state fold, and nothing ever
         // built a renderer on it: no composition root constructed its AppStore,
@@ -355,10 +353,10 @@ public class FullLayerMatrixTests
         // reverse edge and a project cycle.
         // ADR-088 F1/F2 moved the Harbor services and palettes to Harbor.Ui.App,
         // so Services now binds only the generic Ui.Framework.State dispatcher
-        // contract (IDispatcherAdapter); it is a Presentation leaf over State.
+        // contract (IDispatcherAdapter<HarborUiState>); it is a Presentation leaf over State.
         ["Harbor.Ui.Framework.Services"] = new(Layer.Presentation,
             ["Harbor.Ui.Framework.State",
-                // ADR-088 F5a: IDispatcherAdapter implements IStateSource<UiState>.
+                // ADR-088 F5a: IDispatcherAdapter<HarborUiState> implements IStateSource<HarborUiState>.
                 "Harbor.Ui.Framework.ViewModels"]),
         // ADR-088 F4 moved the Harbor-specific view-models (chat, tool, session,
         // token, diff base, status mappers, cost animator) to Harbor.Ui.App.
@@ -419,7 +417,7 @@ public class FullLayerMatrixTests
         // Issue #77: chat writes land in the DI-shared UiStore (Presentation→
         // Presentation edge, same as CellForge.Engine).
         ["Harbor.Tui.AnsiPlain"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.Terminal.Abstractions", "Harbor.Ui.Framework.State"]),
+            ["Harbor.Abstractions", "Harbor.Terminal.Abstractions", "Harbor.Ui.App", "Harbor.Ui.Framework.State"]),
         // CellForge engine (issue #33 split): input/parsing/capabilities/cell
         // primitives. A standalone leaf: ZERO Harbor references (#436). The
         // vocabulary it uses (cells, keys, probe) lives here now as

@@ -1,7 +1,7 @@
 using System.Text;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -16,8 +16,8 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// host frame loop calling <see cref="HandleKey" /> first while the form is
 /// focused. Every answer transition lands in a <see cref="QuestionFormState" />
 /// snapshot: a host passes get/set delegates backed by
-/// <c>UiState.Chat.QuestionForm</c> and dispatches
-/// <c>ChatAppMsg.QuestionFormChanged</c>, so one state always paints the same
+/// <c>HarborUiState.Chat.QuestionForm</c> and dispatches
+/// <c>HarborAppMsg.QuestionFormChanged</c>, so one state always paints the same
 /// card and replay/time-travel work (#2627). Without delegates the form keeps
 /// a private snapshot so standalone callers and goldens behave identically.
 /// Implements <see cref="IFocusTarget" /> so the host <c>FocusRouter</c> can

@@ -1,7 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -9,7 +8,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// <see cref="KeyEventMapper"/>, cross into <see cref="UiKey"/> through
 /// <see cref="KeyEventAdapter"/>, resolve to <see cref="ChatAction"/> through
 /// the central <see cref="ChatKeyMap"/> (no shell-side branches), and the
-/// resulting <see cref="AppMsg.KeyInput"/> drives the store — including wheel,
+/// resulting <see cref="HarborAppMsg.KeyInput"/> drives the store — including wheel,
 /// geometry-measure and scroll-anchor messages.
 /// </summary>
 public class CellForgeKeymapContourTests
@@ -66,9 +65,9 @@ public class CellForgeKeymapContourTests
     [Test]
     public async Task KeyInputDispatch_ScrollsSeededStore()
     {
-        var store = ChatAppReducer.CreateStore();
-        store.Dispatch(new AppMsg.Viewport(10));
-        store.Dispatch(new AppMsg.HistoryMeasured(100));
+        var store = HarborAppReducer.CreateStore();
+        store.Dispatch(new HarborAppMsg.Viewport(10));
+        store.Dispatch(new HarborAppMsg.HistoryMeasured(100));
 
         _ = store.Dispatch(VirtualizedChatTimeline.LineUpMsg());
         await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(1);
@@ -89,9 +88,9 @@ public class CellForgeKeymapContourTests
     [Test]
     public async Task WheelMsg_MapsSignToLineScroll()
     {
-        await Assert.That(VirtualizedChatTimeline.WheelMsg(1) is AppMsg.KeyInput k1 && k1.Action == ChatAction.ScrollUpLine).IsTrue();
-        await Assert.That(VirtualizedChatTimeline.WheelMsg(-1) is AppMsg.KeyInput k2 && k2.Action == ChatAction.ScrollDownLine).IsTrue();
-        await Assert.That(VirtualizedChatTimeline.WheelMsg(0) is AppMsg.KeyInput k3 && k3.Action == ChatAction.None).IsTrue();
+        await Assert.That(VirtualizedChatTimeline.WheelMsg(1) is HarborAppMsg.KeyInput k1 && k1.Action == ChatAction.ScrollUpLine).IsTrue();
+        await Assert.That(VirtualizedChatTimeline.WheelMsg(-1) is HarborAppMsg.KeyInput k2 && k2.Action == ChatAction.ScrollDownLine).IsTrue();
+        await Assert.That(VirtualizedChatTimeline.WheelMsg(0) is HarborAppMsg.KeyInput k3 && k3.Action == ChatAction.None).IsTrue();
     }
 
     [Test]
@@ -101,8 +100,8 @@ public class CellForgeKeymapContourTests
         var msgs = timeline.MeasureMsgs(24);
 
         await Assert.That(msgs.Length).IsEqualTo(3);
-        await Assert.That(msgs[0] is AppMsg.Viewport v && v.HistoryHeight == 24).IsTrue();
-        await Assert.That(msgs[1] is AppMsg.HistoryMeasured).IsTrue();
-        await Assert.That(msgs[2] is AppMsg.ScrollClamp).IsTrue();
+        await Assert.That(msgs[0] is HarborAppMsg.Viewport v && v.HistoryHeight == 24).IsTrue();
+        await Assert.That(msgs[1] is HarborAppMsg.HistoryMeasured).IsTrue();
+        await Assert.That(msgs[2] is HarborAppMsg.ScrollClamp).IsTrue();
     }
 }

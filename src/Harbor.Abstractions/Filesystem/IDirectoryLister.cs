@@ -45,7 +45,7 @@ public sealed record DirectoryListing(
 ///     <c>Directory.EnumerateDirectories</c> / <c>EnumerateFiles</c> and read
 ///     <c>FileAttributes</c> from inside <c>Build</c> — that is, from inside a
 ///     painted frame. Three things were missing at once: the listing had no place
-///     in <c>UiState</c>, so the panel had to keep a private cache; the walk had
+///     in <c>HarborUiState</c>, so the panel had to keep a private cache; the walk had
 ///     no seam, so the only way to make it fakeable was to fake the filesystem;
 ///     and it had no cancellation, so a slow mount could stall the render loop
 ///     with nothing able to stop it. This contract is the seam. It is the same

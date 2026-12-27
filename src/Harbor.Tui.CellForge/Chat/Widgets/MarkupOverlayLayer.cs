@@ -13,7 +13,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <see cref="OverlayStack.RouteKey" />. The product REPL still reaches the same
 /// model directly from its hand-written cascade in
 /// <c>ReplInputLoop.HandleKeyAsync</c> so it can dispatch the returned
-/// <see cref="Harbor.Ui.Framework.State.AppMsg" />; no product code calls
+/// <see cref="Harbor.Ui.App.State.HarborAppMsg" />; no product code calls
 /// <see cref="OverlayStack.RouteKey" /> (#858). Skeleton (viewport,
 /// <see cref="Sync"/>, the <see cref="Paint"/> guard chain, flags) lives in
 /// <see cref="OverlayLayerBase{TOverlay}" /> (#1537).

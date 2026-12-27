@@ -3,8 +3,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 public class SideBarProjectionTests
@@ -14,7 +13,7 @@ public class SideBarProjectionTests
     [Test]
     public async Task Project_EmptyState_LeavesOptionalCollectionsUnset()
     {
-        SideBarState projected = SideBarProjection.ProjectFromStore(new UiState());
+        SideBarState projected = SideBarProjection.ProjectFromStore(new HarborUiState());
         await Assert.That(projected.Sessions).IsNull();
         await Assert.That(projected.ModifiedFiles).IsNull();
         await Assert.That(projected.Model).IsNull();
@@ -25,7 +24,7 @@ public class SideBarProjectionTests
     [Test]
     public async Task Project_ModifiedFiles_DedupesInFirstSeenOrder()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -48,7 +47,7 @@ public class SideBarProjectionTests
     public async Task Cache_IgnoresNonSidebarInputAndReprojectsModelOrAgent()
     {
         var cache = new SideBarProjectionCache();
-        var baseline = new UiState
+        var baseline = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -61,7 +60,7 @@ public class SideBarProjectionTests
         };
 
         SideBarState first = SideBarProjection.Project(baseline, cache);
-        var withScroll = new UiState
+        var withScroll = new HarborUiState
         {
             Chat = baseline.Chat,
             Ui = baseline.Ui with { ScrollOffset = 7 },
@@ -70,13 +69,13 @@ public class SideBarProjectionTests
         await Assert.That(ReferenceEquals(same, first)).IsTrue();
         await Assert.That(cache.MissCount).IsEqualTo(1);
 
-        var newModel = new UiState { Chat = baseline.Chat with { Model = "m2" }, Ui = baseline.Ui };
+        var newModel = new HarborUiState { Chat = baseline.Chat with { Model = "m2" }, Ui = baseline.Ui };
         SideBarState reprojected = SideBarProjection.Project(newModel, cache);
         await Assert.That(ReferenceEquals(reprojected, first)).IsFalse();
         await Assert.That(reprojected.Model).IsEqualTo("m2");
         await Assert.That(cache.MissCount).IsEqualTo(2);
 
-        var newAgent = new UiState { Chat = baseline.Chat with { AgentName = "plan" }, Ui = baseline.Ui };
+        var newAgent = new HarborUiState { Chat = baseline.Chat with { AgentName = "plan" }, Ui = baseline.Ui };
         SideBarState agentChanged = SideBarProjection.Project(newAgent, cache);
         await Assert.That(agentChanged.Agent).IsEqualTo("plan");
         await Assert.That(cache.MissCount).IsEqualTo(3);

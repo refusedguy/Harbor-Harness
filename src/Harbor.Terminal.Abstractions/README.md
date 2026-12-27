@@ -4,7 +4,7 @@ Terminal UI contracts — renderer, view, view-model, plugin, and navigation abs
 
 ## Layer
 
-**Presentation (terminal abstraction).** Sits alongside `Harbor.Ui.Framework` (generic UI) but is terminal-specific. Depends on `Harbor.Abstractions` and `CommunityToolkit.Mvvm` only.
+**Presentation (terminal abstraction).** Sits alongside `Harbor.Ui.Framework` (generic UI) but is terminal-specific. Depends on `Harbor.Abstractions`, `CommunityToolkit.Mvvm` and carries `Harbor.Ui.App` for the panel contract surface used by downstream plugin hosts.
 
 ## What's in it
 
@@ -21,7 +21,7 @@ Terminal UI contracts — renderer, view, view-model, plugin, and navigation abs
 
 - **Renderer**: `ITuiRenderer` (initialize, render, readline, write, clear, dispose) and `BaseTuiRenderer` partial implementation.
 - **Views/ViewModels**: `TuiViewBase<T>` with `Id`, `DisplayName`, `Placement`, `RenderAsync`; builtin VMs via CommunityToolkit.Mvvm `ObservableObject`.
-- **Plugin**: `ITuiPlugin` — a **closed seam (#564)**: `Name`, `Version`, `Description`, `RegisterTui`, and nothing ever calls `RegisterTui`, so it is collected and never rendered. It has no `RegisterPanels`. For a plugin-contributed panel the contract is `ITuiPanelPlugin.RegisterPanels(IPanelRegistry)`, which lives in `Harbor.Ui.Framework.State` — a different assembly.
+- **Plugin**: `ITuiPlugin` — a **closed seam (#564)**: `Name`, `Version`, `Description`, `RegisterTui`, and nothing ever calls `RegisterTui`, so it is collected and never rendered. It has no `RegisterPanels`. For a plugin-contributed panel the contract is `ITuiPanelPlugin.RegisterPanels(IPanelRegistry)` in `Harbor.Ui.App.Panels` — a different assembly.
 - **Render context**: `ITuiRenderContext` with color/style abstractions (renderer-specific implementations).
 
 ## Dependencies

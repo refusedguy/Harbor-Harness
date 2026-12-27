@@ -4,10 +4,10 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Model switcher: provider/model list → config update → agent rebind.</summary>
@@ -101,7 +101,7 @@ internal sealed class ModelCommand : IReplCommand
             {
                 host.SessionModel = host.SessionModel with { ProviderId = providerId, Model = modelId };
                 host.Agent.Initialize(host.SessionModel, agentDef.Value.WithModel(modelId, providerId));
-                _ = host.Store.Dispatch(new ChatAppMsg.ConfigureRuntime(modelId, providerId, host.SessionModel.Agent));
+                _ = host.Store.Dispatch(new HarborAppMsg.ConfigureRuntime(modelId, providerId, host.SessionModel.Agent));
             }
         }
         else

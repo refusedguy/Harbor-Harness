@@ -1,10 +1,10 @@
 using System.Linq;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.Tests;
 
 public class StatusProjectorTests
@@ -12,7 +12,7 @@ public class StatusProjectorTests
     [Test]
     public async Task ProjectStatusBar_BootState_ContainsProviderAndIdleGlyph()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var model = StatusProjector.ProjectStatusBar(state);
 
         // #488: no provider and no model ⇒ no chrome cell at all, not the bare
@@ -35,7 +35,7 @@ public class StatusProjectorTests
     [Arguments("compacting", "◐", UiSpanStyle.Default, DisplayName = "ProjectStatusBar_CompactingState_GlyphIsDefault")]
     public async Task ProjectStatusBar_StatusGlyph_UsesTheStatusStyle(string status, string glyph, UiSpanStyle expected)
     {
-        var state = new UiState { Chat = ChatDomainState.Empty with { Status = status } };
+        var state = new HarborUiState { Chat = ChatDomainState.Empty with { Status = status } };
         var model = StatusProjector.ProjectStatusBar(state);
 
         var statusSegment = model.Segments.First(s => s.Text.StartsWith(glyph));
@@ -45,7 +45,7 @@ public class StatusProjectorTests
     [Test]
     public async Task ProjectStatusBar_WithAgentName_ContainsAgentSegment()
     {
-        var state = new UiState { Chat = ChatDomainState.Empty with { AgentName = "code" } };
+        var state = new HarborUiState { Chat = ChatDomainState.Empty with { AgentName = "code" } };
         var model = StatusProjector.ProjectStatusBar(state);
 
         await Assert.That(model.Segments.Any(s => s.Text == "agent code" && s.Align == Alignment.Right)).IsTrue();
@@ -54,7 +54,7 @@ public class StatusProjectorTests
     [Test]
     public async Task ProjectStatusBar_WithTokens_ContainsTokenSegment()
     {
-        var state = new UiState { Chat = ChatDomainState.Empty with { Cost = new CostSnapshot(123, 456, 0) } };
+        var state = new HarborUiState { Chat = ChatDomainState.Empty with { Cost = new CostSnapshot(123, 456, 0) } };
         var model = StatusProjector.ProjectStatusBar(state);
 
         // #488: one token rule, shared with the CellForge footer — below a
@@ -65,7 +65,7 @@ public class StatusProjectorTests
     [Test]
     public async Task ProjectStatusBar_WithCost_FormatsCostAsF4()
     {
-        var state = new UiState { Chat = ChatDomainState.Empty with { Cost = new CostSnapshot(0, 0, 1.5m) } };
+        var state = new HarborUiState { Chat = ChatDomainState.Empty with { Cost = new CostSnapshot(0, 0, 1.5m) } };
         var model = StatusProjector.ProjectStatusBar(state);
 
         // Four fixed decimals, one "$", no culture symbol — and the very cell the
@@ -76,11 +76,11 @@ public class StatusProjectorTests
     [Test]
     public async Task ProjectStatusBar_WithScroll_ShowsPercentageOrLive()
     {
-        var scrolledState = new UiState { Ui = TerminalUiState.Empty with { TotalLines = 10, ViewportLines = 5, ScrollOffset = 5 } };
+        var scrolledState = new HarborUiState { Ui = TerminalUiState.Empty with { TotalLines = 10, ViewportLines = 5, ScrollOffset = 5 } };
         var scrolledModel = StatusProjector.ProjectStatusBar(scrolledState);
         await Assert.That(scrolledModel.Segments.Any(s => s.Text == "scroll 100%")).IsTrue();
 
-        var liveState = new UiState { Ui = TerminalUiState.Empty with { TotalLines = 5, ViewportLines = 5 } };
+        var liveState = new HarborUiState { Ui = TerminalUiState.Empty with { TotalLines = 5, ViewportLines = 5 } };
         var liveModel = StatusProjector.ProjectStatusBar(liveState);
         await Assert.That(liveModel.Segments.Any(s => s.Text == "live")).IsTrue();
     }
@@ -88,7 +88,7 @@ public class StatusProjectorTests
     [Test]
     public async Task ProjectFooter_JoinsSegmentsWithDoubleSpace()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var footer = StatusProjector.ProjectFooter(state);
 
         // #488: no chrome and no money cell for a session that has neither —

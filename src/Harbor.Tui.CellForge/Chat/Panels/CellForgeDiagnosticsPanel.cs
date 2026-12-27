@@ -1,12 +1,12 @@
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
 ///     Cell-native diagnostics panel: transcript errors classified via
-///     <see cref="PanelExtractors.CollectDiagnostics(UiState)"/>. Rows are
+///     <see cref="PanelExtractors.CollectDiagnostics(HarborUiState)"/>. Rows are
 ///     selectable with j/k/PgUp/PgDn, <c>f</c> limits the list to errors, and
 ///     Enter expands the selected issue's origin, producer and full message.
 /// </summary>

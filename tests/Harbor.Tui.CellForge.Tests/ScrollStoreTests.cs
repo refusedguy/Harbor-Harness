@@ -2,14 +2,14 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
 /// CF-B-006 + CF-C-002/C-003: scroll goes through the store. PageUp/PageDown,
-/// arrows, Home/End and mouse-wheel ticks are <see cref="AppMsg"/> values
+/// arrows, Home/End and mouse-wheel ticks are <see cref="HarborAppMsg"/> values
 /// (verified names: <c>KeyInput</c> + <c>ScrollResetToTail</c> + <c>ScrollClamp</c>,
 /// geometry via <c>Viewport</c> + <c>HistoryMeasured</c>) dispatched to a real
 /// <see cref="UiStore"/>; <see cref="VirtualizedChatTimeline"/> mirrors the
@@ -41,11 +41,11 @@ public class ScrollStoreTests
         public string RawText() => Text;
     }
 
-    private static UiStore<UiState, AppMsg, TuiEffect> SeededStore(int viewportLines, int totalLines)
+    private static HarborUiStore SeededStore(int viewportLines, int totalLines)
     {
-        var store = ChatAppReducer.CreateStore();
-        _ = store.Dispatch(new AppMsg.Viewport(viewportLines));
-        _ = store.Dispatch(new AppMsg.HistoryMeasured(totalLines));
+        var store = HarborAppReducer.CreateStore();
+        _ = store.Dispatch(new HarborAppMsg.Viewport(viewportLines));
+        _ = store.Dispatch(new HarborAppMsg.HistoryMeasured(totalLines));
         return store;
     }
 
@@ -64,19 +64,19 @@ public class ScrollStoreTests
     [Test]
     public async Task KeyFactories_ProduceVerifiedUiMsgShapes()
     {
-        var pageUp = (AppMsg.KeyInput)VirtualizedChatTimeline.PageUpMsg();
+        var pageUp = (HarborAppMsg.KeyInput)VirtualizedChatTimeline.PageUpMsg();
         await Assert.That(pageUp.Action).IsEqualTo(ChatAction.ScrollUpPage);
 
-        var pageDown = (AppMsg.KeyInput)VirtualizedChatTimeline.PageDownMsg();
+        var pageDown = (HarborAppMsg.KeyInput)VirtualizedChatTimeline.PageDownMsg();
         await Assert.That(pageDown.Action).IsEqualTo(ChatAction.ScrollDownPage);
 
-        var top = (AppMsg.KeyInput)VirtualizedChatTimeline.ScrollTopMsg();
+        var top = (HarborAppMsg.KeyInput)VirtualizedChatTimeline.ScrollTopMsg();
         await Assert.That(top.Action).IsEqualTo(ChatAction.ScrollTop);
 
-        var bottom = (AppMsg.KeyInput)VirtualizedChatTimeline.ScrollBottomMsg();
+        var bottom = (HarborAppMsg.KeyInput)VirtualizedChatTimeline.ScrollBottomMsg();
         await Assert.That(bottom.Action).IsEqualTo(ChatAction.ScrollBottom);
 
-        await Assert.That(VirtualizedChatTimeline.ResetToTailMsg() is AppMsg.ScrollResetToTail).IsTrue();
+        await Assert.That(VirtualizedChatTimeline.ResetToTailMsg() is HarborAppMsg.ScrollResetToTail).IsTrue();
     }
 
     [Test]
@@ -124,13 +124,13 @@ public class ScrollStoreTests
 
         // The host half: direction → store action. Together they are exactly what
         // the pre-#435 single method returned.
-        var up = (AppMsg.KeyInput)VirtualizedChatTimeline.WheelMsg(MouseRouter.WheelToKey(2));
+        var up = (HarborAppMsg.KeyInput)VirtualizedChatTimeline.WheelMsg(MouseRouter.WheelToKey(2));
         await Assert.That(up.Action).IsEqualTo(ChatAction.ScrollUpLine);
 
-        var down = (AppMsg.KeyInput)VirtualizedChatTimeline.WheelMsg(MouseRouter.WheelToKey(-1));
+        var down = (HarborAppMsg.KeyInput)VirtualizedChatTimeline.WheelMsg(MouseRouter.WheelToKey(-1));
         await Assert.That(down.Action).IsEqualTo(ChatAction.ScrollDownLine);
 
-        var none = (AppMsg.KeyInput)VirtualizedChatTimeline.WheelMsg(MouseRouter.WheelToKey(0));
+        var none = (HarborAppMsg.KeyInput)VirtualizedChatTimeline.WheelMsg(MouseRouter.WheelToKey(0));
         await Assert.That(none.Action).IsEqualTo(ChatAction.None);
     }
 
@@ -182,10 +182,10 @@ public class ScrollStoreTests
         _ = store.Dispatch(VirtualizedChatTimeline.LineUpMsg());
         await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(20); // clamped at the top
 
-        _ = store.Dispatch(new AppMsg.ScrollClamp(5));
+        _ = store.Dispatch(new HarborAppMsg.ScrollClamp(5));
         await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(5);
 
-        _ = store.Dispatch(new AppMsg.ScrollClamp(0));
+        _ = store.Dispatch(new HarborAppMsg.ScrollClamp(0));
         await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(0);
     }
 
@@ -195,8 +195,8 @@ public class ScrollStoreTests
         // Regression: wheel-up at the tail used to unpin even when max scroll
         // was 0, after which new messages stopped following the bottom.
         var timeline = Populated(blocks: 3, width: 40, viewportH: 5);
-        var store = ChatAppReducer.CreateStore();
-        foreach (AppMsg msg in timeline.MeasureMsgs(5))
+        var store = HarborAppReducer.CreateStore();
+        foreach (HarborAppMsg msg in timeline.MeasureMsgs(5))
         {
             _ = store.Dispatch(msg);
         }
@@ -225,8 +225,8 @@ public class ScrollStoreTests
         }
 
         _ = timeline.PrepareFrame(width: 40, viewportH: 6); // 20 rows, max = 14
-        var store = ChatAppReducer.CreateStore();
-        foreach (AppMsg msg in timeline.MeasureMsgs(6))
+        var store = HarborAppReducer.CreateStore();
+        foreach (HarborAppMsg msg in timeline.MeasureMsgs(6))
         {
             _ = store.Dispatch(msg);
         }
@@ -247,8 +247,8 @@ public class ScrollStoreTests
     public async Task ApplyStoreState_WithSmoothScroll_StartsAnimationInsteadOfSnapping()
     {
         var timeline = Populated(blocks: 30, width: 40, viewportH: 10);
-        var store = ChatAppReducer.CreateStore();
-        foreach (AppMsg msg in timeline.MeasureMsgs(10))
+        var store = HarborAppReducer.CreateStore();
+        foreach (HarborAppMsg msg in timeline.MeasureMsgs(10))
         {
             _ = store.Dispatch(msg);
         }
@@ -274,19 +274,19 @@ public class ScrollStoreTests
 
         // The Viewport arm reports geometry only — a stale offset survives until
         // the host dispatches the trailing ScrollClamp (MeasureMsgs order).
-        _ = store.Dispatch(new AppMsg.Viewport(25));
+        _ = store.Dispatch(new HarborAppMsg.Viewport(25));
         await Assert.That(store.State.Ui.ViewportLines).IsEqualTo(25);
         await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(20);
 
-        _ = store.Dispatch(new AppMsg.ScrollClamp(5));
+        _ = store.Dispatch(new HarborAppMsg.ScrollClamp(5));
         await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(5);
 
         var timeline = Populated(blocks: 30, width: 40, viewportH: 25);
-        AppMsg[] msgs = timeline.MeasureMsgs(25);
+        HarborAppMsg[] msgs = timeline.MeasureMsgs(25);
         await Assert.That(msgs.Length).IsEqualTo(3);
-        await Assert.That(((AppMsg.Viewport)msgs[0]).HistoryHeight).IsEqualTo(25);
-        await Assert.That(((AppMsg.HistoryMeasured)msgs[1]).TotalLines).IsEqualTo(30);
-        await Assert.That(((AppMsg.ScrollClamp)msgs[2]).MaxScroll).IsEqualTo(5);
+        await Assert.That(((HarborAppMsg.Viewport)msgs[0]).HistoryHeight).IsEqualTo(25);
+        await Assert.That(((HarborAppMsg.HistoryMeasured)msgs[1]).TotalLines).IsEqualTo(30);
+        await Assert.That(((HarborAppMsg.ScrollClamp)msgs[2]).MaxScroll).IsEqualTo(5);
 
         _ = timeline.ApplyStoreState(store.State, width: 40, viewportH: 25);
         await Assert.That(timeline.FollowTail).IsFalse();
@@ -297,8 +297,8 @@ public class ScrollStoreTests
     public async Task Roundtrip_Timeline_Store_Timeline()
     {
         var timeline = Populated(blocks: 30, width: 40, viewportH: 10);
-        var store = ChatAppReducer.CreateStore();
-        foreach (AppMsg msg in timeline.MeasureMsgs(10))
+        var store = HarborAppReducer.CreateStore();
+        foreach (HarborAppMsg msg in timeline.MeasureMsgs(10))
         {
             _ = store.Dispatch(msg);
         }

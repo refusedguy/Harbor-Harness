@@ -8,12 +8,12 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using KeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using KeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using KeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 using EngineInput = Harbor.Tui.CellForge.Input;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -29,10 +29,10 @@ public sealed class ReplAnnotateControllerTests
 
     private static void OpenMarkup(ReplTestRig rig, string sourcePath, string sourceName, bool withAnnotation = true)
     {
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenMarkup(sourcePath, sourceName, 1, 1, 0));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenMarkup(sourcePath, sourceName, 1, 1, 0));
         if (withAnnotation)
         {
-            _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkupPlace());
+            _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.MarkupPlace());
         }
 
         rig.Screen.SyncMarkup(rig.Runner._replStore.State.Chat.Markup);
@@ -223,7 +223,7 @@ public sealed class ReplAnnotateControllerTests
     public async Task ClickRouter_MarkupMouseCapture_PlacesAnnotationAndBlocksSelection()
     {
         using var rig = ReplTestRig.Create();
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenMarkup(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenMarkup(
             "/shots/broken.png", "broken.png", 800, 600, 0));
         rig.Screen.SyncMarkup(rig.Runner._replStore.State.Chat.Markup);
         var viewport = new Rect(0, 0, ReplTestRig.Cols, ReplTestRig.Rows);

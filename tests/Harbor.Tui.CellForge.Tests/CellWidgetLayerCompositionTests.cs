@@ -4,7 +4,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.State;
 using TUnit.Core;
 
 namespace Harbor.Tui.CellForge.Tests;

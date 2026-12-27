@@ -4,9 +4,9 @@ using System.Text.RegularExpressions;
 using Harbor.Abstractions.Events;
 using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests.Pilot;
 
 /// <summary>
@@ -63,7 +63,7 @@ public sealed class CellForgePilot : IAsyncDisposable
 
     internal RecordingBackend Backend { get; } = new();
 
-    public UiStore<UiState, AppMsg, TuiEffect> Store { get; } = ChatAppReducer.CreateStore();
+    public HarborUiStore Store { get; } = HarborAppReducer.CreateStore();
 
     /// <summary>The event bus every published event travels before rendering (message_hook seam).</summary>
     public FakeEventBus Bus { get; } = new();
@@ -98,7 +98,7 @@ public sealed class CellForgePilot : IAsyncDisposable
         var init = await pilot.Renderer.InitializeAsync(ct).ConfigureAwait(false);
         if (init.IsFailure)
             throw new InvalidOperationException($"pilot init failed: {init.Error}");
-        _ = pilot.Store.Dispatch(new ChatAppMsg.ConfigureRuntime(model, provider, agent));
+        _ = pilot.Store.Dispatch(new HarborAppMsg.ConfigureRuntime(model, provider, agent));
         await pilot.WaitForIdleAsync(ct).ConfigureAwait(false);
         return pilot;
     }

@@ -29,7 +29,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
 │  - Harbor.Ui.App (Harbor UI application layer — ports, strings, │
 │    slash commands, overlay ids, palettes, Harbor services,      │
-│    session orchestration and projection; non-packable)          │
+│    session orchestration, projection, state/effects and panels;  │
+│    non-packable)                                                │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
 │    .Primitives) / Harbor.Tui.CellForge.Effects /                │
@@ -53,19 +54,19 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    ViewModels/, Rendering/, Services/; shell csproj is a meta-  │
 │    package)                                                     │
 │    State/      (UiStore<TState,TMsg,TEffect>, FrameworkUiState, │
-│                AppReducer/ChatAppReducer — TEA)                 │
+│                generic reducer/effect contracts — TEA engine)   │
 │    ViewModels/ (generic StoreSubscriberViewModel<TState>, diff, │
 │                query history, command-palette policies)         │
 │    Rendering/  (generic cell/screen/input/diff/markdown/cell   │
 │                 widgets; Harbor cell widgets -> CellForge)      │
-│    Panels/     (dockable panel system)                          │
 │    Services/   (generic contracts/helpers: IDispatcherAdapter,  │
 │                 IThemeService, IToastService, OverlayController,│
 │                 PaletteSelectController, PanelFuzzy)            │
 │    Harbor product UI code (session orchestration, palettes,     │
 │    file-tree/git/status services, strings, commands, the        │
-│    projection layer, Harbor view-models) lives in Harbor.Ui.App │
-│    after ADR-088 F1/F2/F3/F4.                                   │
+│    projection layer, Harbor view-models, state/reducers/effects │
+│    and panel contracts) lives in Harbor.Ui.App after ADR-088    │
+│    F1-F5b.                                                      │
 │  Depends on: Abstractions + Ui.Framework siblings               │
 │              (circular-dep workaround: #453, ADR-009)           │
 └─────────────────────────────────────────────────────────────────┘
@@ -313,10 +314,13 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `StoreSubscriberViewModel<TState>` and moves the Harbor view-models (`ChatLineViewModel`,
 > `ChatViewModelBase`, `DiffViewModelBase`, `SessionItemViewModel`, `TokenUsageViewModel`,
 > `ToolCallViewModel`, `ToolCallProjection`, `StatusMappers`, `CostAnimator`) into
-> `Harbor.Ui.App`; F6 moves the Harbor cell widgets (`StatusViewModel`,
-> `MascotPhases`, `ApprovalGateView`, `QuestionFormView`) out of generic
-> `Harbor.Ui.Framework.Rendering` into the CellForge widget layer
-> (`Harbor.Tui.CellForge/Widgets`) and moves `UnicodeDisplayWidth` to
+> `Harbor.Ui.App`; F5a installs the generic TEA engine in `Harbor.Ui.Framework.State`
+> and F5b moves Harbor state, reducers, effects, question-form models and panel
+> contracts into `Harbor.Ui.App.State` and `Harbor.Ui.App.Panels` (`HarborUiState`,
+> `HarborAppMsg`, `HarborEffect`, `HarborUiStore`, `HarborEffectHost`); F6 moves the
+> Harbor cell widgets (`StatusViewModel`, `MascotPhases`, `ApprovalGateView`,
+> `QuestionFormView`) out of generic `Harbor.Ui.Framework.Rendering` into the CellForge
+> widget layer (`Harbor.Tui.CellForge/Widgets`) and moves `UnicodeDisplayWidth` to
 > `Harbor.Extensions`, dropping `Harbor.Abstractions.Contracts` from
 > `Harbor.Ui.Framework.Rendering` (the CellForge host stays a future row). The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
@@ -435,7 +439,7 @@ flowchart TB
     end
 
     subgraph UiPres["Presentation (UI contracts)"]
-        TuiAbs["Harbor.Terminal.Abstractions<br/>(ITuiRenderer, UiState, panels)"]
+        TuiAbs["Harbor.Terminal.Abstractions<br/>(ITuiRenderer, ITuiPlugin)"]
     end
 
     Cli --> Core
@@ -1011,7 +1015,7 @@ and nothing in the type system objects.
 | Rule | Fact | Issue |
 |---|---|---|
 | `LayerTableDocAgreementRules` | a layer table — any layer-labelled row in any markdown file — agrees with `FullLayerMatrixTests.Matrix`, which is where the layer of a project actually lives; the two tables in this repository are the root `README.md` architecture block and the `CLAUDE.md` layer table | [#922](https://github.com/refusedguy/Harbor-Harness/issues/922) |
-| `SessionStatusSourceRule` | a `SessionStatus` is decided on the transition that establishes it (`ChatAppReducer`, from the core's own `AgentErrorEvent` / `AgentEndEvent`), and no method returning one may read the transcript | [#687](https://github.com/refusedguy/Harbor-Harness/issues/687) |
+| `SessionStatusSourceRule` | a `SessionStatus` is decided on the transition that establishes it (`HarborChatReducer`, from the core's own `AgentErrorEvent` / `AgentEndEvent`), and no method returning one may read the transcript | [#687](https://github.com/refusedguy/Harbor-Harness/issues/687) |
 | `SessionStatusTableRule` | the `SessionStatus` → label / brush-key table exists in exactly one file (`StatusMappers`), **with one recorded exception** — see the exception note below | [#663](https://github.com/refusedguy/Harbor-Harness/issues/663) |
 | `ToastKindTableRule` | a toast KIND and the shape it is drawn in exist in exactly one table (`ToastPresentations`, in `Harbor.Ui.Framework.Services`); no product file maps a kind to a glyph or to a theme resource key of its own | [#1543](https://github.com/refusedguy/Harbor-Harness/issues/1543) |
 | `DiagnosticsClassificationRule` | the detector patterns are declared once, in the core detector, and the LSP counts stay connected to state | [#674](https://github.com/refusedguy/Harbor-Harness/issues/674) |
@@ -1535,7 +1539,7 @@ Three layers had to land together:
 
 | Layer | Before | After |
 |---|---|---|
-| State | `_entries` + `_entriesDir` fields, lock-guarded | `UiState.Ui.FileTrees` → `FileTreeSnapshot`, reducer-written |
+| State | `_entries` + `_entriesDir` fields, lock-guarded | `HarborUiState.Ui.FileTrees` → `FileTreeSnapshot`, reducer-written |
 | Seam | none — the call was inline | Domain `IDirectoryLister`, implemented by `SystemDirectoryLister` (Application) |
 | Cancellation | none | `FileTreeLoader` owns a per-panel `CancellationTokenSource` |
 

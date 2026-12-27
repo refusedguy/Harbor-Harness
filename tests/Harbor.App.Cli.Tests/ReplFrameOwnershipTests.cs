@@ -6,10 +6,10 @@ using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -46,16 +46,16 @@ public class ReplFrameOwnershipTests
         await Assert.That(model.IsModelVersionChanged(rig.Runner._replStore.Revision + 1, rig.Runner._frameDirtySeq)).IsTrue();
         await Assert.That(model.IsModelVersionChanged(rig.Runner._replStore.Revision, rig.Runner._frameDirtySeq + 1)).IsTrue();
 
-        UiState first = model.ProjectStatusSnapshot(state, 20, 40);
-        UiState second = model.ProjectStatusSnapshot(state, 20, 40);
+        HarborUiState first = model.ProjectStatusSnapshot(state, 20, 40);
+        HarborUiState second = model.ProjectStatusSnapshot(state, 20, 40);
         await Assert.That(ReferenceEquals(first, second)).IsTrue();
 
         model.InvalidateStatusSnapshot();
-        UiState rebuilt = model.ProjectStatusSnapshot(state, 20, 40);
+        HarborUiState rebuilt = model.ProjectStatusSnapshot(state, 20, 40);
         await Assert.That(ReferenceEquals(first, rebuilt)).IsFalse();
 
         rig.Screen.Sidebar!.State = rig.Screen.Sidebar.State with { ContextWindow = 100_000 };
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Agent(TestEvents.StepFinishUpdate(
             usage: new Usage(4_000, 500, 0, 0, 0),
             partial: AssistantMessage.Empty(rig.SessionModel.Id, rig.SessionModel.Model))));
         model.SyncStatusContext();

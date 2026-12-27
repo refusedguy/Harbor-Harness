@@ -1,16 +1,15 @@
 using System.Text;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
 /// CF-E-002 wiring (TOP-1 #27): <see cref="LayoutTree"/> leaf hosting every
 /// visible panel of one dock placement. The leaf owns no state of its own — each
 /// frame it renders its providers through
-/// <see cref="CellForgePanelAdapter.RenderToRows(IPanelProvider, UiState, int, int, PanelServices)"/>
+/// <see cref="CellForgePanelAdapter.RenderToRows(IPanelProvider, HarborUiState, int, int, PanelServices)"/>
 /// into its resolved <see cref="Panel.Rect"/> and blits the rows as plain cells.
 /// <see cref="StatusPanel"/> / <see cref="ComposerPanel"/> are untouched: dock
 /// leaves are extra splits around the timeline band, never replacements.
@@ -51,7 +50,7 @@ public sealed class CellForgeDockPanel : Panel
     public PanelRegistryView? View { get; set; }
 
     /// <summary>Latest UI snapshot (refreshed by <see cref="ChatScreenPanelDock"/>).</summary>
-    public UiState State { get; set; } = new UiState();
+    public HarborUiState State { get; set; } = new HarborUiState();
 
     /// <summary>W16 panel page: the provider fills the whole reserved main-area rect.</summary>
     public bool Fill { get; set; }

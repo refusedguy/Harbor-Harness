@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Assertions;
@@ -10,7 +11,7 @@ using TUnit.Assertions.Extensions;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-///     #2627: the question form's answers are an immutable slice of UiState,
+///     #2627: the question form's answers are an immutable slice of HarborUiState,
 ///     not fields the widget mutates. These tests pin the get/set seam and the
 ///     reducer arms; the existing QuestionFormViewTests keep the paint goldens.
 /// </summary>
@@ -37,11 +38,11 @@ public class QuestionFormStateTests
     public async Task Reducer_FoldsQuestionForm_AndSubmit()
     {
         var changed = QuestionFormState.Create(1);
-        var state = ChatAppReducer.Update(new UiState(), new ChatAppMsg.QuestionFormChanged(changed)).State;
+        var state = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.QuestionFormChanged(changed)).State;
         await Assert.That(state.Chat.QuestionForm).IsSameReferenceAs(changed);
 
         var answers = ImmutableArray.Create(new QuestionAnswer(0, ImmutableArray.Create("A"), string.Empty));
-        var submitted = ChatAppReducer.Update(state, new ChatAppMsg.QuestionSubmit(answers)).State;
+        var submitted = HarborChatReducer.Update(state, new HarborAppMsg.QuestionSubmit(answers)).State;
         await Assert.That(submitted.Chat.QuestionForm.IsSubmitted).IsTrue();
         await Assert.That(submitted.Chat.QuestionForm.SubmittedAnswers.Length).IsEqualTo(1);
     }
@@ -50,8 +51,8 @@ public class QuestionFormStateTests
     public async Task ClearTranscript_DropsTheQuestionForm()
     {
         var submitted = QuestionFormState.Create(1).Submit(ImmutableArray<QuestionAnswer>.Empty);
-        var state = ChatAppReducer.Update(new UiState(), new ChatAppMsg.QuestionFormChanged(submitted)).State;
-        var cleared = ChatAppReducer.Update(state, new AppMsg.KeyInput(ChatAction.Clear, new UiKey(UiKeyCode.None))).State;
+        var state = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.QuestionFormChanged(submitted)).State;
+        var cleared = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(ChatAction.Clear, new UiKey(UiKeyCode.None))).State;
         await Assert.That(cleared.Chat.QuestionForm.IsSubmitted).IsFalse();
     }
 }

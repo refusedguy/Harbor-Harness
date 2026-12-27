@@ -1,6 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 // Alias, not a namespace import: the engine Input namespace and the Rendering
 // Input namespace both declare IsCommandModifier(ConsoleModifiers), and this
 // file's legacy HandleKey calls it on ConsoleKeyInfo.Modifiers (#833).
@@ -383,7 +383,7 @@ public sealed class WhichKeyHelpOverlay
         {
             foreach (HelpKeymap.Entry hotkey in HelpKeymap.Rows)
             {
-                lines.Add($"  {hotkey.Key,-12} {hotkey.Description}");
+                lines.Add($"  {hotkey.Gesture,-12} {hotkey.Description}");
             }
         }
 

@@ -2,8 +2,8 @@ using System.Text;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>Routes scripted and mouse input into the headless debug host widgets.</summary>
@@ -259,7 +259,7 @@ internal sealed class UiDebugInputRouter
         int steps = Math.Abs(delta);
         for (int i = 0; i < steps; i++)
         {
-            _ = _host.Store.Dispatch(new AppMsg.KeyInput(action, UiKey.Unknown));
+            _ = _host.Store.Dispatch(new HarborAppMsg.KeyInput(action, UiKey.Unknown));
         }
     }
 }

@@ -186,7 +186,7 @@ internal static partial class LegacyFlatTeaBranchProbe
     /// <summary>The two files that must survive the deletion, named repo-relative.</summary>
     internal static readonly string[] RequiredLiveFiles =
     [
-        "src/Harbor.Ui.Framework.State/State/ChatAppReducer.cs",
+        "src/Harbor.Ui.App/State/HarborChatReducer.cs",
         "src/Harbor.Ui.Framework.State/State/UiStore.cs",
     ];
 

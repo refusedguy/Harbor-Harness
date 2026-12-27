@@ -1,10 +1,11 @@
 using Harbor.Ui.Framework.Diagnostics;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
@@ -179,7 +180,7 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
         {
             if (ctx.Deps.Store is { } toggleStore)
             {
-                _ = toggleStore.Dispatch(new AppMsg.TogglePanel(Id));
+                _ = toggleStore.Dispatch(new HarborAppMsg.TogglePanel(Id));
             }
 
             return true;

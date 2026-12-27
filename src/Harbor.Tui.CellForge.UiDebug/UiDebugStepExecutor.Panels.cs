@@ -2,9 +2,8 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 internal sealed partial class UiDebugStepExecutor
@@ -38,7 +37,7 @@ internal sealed partial class UiDebugStepExecutor
             : TuiPanelState.Hidden;
         if (state == TuiPanelState.Hidden)
         {
-            _ = _host.DispatchMessage(new AppMsg.TogglePanel(id));
+            _ = _host.DispatchMessage(new HarborAppMsg.TogglePanel(id));
         }
 
         if (!_host.Store.State.Ui.PanelStates.ContainsKey(id))
@@ -46,7 +45,7 @@ internal sealed partial class UiDebugStepExecutor
             return Result.Failure($"panel '{id}' is not registered");
         }
 
-        _ = _host.DispatchMessage(new AppMsg.FocusPanel(id));
+        _ = _host.DispatchMessage(new HarborAppMsg.FocusPanel(id));
         return Result.Success();
     }
 
@@ -54,7 +53,7 @@ internal sealed partial class UiDebugStepExecutor
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
-            _ = _host.DispatchMessage(new AppMsg.FocusPanel(null));
+            _ = _host.DispatchMessage(new HarborAppMsg.FocusPanel(null));
             return Result.Success();
         }
 
@@ -66,7 +65,7 @@ internal sealed partial class UiDebugStepExecutor
 
         if (string.Equals(_host.Store.State.Ui.FocusedPanelId, id, StringComparison.Ordinal))
         {
-            _ = _host.DispatchMessage(new AppMsg.FocusPanel(null));
+            _ = _host.DispatchMessage(new HarborAppMsg.FocusPanel(null));
         }
 
         TuiPanelState state = _host.Store.State.Ui.PanelStates.TryGetValue(id, out TuiPanelState known)
@@ -74,7 +73,7 @@ internal sealed partial class UiDebugStepExecutor
             : TuiPanelState.Hidden;
         if (state != TuiPanelState.Hidden)
         {
-            _ = _host.DispatchMessage(new AppMsg.TogglePanel(id));
+            _ = _host.DispatchMessage(new HarborAppMsg.TogglePanel(id));
         }
 
         return Result.Success();
@@ -88,7 +87,7 @@ internal sealed partial class UiDebugStepExecutor
             return Result.Failure($"unknown panel '{raw}'");
         }
 
-        _ = _host.DispatchMessage(new AppMsg.ResizePanel(id, delta));
+        _ = _host.DispatchMessage(new HarborAppMsg.ResizePanel(id, delta));
         return Result.Success();
     }
 
@@ -105,7 +104,7 @@ internal sealed partial class UiDebugStepExecutor
             return Result.Failure($"unknown panel '{rawId}'");
         }
 
-        _ = _host.DispatchMessage(new AppMsg.SetPanelDirectory(id, directory));
+        _ = _host.DispatchMessage(new HarborAppMsg.SetPanelDirectory(id, directory));
         return Result.Success();
     }
 
@@ -118,13 +117,13 @@ internal sealed partial class UiDebugStepExecutor
             active = parsed.Value;
         }
 
-        _ = _host.DispatchMessage(new ChatAppMsg.SyncSessions(UiDebugFixtures.SessionInfos(_host.ActiveSessionId), active));
+        _ = _host.DispatchMessage(new HarborAppMsg.SyncSessions(UiDebugFixtures.SessionInfos(_host.ActiveSessionId), active));
         return Result.Success();
     }
 
     private Result ApplyDemoDiagnostics()
     {
-        _ = _host.DispatchMessage(new ChatAppMsg.SyncDiagnostics(UiDebugFixtures.DiagnosticsIssues));
+        _ = _host.DispatchMessage(new HarborAppMsg.SyncDiagnostics(UiDebugFixtures.DiagnosticsIssues));
         return Result.Success();
     }
 

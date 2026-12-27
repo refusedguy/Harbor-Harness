@@ -1,6 +1,5 @@
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -40,7 +39,7 @@ public class TimelinePrependTests
 
         // The store offset is distance from the tail, so it is unchanged by a
         // prepend and maps back to the same anchored row.
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with { ViewportLines = 10, ScrollOffset = 6 },
         };
@@ -63,7 +62,7 @@ public class TimelinePrependTests
         tl.NearTopReached = () => hits++;
         _ = tl.PrepareFrame(width: 40, viewportH: 5);
 
-        var top = new UiState
+        var top = new HarborUiState
         {
             Ui = TerminalUiState.Empty with { ViewportLines = 5, ScrollOffset = 100 },
         };
@@ -73,7 +72,7 @@ public class TimelinePrependTests
         _ = tl.ApplyStoreState(top, width: 40, viewportH: 5);
         await Assert.That(hits).IsEqualTo(1);
 
-        var away = new UiState
+        var away = new HarborUiState
         {
             Ui = TerminalUiState.Empty with { ViewportLines = 5, ScrollOffset = 1 },
         };

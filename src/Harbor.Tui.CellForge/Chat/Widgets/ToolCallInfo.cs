@@ -3,7 +3,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <summary>
 /// Identity of the call: stable id + display name + truncated args.
 /// CF-E-011: optional diff-preview surface filled from
-/// <see cref="Harbor.Ui.Framework.State.DiffPreview"/> — <c>FilePath</c> extracted from the
+/// <see cref="Harbor.Ui.App.State.DiffPreview"/> — <c>FilePath</c> extracted from the
 /// args payload, <c>DiffPreview</c> the 6-line inline preview, <c>DiffFull</c>
 /// the full (≤80-line) diff backing the expand path. All optional so existing
 /// call sites stay source-compatible.

@@ -7,12 +7,12 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
 using Cell = Harbor.Ui.Framework.Rendering.Cell;
 using KeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using KeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using Rect = Harbor.Ui.Framework.Rendering.Rect;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -67,7 +67,7 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
             {
                 var block = host.Images.Source.Value;
                 host.Images.Hide();
-                _ = host._replStore.Dispatch(new ChatAppMsg.OpenMarkup(
+                _ = host._replStore.Dispatch(new HarborAppMsg.OpenMarkup(
                     block.FullPath, block.Name, block.PixelWidth, block.PixelHeight,
                     host._replStore.State.Ui.ScrollOffset));
                 host.Screen.SyncMarkup(host._replStore.State.Chat.Markup);
@@ -80,7 +80,7 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
 
     /// <summary>
     ///     Markup overlay key barrier (#400): consumed gestures dispatch store
-    ///     messages (the session lives in UiState, transitions in the reducer),
+    ///     messages (the session lives in HarborUiState, transitions in the reducer),
     ///     everything else is swallowed. Returns false when the overlay is
     ///     closed so the host cascade continues.
     /// </summary>
@@ -96,7 +96,7 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
             // Close restores the scroll the open snapshotted: the overlay owns
             // no scroll of its own. The reducer restores the store offset;
             // ApplyStoreState mirrors it into the timeline next frame.
-            bool closing = markupMsg is ChatAppMsg.CloseMarkup;
+            bool closing = markupMsg is HarborAppMsg.CloseMarkup;
             _ = host._replStore.Dispatch(markupMsg);
             if (closing)
             {
@@ -239,14 +239,14 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
         }
 
         host.Bridge.AppendImageCard(target, "image/png", baked.Length, baked);
-        _ = host._replStore.Dispatch(new ChatAppMsg.MarkupSaved(target));
-        _ = host._replStore.Dispatch(new ChatAppMsg.AppendLine(ChatRole.System, $"Saved annotated image: {target}"));
+        _ = host._replStore.Dispatch(new HarborAppMsg.MarkupSaved(target));
+        _ = host._replStore.Dispatch(new HarborAppMsg.AppendLine(ChatRole.System, $"Saved annotated image: {target}"));
         host._wake.Writer.TryWrite(null);
         return;
 
         void Fail(string error)
         {
-            _ = host._replStore.Dispatch(new ChatAppMsg.MarkupFailed(error));
+            _ = host._replStore.Dispatch(new HarborAppMsg.MarkupFailed(error));
             host._wake.Writer.TryWrite(null);
         }
     }
@@ -314,7 +314,7 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
 
         void Fail(string error)
         {
-            _ = host._replStore.Dispatch(new ChatAppMsg.MarkupFailed(error));
+            _ = host._replStore.Dispatch(new HarborAppMsg.MarkupFailed(error));
             host._wake.Writer.TryWrite(null);
         }
     }

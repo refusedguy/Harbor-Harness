@@ -135,7 +135,7 @@ await renderer.RenderAsync(evt, ct);   // emits `[agent_start] …` markers
 |-----------|-----|
 | `Harbor.Abstractions` | `AgentEvent` |
 | `Harbor.Terminal.Abstractions` | `ITuiRenderer`, `BaseTuiRenderer`, `TuiColor`/`TuiStyle` |
-| `Harbor.Ui.Framework.State` | `UiStore` |
+| `Harbor.Ui.App` | `HarborUiStore`, `HarborAppMsg`, `HarborUiState` |
 | `Harbor.CodeGen` | source generator (analyzer reference) |
 | `Microsoft.Extensions.Logging.Abstractions` | `ILogger` |
 

@@ -1,11 +1,12 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Filesystem;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Services;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -94,9 +95,9 @@ public sealed class FileTreeLoaderTests
         // must not cancel another panel's load.
         var slow = new PerDirectoryLister { Hangs = true };
         using var loader = new FileTreeLoader(slow, NullLogger<FileTreeLoader>.Instance);
-        var store = ChatAppReducer.CreateStore();
-        store.Dispatch(new AppMsg.SetPanelDirectory("tree-a", DirA));
-        store.Dispatch(new AppMsg.SetPanelDirectory("tree-b", DirB));
+        var store = HarborAppReducer.CreateStore();
+        store.Dispatch(new HarborAppMsg.SetPanelDirectory("tree-a", DirA));
+        store.Dispatch(new HarborAppMsg.SetPanelDirectory("tree-b", DirB));
 
         // Panel A's walk hangs; panel B's request must not cancel it, which is
         // only true because the CTS is per panel id. A single global CTS would
@@ -174,7 +175,7 @@ public sealed class FileTreeLoaderTests
         var lister = new CountingLister();
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
         var store = PointedAt(DirA);
-        store.Dispatch(new AppMsg.SetFileTreeLoaded(
+        store.Dispatch(new HarborAppMsg.SetFileTreeLoaded(
             PanelId,
             DirA,
             [new FileTreeEntry("kept", DirA + "/kept", false, false)]));
@@ -207,7 +208,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await lister.StartedFor(DirA);
 
-        store.Dispatch(new AppMsg.SetPanelDirectory(PanelId, DirB));
+        store.Dispatch(new HarborAppMsg.SetPanelDirectory(PanelId, DirB));
         loader.Request(PanelId, DirB, store);
         await lister.StartedFor(DirB);
 
@@ -236,7 +237,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await lister.StartedFor(DirA);
 
-        store.Dispatch(new AppMsg.SetPanelDirectory(PanelId, DirB));
+        store.Dispatch(new HarborAppMsg.SetPanelDirectory(PanelId, DirB));
         loader.Request(PanelId, DirB, store);
         await lister.StartedFor(DirB);
 
@@ -263,7 +264,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await lister.StartedFor(DirA);
 
-        store.Dispatch(new AppMsg.SetPanelDirectory(PanelId, DirB));
+        store.Dispatch(new HarborAppMsg.SetPanelDirectory(PanelId, DirB));
         loader.Request(PanelId, DirB, store);
         await lister.StartedFor(DirB);
 
@@ -282,7 +283,7 @@ public sealed class FileTreeLoaderTests
         // independent defences: the loader can be bypassed, replaced or simply
         // re-implemented, and the guard has to hold in the state machine itself.
         var store = PointedAt(DirB);
-        store.Dispatch(new AppMsg.SetFileTreeLoaded(
+        store.Dispatch(new HarborAppMsg.SetFileTreeLoaded(
             PanelId,
             DirA,
             [new FileTreeEntry("from-a", DirA + "/from-a", false, false)]));
@@ -294,7 +295,7 @@ public sealed class FileTreeLoaderTests
     public async Task TheReducerAcceptsAResultForTheDirectoryThePanelIsOn()
     {
         var store = PointedAt(DirB);
-        store.Dispatch(new AppMsg.SetFileTreeLoaded(
+        store.Dispatch(new HarborAppMsg.SetFileTreeLoaded(
             PanelId,
             DirB,
             [new FileTreeEntry("from-b", DirB + "/from-b", false, false)]));
@@ -402,7 +403,7 @@ public sealed class FileTreeLoaderTests
         var lister = new CountingLister { Hangs = true };
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
         var store = PointedAt(DirA);
-        store.Dispatch(new AppMsg.SetFileTreeLoaded(
+        store.Dispatch(new HarborAppMsg.SetFileTreeLoaded(
             PanelId,
             DirA,
             [new FileTreeEntry("kept", DirA + "/kept", false, false)]));
@@ -425,8 +426,8 @@ public sealed class FileTreeLoaderTests
         var lister = new TreeLister();
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
         var store = PointedAt(DirA);
-        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub"));
-        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
+        store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub"));
+        store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
 
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
@@ -463,7 +464,7 @@ public sealed class FileTreeLoaderTests
         var lister = new WideRootLister();
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
         var store = PointedAt(DirA);
-        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/.a"));
+        store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/.a"));
 
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
@@ -483,18 +484,18 @@ public sealed class FileTreeLoaderTests
         var lister = new TreeLister();
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
         var store = PointedAt(DirA);
-        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub"));
+        store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub"));
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
-        store.Dispatch(new AppMsg.InvalidateFileTree(PanelId));
-        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
+        store.Dispatch(new HarborAppMsg.InvalidateFileTree(PanelId));
+        store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
         loader.Request(PanelId, DirA, store);
         FileTreeSnapshot pending = store.State.Ui.FileTreeFor(PanelId, DirA);
         await Assert.That(pending.Status).IsEqualTo(AsyncStatus.Loading);
         await Settled(loader);
 
-        store.Dispatch(new AppMsg.SetFileTreePending(PanelId, DirA));
+        store.Dispatch(new HarborAppMsg.SetFileTreePending(PanelId, DirA));
         FileTreeSnapshot refreshing = store.State.Ui.FileTreeFor(PanelId, DirA);
         await Assert.That(refreshing.Status).IsEqualTo(AsyncStatus.Refreshing);
         await Assert.That(refreshing.Entries.Length).IsEqualTo(1)
@@ -509,8 +510,8 @@ public sealed class FileTreeLoaderTests
         var lister = new CycleLister();
         using var loader = new FileTreeLoader(lister, NullLogger<FileTreeLoader>.Instance);
         var store = PointedAt(DirA);
-        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/loop1"));
-        store.Dispatch(new AppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/loop1/loop2"));
+        store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/loop1"));
+        store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/loop1/loop2"));
 
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
@@ -522,10 +523,10 @@ public sealed class FileTreeLoaderTests
     // ── fixtures ──────────────────────────────────────────────────────────
 
     /// <summary>A store whose panel is pointed at <paramref name="dir" />.</summary>
-    private static UiStore<UiState, AppMsg, TuiEffect> PointedAt(string dir)
+    private static HarborUiStore PointedAt(string dir)
     {
-        var store = ChatAppReducer.CreateStore();
-        store.Dispatch(new AppMsg.SetPanelDirectory(PanelId, dir));
+        var store = HarborAppReducer.CreateStore();
+        store.Dispatch(new HarborAppMsg.SetPanelDirectory(PanelId, dir));
         return store;
     }
 

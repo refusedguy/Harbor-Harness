@@ -3,8 +3,7 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -58,7 +57,7 @@ public class StatusBarFactsParityTests
     /// <summary>Sentinel so a missing cell reads as a value in a failure message.</summary>
     private const string NoCell = "<no cell>";
 
-    private static UiState State(
+    private static HarborUiState State(
         string status = "idle",
         string provider = "prov",
         string model = "m",
@@ -87,7 +86,7 @@ public class StatusBarFactsParityTests
         };
 
     /// <summary>The footer row, as one string per cell.</summary>
-    private static string[] Footer(UiState state)
+    private static string[] Footer(HarborUiState state)
     {
         var ws = new StatusSeg[StatusProjectorPanel.MaxSegments];
         int n = StatusProjectorPanel.BuildSegments(state, ws);
@@ -101,7 +100,7 @@ public class StatusBarFactsParityTests
     }
 
     /// <summary>The projected status bar, as one string per segment.</summary>
-    private static string[] Projected(UiState state)
+    private static string[] Projected(HarborUiState state)
     {
         var segments = StatusProjector.ProjectStatusBar(state).Segments;
         var cells = new string[segments.Count];
@@ -175,7 +174,7 @@ public class StatusBarFactsParityTests
     [Test]
     public async Task CacheHitRate_IsTheSameCellOnBothSurfaces()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

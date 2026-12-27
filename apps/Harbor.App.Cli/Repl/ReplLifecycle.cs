@@ -10,7 +10,6 @@ using Harbor.Hosting.Themes;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Ui.Framework.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Rendering;
@@ -42,6 +41,7 @@ using EngineCells = Harbor.Tui.CellForge.Rendering;
 using DsProbe = Harbor.DesignSystem.TerminalBackgroundProbe;
 using DsRgb = Harbor.Ui.Framework.Projection.RgbColor;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -114,7 +114,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         host.SettingsFlow.ApplyStartupSettings();
         host.ScreenSession.SetDeltaClock(() => Environment.TickCount64);
         await host.Welcome.PrepareStartupAsync().ConfigureAwait(false);
-        host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
+        host._replStore.Dispatch(new HarborAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
         await host.LoadInitialHistoryAsync(ct).ConfigureAwait(false);
         host.Theme.ArmWatcher();
 
@@ -366,7 +366,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 if (!childEvent)
                 {
                     host.Pipeline.ObserveEvent(agentEvt);
-                    host._replStore.Dispatch(new ChatAppMsg.Agent(agentEvt));
+                    host._replStore.Dispatch(new HarborAppMsg.Agent(agentEvt));
                     if (agentEvt is CompactionCompletedEvent completedEvent)
                     {
                         ApplyCompactionCompleted(completedEvent);
@@ -598,7 +598,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     {
         host.Bridge.AppendSystemLine(notice);
         var ended = new AgentEndEvent([], Cancelled: true);
-        _ = host._replStore.Dispatch(new ChatAppMsg.Agent(ended));
+        _ = host._replStore.Dispatch(new HarborAppMsg.Agent(ended));
         await host.Bridge.AcceptAsync(ended, ct).ConfigureAwait(false);
     }
 

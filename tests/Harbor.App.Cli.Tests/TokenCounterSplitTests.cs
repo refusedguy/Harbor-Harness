@@ -4,9 +4,9 @@ using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -36,7 +36,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task SixTurns_FooterAndSidebar_ShareTheCumulativeInputTotal()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         for (int turn = 1; turn <= Turns; turn++)
         {
             RequestAccepted(store, turn);
@@ -55,7 +55,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task CurrentContext_StaysOnlyInTheCtxSegment()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         for (int turn = 1; turn <= Turns; turn++)
         {
             RequestAccepted(store, turn);
@@ -88,7 +88,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task TheSumSurvives_TheBillIsStillPricedFromIt()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         for (int turn = 1; turn <= Turns; turn++)
         {
             RequestAccepted(store, turn);
@@ -102,7 +102,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task TotalsWithNoRequestSeen_StillReportWhatTheSessionKnows()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         TotalsPublished(store, CoreTotalsAfter(Turns));
 
         await Assert.That(Footer(store.State)).Contains("61.6K↑ 198↓");
@@ -125,13 +125,13 @@ public class TokenCounterSplitTests
     }
 
     /// <summary>The provider accepted a request: one step finished, with its usage.</summary>
-    private static void RequestAccepted(UiStore<UiState, AppMsg, TuiEffect> store, int index) =>
-        _ = store.Dispatch(new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(index, usage: PerRequest)));
+    private static void RequestAccepted(HarborUiStore store, int index) =>
+        _ = store.Dispatch(new HarborAppMsg.Agent(TestEvents.StepFinishUpdate(index, usage: PerRequest)));
 
     /// <summary>What the core published once the turn's tokens were folded in.</summary>
-    private static void TotalsPublished(UiStore<UiState, AppMsg, TuiEffect> store, SessionMetadata stats) =>
-        _ = store.Dispatch(new ChatAppMsg.Agent(TestEvents.SessionStats(metadata: stats)));
+    private static void TotalsPublished(HarborUiStore store, SessionMetadata stats) =>
+        _ = store.Dispatch(new HarborAppMsg.Agent(TestEvents.SessionStats(metadata: stats)));
 
     /// <summary>The status line, as a person reads it.</summary>
-    private static string Footer(UiState state) => StatusProjector.ProjectFooter(state);
+    private static string Footer(HarborUiState state) => StatusProjector.ProjectFooter(state);
 }

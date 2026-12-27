@@ -101,8 +101,8 @@ public sealed class EnforcerIntegrityTests
         // IL. ADR-088 F4 moved ToolCallViewModel out of ViewModels to
         // Harbor.Ui.App; the ViewModels ProjectReference to Harbor.Abstractions
         // went with it, so the row is gone too.
-        new("Harbor.Terminal.Abstractions", "Harbor.Ui.Framework",
-            "#450/#542: declared but binds no type — Harbor.Ui.Framework is an empty assembly (see issue #542)."),
+        new("Harbor.Terminal.Abstractions", "Harbor.Ui.App",
+            "ADR-088 F5b: declared carrier edge for the Harbor panel contracts now in Harbor.Ui.App; binds no type directly (see issue #542)."),
         // #1738: the (Hosting -> Storage) exemption is GONE. It was a #450
         // dead edge until the plugin INVENTORY started reading the manifest
         // that sits next to a plugin source, which bound a real type in IL.
@@ -646,7 +646,7 @@ public sealed class EnforcerIntegrityTests
         IReadOnlyDictionary<string, HashSet<string>> namespacesByProject)
     {
         // The projects that own a namespace under the target's namespace prefix,
-        // e.g. target "Harbor.Ui.Framework.State" owns "Harbor.Ui.Framework.Panels"
+        // e.g. target "Harbor.Ui.Framework.State" owns "Harbor.Ui.App.Panels"
         // once a project declares a file in it.
         var targetProjects = new HashSet<string>(
             namespaceOwners

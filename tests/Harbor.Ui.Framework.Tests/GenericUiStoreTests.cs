@@ -1,15 +1,16 @@
 using System.Collections.Concurrent;
-using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.ViewModels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
 ///     Proves the generic TEA engine works with arbitrary state, message and
-///     effect types, independent of the Harbor UiState composition.
+///     effect types, independent of the Harbor HarborUiState composition.
 /// </summary>
 [NotInParallel("alloc-tripwire")]
 public class GenericUiStoreTests

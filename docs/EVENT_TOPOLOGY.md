@@ -152,7 +152,8 @@ is the subscriber's business, and the live branches are:
   renderer dispatches into a `UiStore`
   (`src/Harbor.Tui.AnsiPlain/AnsiPlainTuiRenderer.cs::RenderAsync`,
   `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs::PumpProjection`), which reduces it
-  through `ChatAppReducer` (`src/Harbor.Ui.Framework.State/State/UiStore.cs::UiStore`).
+  through `HarborChatReducer` (`src/Harbor.Ui.App/State/HarborChatReducer.cs::HarborChatReducer`) via the
+  generic `UiStore` (`src/Harbor.Ui.Framework.State/State/UiStore.cs::UiStore`).
   The CellForge REPL takes the same route via its `_events` pump
   (`ReplLifecycle.cs::LoopAsync`).
 - **Avalonia desktop (moved to contrib)** — the desktop event router moved with
@@ -172,7 +173,7 @@ is the subscriber's business, and the live branches are:
   The caveat is not lost, it is enforced —
   `tests/Harbor.Architecture.Tests/LegacyFlatTeaBranchRule.cs` fails the build
   if any of it returns, and fails it in the same assertion block that requires
-  `State/ChatAppReducer.cs` + `State/UiStore.cs` to still be present, so the
+  `State/HarborChatReducer.cs` (in `Harbor.Ui.App`) + `State/UiStore.cs` (in `Harbor.Ui.Framework.State`) to still be present, so the
   rule cannot be satisfied by deleting the *live* fold instead. It also fails on
   the two view-model *shadows* `ChatViewState.cs` used to declare, matched by
   (name, namespace) so the live `Harbor.Ui.App.ViewModels` copies are

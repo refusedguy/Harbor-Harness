@@ -1,11 +1,11 @@
 using System.Collections.Immutable;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Projection;
 
 /// <summary>
-///     Projects the immutable <see cref="UiState" /> snapshot into a
+///     Projects the immutable <see cref="HarborUiState" /> snapshot into a
 ///     renderer-agnostic <see cref="UiScreenModel" />.
 /// </summary>
 /// <remarks>
@@ -16,13 +16,13 @@ namespace Harbor.Ui.App.Projection;
 ///         last projection keyed by cheap revision signals:
 ///         <list type="bullet">
 ///             <item>
-///                 Same <see cref="UiState" /> instance (TEA reducers return
+///                 Same <see cref="HarborUiState" /> instance (TEA reducers return
 ///                 the previous instance when nothing changed) → the cached
 ///                 <see cref="UiScreenModel" /> is returned as-is (zero work).
 ///             </item>
 ///             <item>
 ///                 History rows are cached against the
-///                 <see cref="UiState.Chat.Lines" /> backing-array reference
+///                 <see cref="HarborUiState.Chat.Lines" /> backing-array reference
 ///                 (<c>ImmutableArray.Equals</c> is reference equality, and the
 ///                 arrays are immutable, so reference equality implies content
 ///                 equality). When the transcript grows by append, only the NEW
@@ -47,7 +47,7 @@ namespace Harbor.Ui.App.Projection;
 ///         first-occurrence dictionary built once per transcript revision
 ///         (O(n) instead of the previous O(n²) scan). Lines carrying a
 ///         <c>ToolCallId</c> use it as the block id via
-///         <see cref="Harbor.Ui.Framework.State.ToolCallKey"/> — the same key
+///         <see cref="Harbor.Ui.App.State.ToolCallKey"/> — the same key
 ///         the tool-card paths join on.
 ///     </para>
 ///     <para>
@@ -97,7 +97,7 @@ public sealed class DefaultUiProjector : IUiProjector
     private volatile ProjectionSnapshot? _cache;
 
     /// <inheritdoc />
-    public UiScreenModel Project(UiState state, long revision = 0)
+    public UiScreenModel Project(HarborUiState state, long revision = 0)
     {
         var cache = _cache;
 
@@ -206,7 +206,7 @@ public sealed class DefaultUiProjector : IUiProjector
     private readonly record struct TailModels(ImmutableArray<UiRenderedLine> Rendered, ImmutableArray<UiBlock> Blocks, bool Unchanged);
 
     /// <summary>Projects header / status bar / input, reusing cached models when the chrome fingerprint matches.</summary>
-    private static ChromeModels ProjectChrome(UiState state, ProjectionSnapshot? cache)
+    private static ChromeModels ProjectChrome(HarborUiState state, ProjectionSnapshot? cache)
     {
         // ── Chrome fingerprint (header / status bar / input) ──
         bool chromeSame = cache is not null
@@ -246,7 +246,7 @@ public sealed class DefaultUiProjector : IUiProjector
     }
 
     /// <summary>Projects history rows, reusing the cached prefix on append-only transcript growth.</summary>
-    private static HistoryModels ProjectHistory(UiState state, ProjectionSnapshot? cache)
+    private static HistoryModels ProjectHistory(HarborUiState state, ProjectionSnapshot? cache)
     {
         // ── History rows ──
         if (cache is not null && state.Chat.Lines.Equals(cache.History.Lines))
@@ -512,7 +512,7 @@ public sealed class DefaultUiProjector : IUiProjector
     }
 
     /// <summary>Projects the streaming tail, rebuilding only when a buffer reference changed.</summary>
-    private static TailModels ProjectTail(UiState state, ProjectionSnapshot? cache, string? thinkBuf, string? textBuf)
+    private static TailModels ProjectTail(HarborUiState state, ProjectionSnapshot? cache, string? thinkBuf, string? textBuf)
     {
         // ── Streaming tail (rebuilt only when a buffer reference changed) ──
         // Reference equality suffices: buffers are immutable strings replaced
@@ -612,7 +612,7 @@ public sealed class DefaultUiProjector : IUiProjector
     /// </remarks>
     private sealed record ProjectionSnapshot
     {
-        public required UiState State { get; init; }
+        public required HarborUiState State { get; init; }
         public required long Revision { get; init; }
         public required UiScreenModel Screen { get; init; }
         public required UiTranscriptModel Transcript { get; init; }
@@ -661,7 +661,7 @@ public sealed class DefaultUiProjector : IUiProjector
     }
 
     private static ProjectionSnapshot CreateSnapshot(
-        UiState state,
+        HarborUiState state,
         long revision,
         UiScreenModel screen,
         UiTranscriptModel transcript,
@@ -697,12 +697,12 @@ public sealed class DefaultUiProjector : IUiProjector
             FirstIndex = new FirstIndexHolder { Map = history.FirstIndex }
         };
 
-    private static UiStatusBarModel ProjectStatusBar(UiState state)
+    private static UiStatusBarModel ProjectStatusBar(HarborUiState state)
     {
         return StatusProjector.ProjectStatusBar(state);
     }
 
-    private static string ProjectFooter(UiState state)
+    private static string ProjectFooter(HarborUiState state)
     {
         return StatusProjector.ProjectFooter(state);
     }
@@ -734,7 +734,7 @@ public sealed class DefaultUiProjector : IUiProjector
         throw ChatRolePresentation.Unhandled(role);
     }
 
-    private static DateTime ResolveTailTimestamp(UiState state, ProjectionSnapshot? cache)
+    private static DateTime ResolveTailTimestamp(HarborUiState state, ProjectionSnapshot? cache)
     {
         if (state.Chat.Lines.Length > 0)
         {
@@ -755,7 +755,7 @@ public sealed class DefaultUiProjector : IUiProjector
         return default;
     }
 
-    private static UiRevisionFingerprint ComputeRevision(UiState state, long revision)
+    private static UiRevisionFingerprint ComputeRevision(HarborUiState state, long revision)
     {
         // Store revision first (stale-drop ordering), then the visible text
         // lengths INCLUDING unflushed pending deltas (#94) so the fingerprint

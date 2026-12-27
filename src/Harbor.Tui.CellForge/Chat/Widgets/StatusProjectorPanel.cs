@@ -1,20 +1,20 @@
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using FrameworkStatusMappers = Harbor.Ui.App.ViewModels.StatusMappers;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
 /// CF-D-002 projector seam: builds <see cref="StatusSeg"/> rows from the
-/// shared <see cref="UiState"/> source of truth instead of hand-assembled
+/// shared <see cref="HarborUiState"/> source of truth instead of hand-assembled
 /// view-model strings. #488: every cell comes from
 /// <see cref="StatusBarFacts"/> — the same derivation
 /// <see cref="StatusProjector.ProjectStatusBar"/> packs for the
 /// <c>UiStatusBarModel</c> surface — so the two status bars cannot disagree and
 /// the row allocates no segment it will not paint. Only <c>elapsed</c> is
 /// formatted here (<c>StatusMappers.DurationToText</c>), since the run
-/// duration is not part of <see cref="UiState"/>. The spinner
+/// duration is not part of <see cref="HarborUiState"/>. The spinner
 /// (<see cref="SpinnerStrip"/>) and retry (<see cref="RetryCountdown"/>) slots
 /// stay tick-/host-driven — this projector only owns their segment placement,
 /// not their clocks. Zero cost and zero tokens are hidden (no data ⇒ no
@@ -28,7 +28,7 @@ public static class StatusProjectorPanel
     /// <summary>Capacity: chrome, status, agent, retry, skills, scroll, elapsed, ctx, tokens, cache, cost, spare.</summary>
     public const int MaxSegments = 12;
 
-    /// <summary>Maps <see cref="UiState.Chat.Status"/> text to the footer machine mode.</summary>
+    /// <summary>Maps <see cref="HarborUiState.Chat.Status"/> text to the footer machine mode.</summary>
     public static StatusBarMode MapMode(string? status) => status switch
     {
         "running" => StatusBarMode.Running,
@@ -58,7 +58,7 @@ public static class StatusProjectorPanel
     /// Fills <paramref name="workspace"/> left-to-right from the shared cell
     /// declaration; returns segment count.
     /// <para>
-    ///     The cells that come from <see cref="UiState" /> are read from
+    ///     The cells that come from <see cref="HarborUiState" /> are read from
     ///     <see cref="StatusProjector.ProjectStatusBar" /> — the one place a
     ///     status cell is named, with its order and its truncation priority
     ///     (#568). This method used to spell that row out cell by cell instead,
@@ -88,7 +88,7 @@ public static class StatusProjectorPanel
     /// <param name="contextUsed">Occupied context tokens used for the optional <c>ctx NN%</c> cell.</param>
     /// <param name="contextWindow">Context window size; zero hides the optional <c>ctx NN%</c> cell.</param>
     public static int BuildSegments(
-        UiState state,
+        HarborUiState state,
         Span<StatusSeg> workspace,
         string? retryLine = null,
         TimeSpan? elapsed = null,

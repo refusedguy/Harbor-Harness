@@ -18,7 +18,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// own <c>OnKey</c> forwards here too, but no product host reaches it, because
 /// <c>OverlayStack.RouteKey</c> has no product call site (#858).
 /// <see cref="Show" /> snapshots nothing but the block,
-/// the viewer owns no scroll, no selection and no <c>UiState</c> field, so
+/// the viewer owns no scroll, no selection and no <c>HarborUiState</c> field, so
 /// closing it restores the feed by construction — the timeline never moved.</para>
 ///
 /// <para><b>Zoom.</b> A percentage clamped to

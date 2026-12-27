@@ -158,7 +158,7 @@ func rules() []rule {
 		{
 			id: "tool-name-comparison",
 			prefixes: []string{
-				"src/Harbor.Ui.Framework.State/Diff/DiffPreview.cs",
+				"src/Harbor.Ui.App/State/DiffPreview.cs",
 			},
 			// toolName != "edit" — a comparison against a tool name.
 			pattern:  regexp.MustCompile(`\btoolName\s*(?P<op>==|!=)\s*"(?P<name>[a-z][a-z0-9_]*)"`),

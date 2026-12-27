@@ -6,8 +6,7 @@ using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -25,8 +24,8 @@ public class ReplLiveUsageSyncTests
     {
         using var rig = ReplTestRig.Create();
         string sessionId = rig.SessionModel.Id;
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(sessionId, PersistedUsage)));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Agent(new SessionStatsEvent(sessionId, PersistedUsage)));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Agent(TestEvents.StepFinishUpdate(
             usage: new Usage(4_000, 500, 0, 6_000, 0),
             partial: AssistantMessage.Empty(sessionId, rig.SessionModel.Model))));
 
@@ -61,8 +60,8 @@ public class ReplLiveUsageSyncTests
     {
         using var rig = ReplTestRig.Create();
         string sessionId = rig.SessionModel.Id;
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(sessionId, PersistedUsage)));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Agent(new SessionStatsEvent(sessionId, PersistedUsage)));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Agent(TestEvents.StepFinishUpdate(
             usage: new Usage(1_000, 500, 0, 0, 0),
             partial: AssistantMessage.Empty(sessionId, rig.SessionModel.Model))));
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
@@ -152,7 +151,7 @@ public class ReplLiveUsageSyncTests
         _ = await store.AppendMessageAsync(created.Id, TestMessages.Assistant("two", id: "m4", sessionId: created.Id));
         using var rig = ReplTestRig.Create(sessionStore: store, session: created);
         await rig.Runner.LoadInitialHistoryAsync(CancellationToken.None);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(created.Id, PersistedUsage)));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Agent(new SessionStatsEvent(created.Id, PersistedUsage)));
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
 
         await new UndoCommand().ExecuteAsync(
