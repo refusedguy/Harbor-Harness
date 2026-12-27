@@ -72,20 +72,20 @@ internal static class WelcomeBackdropPainter
         for (int i = 0; i < crest.Length; i++)
         {
             float t = i / 7f;
-            crest[i] = ProjectRgb(
-                LerpChannel(0x1D, 0x9E, t),
-                LerpChannel(0x6E, 0xEB, t),
-                LerpChannel(0x8A, 0xFF, t));
+            crest[i] = WelcomeSplashColor.ProjectRgb(
+                WelcomeSplashColor.LerpChannel(0x1D, 0x9E, t),
+                WelcomeSplashColor.LerpChannel(0x6E, 0xEB, t),
+                WelcomeSplashColor.LerpChannel(0x8A, 0xFF, t));
         }
 
-        PackedColor deepTop = ProjectRgb(0x0D, 0x3B, 0x52);
-        PackedColor deepMid = ProjectRgb(0x0A, 0x2B, 0x3F);
-        PackedColor deepBottom = ProjectRgb(0x06, 0x12, 0x1E);
-        PackedColor beam = ProjectRgb(0xFB, 0xBF, 0x24);
-        PackedColor beamBright = ProjectRgb(0xFD, 0xE6, 0x8A);
-        PackedColor ring = ProjectRgb(0x67, 0xE8, 0xF9);
-        PackedColor spark = ProjectRgb(0xD9, 0xF5, 0xFF);
-        PackedColor canvasBg = ProjectColor(ChatPalette.Bg);
+        PackedColor deepTop = WelcomeSplashColor.ProjectRgb(0x0D, 0x3B, 0x52);
+        PackedColor deepMid = WelcomeSplashColor.ProjectRgb(0x0A, 0x2B, 0x3F);
+        PackedColor deepBottom = WelcomeSplashColor.ProjectRgb(0x06, 0x12, 0x1E);
+        PackedColor beam = WelcomeSplashColor.ProjectRgb(0xFB, 0xBF, 0x24);
+        PackedColor beamBright = WelcomeSplashColor.ProjectRgb(0xFD, 0xE6, 0x8A);
+        PackedColor ring = WelcomeSplashColor.ProjectRgb(0x67, 0xE8, 0xF9);
+        PackedColor spark = WelcomeSplashColor.ProjectRgb(0xD9, 0xF5, 0xFF);
+        PackedColor canvasBg = WelcomeSplashColor.ProjectColor(ChatPalette.Bg);
         int fadeCols = Math.Min(4, Math.Max(1, water.Width / 8));
         for (int row = 0; row < water.Height; row++)
         {
@@ -249,13 +249,9 @@ internal static class WelcomeBackdropPainter
                     }
                 }
 
-                int left = x - area.X;
-                int right = area.Right - 1 - x;
-                float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
-                float blend = Math.Clamp(edge, 0f, 1f);
-                blend = blend * blend * (3f - (2f * blend));
+                float blend = EdgeBlend(x - area.X, area.Right - 1 - x, top, bottom, fade);
                 color = MixRgb(canvas, color, blend);
-                var style = new CellStyle(bg: ProjectRgb(color.R, color.G, color.B));
+                var style = new CellStyle(bg: WelcomeSplashColor.ProjectRgb(color.R, color.G, color.B));
                 buffer.SetRune(x, y, space, in style);
             }
         }
@@ -306,13 +302,9 @@ internal static class WelcomeBackdropPainter
                 float heat = Math.Clamp((0.95f - (up * 1.58f) + (tongue * (0.10f + (0.17f * up))) + grain) * centerBias, 0f, 1f);
                 int index = Math.Clamp((int)((heat * 7.6f) + 0.5f), 0, 7);
                 RgbColor color = palette[index];
-                int left = rx;
-                int right = area.Right - 1 - x;
-                float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
-                float blend = Math.Clamp(edge, 0f, 1f);
-                blend = blend * blend * (3f - (2f * blend));
+                float blend = EdgeBlend(rx, area.Right - 1 - x, top, bottom, fade);
                 color = MixRgb(canvas, color, blend);
-                var style = new CellStyle(bg: ProjectRgb(color.R, color.G, color.B));
+                var style = new CellStyle(bg: WelcomeSplashColor.ProjectRgb(color.R, color.G, color.B));
                 buffer.SetRune(x, y, space, in style);
             }
         }
@@ -383,11 +375,11 @@ internal static class WelcomeBackdropPainter
                 float blend = Math.Clamp(edge, 0f, 1f);
                 blend = blend * blend * (3f - (2f * blend));
                 RgbColor faded = MixRgb(canvas, color, blend);
-                PackedColor bgProjected = ProjectRgb(faded.R, faded.G, faded.B);
+                PackedColor bgProjected = WelcomeSplashColor.ProjectRgb(faded.R, faded.G, faded.B);
                 if (drawGlyph)
                 {
                     RgbColor glyphColor = MixRgb(faded, bright, 0.45f);
-                    var style = new CellStyle(ProjectRgb(glyphColor.R, glyphColor.G, glyphColor.B), bgProjected);
+                    var style = new CellStyle(WelcomeSplashColor.ProjectRgb(glyphColor.R, glyphColor.G, glyphColor.B), bgProjected);
                     buffer.SetRune(x, y, new Rune(MatrixGlyphs[glyphIndex]), in style);
                 }
                 else
@@ -436,7 +428,7 @@ internal static class WelcomeBackdropPainter
             }
 
             RgbColor flake = palette[i % palette.Length];
-            var style = new CellStyle(fg: ProjectRgb(flake.R, flake.G, flake.B));
+            var style = new CellStyle(fg: WelcomeSplashColor.ProjectRgb(flake.R, flake.G, flake.B));
             buffer.SetRune(cx, cy, ConfettiGlyphs[i & 3], in style);
         }
     }
@@ -451,7 +443,7 @@ internal static class WelcomeBackdropPainter
 
         bool reduced = MotionPreference.ReducedMotion;
         float phase = reduced || nowMs < 0 ? 0f : nowMs * 0.00045f;
-        PackedColor canvasBg = ProjectColor(ChatPalette.Bg);
+        PackedColor canvasBg = WelcomeSplashColor.ProjectColor(ChatPalette.Bg);
         (byte bgR, byte bgG, byte bgB) = canvasBg.IsRgb ? canvasBg.RgbChannels : ((byte)11, (byte)19, (byte)28);
         int fade = Math.Max(2, Math.Min(8, Math.Min(area.Width, area.Height) / 6));
         var space = new Rune(' ');
@@ -481,22 +473,29 @@ internal static class WelcomeBackdropPainter
                 float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
                 float blend = Math.Clamp(edge, 0f, 1f);
                 blend = blend * blend * (3f - (2f * blend));
-                byte r = LerpChannel(bgR, (byte)(7 + ((index * 8) / 15)), blend);
-                byte g = LerpChannel(bgG, (byte)(11 + ((index * 14) / 15)), blend);
-                byte b = LerpChannel(bgB, (byte)(18 + ((index * 17) / 15)), blend);
-                var style = new CellStyle(bg: ProjectRgb(r, g, b));
+                byte r = WelcomeSplashColor.LerpChannel(bgR, (byte)(7 + ((index * 8) / 15)), blend);
+                byte g = WelcomeSplashColor.LerpChannel(bgG, (byte)(11 + ((index * 14) / 15)), blend);
+                byte b = WelcomeSplashColor.LerpChannel(bgB, (byte)(18 + ((index * 17) / 15)), blend);
+                var style = new CellStyle(bg: WelcomeSplashColor.ProjectRgb(r, g, b));
                 buffer.SetRune(x, y, space, in style);
             }
         }
+    }
+
+    private static float EdgeBlend(int left, int right, float top, float bottom, int fade)
+    {
+        float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
+        float blend = Math.Clamp(edge, 0f, 1f);
+        return blend * blend * (3f - (2f * blend));
     }
 
     private static RgbColor MixRgb(RgbColor from, RgbColor to, float t)
     {
         float clamped = Math.Clamp(t, 0f, 1f);
         return new RgbColor(
-            LerpChannel(from.R, to.R, clamped),
-            LerpChannel(from.G, to.G, clamped),
-            LerpChannel(from.B, to.B, clamped));
+            WelcomeSplashColor.LerpChannel(from.R, to.R, clamped),
+            WelcomeSplashColor.LerpChannel(from.G, to.G, clamped),
+            WelcomeSplashColor.LerpChannel(from.B, to.B, clamped));
     }
 
     private static float Hash01(uint x, uint y, uint z) => (Mix(x, y, z) & 0xFFFFu) / 65535f;
@@ -510,31 +509,10 @@ internal static class WelcomeBackdropPainter
 
         (byte fr, byte fg, byte fb) = from.RgbChannels;
         (byte tr, byte tg, byte tb) = to.RgbChannels;
-        return ProjectRgb(
-            LerpChannel(fr, tr, t),
-            LerpChannel(fg, tg, t),
-            LerpChannel(fb, tb, t));
-    }
-
-    private static PackedColor ProjectColor(PackedColor color)
-    {
-        if (!color.IsRgb)
-        {
-            return color;
-        }
-
-        (byte r, byte g, byte b) = color.RgbChannels;
-        return ProjectRgb(r, g, b);
-    }
-
-    private static PackedColor ProjectRgb(byte r, byte g, byte b) =>
-        TerminalColorOutput.Project(new RgbColor(r, g, b), TerminalColorPalette.ColorMode);
-
-    private static byte LerpChannel(byte from, byte to, float t)
-    {
-        float value = from + ((to - from) * t);
-        int rounded = (int)MathF.Round(value);
-        return (byte)Math.Clamp(rounded, 0, 255);
+        return WelcomeSplashColor.ProjectRgb(
+            WelcomeSplashColor.LerpChannel(fr, tr, t),
+            WelcomeSplashColor.LerpChannel(fg, tg, t),
+            WelcomeSplashColor.LerpChannel(fb, tb, t));
     }
 
     private static uint Mix(uint x, uint y, uint z)

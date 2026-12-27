@@ -1,7 +1,5 @@
 using System.Text;
-using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Projection;
 
 namespace Harbor.Tui.CellForge.Welcome;
 
@@ -52,7 +50,7 @@ internal static class WelcomeSplashHeader
                     continue;
                 }
 
-                var style = new CellStyle(ProjectColor(cell.Color), attrs: StyleAttr.Bold);
+                var style = new CellStyle(WelcomeSplashColor.ProjectColor(cell.Color), attrs: StyleAttr.Bold);
                 buffer.SetRune(x, y, cell.Glyph, in style);
             }
         }
@@ -143,9 +141,9 @@ internal static class WelcomeSplashHeader
 
                     int x = (li * (letterWidth + gap)) + cx;
                     float t = (0.68f * (x / (float)(width - 1))) + (0.32f * (y / (float)(letterHeight - 1)));
-                    byte r = LerpChannel(0x22, 0xF5, t);
-                    byte g = LerpChannel(0xD3, 0x9E, t);
-                    byte b = LerpChannel(0xEE, 0x0B, t);
+                    byte r = WelcomeSplashColor.LerpChannel(0x22, 0xF5, t);
+                    byte g = WelcomeSplashColor.LerpChannel(0xD3, 0x9E, t);
+                    byte b = WelcomeSplashColor.LerpChannel(0xEE, 0x0B, t);
                     if (cx <= 1 && y <= 2)
                     {
                         r = Brighten(r, 0.18f);
@@ -179,26 +177,5 @@ internal static class WelcomeSplashHeader
     {
         int value = channel + (int)((255 - channel) * amount);
         return (byte)Math.Clamp(value, 0, 255);
-    }
-
-    private static PackedColor ProjectColor(PackedColor color)
-    {
-        if (!color.IsRgb)
-        {
-            return color;
-        }
-
-        (byte r, byte g, byte b) = color.RgbChannels;
-        return ProjectRgb(r, g, b);
-    }
-
-    private static PackedColor ProjectRgb(byte r, byte g, byte b) =>
-        TerminalColorOutput.Project(new RgbColor(r, g, b), TerminalColorPalette.ColorMode);
-
-    private static byte LerpChannel(byte from, byte to, float t)
-    {
-        float value = from + ((to - from) * t);
-        int rounded = (int)MathF.Round(value);
-        return (byte)Math.Clamp(rounded, 0, 255);
     }
 }

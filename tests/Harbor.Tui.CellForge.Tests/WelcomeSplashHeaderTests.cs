@@ -64,11 +64,15 @@ public sealed class WelcomeSplashHeaderTests
         return null;
     }
 
+    private static int FullHeaderRows() => WelcomeSplashHeader.HeaderRows;
+
+    private static int CompactHeaderRows() => WelcomeSplashHeader.CompactHeaderRows;
+
     [Test]
     public async Task Header_OwnsRowHeights()
     {
-        await Assert.That(WelcomeSplashHeader.HeaderRows).IsEqualTo(5);
-        await Assert.That(WelcomeSplashHeader.CompactHeaderRows).IsEqualTo(1);
+        await Assert.That(FullHeaderRows()).IsEqualTo(5);
+        await Assert.That(CompactHeaderRows()).IsEqualTo(1);
     }
 
     [Test]
