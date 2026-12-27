@@ -171,11 +171,24 @@ New scripted ops include `openpanel`, `closepanel`, `resizepanel`,
 `paneldir`, `demosessions`, `diagnostics`, `settingscategory`, `settingssearch`,
 `openmodelpicker`/`modelpicker`, `opensessionpicker`/`sessionpicker`,
 `openproviderauth`/`providerauth`, `opencontext`/`contextbreakdown`,
-`openfilepicker`/`filepicker`, `closeoverlay`/`closemodal`, and palette
-variants via `palette`/`openpalette` with `name` (`launcher`, `default`,
-`panels`, `keybindings`) or structured `paletteItems`. Existing ops such as
-`frame`, `key`, `text`, `mouse`, `resize`, `history`, `toolstart`, `toolend`,
-`approval`, `stats`, `subagent*`, `mascot*`, `settings` and tabs remain.
+`openfilepicker`/`filepicker`, `closeoverlay`/`closemodal`, `redraw`
+(alias `damageall`, forces a full-scan frame so synthetic animation and
+wall-clock present mode cannot hide changes behind stale damage hints), and
+palette variants via `palette`/`openpalette` with `name` (`launcher`,
+`default`, `panels`, `keybindings`) or structured `paletteItems`. Existing ops
+such as `frame`, `key`, `text`, `mouse`, `resize`, `history`, `toolstart`,
+`toolend`, `approval`, `stats`, `subagent*`, `mascot*`, `settings` and tabs
+remain.
+
+`ui-debug <scenario> --present` paints the scenario live into the terminal.
+A `frame` step may carry `ms` to override its wall-clock hold for that frame
+(the README storyboards use it for the first-frame reveal hold, full-screen
+motion frames and small-diff frames); `--linger` keeps the final frame on
+screen. The headless host applies the real W16 shell layout at the scenario
+viewport and projects session rows and open tabs into the sidebar/header, so
+presented frames match the interactive shell rather than an empty debug
+scaffold. `demo/storyboards.py` + `demo/prepare-storyboards.sh` build the
+README GIF scenes on this path.
 
 ## Add scenarios and tests
 

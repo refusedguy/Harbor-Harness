@@ -1,6 +1,10 @@
-# Regenerates the README demo GIFs whenever the TUI renderers, the demo
-# command or the VHS tapes change. Local equivalent:  vhs demo/hero.tape
-# (or HARBOR_DEMO=1 dotnet run --project tests/Harbor.Tui.E2E.Tests -c Release -- --minimum-expected-tests 1 — TuiDemoRecorder).
+# Regenerates the README demo GIFs whenever the TUI renderers, the real-shell
+# storyboards or the VHS tapes change. Local equivalent:
+#   demo/prepare-storyboards.sh && vhs demo/hero.tape
+#   tools/regen-demo.sh            (all four tapes + normalize + report)
+# The recordings drive the production CellForge widgets through
+# `harbor ui-debug --present` with deterministic storyboards (no LLM or keys);
+# every GIF is re-paced from its scene schedule by harbor-gates demo-repro.
 #
 # DETERMINISM (issue #426). A re-record used to be a function of the runner image
 # and of when the sampler happened to fire, so the committed GIFs were not
@@ -10,9 +14,9 @@
 #   1. TOOLCHAIN — demo/toolchain.lock pins vhs 2.0.1, ttyd 1.7.7 and
 #      JetBrains Mono 2.304, each with a sha256. demo/install-toolchain.sh
 #      verifies every download and fails if `fc-match "JetBrains Mono"` does not
-#      resolve to the pinned family. The tapes drive `harbor --demo` only — no
-#      fzf, vim or neovim is executed anywhere in the demo path, so nothing else
-#      needs pinning. ffmpeg is pinned from the same lock; its exact version is
+#      resolve to the pinned family. The README tapes drive the real-shell
+#      `harbor ui-debug --present` storyboards only — no fzf, vim or neovim is
+#      executed anywhere in the demo path, so nothing else needs pinning. ffmpeg is pinned from the same lock; its exact version is
 #      printed into the step summary and recorded in the baseline manifest, so a
 #      toolchain bump shows up as visible provenance rather than as silent byte drift.
 #
@@ -246,6 +250,13 @@ jobs:
           check_scenario "tests/Harbor.App.Cli.Tests/Scenarios/settings.ui-debug.json" '"open":true'
           check_scenario "tests/Harbor.App.Cli.Tests/Scenarios/inline-diff.ui-debug.json" 'int y = 3'
 
+      # Real-shell storyboards: generate each ui-debug scenario + exact frame
+      # schedule, dry-render the scenario to coalesce consecutive identical
+      # frames, and write assets/demo/storyboard/ (gitignored scratch). The
+      # tapes then only present the prepared scenario.
+      - name: Prepare real-shell storyboards
+        run: demo/prepare-storyboards.sh hero markdown approval plain
+
       # Pinned recorder: vhs + ttyd + the one font the tapes ask for, each
       # sha256-verified. vhs-action is not used because it always installs the
       # *latest* ttyd, the *latest* ffmpeg and the *latest* JetBrains Mono, so a
@@ -292,8 +303,9 @@ jobs:
             ~/.local/share/fonts
           key: demo-toolchain-${{ runner.os }}-${{ hashFiles('demo/toolchain.lock', 'demo/install-toolchain.sh') }}
 
-      # The tapes drive `harbor --demo` (in-process mock LLM, throw-away HOME), so
-      # no API key is needed and none is set here. run-scene.sh unsets every
+      # The tapes present deterministic real-shell storyboards through
+      # `harbor ui-debug --present` (mock demo identity, no LLM/network), so no
+      # API key is needed and none is set here. run-scene.sh still unsets every
       # *_API_KEY before the CLI starts, so a tape that regressed into a live
       # provider call would fail rather than record a model-dependent GIF.
       - name: Prove the tapes need no credentials
@@ -331,7 +343,8 @@ jobs:
           for gif in hero markdown approval plain; do
             tools/bin/harbor-gates-linux-x64 demo-repro normalize \
               --input "assets/demo/${gif}-raw.gif" \
-              --output "assets/demo/${gif}-compressed.gif"
+              --output "assets/demo/${gif}-compressed.gif" \
+              --schedule "assets/demo/storyboard/${gif}.schedule.json"
             rm -f "assets/demo/${gif}-raw.gif"
           done
           tools/bin/harbor-gates-linux-x64 demo-repro report --dir assets/demo
@@ -840,7 +853,9 @@ jobs:
             "" \
             "https://github.com/$GH_REPO/compare/$DEMO_BRANCH...$PR_BRANCH?expand=1" \
             "" \
-            "\`pr-no-gifs\` allows this branch because the recorder owns it; every other pull request that changes \`assets/demo/\` is still rejected.")
+            "\`pr-no-gifs\` allows this branch because the recorder owns it; every other pull request that changes \`assets/demo/\` is still rejected." \
+            "" \
+            "A maintainer can open the same PR locally with \`tools/open-demo-gifs-pr.sh\` (or enable \"Allow GitHub Actions to create and approve pull requests\" in the repository Actions settings so this step opens it directly).")
           EXISTING_ISSUE=$(gh issue list --repo "$GH_REPO" --state open --search "\"$ISSUE_TITLE\" in:title" --json number,title --jq '.[] | select(.title == "'"$ISSUE_TITLE"'") | .number' | sed -n '1p')
           if [ -n "$EXISTING_ISSUE" ]; then
             gh issue edit "$EXISTING_ISSUE" --repo "$GH_REPO" --body "$ISSUE_BODY"
@@ -939,6 +954,9 @@ jobs:
       - name: Build CLI (tapes run the Release binary)
         run: dotnet build apps/Harbor.App.Cli -c Release
 
+      - name: Prepare real-shell storyboards
+        run: demo/prepare-storyboards.sh hero markdown approval plain
+
       - name: Restore pinned recording toolchain cache
         id: toolchain-cache
         uses: actions/cache/restore@v6
@@ -995,7 +1013,8 @@ jobs:
               vhs "$RUNNER_TEMP/pass-$pass/$tape.tape"
               tools/bin/harbor-gates-linux-x64 demo-repro normalize \
                 --input "$RUNNER_TEMP/pass-$pass/$tape-raw.gif" \
-                --output "$RUNNER_TEMP/pass-$pass/$tape.gif"
+                --output "$RUNNER_TEMP/pass-$pass/$tape.gif" \
+                --schedule "assets/demo/storyboard/$tape.schedule.json"
             done
           done
 
