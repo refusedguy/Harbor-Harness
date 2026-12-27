@@ -124,7 +124,7 @@ internal static class UiDebugGallery
         RequireValues(errors, tags, "overlay", RequiredOverlays);
         RequireValues(errors, tags, "settings", SettingsCatalog.CategoryTitles.Select(static c => c.ToLowerInvariant()));
 
-        CellForgePanelRegistry preview = CellForgePanelRegistry.CreateDefault();
+        HarborPanelCatalog preview = HarborPanelCatalog.CreateDefault();
         RequireValues(errors, tags, "panel", preview.Registry.All.Select(static p => p.Id));
         foreach (IPanelProvider provider in preview.Registry.All)
         {
@@ -1003,7 +1003,7 @@ internal static class UiDebugGallery
 
     private static void AddPanels(List<UiDebugGalleryScenario> list)
     {
-        CellForgePanelRegistry registry = CellForgePanelRegistry.CreateDefault();
+        HarborPanelCatalog registry = HarborPanelCatalog.CreateDefault();
         IReadOnlyList<IPanelProvider> providers = registry.Registry.All;
         foreach (IPanelProvider provider in providers)
         {
@@ -2019,7 +2019,7 @@ internal static class UiDebugGallery
     private static List<UiDebugPaletteItem> RootPaletteItems()
     {
         var items = new List<UiDebugPaletteItem>();
-        CellForgePanelRegistry registry = CellForgePanelRegistry.CreateDefault();
+        HarborPanelCatalog registry = HarborPanelCatalog.CreateDefault();
         foreach (PanelRow row in PanelRowCatalog.Rows(registry.Registry, new HarborUiState(), UiSettings.Default))
         {
             items.Add(new UiDebugPaletteItem(

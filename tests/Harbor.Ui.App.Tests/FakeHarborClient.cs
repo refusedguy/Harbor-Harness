@@ -27,6 +27,7 @@ internal sealed class FakeHarborClient : IHarborClient
     public List<QuestionReply> QuestionReplies { get; } = [];
     public List<string> SavedApiKeys { get; } = [];
     public List<PanelDataQuery> PanelQueries { get; } = [];
+    public PanelDataResult? PanelDataResponse { get; set; }
     public List<string> SubscribedSince { get; } = [];
     public Dictionary<string, List<AgentMessage>> Histories { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, Session> Sessions { get; } = new(StringComparer.Ordinal);
@@ -246,7 +247,7 @@ internal sealed class FakeHarborClient : IHarborClient
     {
         PanelQueries.Add(query);
         Operations.Add($"panel:{query.Kind}");
-        return Task.FromResult(Result.Success(new PanelDataResult((int)query.Kind, "{}")));
+        return Task.FromResult(Result.Success(PanelDataResponse ?? new PanelDataResult((int)query.Kind, "{}")));
     }
 
     public async IAsyncEnumerable<HarborEvent> SubscribeToEventsAsync(

@@ -1,11 +1,9 @@
-using Harbor.Tui.CellForge.Rendering;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native diff-preview panel: recent <c>edit</c> / <c>write</c> /
@@ -14,7 +12,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     The list is selectable; Enter opens the selected change as a scrollable
 ///     full-diff detail view and Esc returns to the list.
 /// </summary>
-public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
+public sealed class HarborDiffPreviewPanel : PanelProviderBase
 {
     /// <summary>Body rows rendered per change before the virtualization marker.</summary>
     internal const int MaxBodyRows = 4;
@@ -42,13 +40,9 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
         IReadOnlyList<PanelFileChange> changes = PanelExtractors.ExtractRecentChanges(ctx.State, 50);
         bool split = HunkVirtualizer.PreferSplit(ctx.Width);
         int cursor = _cursor.Clamped(ctx, changes.Count);
-        bool detailOpen;
-        int detailScroll;
-        lock (_gate)
-        {
-            detailOpen = _detailOpen;
-            detailScroll = _detailScroll;
-        }
+        bool processStored = ctx.Deps.Store is not null;
+        bool detailOpen = processStored ? ctx.State.Panels.DiffDetailOpen : ReadDetailOpenFallback();
+        int detailScroll = processStored ? ctx.State.Panels.DiffDetailScroll : ReadDetailScrollFallback();
 
         if (detailOpen && changes.Count > 0)
         {
@@ -87,22 +81,15 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
 
         IReadOnlyList<PanelFileChange> changes = PanelExtractors.ExtractRecentChanges(ctx.State, 50);
         int cursor = _cursor.Clamped(ctx, changes.Count);
-        bool detailOpen;
-        lock (_gate)
-        {
-            detailOpen = _detailOpen;
-        }
+        bool detailOpen = ctx.Deps.Store is not null
+            ? ctx.State.Panels.DiffDetailOpen
+            : ReadDetailOpenFallback();
 
         if (detailOpen)
         {
             if (key.Code == UiKeyCode.Escape)
             {
-                lock (_gate)
-                {
-                    _detailOpen = false;
-                    _detailScroll = 0;
-                }
-
+                SetDiffDetail(ctx, open: false, scroll: 0);
                 return true;
             }
 
@@ -113,22 +100,16 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
 
             List<PanelLine> body = BuildDetailLines(changes[cursor], ctx.Width);
             int page = Math.Max(1, ctx.Height - 5);
-            int scroll;
-            lock (_gate)
-            {
-                scroll = _detailScroll;
-            }
+            int scroll = ctx.Deps.Store is not null
+                ? ctx.State.Panels.DiffDetailScroll
+                : ReadDetailScrollFallback();
 
             if (!PanelKeys.TryMove(key, scroll, body.Count, page, out int next))
             {
                 return false;
             }
 
-            lock (_gate)
-            {
-                _detailScroll = next;
-            }
-
+            SetDiffDetail(ctx, open: true, scroll: next);
             return true;
         }
 
@@ -139,12 +120,7 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
                 return true;
             }
 
-            lock (_gate)
-            {
-                _detailOpen = true;
-                _detailScroll = 0;
-            }
-
+            SetDiffDetail(ctx, open: true, scroll: 0);
             return true;
         }
 
@@ -156,6 +132,37 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
         }
 
         return false;
+    }
+
+    private void SetDiffDetail(PanelContext ctx, bool open, int scroll)
+    {
+        if (ctx.Deps.Store is { } store)
+        {
+            _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetDiffDetail(open, scroll)));
+            return;
+        }
+
+        lock (_gate)
+        {
+            _detailOpen = open;
+            _detailScroll = scroll;
+        }
+    }
+
+    private bool ReadDetailOpenFallback()
+    {
+        lock (_gate)
+        {
+            return _detailOpen;
+        }
+    }
+
+    private int ReadDetailScrollFallback()
+    {
+        lock (_gate)
+        {
+            return _detailScroll;
+        }
     }
 
     private static List<PanelLine> RenderDetail(
@@ -253,7 +260,7 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
             if (hunk.Header.Length > 0)
             {
                 body.Add(new PanelLine(
-                    UnicodeTruncation.Truncate(hunk.Header.TrimEnd('\r'), budget, UnicodeTruncation.Ellipsis),
+                    PanelText.Truncate(hunk.Header.TrimEnd('\r'), budget),
                     PanelLineKind.Label));
             }
 
@@ -277,8 +284,8 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
                     }
                 }
 
-                string line = UnicodeTruncation.Truncate(
-                    gutterText + " " + raw.TrimEnd('\r'), budget, UnicodeTruncation.Ellipsis);
+                string line = PanelText.Truncate(
+                    gutterText + " " + raw.TrimEnd('\r'), budget);
                 PanelLineKind kind = raw.StartsWith('+') ? PanelLineKind.Success
                     : raw.StartsWith('-') ? PanelLineKind.Error
                     : PanelLineKind.Value;

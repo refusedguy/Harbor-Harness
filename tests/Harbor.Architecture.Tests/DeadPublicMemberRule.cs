@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Panels;
 // DeadPublicMemberRule.cs — issue #1879. The member-level half of the
 // dead-surface finding #1831 made: a public member that nothing in the tree
 // references is a promise nobody keeps, and nothing in the tree said so.

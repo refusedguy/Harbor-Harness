@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Panels;
 // CellForgeWidgetAxisRules.cs — GUARD for issue #564.
 //
 // THE QUESTION #564 ASKS, AND THE ANSWER
@@ -24,7 +25,7 @@
 //     goldens, and a tree nobody paints is not a widget axis.
 //   * The axis that IS declared for plugins, and IS live end to end, is the
 //     PANEL axis: `ITuiPanelPlugin` → `IPluginLoadHost.RegisterPanelProvider` →
-//     `PanelRegistryPluginAdapter` → `CellForgePanelRegistry` → the dock. It
+//     `PanelRegistryPluginAdapter` → `HarborPanelCatalog` → the dock. It
 //     paints rows of text, which is a real (narrow) capability, not a widget.
 //
 // So "closed at compile time" is not a defect. The DEFECT is the third thing,
@@ -731,7 +732,7 @@ public sealed class CellForgeWidgetAxisRules
     internal const string SeamInterface = "src/Harbor.Terminal.Abstractions/Plugins/ITuiPlugin.cs";
 
     /// <summary>The CellForge-side registry that receives the panel axis.</summary>
-    private const string PanelRegistryType = "CellForgePanelRegistry";
+    private const string PanelRegistryType = "HarborPanelCatalog";
 
     private static readonly Lazy<IReadOnlyList<string>> MarkdownFiles = new(
         () => CellForgeSeamProbe.EnumerateMarkdown(RepoPaths.RepoRoot));
@@ -942,7 +943,7 @@ public sealed class CellForgeWidgetAxisRules
     ///     product and false of the documentation's own advice to implement
     ///     <c>ITuiPanelPlugin</c>. The axis is real — <c>ITuiPanelPlugin</c> →
     ///     <c>RegisterPanelProvider</c> → <c>PanelRegistryPluginAdapter</c> →
-    ///     <c>CellForgePanelRegistry</c> → the dock — and it paints rows of text.
+    ///     <c>HarborPanelCatalog</c> → the dock — and it paints rows of text.
     ///     Narrow, but reachable, which is the whole difference.
     /// </remarks>
     [Test]
@@ -963,7 +964,7 @@ public sealed class CellForgeWidgetAxisRules
         await Assert.That(CellForgeSeamProbe.ProductDeclaresType(PanelRegistryType)).IsTrue()
             .Because(
                 "a door the plugin invokes is only half an axis; the other half is something on the "
-                + "CellForge side that RECEIVES it. CellForgePanelRegistry is that end — it is seeded, "
+                + "CellForge side that RECEIVES it. HarborPanelCatalog is that end — it is seeded, "
                 + "attached to the screen dock and painted. Without it the panel providers are collected "
                 + "into a dictionary no frame reads, which is precisely the shape #620 found and the "
                 + "shape this file is meant not to reintroduce on the axis being redirected to.");

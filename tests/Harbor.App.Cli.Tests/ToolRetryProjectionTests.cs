@@ -124,7 +124,7 @@ public class ToolRetryProjectionTests
         public IRendererPipeline? RendererPipeline => null;
         public Harbor.Hosting.PluginReloadService? PluginReload => null;
         public IProviderHealthCheck? HealthCheck => null;
-        public IGitQuery? Git => null;
+        public Harbor.Ipc.IHarborPanelDataClient? PanelData => null;
         public Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry => null;
         public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
         public void WakeUp() { }

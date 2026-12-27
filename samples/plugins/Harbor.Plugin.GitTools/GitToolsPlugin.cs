@@ -6,6 +6,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Plugins;
 using Harbor.Abstractions.Git;
+using Harbor.Ipc;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Tools;
 using Harbor.Ui.App.Panels;
@@ -375,8 +376,9 @@ public sealed class GitStatusTool : ITool
 ///     daemon's <see cref="IGitQuery" /> port plus the last-known PR line from
 ///     <see cref="GitPrCache" />. Side-effect free; returns strings only
 ///     (CellForge flattens anything else to a type name). Never forks a process:
-///     branch facts arrive through <c>PanelServices.Git</c> (daemon data over
-///     IPC in the two-process layout), PR facts refresh on
+///     branch facts arrive through <c>PanelServices.PanelData</c>
+///     (<see cref="IHarborPanelDataClient" />, daemon data over IPC in the
+///     two-process layout), PR facts refresh on
 ///     <c>git_status pr</c> tool calls. Degrades to placeholders, never throws.
 /// </summary>
 public sealed class GitStatusPanel : IPanelProvider
@@ -393,32 +395,32 @@ public sealed class GitStatusPanel : IPanelProvider
     /// </summary>
     public string WorktreeDirectory { get; set; } = Environment.CurrentDirectory;
 
+    private readonly Lock _gate = new();
+    private string _branch = "?";
+    private string _dirtyLine = "git: unavailable";
+    private string _commitLine = string.Empty;
+    private bool _requested;
+
     public object? Build(PanelContext ctx)
     {
-        string branch = "?";
-        string dirtyLine = "git: unavailable";
-        string commitLine = string.Empty;
-        if (ctx.Deps.Git is { } queries)
+        if (ctx.Deps.PanelData is { } panelData && !_requested)
         {
-            try
-            {
-                GitWorkspaceStatus status = queries.GetStatus(WorktreeDirectory);
-                if (!string.IsNullOrEmpty(status.Branch))
-                {
-                    branch = status.Branch;
-                    dirtyLine = status.IsDirty ? $"Dirty: {status.DirtyFileCount} file(s)." : "Clean working tree.";
-                    if (!string.IsNullOrEmpty(status.LastCommitRelative))
-                        commitLine = $"Last commit: {status.LastCommitRelative}";
-                }
-                else
-                {
-                    dirtyLine = "not a git repository";
-                }
-            }
-            catch
-            {
-                dirtyLine = "git: unavailable";
-            }
+            _requested = true;
+            string directory = WorktreeDirectory;
+            _ = panelData.QueryPanelDataAsync(
+                new PanelDataQuery(PanelDataKind.GitStatus, Path: directory)).ContinueWith(
+                t => ApplyStatus(t),
+                TaskScheduler.Default);
+        }
+
+        string branch;
+        string dirtyLine;
+        string commitLine;
+        lock (_gate)
+        {
+            branch = _branch;
+            dirtyLine = _dirtyLine;
+            commitLine = _commitLine;
         }
 
         var rows = new List<string>
@@ -439,6 +441,40 @@ public sealed class GitStatusPanel : IPanelProvider
             clipped.Add(row.Length > width ? row.Substring(0, width) : row);
         }
         return clipped;
+    }
+
+    private void ApplyStatus(Task<Result<PanelDataResult>> task)
+    {
+        if (!task.IsCompletedSuccessfully)
+        {
+            return;
+        }
+
+        Result<Harbor.Ui.App.Panels.GitStatusDocument> parsed = task.Result.Match(
+            payload => PanelDataDocuments.ParseGitStatus(payload.DataJson),
+            error => Result.Failure<Harbor.Ui.App.Panels.GitStatusDocument>(error));
+        _ = parsed.Match(
+            status =>
+            {
+                lock (_gate)
+                {
+                    if (string.IsNullOrEmpty(status.Branch))
+                    {
+                        _branch = "?";
+                        _dirtyLine = "not a git repository";
+                        _commitLine = string.Empty;
+                        return true;
+                    }
+
+                    _branch = status.Branch;
+                    _dirtyLine = status.IsDirty ? $"Dirty: {status.DirtyFileCount} file(s)." : "Clean working tree.";
+                    _commitLine = string.IsNullOrEmpty(status.LastCommitRelative)
+                        ? string.Empty
+                        : $"Last commit: {status.LastCommitRelative}";
+                    return true;
+                }
+            },
+            _ => false);
     }
 
     public bool OnKey(UiKey key, PanelContext ctx) => false;

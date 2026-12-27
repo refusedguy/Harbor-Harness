@@ -82,7 +82,7 @@ public class CellForgeReplSmokeTests
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, healthCheck, null, null, null),
+            new CellForgeOptionalServices(null, null, null, null, healthCheck, null, null),
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
@@ -168,7 +168,7 @@ public class CellForgeReplSmokeTests
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(store, null, null, null, null, null, null, null),
+            new CellForgeOptionalServices(store, null, null, null, null, null, null),
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
@@ -245,7 +245,7 @@ public class CellForgeReplSmokeTests
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, null, null, null, null),
+            new CellForgeOptionalServices(null, null, null, null, null, null, null),
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),

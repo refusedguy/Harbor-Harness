@@ -28,7 +28,7 @@ public sealed record PermissionPresentationInfo(string Title, IReadOnlyList<stri
 
 /// <summary>
 /// Per-tool permission presentation next to
-/// <see cref="CellForgeDiffPreviewPanel"/> ([steal/opencode] #1170 (c)+(e),
+/// <see cref="HarborDiffPreviewPanel"/> ([steal/opencode] #1170 (c)+(e),
 /// epic #1155; sources <c>permissionPresentation()</c> in opencode's
 /// <c>packages/tui/src/util/permission.ts</c>).
 /// Builds what the user decides on: edit shows title+diff, shell the

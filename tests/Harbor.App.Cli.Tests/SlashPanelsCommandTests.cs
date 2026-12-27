@@ -76,7 +76,7 @@ public class SlashPanelsCommandTests
         public IRendererPipeline? RendererPipeline => null;
         public Harbor.Hosting.PluginReloadService? PluginReload => null;
         public IProviderHealthCheck? HealthCheck => null;
-        public IGitQuery? Git { get; set; }
+        public Harbor.Ipc.IHarborPanelDataClient? PanelData { get; set; }
         public Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry { get; set; }
         public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
         public void WakeUp() { }
@@ -442,12 +442,12 @@ public class SlashPanelsCommandTests
         var t0 = new DateTimeOffset(2026, 5, 4, 0, 0, 0, TimeSpan.Zero);
         var store = new FakeStore();
         store.Add(Make("ccc00003", "Only session", t0) with { Directory = "/wts/one" });
-        var git = new TestGitQuery(worktrees: [
+        var git = new TestWorktreePanelData([
             new GitWorktreeInfo("/wts/one", "main", IsBare: false),
             new GitWorktreeInfo("/wts/scratch", "wip", IsBare: false),
             // A bare store is never a jump target — the seeder drops it.
             new GitWorktreeInfo("/wts/bare.git", null, IsBare: true)]);
-        var host = new FakeHost(store.Sessions["ccc00003"], store, new AuthStore(new JsonConfigStore())) { Git = git };
+        var host = new FakeHost(store.Sessions["ccc00003"], store, new AuthStore(new JsonConfigStore())) { PanelData = git };
 
         await new JumpCommand().ExecuteAsync(new TuiCommandContext(host, "jump"), CancellationToken.None);
 
@@ -667,5 +667,36 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
         await RenderAsync(rig);
         await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
+    }
+
+    private sealed class TestWorktreePanelData(IReadOnlyList<GitWorktreeInfo> worktrees) : Harbor.Ipc.IHarborPanelDataClient
+    {
+        public string? AskedFor { get; private set; }
+
+        public Task<CSharpFunctionalExtensions.Result<Harbor.Ipc.PanelDataResult>> QueryPanelDataAsync(
+            Harbor.Ipc.PanelDataQuery query,
+            CancellationToken ct = default)
+        {
+            AskedFor = query.Path;
+            var builder = new System.Text.StringBuilder("{\"worktrees\":[");
+            for (int i = 0; i < worktrees.Count; i++)
+            {
+                if (i > 0)
+                {
+                    builder.Append(',');
+                }
+
+                GitWorktreeInfo info = worktrees[i];
+                builder.Append("{\"path\":\"").Append(System.Text.Json.JsonEncodedText.Encode(info.Path).Value).Append("\",\"branch\":");
+                builder.Append(info.Branch is null
+                    ? "null"
+                    : "\"" + System.Text.Json.JsonEncodedText.Encode(info.Branch).Value + "\"");
+                builder.Append(",\"isBare\":").Append(info.IsBare ? "true" : "false").Append('}');
+            }
+
+            builder.Append("]}");
+            return Task.FromResult(CSharpFunctionalExtensions.Result.Success(
+                new Harbor.Ipc.PanelDataResult((int)query.Kind, builder.ToString())));
+        }
     }
 }

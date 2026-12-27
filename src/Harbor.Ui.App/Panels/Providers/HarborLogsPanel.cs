@@ -1,13 +1,12 @@
 using Harbor.Ui.Framework.Diagnostics;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native logs panel: live <c>ILogger</c> output surfaced from
@@ -16,19 +15,11 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     filter, <c>c</c> clears the buffer, Enter expands the selected message,
 ///     and <c>F12</c> toggles the panel.
 /// </summary>
-public sealed class CellForgeLogsPanel : CellForgePanelBase
+public sealed class HarborLogsPanel : PanelProviderBase
 {
-    private enum LogFilter : byte
-    {
-        All = 0,
-        Information = 1,
-        Warning = 2,
-        Error = 3,
-    }
-
     private readonly object _gate = new();
     private int _offset;
-    private LogFilter _filter = LogFilter.All;
+    private PanelLogFilter _filter = PanelLogFilter.All;
     private bool _details;
 
     /// <inheritdoc />
@@ -60,15 +51,10 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
         }
 
         IReadOnlyList<DiagnosticEntry> recent = panel.GetRecent(200);
-        LogFilter filter;
-        bool details;
-        int offset;
-        lock (_gate)
-        {
-            filter = _filter;
-            details = _details;
-            offset = _offset;
-        }
+        bool stored = ctx.Deps.Store is not null;
+        PanelLogFilter filter = stored ? ctx.State.Panels.LogsFilter : ReadFilterFallback();
+        bool details = stored ? ctx.State.Panels.LogsDetails : ReadDetailsFallback();
+        int offset = stored ? ctx.State.Panels.LogsOffset : ReadOffsetFallback();
 
         var visible = new List<DiagnosticEntry>(recent.Count);
         for (int i = 0; i < recent.Count; i++)
@@ -199,11 +185,9 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
         }
 
         IReadOnlyList<DiagnosticEntry> recent = panel.GetRecent(200);
-        LogFilter filter;
-        lock (_gate)
-        {
-            filter = _filter;
-        }
+        PanelLogFilter filter = ctx.Deps.Store is not null
+            ? ctx.State.Panels.LogsFilter
+            : ReadFilterFallback();
 
         int count = 0;
         for (int i = 0; i < recent.Count; i++)
@@ -216,10 +200,17 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
         {
-            lock (_gate)
+            if (ctx.Deps.Store is { } filterStore)
             {
-                _filter = (LogFilter)(((int)_filter + 1) % 4);
-                _offset = 0;
+                _ = filterStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.CycleLogsFilter()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _filter = (PanelLogFilter)(((int)_filter + 1) % 4);
+                    _offset = 0;
+                }
             }
 
             return true;
@@ -228,10 +219,17 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
         if (key.Code == UiKeyCode.Char && key.Character is 'c' or 'C')
         {
             panel.Clear();
-            lock (_gate)
+            if (ctx.Deps.Store is { } clearStore)
             {
-                _offset = 0;
-                _details = false;
+                _ = clearStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ClearLogsView()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _offset = 0;
+                    _details = false;
+                }
             }
 
             return true;
@@ -239,74 +237,114 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
 
         if (PanelKeys.IsEnter(key))
         {
-            lock (_gate)
+            if (ctx.Deps.Store is { } detailStore)
             {
-                _details = !_details;
+                _ = detailStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleLogsDetails()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _details = !_details;
+                }
             }
 
             return true;
         }
 
         int page = Math.Max(1, ctx.Height - 4);
+        int currentOffset = ctx.Deps.Store is not null ? ctx.State.Panels.LogsOffset : ReadOffsetFallback();
+        int current = count <= 0 ? 0 : Math.Clamp(currentOffset, 0, count - 1);
+        int next = current;
+        bool moved = true;
+        switch (key.Code)
+        {
+            case UiKeyCode.Up:
+                next = Math.Min(count - 1, current + 1);
+                break;
+            case UiKeyCode.Down:
+                next = Math.Max(0, current - 1);
+                break;
+            case UiKeyCode.PageUp:
+                next = Math.Min(count - 1, current + page);
+                break;
+            case UiKeyCode.PageDown:
+                next = Math.Max(0, current - page);
+                break;
+            case UiKeyCode.Home:
+                next = Math.Max(0, count - 1);
+                break;
+            case UiKeyCode.End:
+                next = 0;
+                break;
+            case UiKeyCode.Char when key.Character is 'k' or 'K':
+                next = Math.Min(count - 1, current + 1);
+                break;
+            case UiKeyCode.Char when key.Character is 'j' or 'J':
+                next = Math.Max(0, current - 1);
+                break;
+            default:
+                moved = false;
+                break;
+        }
+
+        if (!moved)
+        {
+            return false;
+        }
+
+        if (ctx.Deps.Store is { } offsetStore)
+        {
+            _ = offsetStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetLogsOffset(Math.Max(0, next))));
+        }
+        else
+        {
+            lock (_gate)
+            {
+                _offset = Math.Max(0, next);
+            }
+        }
+
+        return true;
+    }
+
+    private PanelLogFilter ReadFilterFallback()
+    {
         lock (_gate)
         {
-            int current = count <= 0 ? 0 : Math.Clamp(_offset, 0, count - 1);
-            int next = current;
-            bool moved = true;
-            switch (key.Code)
-            {
-                case UiKeyCode.Up:
-                    next = Math.Min(count - 1, current + 1);
-                    break;
-                case UiKeyCode.Down:
-                    next = Math.Max(0, current - 1);
-                    break;
-                case UiKeyCode.PageUp:
-                    next = Math.Min(count - 1, current + page);
-                    break;
-                case UiKeyCode.PageDown:
-                    next = Math.Max(0, current - page);
-                    break;
-                case UiKeyCode.Home:
-                    next = Math.Max(0, count - 1);
-                    break;
-                case UiKeyCode.End:
-                    next = 0;
-                    break;
-                case UiKeyCode.Char when key.Character is 'k' or 'K':
-                    next = Math.Min(count - 1, current + 1);
-                    break;
-                case UiKeyCode.Char when key.Character is 'j' or 'J':
-                    next = Math.Max(0, current - 1);
-                    break;
-                default:
-                    moved = false;
-                    break;
-            }
-
-            if (!moved)
-            {
-                return false;
-            }
-
-            _offset = Math.Max(0, next);
-            return true;
+            return _filter;
         }
     }
 
-    private static bool Passes(LogLevel level, LogFilter filter) => filter switch
+    private bool ReadDetailsFallback()
     {
-        LogFilter.Information => (int)level >= (int)LogLevel.Information,
-        LogFilter.Warning => (int)level >= (int)LogLevel.Warning,
-        LogFilter.Error => (int)level >= (int)LogLevel.Error,
+        lock (_gate)
+        {
+            return _details;
+        }
+    }
+
+    private int ReadOffsetFallback()
+    {
+        lock (_gate)
+        {
+            return _offset;
+        }
+    }
+
+    private static bool Passes(LogLevel level, PanelLogFilter filter) => filter switch
+    {
+        PanelLogFilter.Information => (int)level >= (int)LogLevel.Information,
+        PanelLogFilter.Warning => (int)level >= (int)LogLevel.Warning,
+        PanelLogFilter.Error => (int)level >= (int)LogLevel.Error,
         _ => true,
     };
 
-    private static string FilterName(LogFilter filter) => filter switch
+    private static string FilterName(PanelLogFilter filter) => filter switch
     {
-        LogFilter.Information => "INFO+",
-        LogFilter.Warning => "WARN+",
-        LogFilter.Error => "ERROR+",
+        PanelLogFilter.Information => "INFO+",
+        PanelLogFilter.Warning => "WARN+",
+        PanelLogFilter.Error => "ERROR+",
         _ => "ALL",
     };
 
@@ -327,7 +365,7 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
         _ => PanelLineKind.Value,
     };
 
-    private static PanelLine FilterLine(LogFilter filter)
+    private static PanelLine FilterLine(PanelLogFilter filter)
     {
         string active = FilterName(filter);
         return PanelView.Segments(
@@ -341,11 +379,11 @@ public sealed class CellForgeLogsPanel : CellForgePanelBase
             new PanelSpan("ERROR", PanelLineKind.Error));
     }
 
-    private static PanelLineKind FilterKind(LogFilter filter) => filter switch
+    private static PanelLineKind FilterKind(PanelLogFilter filter) => filter switch
     {
-        LogFilter.Information => PanelLineKind.Success,
-        LogFilter.Warning => PanelLineKind.Warning,
-        LogFilter.Error => PanelLineKind.Error,
+        PanelLogFilter.Information => PanelLineKind.Success,
+        PanelLogFilter.Warning => PanelLineKind.Warning,
+        PanelLogFilter.Error => PanelLineKind.Error,
         _ => PanelLineKind.Accent,
     };
 

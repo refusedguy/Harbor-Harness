@@ -42,11 +42,7 @@ internal sealed record CellForgeOptionalServices(
     Harbor.Hosting.PluginReloadService? PluginReload,
     IProviderHealthCheck? HealthCheck,
     Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry,
-    Harbor.Application.Diagnostics.DiagnosticsAggregator? DiagnosticsAggregator,
-    // #857: the worktree column of the /jump palette. Null in test doubles and
-    // in a host that registered no query — the command then lists sessions
-    // only, the degradation the jump panel already documents.
-    Harbor.Abstractions.Git.IGitQuery? GitQuery)
+    Harbor.Application.Diagnostics.DiagnosticsAggregator? DiagnosticsAggregator)
 {
     /// <summary>
     ///     The harness-side change oracle (#1745). Null in test doubles and in
@@ -62,8 +58,11 @@ internal sealed record CellForgeOptionalServices(
     /// </summary>
     public Harbor.App.Cli.Update.UpdateService? UpdateService { get; init; }
 
-    /// <summary>Directory lister behind the file-tree panel; null shows the honest unavailable state.</summary>
-    public Harbor.Ui.App.Panels.IFileTreeLoader? FileTrees { get; init; }
+    /// <summary>Panel-data role behind the file-tree and other panel queries; null shows the honest unavailable state.</summary>
+    public Harbor.Ui.App.Panels.IPanelDataGateway? PanelData { get; init; }
+
+    /// <summary>Session role for panel reads (transcript); null lets the runner fall back to the local store.</summary>
+    public Harbor.Ipc.IHarborSessionClient? SessionClient { get; init; }
 
     /// <summary>Shared ILogger ring buffer behind the logs panel; null shows the honest unavailable state.</summary>
     public Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? Diagnostics { get; init; }

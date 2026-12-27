@@ -1,11 +1,10 @@
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>Visual role of one panel row, painted in the sidebar's muted/accent language.</summary>
-internal enum PanelLineKind : byte
+public enum PanelLineKind : byte
 {
     Normal = 0,
     Section = 1,
@@ -23,7 +22,7 @@ internal enum PanelLineKind : byte
 }
 
 /// <summary>One styled run inside a panel row.</summary>
-internal readonly record struct PanelSpan(string Text, PanelLineKind Kind = PanelLineKind.Normal);
+public readonly record struct PanelSpan(string Text, PanelLineKind Kind = PanelLineKind.Normal);
 
 /// <summary>
 ///     One styled panel row. The text is the contract; the kind and optional
@@ -31,7 +30,7 @@ internal readonly record struct PanelSpan(string Text, PanelLineKind Kind = Pane
 ///     role color (timestamps, levels, messages, filter badges); the rest of the
 ///     panel API keeps using one kind per row.
 /// </summary>
-internal readonly record struct PanelLine(
+public readonly record struct PanelLine(
     string Text,
     PanelLineKind Kind = PanelLineKind.Normal,
     IReadOnlyList<PanelSpan>? Spans = null);
@@ -188,9 +187,6 @@ internal static class PanelView
 
         return text;
     }
-
-    public static string WindowStatus(int start, int end, int total) =>
-        total <= end - start ? string.Empty : $"{start + 1}-{end} of {total}";
 }
 
 /// <summary>Key classification shared by the list-backed panels.</summary>

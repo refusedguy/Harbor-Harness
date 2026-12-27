@@ -92,7 +92,7 @@ with dimension tags (`theme:`, `size:`, `shell:`, `panel:`, `settings:`,
 `mascot-candidate:`, `mascot-state:`, `palette:`, `overlay:`,
 `panels-placement:`, `regression:`, `flow:`), keep `UiDebugGallery.Validate`
 updated, and cover them in `tests/Harbor.App.Cli.Tests/UiDebugGalleryTests.cs`.
-Panel scenarios are generated from `CellForgePanelRegistry`, so they follow
+Panel scenarios are generated from `HarborPanelCatalog`, so they follow
 registry removals automatically.
 
 Real-terminal evidence and the PR sticky comment still come from the CI

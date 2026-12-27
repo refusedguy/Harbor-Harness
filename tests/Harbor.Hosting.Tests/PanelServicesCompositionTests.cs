@@ -52,7 +52,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_RegistersEveryServiceThePanelBagProjects()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         await Assert.That(sp.GetService<HarborUiStore>()).IsNotNull();
         await Assert.That(sp.GetService<IPanelRegistry>()).IsNotNull();
@@ -64,14 +64,11 @@ public class PanelServicesCompositionTests
         await Assert.That(deps.PanelRegistry).IsNotNull();
         await Assert.That(deps.SessionStore).IsNotNull();
 
-        // #666: the jump palette's worktree query. This is the assertion that
-        // catches the mistake the change was most likely to make — registering
-        // `IGitQuery` in the Avalonia app, beside the branch badge that already
-        // had one, and leaving the CLI with a null query. The panel would then
-        // list sessions only, quietly, on the renderer that is the CLI default,
-        // and every gate in this repository would still be green.
+        // #666 still registers IGitQuery for the session branch badge, while the
+        // jump palette and file tree use the panel-data gateway over the role.
         await Assert.That(sp.GetService<IGitQuery>()).IsNotNull();
-        await Assert.That(deps.Git).IsNotNull();
+        await Assert.That(deps.PanelData).IsNotNull();
+        await Assert.That(deps.SessionClient).IsNotNull();
     }
 
     /// <summary>
@@ -85,7 +82,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_UnregisteredPanelServices_DegradeToNull()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         PanelServices deps = PanelServices.FromContainer(sp);
 
@@ -102,7 +99,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task CellForgeBackend_ReceivesAProjectedPanelBag()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         using var renderer = new CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<CellForgeTuiRenderer>>(),
@@ -123,7 +120,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task CellForgeBackend_DerivesTheBagFromItsOwnInjectedDependencies()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
         var store = sp.GetRequiredService<HarborUiStore>();
 
         using var renderer = new CellForgeTuiRenderer(
@@ -143,7 +140,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_RegistersEveryServiceTheToolCatalogInjects()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         await Assert.That(sp.GetService<ILspService>()).IsNotNull();
         await Assert.That(sp.GetService<IMcpRegistry>()).IsNotNull();
@@ -159,7 +156,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_RegistersReadAndEdit_EvenWithoutAnLspService()
     {
-        using var sp = CompositionFixtures.Compose(new HarborComposeOptions
+        await using var sp = CompositionFixtures.Compose(new HarborComposeOptions
         {
             HarborDir = TempHarborDir(),
             DefaultStorageBackend = "memory",

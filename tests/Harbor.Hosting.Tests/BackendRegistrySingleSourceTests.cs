@@ -196,7 +196,7 @@ public class BackendRegistrySingleSourceTests
             {
                 await EnvScope.WithAsync("HARBOR_TUI", "plain", async () =>
                 {
-                    using var sp = Compose();
+                    await using var sp = Compose();
                     IRendererPipeline pipeline = sp.GetRequiredService<IRendererPipeline>();
                     var swapTargets = pipeline.AvailableBackends.ToArray();
 
@@ -232,7 +232,7 @@ public class BackendRegistrySingleSourceTests
             {
                 await EnvScope.WithAsync("HARBOR_TUI", "consoleex", async () =>
                 {
-                    using var sp = Compose();
+                    await using var sp = Compose();
                     IRendererPipeline pipeline = sp.GetRequiredService<IRendererPipeline>();
                     var swapTargets = pipeline.AvailableBackends.ToArray();
 

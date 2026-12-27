@@ -1,11 +1,10 @@
 using System.Collections.Immutable;
 using System.IO;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native file-tree panel: tree of the working directory, directories
@@ -14,7 +13,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     parent, r refreshes. Build only asks the injected loader; all I/O stays
 ///     off the render thread.
 /// </summary>
-public sealed class CellForgeFileTreePanel : CellForgePanelBase
+public sealed class HarborFileTreePanel : PanelProviderBase
 {
     private readonly PanelCursorState _cursor = new("file-tree");
 
@@ -34,10 +33,10 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         string dir = ctx.State.Workspace.ResolvePanelDirectory(Id);
-        IFileTreeLoader? loader = ctx.Deps.FileTrees;
+        IPanelDataGateway? loader = ctx.Deps.PanelData;
         if (loader is not null)
         {
-            loader.Request(Id, dir, ctx.Deps.Store);
+            loader.RequestFileTree(Id, dir, ctx.Deps.Store);
         }
 
         FileTreeSnapshot snapshot = ctx.State.Workspace.FileTreeFor(Id, dir);
@@ -66,7 +65,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
             if (loader is null)
             {
                 rows.Add(PanelView.Error("Directory loader unavailable."));
-                rows.Add(PanelView.Label("This host did not register an IFileTreeLoader."));
+                rows.Add(PanelView.Label("This host did not wire a panel-data gateway."));
                 return rows;
             }
 
@@ -142,27 +141,27 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
             List<VisibleNode> nodes = Flatten(ctx, Id, snapshot.Entries);
             int cursor = _cursor.Clamped(ctx, nodes.Count);
             VisibleNode? current = cursor >= 0 && cursor < nodes.Count ? nodes[cursor] : null;
-            if (current is not null && ctx.Deps.Store is { } store)
+            if (current is not null && ctx.Deps.Store is { } enterStore)
             {
                 if (current.Entry.IsDirectory)
                 {
                     bool wasExpanded = ctx.State.Workspace.IsFileTreeNodeExpanded(Id, current.Entry.FullPath);
-                    _ = store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
+                    _ = enterStore.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
                     if (!wasExpanded
                         && current.Entry.ChildEntries.IsEmpty
-                        && ctx.Deps.FileTrees is not null)
+                        && ctx.Deps.PanelData is not null)
                     {
                         // The loader walks expanded directories on demand; drop
                         // the settled snapshot so the next frame reloads with
                         // the new expansion set and fills this node's children.
-                        _ = store.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
+                        _ = enterStore.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
                     }
                 }
                 else
                 {
                     string existing = ctx.State.Workspace.Input.Text;
                     string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
-                    _ = store.Dispatch(new HarborAppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
+                    _ = enterStore.Dispatch(new HarborAppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
                 }
             }
 
@@ -177,9 +176,9 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
         if (key.Code == UiKeyCode.Char && key.Character is 'h' or 'H')
         {
             string currentDir = ctx.State.Workspace.ResolvePanelDirectory(Id);
-            if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent && ctx.Deps.Store is { } store)
+            if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent && ctx.Deps.Store is { } parentStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.SetPanelDirectory(Id, parent));
+                _ = parentStore.Dispatch(new HarborAppMsg.SetPanelDirectory(Id, parent));
             }
 
             return true;
@@ -187,9 +186,9 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'r' or 'R')
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } refreshStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
+                _ = refreshStore.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
             }
 
             _cursor.Write(ctx, 0);

@@ -4,7 +4,7 @@ namespace Harbor.Ui.App.Panels;
 /// <summary>
 ///     Single source of truth for the builtin help-panel hotkey table. Both the
 ///     Spectre (<c>contrib/tui/Harbor.Tui.SpectreTui/Panels/Builtin/HelpPanel</c>)
-///     and CellForge (<c>CellForgeHelpPanel</c>) help panels render these rows —
+///     and CellForge (<c>HarborHelpPanel</c>) help panels render these rows —
 ///     each in its own widget style (markup vs plain cells) — so the keymap text
 ///     can no longer drift between renderers. Mirrors the
 ///     <see cref="Harbor.Ui.App.State.ChatKeyMap"/> default bindings.

@@ -156,6 +156,10 @@ public static class HarborAppReducer
         {
             WhichKey = WhichKeyReducer.Reduce(state.WhichKey, message.Message),
         }),
+        HarborAppMsg.Panels message => HarborEffects.NoOp(state with
+        {
+            Panels = PanelsReducer.Reduce(state.Panels, message.Message),
+        }),
         _ => HarborEffects.NoOp(state)
     };
 

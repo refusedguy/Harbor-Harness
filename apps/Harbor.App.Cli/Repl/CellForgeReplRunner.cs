@@ -344,7 +344,7 @@ internal sealed class CellForgeReplRunner(
     Harbor.Hosting.PluginReloadService? ITuiCommandSurface.PluginReload => optional.PluginReload;
     IProviderHealthCheck? ITuiCommandSurface.HealthCheck => optional.HealthCheck;
     Harbor.Ui.App.Panels.IPanelRegistry? ITuiCommandSurface.PanelRegistry => Panels.Registry;
-    IGitQuery? ITuiCommandSurface.Git => optional.GitQuery;
+    IHarborPanelDataClient? ITuiCommandSurface.PanelData => optional.PanelData;
 
     /// <summary>Images staged by <c>/attach</c> for the next user turn (#386).</summary>
     internal readonly ImageAttachmentStash _attachments = new();

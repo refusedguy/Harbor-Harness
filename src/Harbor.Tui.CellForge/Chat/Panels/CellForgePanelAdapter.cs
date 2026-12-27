@@ -90,8 +90,8 @@ public static class CellForgePanelAdapter
     }
 
     /// <summary>
-    ///     Build styled rows for a panel. Builtins derive from
-    ///     <see cref="CellForgePanelBase"/>; plugins and other providers fall back
+    ///     Build styled rows for a panel. Builtins implement
+    ///     <see cref="IPanelRowProvider"/>; plugins and other providers fall back
     ///     to plain rows so the dock never depends on a CellForge-only type.
     /// </summary>
     internal static IReadOnlyList<PanelLine> RenderToStyledRows(
@@ -104,9 +104,9 @@ public static class CellForgePanelAdapter
         Harbor.Abstractions.Extensions.Ensure.NotNull(provider);
         Harbor.Abstractions.Extensions.Ensure.NotNull(state);
         var ctx = new PanelContext(state, width, height, services);
-        if (provider is CellForgePanelBase builtin)
+        if (provider is IPanelRowProvider builtin)
         {
-            return builtin.BuildLines(ctx);
+            return builtin.BuildRows(ctx);
         }
 
         IReadOnlyList<string> rows = RenderToRows(provider, ctx);

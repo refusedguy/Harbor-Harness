@@ -1,29 +1,27 @@
-using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
-///     Cell-native terminal panel: shows the scrollback of the live floating
+///     Terminal panel: shows the scrollback of the live floating
 ///     terminal session when the host provides one, and an explicit idle state
 ///     otherwise. The provider never opens an OS process by itself; j/k/PgUp/PgDn
 ///     scroll the mirrored scrollback and End returns to the live tail.
 /// </summary>
-public sealed class CellForgeTerminalPanel : CellForgePanelBase
+public sealed class HarborTerminalPanel : PanelProviderBase
 {
-    private readonly Func<FloatingTerminalSession?>? _session;
+    private readonly Func<ITerminalPanelSession?>? _session;
     private readonly object _gate = new();
     private int _scroll;
 
     /// <summary>Create an idle terminal panel.</summary>
-    public CellForgeTerminalPanel()
+    public HarborTerminalPanel()
     {
     }
 
     /// <summary>Create a terminal panel with a live-session accessor.</summary>
-    public CellForgeTerminalPanel(Func<FloatingTerminalSession?> session)
+    public HarborTerminalPanel(Func<ITerminalPanelSession?> session)
     {
         _session = session;
     }
@@ -40,6 +38,14 @@ public sealed class CellForgeTerminalPanel : CellForgePanelBase
     /// <inheritdoc />
     public override int DefaultSize => 10;
 
+    private int ReadScrollFallback()
+    {
+        lock (_gate)
+        {
+            return _scroll;
+        }
+    }
+
     private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
@@ -47,7 +53,7 @@ public sealed class CellForgeTerminalPanel : CellForgePanelBase
         {
             PanelView.Section("Terminal"),
         };
-        FloatingTerminalSession? session = _session?.Invoke();
+        ITerminalPanelSession? session = _session?.Invoke();
         if (session is null || !session.IsAlive)
         {
             rows.Add(PanelView.Rule(ctx.Width));
@@ -58,19 +64,20 @@ public sealed class CellForgeTerminalPanel : CellForgePanelBase
         }
 
         IReadOnlyList<string> lines = session.Lines;
-        int scroll;
-        lock (_gate)
-        {
-            scroll = _scroll;
-        }
+        int scroll = ctx.Deps.Store is not null
+            ? ctx.State.Panels.TerminalScroll
+            : ReadScrollFallback();
 
         rows.Add(PanelView.Label($"{session.Title} · live · {lines.Count} lines"));
         rows.Add(PanelView.Rule(ctx.Width));
         int maxScroll = Math.Max(0, lines.Count - Math.Max(1, ctx.Height - 4));
         scroll = Math.Clamp(scroll, 0, maxScroll);
-        lock (_gate)
+        if (ctx.Deps.Store is null)
         {
-            _scroll = scroll;
+            lock (_gate)
+            {
+                _scroll = scroll;
+            }
         }
 
         bool showBelow = scroll > 0;
@@ -101,7 +108,7 @@ public sealed class CellForgeTerminalPanel : CellForgePanelBase
             return false;
         }
 
-        FloatingTerminalSession? session = _session?.Invoke();
+        ITerminalPanelSession? session = _session?.Invoke();
         if (session is null || !session.IsAlive)
         {
             return false;
@@ -110,45 +117,56 @@ public sealed class CellForgeTerminalPanel : CellForgePanelBase
         int lines = session.Lines.Count;
         int max = Math.Max(0, lines - Math.Max(1, ctx.Height - 4));
         int page = Math.Max(1, ctx.Height - 5);
-        lock (_gate)
+        int current = Math.Clamp(
+            ctx.Deps.Store is not null ? ctx.State.Panels.TerminalScroll : ReadScrollFallback(),
+            0,
+            max);
+        int next = current;
+        bool moved = true;
+        switch (key.Code)
         {
-            int current = Math.Clamp(_scroll, 0, max);
-            int next = current;
-            bool moved = true;
-            switch (key.Code)
-            {
-                case UiKeyCode.Up:
-                case UiKeyCode.Char when key.Character is 'k' or 'K':
-                    next = Math.Min(max, current + 1);
-                    break;
-                case UiKeyCode.Down:
-                case UiKeyCode.Char when key.Character is 'j' or 'J':
-                    next = Math.Max(0, current - 1);
-                    break;
-                case UiKeyCode.PageUp:
-                    next = Math.Min(max, current + page);
-                    break;
-                case UiKeyCode.PageDown:
-                    next = Math.Max(0, current - page);
-                    break;
-                case UiKeyCode.Home:
-                    next = max;
-                    break;
-                case UiKeyCode.End:
-                    next = 0;
-                    break;
-                default:
-                    moved = false;
-                    break;
-            }
-
-            if (!moved)
-            {
-                return false;
-            }
-
-            _scroll = next;
-            return true;
+            case UiKeyCode.Up:
+            case UiKeyCode.Char when key.Character is 'k' or 'K':
+                next = Math.Min(max, current + 1);
+                break;
+            case UiKeyCode.Down:
+            case UiKeyCode.Char when key.Character is 'j' or 'J':
+                next = Math.Max(0, current - 1);
+                break;
+            case UiKeyCode.PageUp:
+                next = Math.Min(max, current + page);
+                break;
+            case UiKeyCode.PageDown:
+                next = Math.Max(0, current - page);
+                break;
+            case UiKeyCode.Home:
+                next = max;
+                break;
+            case UiKeyCode.End:
+                next = 0;
+                break;
+            default:
+                moved = false;
+                break;
         }
+
+        if (!moved)
+        {
+            return false;
+        }
+
+        if (ctx.Deps.Store is { } store)
+        {
+            _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetTerminalScroll(next)));
+        }
+        else
+        {
+            lock (_gate)
+            {
+                _scroll = next;
+            }
+        }
+
+        return true;
     }
 }

@@ -396,8 +396,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > models, fuzzy scorer, `CommandPaletteCatalog`/`PaletteIconMap` and
 > `KeybindingsCatalog`, stored as `HarborUiState.CommandPalette` and folded through
 > `HarborAppMsg.CommandPalette` in the shared `HarborUiStore`. Palette surface
-> metadata projects from the single `SlashCommandCatalog`; the CLI adapter keeps
-> `PanelRowCatalog` and supplies panel-row items through `ShowSurface`, and
+> metadata projects from the single `SlashCommandCatalog`; the CLI adapter supplies
+> panel-row items from `Harbor.Ui.App.Panels.PanelRowCatalog` through `ShowSurface`, and
 > commit/input effects route through the controller action port or frame-local
 > handlers. The CellForge `CommandPaletteView` keeps paint, measurement, viewport
 > sync and key forwarding only; `CommandPaletteModel`, `CommandPaletteModels`,
@@ -408,6 +408,26 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `Harbor.Ui.App`, the CellForge matrix allowed-set entry for ViewModels was
 > removed and the still-compile-required declared reference is tracked as
 > declared-but-unbound in `EnforcerIntegrityTests`.
+> **ADR-088 S13 panels and panel data slice (2026-12-27).** `Harbor.Ui.App/Panels/`
+> owns the builtin panel providers (`HarborHelpPanel`, `HarborTodoListPanel`,
+> `HarborDiffPreviewPanel`, `HarborFileTreePanel`, `HarborTokenBreakdownPanel`,
+> `HarborDiagnosticsPanel`, `HarborLogsPanel`, `HarborSubagentsPanel`,
+> `HarborPrCommentCardsPanel`, `HarborToolsPanel`, `HarborTerminalPanel`,
+> `HarborSkillFreshnessPanel`), `HarborPanelCatalog`/`PanelArbiter`, metadata and
+> row catalogs (`PanelMetadata`, `PanelRowCatalog`), widget decoders and the
+> styled row vocabulary (`PanelView`, `PanelLine`), plus the
+> `HarborUiState.Panels` view-state slice (`PanelsUiState`/`PanelsMsg`/
+> `PanelsReducer`). `HunkVirtualizer` moved to `Harbor.Ui.App/State`. CellForge
+> keeps only `CellForgePanelAdapter`, the dock paint/hit surface and
+> `FloatingTerminalSession` (implementing `ITerminalPanelSession`); the terminal
+> pane launcher stays in `Harbor.Terminal.Pty`.
+> `HarborClientHost.PanelData` (`PanelDataController` implementing
+> `IPanelDataGateway` over `IHarborPanelDataClient`) serves typed panel documents
+> and demand-driven file-tree loads for local in-process and remote IPC clients;
+> `/jump` worktrees and subagent reads cross the panel-data/session roles. The
+> workspace-local `FileTreeLoader` remains only as a fallback when the
+> panel-data role returns `UNSUPPORTED`; `GitService`'s session branch badge
+> stays the one non-panel direct `IGitQuery` consumer.
 > **ADR-088 S3 model-picker slice (2026-12-27).** `Harbor.Ui.App/ModelPicker/`
 > owns `ModelPickerUiState`, `ModelPickerMsg`, `ModelPickerReducer`,
 > `ModelPickerKeyRouter`, `ModelPickerController`, `IModelPickerHostPort` and
@@ -1216,7 +1236,7 @@ harmless copy. It survives for a visible-output reason, and the reason is still 
 - Collapsing it means calling `StatusMappers` and accepting a label change, or
   relocating the canonical table downward — a behavior or architecture change, not a doc fix.
 - `"running"` is pinned as visible CellForge output by
-  `CellForgeSubagentsPanelTests.FormatAge_And_StatusText_CoverVocabulary`, so relabelling
+  `HarborSubagentsPanelTests.FormatAge_And_StatusText_CoverVocabulary`, so relabelling
   is a visible-output decision owed its own issue.
 
 Two things keep the record honest rather than an allowlist that rots into a blanket
@@ -1652,7 +1672,7 @@ whose type no longer exists. #668: the
 terminal `JsonThemeLoader` and `ThemeFileWatcher` were not a filesystem permission but a
 second implementation of theme loading beside `ThemeStore`. They read through
 `IThemeStore` now, and `ThemeStoreSeamRules` fails if a second implementation of that
-port appears. #667: the two `CellForgeFileTreePanel` rows — the file tree, described
+port appears. #667: the two `HarborFileTreePanel` rows — the file tree, described
 below. #666: the last row of all —
 `PRESENTATION-MUST-NOT-SPAWN-SUBPROCESSES` on the since-deleted jump palette panel,
 which forked `git worktree list --porcelain` from inside a painted frame; it was moved
@@ -1695,7 +1715,7 @@ genuinely must stay, add a row with a real issue URL.
 
 ### ARCH-5 completed — the file tree (#667)
 
-`CellForgeFileTreePanel` was the clearest example of why a rule needs a *design* and not
+`HarborFileTreePanel` was the clearest example of why a rule needs a *design* and not
 just a moved call. It listed the working directory with `Directory.EnumerateDirectories`
 / `EnumerateFiles` and read `FileAttributes`, from inside `Build` — inside a painted
 frame. Deleting those three calls was not possible on its own, because the listing lived
@@ -1706,7 +1726,7 @@ Three layers had to land together:
 |---|---|---|
 | State | `_entries` + `_entriesDir` fields, lock-guarded | `HarborUiState.Workspace.FileTrees` → `FileTreeSnapshot`, reducer-written |
 | Seam | none — the call was inline | Domain `IDirectoryLister`, implemented by `SystemDirectoryLister` (Application) |
-| Cancellation | none | `FileTreeLoader` owns a per-panel `CancellationTokenSource` |
+| Cancellation | none | `PanelDataController` owns a per-panel `CancellationTokenSource` over the panel-data role; `FileTreeLoader` stays as the workspace-local fallback when the role answers `UNSUPPORTED` |
 
 The third layer is what makes the second one safe rather than merely relocated: a walk
 is bounded (entry cap), cancellable, and superseded — navigating away cancels the walk

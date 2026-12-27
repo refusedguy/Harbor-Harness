@@ -2,6 +2,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ipc;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -41,7 +42,8 @@ public sealed class HarborClientHost : IEventBus, IDisposable, IAsyncDisposable
         ulong? sinceSequence = null,
         Func<string, Maybe<IReadOnlyList<AgentMessage>>>? cachedHistory = null,
         Func<long>? historyGeneration = null,
-        Func<string, CancellationToken, Task<IReadOnlyList<AgentMessage>>>? historyLoader = null)
+        Func<string, CancellationToken, Task<IReadOnlyList<AgentMessage>>>? historyLoader = null,
+        IFileTreeLoader? localFileTreeFallback = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _sinceSequence = sinceSequence;
@@ -60,6 +62,7 @@ public sealed class HarborClientHost : IEventBus, IDisposable, IAsyncDisposable
         InteractionUi = new InteractionUiController(Store, Interactions);
         Queue = new QueueController(Run);
         CostAlerts = new CostAlertMonitor();
+        PanelData = new PanelDataController(client, localFileTreeFallback);
         _projector = new EventProjector(
             historyLoader ?? Sessions.GetHistoryForAgentAsync,
             () => Sessions.ActiveSessionId,
@@ -94,6 +97,9 @@ public sealed class HarborClientHost : IEventBus, IDisposable, IAsyncDisposable
 
     /// <summary>Session-scoped cost-alert threshold state.</summary>
     public CostAlertMonitor CostAlerts { get; }
+
+    /// <summary>Typed panel-data queries and demand-driven file-tree loads over the role.</summary>
+    public PanelDataController PanelData { get; }
 
     /// <summary>Latest sequence observed by the transport, when tracked.</summary>
     public ulong? LastSequence => _client.LastSequence;
@@ -179,6 +185,7 @@ public sealed class HarborClientHost : IEventBus, IDisposable, IAsyncDisposable
 
         Connection.Changed -= OnConnectionChanged;
         InteractionUi.Dispose();
+        PanelData.Dispose();
         Connection.Dispose();
         _lifetime.Cancel();
     }

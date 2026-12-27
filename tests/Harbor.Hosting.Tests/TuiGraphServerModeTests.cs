@@ -35,7 +35,7 @@ public class TuiGraphServerModeTests
             {
                 await EnvScope.WithAsync("HARBOR_TUI", null, async () =>
                 {
-                    using var sp = Compose();
+                    await using var sp = Compose();
 
                     await Assert.That(sp.GetService<ITuiRenderer>()).IsNull();
                     await Assert.That(sp.GetService<HarborUiStore>()).IsNull();
@@ -56,7 +56,7 @@ public class TuiGraphServerModeTests
             {
                 await EnvScope.WithAsync("HARBOR_TUI", "plain", async () =>
                 {
-                    using var sp = Compose();
+                    await using var sp = Compose();
 
                     await Assert.That(sp.GetService<ITuiRenderer>()).IsNotNull();
                     await Assert.That(sp.GetService<HarborUiStore>()).IsNotNull();

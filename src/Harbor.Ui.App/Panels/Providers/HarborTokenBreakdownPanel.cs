@@ -1,15 +1,14 @@
-using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native token-breakdown panel: cumulative <see cref="HarborUiState.Chat.Cost"/>
 ///     totals with bars, cache hit rate, and the session cost cell.
 /// </summary>
-public sealed class CellForgeTokenBreakdownPanel : CellForgePanelBase
+public sealed class HarborTokenBreakdownPanel : PanelProviderBase
 {
     /// <inheritdoc />
     public override string Id => "token-breakdown";

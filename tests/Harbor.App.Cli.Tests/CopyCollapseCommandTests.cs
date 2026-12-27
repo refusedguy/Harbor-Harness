@@ -190,7 +190,7 @@ public class CopyCollapseCommandTests
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, null, null, null, null),
+            new CellForgeOptionalServices(null, null, null, null, null, null, null),
             new CellForgeScreens(
                 screenSession, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),

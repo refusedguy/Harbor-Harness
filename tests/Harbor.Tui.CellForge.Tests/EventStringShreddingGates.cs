@@ -1,3 +1,4 @@
+using Harbor.Ui.App.State;
 // EventStringShreddingGates.cs — #1139 (per-event string shredding, slice 3):
 // the TUI event path of the CellForge renderer copied whole strings on paths
 // that only needed a span, and the copies were paid per event, per frame.

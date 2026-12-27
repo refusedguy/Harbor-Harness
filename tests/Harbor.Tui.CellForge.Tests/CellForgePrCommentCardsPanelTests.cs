@@ -13,7 +13,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///     context expands through the existing tokenizer; the key tests prove
 ///     j/k + Enter ride the same store routes as the file tree.
 /// </summary>
-public class CellForgePrCommentCardsPanelTests
+public class HarborPrCommentCardsPanelTests
 {
     private static PanelContext Ctx(HarborUiState state, int width = 80, int height = 24, PanelServices? services = null) =>
         new(state, width, height, services);
@@ -24,7 +24,7 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task Contract_Identity_And_RegisterOverPanelRegistry()
     {
-        var panel = new CellForgePrCommentCardsPanel();
+        var panel = new HarborPrCommentCardsPanel();
         await Assert.That(panel.Id).IsEqualTo("pr-comment-cards");
         await Assert.That(panel.Title).IsEqualTo("PR Comments");
         await Assert.That(panel.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Right);
@@ -39,7 +39,7 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task EmptyState_HonestPlaceholder_NotSilence()
     {
-        string text = WidgetFixtures.Joined(new CellForgePrCommentCardsPanel().Build(Ctx(new HarborUiState())));
+        string text = WidgetFixtures.Joined(new HarborPrCommentCardsPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("PR Comments (0)");
         await Assert.That(text).Contains("No PR comments loaded.");
     }
@@ -51,7 +51,7 @@ public class CellForgePrCommentCardsPanelTests
             Card("alice", "src/A.cs", 12, "Rename this method", "public void Foo()", "{", "}"),
             Card("bob", "src/B.cs", 30, "Handle null input", "var x = null;"));
 
-        var panel = new CellForgePrCommentCardsPanel();
+        var panel = new HarborPrCommentCardsPanel();
         var ctx = Ctx(state);
         string collapsed = WidgetFixtures.Joined(panel.Build(ctx));
 
@@ -83,7 +83,7 @@ public class CellForgePrCommentCardsPanelTests
             ImmutableArray.Create(
                 Card("alice", "src/A.cs", 12, "first", "public void Foo()"),
                 Card("bob", "src/B.cs", 30, "second", "var x = null;"))));
-        var panel = new CellForgePrCommentCardsPanel();
+        var panel = new HarborPrCommentCardsPanel();
         var ctx = Ctx(store.State, services: new PanelServices { Store = store });
 
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
@@ -104,7 +104,7 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task OnKey_UnknownKey_NotConsumed()
     {
-        var panel = new CellForgePrCommentCardsPanel();
+        var panel = new HarborPrCommentCardsPanel();
         await Assert.That(panel.OnKey(UiKey.ForChar('z'), Ctx(new HarborUiState()))).IsFalse();
     }
 

@@ -26,7 +26,7 @@ namespace Harbor.Ui.Framework.Overlays;
 ///         preserve-selection in the model it filters
 ///         (<see cref="WorktreeJumpPaletteModel" />), action hints in the
 ///         read-only help surface
-///         (<see cref="Harbor.Tui.CellForge.Panels.CellForgeHelpPanel" />).
+///         (<see cref="Harbor.Ui.App.Panels.HarborHelpPanel" />).
 ///     </para>
 /// </remarks>
 public static class PaletteSelectController

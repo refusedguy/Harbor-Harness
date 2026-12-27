@@ -1,9 +1,9 @@
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native help panel: shared <see cref="HelpKeymap"/> hotkey rows, one
@@ -11,7 +11,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     Rows are selectable; Enter opens the selected panel or pre-fills the
 ///     selected slash command in the composer, and <c>?</c> closes the panel.
 /// </summary>
-public sealed class CellForgeHelpPanel : CellForgePanelBase
+public sealed class HarborHelpPanel : PanelProviderBase
 {
     private enum HelpActionKind : byte
     {
@@ -137,9 +137,9 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
                 return false;
             }
 
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } toggleStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.TogglePanel(Id));
+                _ = toggleStore.Dispatch(new HarborAppMsg.TogglePanel(Id));
             }
 
             return true;
@@ -160,17 +160,17 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
 
             int index = _cursor.Clamped(ctx, actions.Count);
             HelpAction action = actions[index];
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } actionStore)
             {
                 if (action.Kind == HelpActionKind.Panel)
                 {
-                    _ = store.Dispatch(new HarborAppMsg.FocusPanel(action.Value));
+                    _ = actionStore.Dispatch(new HarborAppMsg.FocusPanel(action.Value));
                 }
                 else
                 {
                     string existing = ctx.State.Workspace.Input.Text;
                     string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
-                    _ = store.Dispatch(new HarborAppMsg.InputText(existing + separator + action.Value + " "));
+                    _ = actionStore.Dispatch(new HarborAppMsg.InputText(existing + separator + action.Value + " "));
                 }
             }
 

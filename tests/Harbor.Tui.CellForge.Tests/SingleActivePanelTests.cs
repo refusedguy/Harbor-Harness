@@ -20,7 +20,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class SingleActivePanelTests
 {
-    private static HarborUiStore SeededStore(CellForgePanelRegistry owner)
+    private static HarborUiStore SeededStore(HarborPanelCatalog owner)
     {
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
@@ -64,8 +64,8 @@ public class SingleActivePanelTests
     [Test]
     public async Task Arbiter_NoVisible_ReturnsNull()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
         var store = SeededStore(owner);
 
         var winner = PanelArbiter.ResolveActive(owner.Registry, store.State);
@@ -90,9 +90,9 @@ public class SingleActivePanelTests
     [Test]
     public async Task Arbiter_Focused_Beats_Visible()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
+        owner.Register(new HarborTokenBreakdownPanel());
         HarborUiState state = LegacyMultiState();
         state = state with
         {
@@ -112,9 +112,9 @@ public class SingleActivePanelTests
     [Test]
     public async Task Arbiter_Pinned_Beats_Visible()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
+        owner.Register(new HarborTokenBreakdownPanel());
         var state = new HarborUiState
         {
             Ui = FrameworkUiState.Empty with {
@@ -133,9 +133,9 @@ public class SingleActivePanelTests
     [Test]
     public async Task Arbiter_Visible_Falls_Back_To_Registration_Order()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
+        owner.Register(new HarborTokenBreakdownPanel());
 
         var winner = PanelArbiter.ResolveActive(owner.Registry, LegacyMultiState());
 
@@ -146,8 +146,8 @@ public class SingleActivePanelTests
     [Test]
     public async Task Arbiter_SkipsMissingFocusedPanel_AndFallsBackToVisible()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
         HarborUiState state = LegacyMultiState() with
         {
             Ui = LegacyMultiState().Ui with
@@ -166,9 +166,9 @@ public class SingleActivePanelTests
     [Test]
     public async Task SingleActive_ToggleAndFocus_LeaveOnePaintedPanel()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
+        owner.Register(new HarborTokenBreakdownPanel());
         var store = SeededStore(owner);
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("todo-list"));
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("token-breakdown"));
@@ -184,9 +184,9 @@ public class SingleActivePanelTests
     [Test]
     public async Task AttachPanels_TwoVisible_Attaches_Single_Dock_For_Focused()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
+        owner.Register(new HarborTokenBreakdownPanel());
         HarborUiState state = LegacyMultiState();
         state = state with
         {
@@ -215,9 +215,9 @@ public class SingleActivePanelTests
     [Test]
     public async Task AttachPanels_TwoVisible_Registration_Order_Wins_Without_Focus()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
+        owner.Register(new HarborTokenBreakdownPanel());
 
         var screen = ScreenFixtures.BuildScreen();
         ChatScreenPanelDock.AttachPanels(
@@ -237,9 +237,9 @@ public class SingleActivePanelTests
     [Test]
     public async Task PaintBottomStack_TwoVisible_Paints_Only_Winner()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
+        owner.Register(new HarborTokenBreakdownPanel());
 
         var screen = ScreenFixtures.BuildScreen();
         screen.Tree.Solve(100, 40);
