@@ -51,8 +51,9 @@ namespace Harbor.App.Cli.Repl;
 ///     the event-driven frame loop and the post-render glow pipeline, theme
 ///     probing and welcome text. Frame rendering itself (gated frame, status
 ///     snapshot, solve/paint/flush, damage hints) lives on
-///     <see cref="ReplFrameRenderer"/> (#95 slice, issue #1506) — this class
-///     keeps thin forwarders so existing callers stay untouched.
+///     <see cref="ReplFrameRenderer"/> (#95 slice, issue #1506), with the
+///     pure frame model on <see cref="ReplFrameModel"/> and welcome stage
+///     state on <see cref="ReplWelcomePresenter"/>.
 ///     Inline-image capability wiring (issue #387) lives here too: the probe
 ///     verdict is handed to the session's image layer and to the timeline at
 ///     startup.
@@ -336,11 +337,11 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     {
         var inputReader = host.InputSource.Events;
 
-        await RenderFrameAsync(ct).ConfigureAwait(false);
+        await _frames.RenderFrameAsync(ct).ConfigureAwait(false);
         Harbor.App.Cli.Hosting.StartupProbe.MarkFirstFrame();
         Harbor.App.Cli.Hosting.StartupProbe.Checkpoint("first-frame");
         Harbor.App.Cli.Hosting.StartupProbe.ReportOnce(host.Log);
-        SnapshotFrameModel();
+        host.FrameModel.SnapshotFrameModel();
         host._frameTicker.MarkRendered(Environment.TickCount64);
         ArmSpinner(spinnerTimer, animationClock);
 
@@ -599,7 +600,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 host._frameDirtySeq++;
             }
 
-            await RenderFrameGatedAsync(animationClock, ct).ConfigureAwait(false);
+            await _frames.RenderFrameGatedAsync(animationClock, ct).ConfigureAwait(false);
             Harbor.App.Cli.Hosting.StartupProbe.NotifyFrameRendered();
             ArmSpinner(spinnerTimer, animationClock);
 
@@ -816,24 +817,6 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         }
     }
 
-    /// <summary>Forwarder — the ENG7-gated frame lives on <see cref="ReplFrameRenderer"/>.</summary>
-    private Task RenderFrameGatedAsync(AnimationClock animationClock, CancellationToken ct) =>
-        _frames.RenderFrameGatedAsync(animationClock, ct);
-
-    /// <summary>Forwarder — the ENG7 gate baseline lives on <see cref="ReplFrameRenderer"/>.</summary>
-    private void SnapshotFrameModel() => _frames.SnapshotFrameModel();
-
-    /// <summary>Forwarder — the status-snapshot memo lives on <see cref="ReplFrameRenderer"/>.</summary>
-    internal static UiState BuildStatusSnapshot(
-        UiState? prev,
-        UiState storeState,
-        int viewportLines,
-        int totalLines) =>
-        ReplFrameRenderer.BuildStatusSnapshot(prev, storeState, viewportLines, totalLines);
-
-    /// <summary>Forwarder — the frame solve/paint/flush lives on <see cref="ReplFrameRenderer"/>.</summary>
-    private ValueTask RenderFrameAsync(CancellationToken ct) => _frames.RenderFrameAsync(ct);
-
     /// <summary>
     /// Post-render glow (renderer-moat T3): translates the timeline's gate
     /// glow ledger into the session's effect pipeline — warning accents on
@@ -866,9 +849,6 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             host.ScreenSession.Effects.Set(i, null);
         }
     }
-
-    /// <summary>Forwarder — the damage-hint translation lives on <see cref="ReplFrameRenderer"/>.</summary>
-    private void ApplyFrameDamageHints(int cols) => _frames.ApplyFrameDamageHints(cols);
 
     /// <summary>OSC 11 auto-theme (sprint UI-V2 P3.3): bright terminal
     /// background → HarborLight, dark → HarborDark. Runs before any custom

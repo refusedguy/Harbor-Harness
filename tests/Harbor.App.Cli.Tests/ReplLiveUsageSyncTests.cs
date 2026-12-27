@@ -35,7 +35,7 @@ public class ReplLiveUsageSyncTests
 
         SideBarState side = rig.Screen.Sidebar!.State with { ContextWindow = 100_000, SessionTitle = "Live" };
         rig.Screen.Sidebar.State = side;
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
+        var snapshot = ReplFrameModel.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
         string footer = StatusProjector.ProjectFooter(snapshot);
 
         await Assert.That(footer).Contains("10.0K↑ 500↓");
@@ -67,7 +67,7 @@ public class ReplLiveUsageSyncTests
             partial: AssistantMessage.Empty(sessionId, rig.SessionModel.Model))));
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
+        var snapshot = ReplFrameModel.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
         string footer = StatusProjector.ProjectFooter(snapshot);
         SideBarState side = rig.Screen.Sidebar!.State;
 
@@ -98,7 +98,7 @@ public class ReplLiveUsageSyncTests
         await rig.Runner.LoadInitialHistoryAsync(CancellationToken.None);
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
+        var snapshot = ReplFrameModel.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
         string footer = StatusProjector.ProjectFooter(snapshot);
         SideBarState side = rig.Screen.Sidebar!.State;
 
@@ -129,7 +129,7 @@ public class ReplLiveUsageSyncTests
         await rig.Runner.LoadInitialHistoryAsync(CancellationToken.None);
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
+        var snapshot = ReplFrameModel.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
         string footer = StatusProjector.ProjectFooter(snapshot);
         SideBarState side = rig.Screen.Sidebar!.State;
 
@@ -160,7 +160,7 @@ public class ReplLiveUsageSyncTests
             CancellationToken.None);
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
+        var snapshot = ReplFrameModel.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
         string footer = StatusProjector.ProjectFooter(snapshot);
         SideBarState side = rig.Screen.Sidebar!.State;
         await Assert.That(footer).Contains("10.0K↑ 500↓");
