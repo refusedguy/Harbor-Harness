@@ -1,4 +1,4 @@
-using FrameworkStatusMappers = Harbor.Ui.Framework.Converters.StatusMappers;
+using FrameworkStatusMappers = Harbor.Ui.App.ViewModels.StatusMappers;
 
 namespace Harbor.Tui.CellForge.Widgets;
 

@@ -1,8 +1,8 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Harbor.Ui.Framework.Converters;
+using Harbor.Ui.Framework;
 
-namespace Harbor.Ui.Framework.ViewModels;
+namespace Harbor.Ui.App.ViewModels;
 /// <summary>
 ///     One tool call projected for the chat UI. Combines start + result
 ///     events for the same tool invocation into a single card state.

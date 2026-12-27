@@ -1,15 +1,13 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
-using ChatLineViewModel = Harbor.Ui.Framework.ViewModels.ChatLineViewModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.ViewModels;
 using Microsoft.Extensions.Logging;
-using ToolCallViewModel = Harbor.Ui.Framework.ViewModels.ToolCallViewModel;
 
-namespace Harbor.Ui.Framework.ViewModels;
+namespace Harbor.Ui.App.ViewModels;
 
 /// <summary>
 ///     Base for the streaming chat view-model shared by every desktop app.
@@ -26,11 +24,10 @@ namespace Harbor.Ui.Framework.ViewModels;
 ///     </para>
 ///     <para>
 ///         <see cref="ChatLineViewModel" /> is the canonical line record from
-///         <c>Harbor.Ui.Framework.ViewModels</c> (re-exported via this
-///         assembly's global usings) — do not redeclare it here.
+///         <c>Harbor.Ui.App.ViewModels</c> — do not redeclare it here.
 ///     </para>
 /// </remarks>
-public abstract partial class ChatViewModelBase : StoreSubscriberViewModel
+public abstract partial class ChatViewModelBase : StoreSubscriberViewModel<UiState>
 {
     /// <summary>User input text bound to the chat input box.</summary>
     [ObservableProperty]
@@ -92,7 +89,7 @@ public abstract partial class ChatViewModelBase : StoreSubscriberViewModel
     /// <param name="dispatcher">UI-thread marshaller / store binder.</param>
     /// <param name="logger">Logger.</param>
     protected ChatViewModelBase(IDispatcherAdapter dispatcher, ILogger logger)
-        : base(dispatcher, logger)
+        : base(new DispatcherStateSource(dispatcher), logger)
     {
         Select(state => state.Chat.IsStreaming, v => IsStreaming = v);
         Select(state => state.Chat.IsAgentRunning, v => IsAgentRunning = v);

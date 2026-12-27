@@ -25,7 +25,8 @@ implementations.
 | `Services/` | `UiStringsRegistration.AddUiStrings`, `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker` - Harbor file-tree loading, git status projection, session status projection and string registration. |
 | `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` plus the plugin, provider, session-list, session-sidebar, session-tree and worktree-jump palette models. |
 | `Projection/` | `IUiProjector`, `DefaultUiProjector`, `IUiViewport`, `UiScreenModel` record hierarchy, `UiRenderedLine`, `StyledSpan`, `StatusProjector`, `StatusBarFacts`, `StatusSegmentOrdering`, `ChatStreamingPresenter`, `PanelRows`, `PanelExtractors`, `PanelDescriptorRegistry`, `SubagentsModel`, `SetupChecklistModel`, `SkillFreshnessModel` and their supporting records - the Harbor-specific projection layer moved from `Harbor.Ui.Framework.Projection` by ADR-088 F3. |
-| `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`, `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`, `SessionContext`, `SessionLog`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`, `ISessionQueries`, `ISessionStatusTracker` - the full harbor session orchestration cluster. |
+| `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`, `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`, `SessionContext`, `SessionLog`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`, `ISessionQueries` and `ISessionStatusTracker` - the full harbor session orchestration cluster. |
+| `ViewModels/` | `ChatLineViewModel`, `ChatViewModelBase` (+ gestures), `DiffViewModelBase`, `SessionItemViewModel`, `TokenUsageViewModel`, `ToolCallViewModel`, `ToolCallProjection`, `StatusMappers`, `CostAnimator` and the internal `DispatcherStateSource` bridge - Harbor view-models moved from `Harbor.Ui.Framework.ViewModels` in ADR-088 F4. |
 
 ## Public API
 
@@ -59,6 +60,10 @@ implementations.
   `SessionContext`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`,
   `ISessionQueries` and `ISessionStatusTracker` orchestrate Harbor sessions
   over `Harbor.Abstractions` and the generic UI framework contracts.
+- `ChatLineViewModel`, `ChatViewModelBase`, `DiffViewModelBase`,
+  `SessionItemViewModel`, `TokenUsageViewModel`, `ToolCallViewModel`,
+  `ToolCallProjection`, `StatusMappers` and `CostAnimator` own the Harbor
+  chat/session/tool/status/diff-base view-model projections.
 
 ## Wiring
 
@@ -88,10 +93,12 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
 | `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
 | `Harbor.Ui.Framework.State` | `UiStore`, state records and panel contracts |
-| `Harbor.Ui.Framework.ViewModels` | `StatusMappers` used by `SessionContext.StatusText` |
+| `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>`/`IStateSource<TState>` base used by the Harbor view-models |
+| `Harbor.Ui.Framework.Rendering` | `LineDiff` and `UnifiedDiffParser` used by `DiffViewModelBase` |
 
 | Package | Why |
 |---------|-----|
+| `CommunityToolkit.Mvvm` | `ObservableObject` and source generators for the Harbor view-models |
 | `CSharpFunctionalExtensions` | `Result` and `Maybe` |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` | `IServiceCollection` registration |
 | `Microsoft.Extensions.Logging.Abstractions` | `ILogger` contracts |
@@ -106,9 +113,9 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
   external consumers.
 - `SlashCommandCatalog` remains the single command registry until the ADR-088
   S1 metadata registry unifies help and palette surfaces.
-- Generic framework state and view-model types move here in ADR-088 F4/F5; this
-  project still depends on the temporary generic `Harbor.Ui.Framework.State` and
-  `Harbor.Ui.Framework.ViewModels` shapes.
+- Harbor view-model types moved here in ADR-088 F4; the remaining generic
+  `Harbor.Ui.Framework.ViewModels` base and the temporary pre-generic
+  `Harbor.Ui.Framework.State` shapes stay there until F5a rewrites the store.
 - The projection layer moved here in ADR-088 F3; the separate
   `Harbor.Ui.Framework.Projection` project is gone and `RgbColor` keeps its
   historical `Harbor.Ui.Framework.Projection` namespace inside `Harbor.DesignSystem`.

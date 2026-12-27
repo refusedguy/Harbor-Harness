@@ -424,7 +424,7 @@ public sealed class ThinkingBlock : ICollapsibleChatBlock
     {
         _text = new WrappedText(text ?? string.Empty);
         string? durationText = duration is { } d
-            ? Harbor.Ui.Framework.Converters.StatusMappers.DurationToText(d)
+            ? Harbor.Ui.App.ViewModels.StatusMappers.DurationToText(d)
             : null;
         _header = ThinkingSummary.CollapsedHeader(
             text, string.IsNullOrEmpty(durationText) ? null : durationText, done: true);

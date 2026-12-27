@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging;
-namespace Harbor.Ui.Framework.ViewModels;
+namespace Harbor.Ui.App.ViewModels;
 /// <summary>
 ///     Token-usage chart view-model. Records a snapshot per turn (input/output tokens
 ///     + cost) and exposes them as bar-chart rows for the <c>TokenUsageView</c>.

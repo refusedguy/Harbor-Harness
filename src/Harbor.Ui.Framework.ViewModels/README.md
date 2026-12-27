@@ -1,29 +1,26 @@
 # Harbor.Ui.Framework.ViewModels
 
-Shared ViewModels, converters, and animation helpers for the Harbor UI Framework. Renderer-agnostic — Avalonia, WPF, MAUI, Blazor, CLI, and terminal hosts all consume these.
+Generic view-model base and tooling for the Harbor UI Framework. Renderer-agnostic — Avalonia, WPF, MAUI, Blazor, CLI, and terminal hosts all consume these.
 
 ## Layer
 
-**Presentation (framework view models).** Depends on `Harbor.Ui.Framework.State`, `Harbor.Ui.Framework.Services`, `Harbor.Ui.Framework.Abstractions`, and `Harbor.Abstractions`.
+**Presentation (framework view models).** Depends on `Harbor.Ui.Framework.Rendering` for the shared line-diff engine. Harbor-specific view-models live in `Harbor.Ui.App/ViewModels` after ADR-088 F4.
 
 ## What's in it
 
 | Subfolder | Contents |
 |-----------|----------|
-| `ViewModels/` | `ChatLineViewModel`, `ToolCallViewModel`, `SideBySideDiffViewModel`, `SessionItemViewModel`, `TokenUsageViewModel`, `StoreSubscriberViewModel` (base class that binds a `UiStore` selector to a property). |
-| `Converters/` | `StatusMappers` — static brush-key/text/duration/currency mappers for `SessionStatus`, `ToolCallStatus`, cost, time-ago. |
-| `Animation/` | `CostAnimator` — animates cost display from base to target value. |
+| `ViewModels/` | `StoreSubscriberViewModel<TState>` + `IStateSource<TState>`, `DiffViewModel`, `SideBySideDiffViewModel`, `QueryHistory`, `CommandPalettePolicies`. |
 
 ## Public API summary
 
-- **`StoreSubscriberViewModel<T>`**: base class that subscribes to a `UiStore`, selects a slice of state, and applies it to a property.
-- **`ChatLineViewModel`**: wraps a `ChatLine` with `RoleBrushKey`, `BrushKey`, `RoleLabel`, `TimestampText`, `Preview`.
-- **`ToolCallViewModel`**: tool-call card with `StatusPill`, `DurationText`, `StatusBrushKey`, `Complete(status, result, duration)`.
-- **`SideBySideDiffViewModel`**: `ObservableCollection<DiffRowViewModel>` with per-row `BrushKey`. Named for its projection since #570 — the desktop `Harbor.Desktop.Abstractions.ViewModels.DiffViewModel` is a different surface (one flattened `DiffText` string plus a clipboard delegate), and both compute their diff with the shared `LineDiff` engine.
-- **`SessionItemViewModel`**: session list items with `RelativeTime`, `MetaLine`, tooltip metadata.
-- **`TokenUsageViewModel`**: `RecordUsage(UiState)` populates `Bars` and `RecentOutputTokens`; `Reset`/`Clear`.
-- **`StatusMappers`**: static methods converting status → brush key, duration → text, cost → USD string, tokens → compact string, time → relative text.
-- **`CostAnimator`**: `Start(baseCost)`, `Advance()`, `Stop()` — tick-based cost animation.
+- **`StoreSubscriberViewModel<TState>`**: base class that subscribes to an `IStateSource<TState>` stream, selects slices of `TState`, and applies changed values to properties. `OnStoreChanged`/`OnAfterSelectorsApplied` are the subscription hooks; `Select`/`ApplySelectors`/`ResetSelectors` are the protected selector API.
+- **`IStateSource<TState>`**: generic `StateChanged` event seam a host adapts its dispatcher/store to; ADR-088 F5a replaces the pre-generic dispatcher event with a generic store implementation.
+- **`DiffViewModel`**: unified diff view-model with `Before`, `After`, `ComputeDiff()`, `CopyAsync(copyToClipboard)`.
+- **`SideBySideDiffViewModel`**: `ObservableCollection<DiffRowViewModel>` with per-row `BrushKey`. Named for its projection since #570 — the desktop `Harbor.Desktop.Abstractions.ViewModels.DiffViewModel` is a different surface, and both compute their diff with the shared `LineDiff` engine.
+- **`QueryHistory`** and **`CommandPalettePolicies`**: prefix-scoped query history, invocation ranking, exact-query aliases and weighted scoring shared by desktop and terminal palettes.
+
+Harbor chat/session/status/tool/cost view-models (`ChatLineViewModel`, `ChatViewModelBase`, `DiffViewModelBase`, `SessionItemViewModel`, `TokenUsageViewModel`, `ToolCallProjection`, `ToolCallViewModel`, `StatusMappers`, `CostAnimator`) moved to `src/Harbor.Ui.App/ViewModels/` in ADR-088 F4.
 
 ## Dependencies
 
@@ -34,10 +31,7 @@ Shared ViewModels, converters, and animation helpers for the Harbor UI Framework
 
 | Project | Purpose |
 |---------|---------|
-| `Harbor.Abstractions` | Domain types |
-| `Harbor.Ui.Framework.State` | State records |
-| `Harbor.Ui.Framework.Services` | `IDispatcherAdapter` (generic dispatcher contract; Harbor services moved to `Harbor.Ui.App` in ADR-088 F2) |
-| `Harbor.Ui.Framework.Abstractions` | Contracts |
+| `Harbor.Ui.Framework.Rendering` | `LineDiff` and `UnifiedDiffParser` for the diff view-models |
 
 ## Tests
 
@@ -51,5 +45,5 @@ dotnet build src/Harbor.Ui.Framework.ViewModels/Harbor.Ui.Framework.ViewModels.c
 
 ## Known limitations
 
-- `StoreSubscriberViewModel` uses `IEqualityComparer<T>` for selector deduplication — incorrect comparers can cause missed updates or infinite loops.
-- `CostAnimator` is tick-based with no `DispatcherTimer` abstraction; renderers must drive `Advance()`.
+- `StoreSubscriberViewModel<TState>` uses `IEqualityComparer<T>` for selector deduplication — incorrect comparers can cause missed updates or infinite loops.
+- The state-source seam is generic, but the concrete Harbor store (`UiStore`/`UiState`) is still pre-generic until ADR-088 F5a; `Harbor.Ui.App` bridges it through `IStateSource<UiState>`.

@@ -1,9 +1,8 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Converters;
 
-namespace Harbor.Ui.Framework.ViewModels;
+namespace Harbor.Ui.App.ViewModels;
 /// <summary>
 ///     One row in the session sidebar list. Shows title, model, relative time,
 ///     status (idle/working/done/error), and git info (branch + dirty).

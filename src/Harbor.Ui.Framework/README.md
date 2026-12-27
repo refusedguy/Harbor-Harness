@@ -13,9 +13,9 @@ Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces n
 | `Harbor.Ui.Framework.Abstractions` | Generic contracts: diagnostics panel, shell chrome, navigation, locale/string interfaces, tool-call state |
 | `Harbor.Ui.Framework.State` | TEA state machine: `UiStore`, `UiState`, `AppReducer`, `AppMsg`, panels |
 | `Harbor.Ui.Framework.Services` | Generic platform services: dispatcher, dialogs, theme, toast, file picker, overlays, select/fuzzy helpers |
-| `Harbor.Ui.Framework.ViewModels` | Shared VMs: chat lines, tool calls, diff, session rows, token usage |
+| `Harbor.Ui.Framework.ViewModels` | Generic VM base (`StoreSubscriberViewModel<TState>`), diff VMs, query history, palette policies |
 
-Harbor product UI code — commands, strings, overlay ids, palette models, file-tree/git/session services, session orchestration and the projection layer — lives in `Harbor.Ui.App` (ADR-088 F1/F2/F3).
+Harbor product UI code — commands, strings, overlay ids, palette models, file-tree/git/session services, session orchestration, the projection layer and Harbor view-models — lives in `Harbor.Ui.App` (ADR-088 F1/F2/F3/F4).
 
 ## Public API summary
 

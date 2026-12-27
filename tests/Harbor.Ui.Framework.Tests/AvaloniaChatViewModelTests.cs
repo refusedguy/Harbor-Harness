@@ -11,8 +11,8 @@ namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
 ///     Records the exact invocation order of
-///     <see cref="StoreSubscriberViewModel.OnStoreChanged" /> and
-///     <see cref="StoreSubscriberViewModel.OnAfterSelectorsApplied" />.
+///     <c>StoreSubscriberViewModel&lt;TState&gt;.OnStoreChanged</c> and
+///     <c>StoreSubscriberViewModel&lt;TState&gt;.OnAfterSelectorsApplied</c>.
 /// </summary>
 /// <remarks>
 ///     The counting base this used to carry its own copy of —
@@ -39,8 +39,8 @@ public sealed class TrackingOrderViewModel : CountingStoreSubscriberStub
 }
 
 /// <summary>
-///     Applies selectors inside <see cref="OnStoreChanged" /> then tracks
-///     whether <see cref="OnAfterSelectorsApplied" /> runs afterwards.
+///     Applies selectors inside <c>OnStoreChanged</c> then tracks
+///     whether <c>OnAfterSelectorsApplied</c> runs afterwards.
 /// </summary>
 public sealed class SelectorTrackingViewModel : CountingStoreSubscriberStub
 {
@@ -66,9 +66,9 @@ public sealed class SelectorTrackingViewModel : CountingStoreSubscriberStub
 }
 
 /// <summary>
-///     Tests verifying that <see cref="StoreSubscriberViewModel.OnAfterSelectorsApplied" />
+///     Tests verifying that <c>StoreSubscriberViewModel&lt;TState&gt;.OnAfterSelectorsApplied</c>
 ///     is invoked after state changes, with the correct state and in the correct order
-///     relative to <see cref="StoreSubscriberViewModel.OnStoreChanged" />.
+///     relative to <c>StoreSubscriberViewModel&lt;TState&gt;.OnStoreChanged</c>.
 /// </summary>
 public class AvaloniaChatViewModelHookTests
 {

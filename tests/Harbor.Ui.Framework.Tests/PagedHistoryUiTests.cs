@@ -4,7 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.TestKit;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
-using Harbor.Ui.Framework.ViewModels;
+using Harbor.Ui.App.ViewModels;
 
 namespace Harbor.Ui.Framework.Tests;
 

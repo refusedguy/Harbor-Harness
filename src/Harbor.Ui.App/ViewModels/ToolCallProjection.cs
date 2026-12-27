@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using Harbor.Ui.Framework.State;
 
-namespace Harbor.Ui.Framework.ViewModels;
+namespace Harbor.Ui.App.ViewModels;
 
 /// <summary>
 ///     Projects <see cref="ChatDomainState.ToolCalls" /> onto a view-model's

@@ -1,7 +1,6 @@
 using System;
-using Harbor.Ui.Framework.Converters;
 
-namespace Harbor.Ui.Framework.Animation;
+namespace Harbor.Ui.App.ViewModels;
 
 /// <summary>
 ///     Eases the running-cost readout from the value it is currently showing to

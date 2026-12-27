@@ -5,19 +5,15 @@
     <!-- Non-packable: intermediate module, ships to NuGet via the Harbor.Ui.Framework meta-package. (#429) -->
     <IsPackable>false</IsPackable>
     <PackageId>Harbor.Ui.Framework.ViewModels</PackageId>
-    <Description>Harbor UI Framework — shared ViewModels, converters, and animation helpers.</Description>
-    <NoWarn>$(NoWarn);MA0046</NoWarn>
+    <Description>Harbor UI Framework — generic view-model base, diff view-models, query history, and command-palette policies.</Description>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
-    <ProjectReference Include="..\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
-    <ProjectReference Include="..\Harbor.Ui.Framework.Services\Harbor.Ui.Framework.Services.csproj"/>
-    <ProjectReference Include="..\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
-    <!-- #679: DiffViewModel projects the core LCS (Rendering.Widgets.LineDiff)
-         instead of walking left[i]/right[i] itself. Direct reference, not the
-         transitive one through State — the same CF-A-001 precedent the
-         Rendering project sets. Presentation to Presentation, which conforms. -->
+    <!-- #679: DiffViewModel/SideBySideDiffViewModel project the core LCS
+         (Rendering.Widgets.LineDiff) instead of walking left[i]/right[i]
+         themselves. Direct reference; Presentation to Presentation, which
+         conforms. ADR-088 F4 moved the Harbor-specific view-models to
+         Harbor.Ui.App, leaving this project generic and on this edge alone. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.Rendering\Harbor.Ui.Framework.Rendering.csproj"/>
   </ItemGroup>
 

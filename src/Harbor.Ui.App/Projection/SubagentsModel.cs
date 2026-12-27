@@ -88,20 +88,15 @@ public static class SubagentsModel
     ///         as much as now (#862).
     ///     </para>
     ///     <para>
-    ///         The divergence is recorded rather than collapsed, because it cannot
-    ///         be collapsed from here: the canonical table lives in
-    ///         <c>Harbor.Ui.Framework.ViewModels</c>, and this file's project —
-    ///         <c>Harbor.Ui.App.Projection</c> — is a Presentation-layer
-    ///         sibling that may not reference it (the matrix in
-    ///         <c>docs/ARCHITECTURE_LAYERS.md</c> §2). The exception is listed with
-    ///         its reason in <c>SessionStatusTableRule.KnownDuplicates</c>
-    ///         (<c>tests/Harbor.Architecture.Tests/</c>), which is why this switch is
-    ///         still graded rather than skipped. <c>"running"</c> is also pinned as
+    ///         The divergence is recorded rather than collapsed: the canonical table
+    ///         lives in <c>Harbor.Ui.App.ViewModels</c> and is reachable from this
+    ///         file's project after ADR-088 F3/F4, but <c>"running"</c> is pinned as
     ///         visible CellForge output by
     ///         <c>CellForgeSubagentsPanelTests.FormatAge_And_StatusText_CoverVocabulary</c>,
-    ///         so relabelling is a visible-output decision owed its own issue — not
-    ///         something a reader of this comment should do on the strength of a
-    ///         "same vocabulary" claim.
+    ///         so relabelling is a visible-output decision owed its own issue. The
+    ///         exception in <c>SessionStatusTableRule.KnownDuplicates</c>
+    ///         (<c>tests/Harbor.Architecture.Tests/</c>) is what keeps this switch
+    ///         graded rather than skipped.
     ///     </para>
     /// </remarks>
     public static string StatusText(SessionStatus status) => status switch

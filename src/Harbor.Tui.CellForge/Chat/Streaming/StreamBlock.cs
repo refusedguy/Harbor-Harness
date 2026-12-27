@@ -1,7 +1,7 @@
 using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Widgets;
-using FrameworkStatusMappers = Harbor.Ui.Framework.Converters.StatusMappers;
+using FrameworkStatusMappers = Harbor.Ui.App.ViewModels.StatusMappers;
 
 namespace Harbor.Tui.CellForge.Streaming;
 
