@@ -149,9 +149,9 @@ public sealed class HarborDiagnosticsPanel : PanelProviderBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } filterStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleDiagnosticsErrorsOnly()));
+                _ = filterStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleDiagnosticsErrorsOnly()));
             }
             else
             {
@@ -167,9 +167,9 @@ public sealed class HarborDiagnosticsPanel : PanelProviderBase
 
         if (PanelKeys.IsEnter(key))
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } detailStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleDiagnosticsDetails()));
+                _ = detailStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleDiagnosticsDetails()));
             }
             else
             {

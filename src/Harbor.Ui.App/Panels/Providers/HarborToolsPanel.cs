@@ -145,9 +145,9 @@ public sealed class HarborToolsPanel : PanelProviderBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } filterStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.CycleToolsFilter()));
+                _ = filterStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.CycleToolsFilter()));
             }
             else
             {
@@ -164,9 +164,9 @@ public sealed class HarborToolsPanel : PanelProviderBase
 
         if (PanelKeys.IsEnter(key))
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } detailStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleToolsDetails()));
+                _ = detailStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleToolsDetails()));
             }
             else
             {
@@ -185,13 +185,13 @@ public sealed class HarborToolsPanel : PanelProviderBase
         if (details && key.Code is UiKeyCode.PageUp or UiKeyCode.PageDown && visible.Count > 0)
         {
             int detailCount = BuildDetail(visible[cursor], ctx.Width, 0).Count;
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is not null)
             {
                 int currentScroll = ctx.State.Panels.ToolsDetailScroll;
                 int next = key.Code == UiKeyCode.PageUp
                     ? Math.Max(0, currentScroll - page)
                     : Math.Min(Math.Max(0, detailCount - 1), currentScroll + page);
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetToolsDetailScroll(next)));
+                _ = ctx.Deps.Store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetToolsDetailScroll(next)));
             }
             else
             {
@@ -210,9 +210,9 @@ public sealed class HarborToolsPanel : PanelProviderBase
         if (PanelKeys.TryMove(key, cursor, visible.Count, page, out int moved))
         {
             _cursor.Write(ctx, moved);
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } moveStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetToolsDetailScroll(0)));
+                _ = moveStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetToolsDetailScroll(0)));
             }
             else
             {

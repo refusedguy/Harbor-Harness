@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
@@ -131,9 +132,9 @@ public sealed class HarborPrCommentCardsPanel : PanelProviderBase
             }
 
             case ' ':
-                if (ctx.Deps.Store is { } store)
+                if (ctx.Deps.Store is { } expandStore)
                 {
-                    _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.TogglePrCommentsExpanded()));
+                    _ = expandStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.TogglePrCommentsExpanded()));
                 }
                 else
                 {

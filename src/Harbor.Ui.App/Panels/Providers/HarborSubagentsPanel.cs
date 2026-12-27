@@ -262,11 +262,6 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
     private void KickRefreshLocked(PanelContext ctx, ISessionStore? store = null)
     {
         Task<Result<IReadOnlyList<Session>>> task = ListSessionsAsync(ctx, store);
-        if (task is null)
-        {
-            return;
-        }
-
         _refreshRequested = false;
         _lastRefreshTicks = Environment.TickCount64;
         if (task.IsCompletedSuccessfully)
@@ -292,7 +287,7 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
         }, TaskScheduler.Default);
     }
 
-    private static Task<Result<IReadOnlyList<Session>>>? ListSessionsAsync(PanelContext ctx, ISessionStore? store)
+    private static Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(PanelContext ctx, ISessionStore? store)
     {
         if (ctx.Deps.SessionClient is { } client)
         {
@@ -305,7 +300,9 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
         }
 
         store ??= ctx.Deps.SessionStore;
-        return store?.ListAsync();
+        return store is not null
+            ? store.ListAsync()
+            : Task.FromResult(Result.Failure<IReadOnlyList<Session>>("session store unavailable"));
     }
 
     private static async Task<Result<IReadOnlyList<Session>>> ListViaPanelDataAsync(
@@ -416,14 +413,14 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
         _transcriptLoading = true;
         _transcriptWidth = -1;
 
-        Task<Result<IReadOnlyList<AgentMessage>>>? task = GetMessagesAsync(ctx, row.SessionId);
-        if (task is null)
+        if (!HasTranscriptSource(ctx))
         {
             _transcriptBody = new List<string> { "(session store unavailable)" };
             _transcriptLoading = false;
             return;
         }
 
+        Task<Result<IReadOnlyList<AgentMessage>>> task = GetMessagesAsync(ctx, row.SessionId);
         string sessionId = row.SessionId;
         if (task.IsCompletedSuccessfully)
         {
@@ -473,14 +470,22 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
         }
     }
 
-    private static Task<Result<IReadOnlyList<AgentMessage>>>? GetMessagesAsync(PanelContext ctx, string sessionId)
+    private static bool HasTranscriptSource(PanelContext ctx) =>
+        ctx.Deps.SessionClient is not null || ctx.Deps.SessionStore is not null;
+
+    private static Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(PanelContext ctx, string sessionId)
     {
         if (ctx.Deps.SessionClient is { } client)
         {
             return client.GetMessagesAsync(sessionId);
         }
 
-        return ctx.Deps.SessionStore?.GetMessagesAsync(sessionId);
+        if (ctx.Deps.SessionStore is { } store)
+        {
+            return store.GetMessagesAsync(sessionId);
+        }
+
+        return Task.FromResult(Result.Failure<IReadOnlyList<AgentMessage>>("session store unavailable"));
     }
 
     private static List<string> BodyOf(List<string> rows)
@@ -596,12 +601,12 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
             return;
         }
 
-        Task<Result<IReadOnlyList<AgentMessage>>>? task = GetMessagesAsync(ctx, sessionId);
-        if (task is null)
+        if (!HasTranscriptSource(ctx))
         {
             return;
         }
 
+        Task<Result<IReadOnlyList<AgentMessage>>> task = GetMessagesAsync(ctx, sessionId);
         _transcriptLoading = true;
         if (task.IsCompletedSuccessfully)
         {

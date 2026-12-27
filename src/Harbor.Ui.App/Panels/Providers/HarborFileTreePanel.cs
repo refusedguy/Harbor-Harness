@@ -141,12 +141,12 @@ public sealed class HarborFileTreePanel : PanelProviderBase
             List<VisibleNode> nodes = Flatten(ctx, Id, snapshot.Entries);
             int cursor = _cursor.Clamped(ctx, nodes.Count);
             VisibleNode? current = cursor >= 0 && cursor < nodes.Count ? nodes[cursor] : null;
-            if (current is not null && ctx.Deps.Store is { } store)
+            if (current is not null && ctx.Deps.Store is { } enterStore)
             {
                 if (current.Entry.IsDirectory)
                 {
                     bool wasExpanded = ctx.State.Workspace.IsFileTreeNodeExpanded(Id, current.Entry.FullPath);
-                    _ = store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
+                    _ = enterStore.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
                     if (!wasExpanded
                         && current.Entry.ChildEntries.IsEmpty
                         && ctx.Deps.PanelData is not null)
@@ -154,14 +154,14 @@ public sealed class HarborFileTreePanel : PanelProviderBase
                         // The loader walks expanded directories on demand; drop
                         // the settled snapshot so the next frame reloads with
                         // the new expansion set and fills this node's children.
-                        _ = store.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
+                        _ = enterStore.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
                     }
                 }
                 else
                 {
                     string existing = ctx.State.Workspace.Input.Text;
                     string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
-                    _ = store.Dispatch(new HarborAppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
+                    _ = enterStore.Dispatch(new HarborAppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
                 }
             }
 
@@ -176,9 +176,9 @@ public sealed class HarborFileTreePanel : PanelProviderBase
         if (key.Code == UiKeyCode.Char && key.Character is 'h' or 'H')
         {
             string currentDir = ctx.State.Workspace.ResolvePanelDirectory(Id);
-            if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent && ctx.Deps.Store is { } store)
+            if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent && ctx.Deps.Store is { } parentStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.SetPanelDirectory(Id, parent));
+                _ = parentStore.Dispatch(new HarborAppMsg.SetPanelDirectory(Id, parent));
             }
 
             return true;
@@ -186,9 +186,9 @@ public sealed class HarborFileTreePanel : PanelProviderBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'r' or 'R')
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } refreshStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
+                _ = refreshStore.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
             }
 
             _cursor.Write(ctx, 0);

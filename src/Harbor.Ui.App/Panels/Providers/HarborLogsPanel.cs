@@ -200,9 +200,9 @@ public sealed class HarborLogsPanel : PanelProviderBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } filterStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.CycleLogsFilter()));
+                _ = filterStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.CycleLogsFilter()));
             }
             else
             {
@@ -219,9 +219,9 @@ public sealed class HarborLogsPanel : PanelProviderBase
         if (key.Code == UiKeyCode.Char && key.Character is 'c' or 'C')
         {
             panel.Clear();
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } clearStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ClearLogsView()));
+                _ = clearStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ClearLogsView()));
             }
             else
             {
@@ -237,9 +237,9 @@ public sealed class HarborLogsPanel : PanelProviderBase
 
         if (PanelKeys.IsEnter(key))
         {
-            if (ctx.Deps.Store is { } store)
+            if (ctx.Deps.Store is { } detailStore)
             {
-                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleLogsDetails()));
+                _ = detailStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleLogsDetails()));
             }
             else
             {
@@ -293,9 +293,9 @@ public sealed class HarborLogsPanel : PanelProviderBase
             return false;
         }
 
-        if (ctx.Deps.Store is { } store)
+        if (ctx.Deps.Store is { } offsetStore)
         {
-            _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetLogsOffset(Math.Max(0, next))));
+            _ = offsetStore.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetLogsOffset(Math.Max(0, next))));
         }
         else
         {
