@@ -587,12 +587,13 @@ consistent throughout:
 | state | `State/UiState.cs` (immutable record) |
 | messages | `State/AppMsg.cs`, `State/ChatAppMsg.cs` |
 | transitions | `State/AppReducer.cs`, `State/ChatAppReducer.cs` |
-| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs::PublishDeliveryLocked` `Dispatch` → `:216` `Notify`, with a revision ledger and a stale-drop guard |
+| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs::PublishDeliveryLocked` `Dispatch` → `:170` `Notify`, with a store-owned revision and a stale-drop guard |
 | consumption | `CellForgeTuiRenderer.cs::PumpProjection` dispatch, `:291` `PumpProjection()` — the renderer reads the fold **as data** |
 
-The split is deliberate: `AppReducer` is domain-free (panels, scroll, input,
-focus, quit) and the chat half plugs in through `IAppReducerPlugin`, so a
-non-chat host uses the generic reducer alone.
+The split is deliberate: the generic engine (`UiStore<TState, TMsg, TEffect>` +
+`IUiReducer`/`IReducerPlugin`/`ReduceResult`/`IEffectRunner`) is domain-free,
+`AppReducer` folds the Harbor `AppMsg`/`UiState` arms, and the chat half plugs
+in through `IReducerPlugin<UiState, AppMsg, TuiEffect>`.
 
 ### The known trap (#576): two State objects for one session, and no lifetime contract
 

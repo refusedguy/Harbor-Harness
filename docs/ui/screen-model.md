@@ -3,8 +3,9 @@
 ## Overview
 
 `UiScreenModel` is the framework-agnostic projection of `UiState` into a form that
-each renderer can consume. It is produced by `IUiProjector.Project(UiState)` — a pure
-function with no I/O, no dispatcher, no framework references.
+each renderer can consume. It is produced by `IUiProjector.Project(UiState, long revision = 0)` — a pure
+function with no I/O, no dispatcher, no framework references; the caller passes
+the store revision so the stale-drop guard and fingerprint keep store ordering.
 
 ## Assembly
 
@@ -13,10 +14,10 @@ function with no I/O, no dispatcher, no framework references.
 ## Threading contract
 
 1. `IUiProjector.Project` — pure, thread-safe, no dispatcher.
-2. `UiStore` notifications — consume `e.State` (which carries the monotonic
-   `Revision` bumped on every transition); never re-read `store.State` in the
-   handler, and drop any notification with `Revision <= last applied`
-   (`UiStateChangedEventArgs.IsStale`) — CAS success and delivery are not
+2. `UiStore<TState, TMsg, TEffect>` notifications — consume `e.State` and the
+   store-owned monotonic `e.Revision` (`UiStoreChangedEventArgs<TState>`); never
+   re-read `store.State` in the handler, and drop any notification with
+   `Revision <= last applied` (`IsStale`) — CAS success and delivery are not
    atomic across threads, so late notifications must not rewind state.
 3. `IUiViewport.Apply` — either called already on the UI/main loop thread, or
    marshals itself and reads `store.State` inside the callback (latest-wins).
