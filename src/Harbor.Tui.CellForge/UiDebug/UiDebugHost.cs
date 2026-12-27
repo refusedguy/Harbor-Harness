@@ -254,7 +254,7 @@ internal sealed class UiDebugHost : IDisposable
 
     internal ScreenSession Session => _session;
 
-    internal IInlineImageSink Images => _kittySink ?? _session.Images;
+    internal IInlineImageSink Images => (IInlineImageSink?)_kittySink ?? _session.Images;
 
     internal UiDebugInlineImageSink? KittySink => _kittySink;
 
