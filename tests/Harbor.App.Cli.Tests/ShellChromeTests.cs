@@ -356,7 +356,7 @@ public class ShellChromeTests
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 12);
         rig.Runner.Panels.SyncPanelDock();
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(5);
         Rect railDock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single().Rect;
@@ -367,7 +367,7 @@ public class ShellChromeTests
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 12);
         rig.Runner.Panels.SyncPanelDock();
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
@@ -387,12 +387,12 @@ public class ShellChromeTests
         await Assert.That(commit).IsNotNull();
         await commit!.Value.Handler(commit.Value.Item, CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
 
         // Ctrl+Shift+D closes the active panel and returns focus to composer.
         await rig.Runner.Input.HandleKeyAsync(Key('D', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
 
         // Opening a panel focuses it; leaving focus returns to the composer,
         // then Tab walks composer -> sidebar -> active panel -> composer.
@@ -433,7 +433,7 @@ public class ShellChromeTests
             await Assert.That(commit).IsNotNull();
             await commit!.Value.Handler(commit.Value.Item, CancellationToken.None);
             await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
-            await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+            await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
                 .IsEqualTo(TuiPanelState.Focused);
 
             await renderer.RenderFrameAsync(CancellationToken.None);

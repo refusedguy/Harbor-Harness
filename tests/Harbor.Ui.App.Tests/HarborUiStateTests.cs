@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Ui.App.Tests;
@@ -84,7 +85,7 @@ public class HarborUiStateTests
 
         await Assert.That(state.Ui.PanelOrder.SequenceEqual(new[] { "file-tree" })).IsTrue();
         await Assert.That(state.Ui.PanelSizes["file-tree"]).IsEqualTo(32);
-        await Assert.That(state.Workspace.PanelStates["file-tree"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.PanelStates["file-tree"]).IsEqualTo(TuiPanelState.Visible);
 
         string dir = Path.Combine(Path.GetTempPath(), "f5d-workspace");
         state = HarborAppReducer.SetPanelDirectory(state, "file-tree", dir);

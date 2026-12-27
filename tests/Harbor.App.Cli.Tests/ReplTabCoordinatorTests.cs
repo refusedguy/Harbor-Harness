@@ -158,9 +158,9 @@ public class ReplTabCoordinatorTests
         HarborUiState state = rig.Runner._replStore.State;
         await Assert.That(state.Chat.TabStrip.Tabs.Select(t => t.SessionId.Value).ToArray()).IsEquivalentTo(new[] { "tab-b" });
         await Assert.That(state.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("tab-b");
-        await Assert.That(state.Workspace.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(state.Workspace.PanelStates["shared"]).IsEqualTo(TuiPanelState.Visible);
-        await Assert.That(state.Workspace.PanelStates["log"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["shared"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.PanelStates["log"]).IsEqualTo(TuiPanelState.Visible);
         await Assert.That(state.Ui.FocusedPanelId).IsNull();
         await Assert.That(rig.Runner.Tabs.IsOpenTab("tab-a")).IsFalse();
         await Assert.That(rig.Runner.Tabs.IsOpenTab("tab-b")).IsTrue();

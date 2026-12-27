@@ -82,14 +82,14 @@ internal sealed class PanelsCommand : IReplCommand
 
     private static Task OpenAsync(IReplHost host, CommandItem selected, CancellationToken ct)
     {
-        bool wasHidden = !host.Store.State.Workspace.PanelStates.TryGetValue(selected.Id, out TuiPanelState state)
+        bool wasHidden = !host.Store.State.Ui.PanelStates.TryGetValue(selected.Id, out TuiPanelState state)
             || state == TuiPanelState.Hidden;
-        if (wasHidden && host.Store.State.Workspace.PanelStates.ContainsKey(selected.Id))
+        if (wasHidden && host.Store.State.Ui.PanelStates.ContainsKey(selected.Id))
         {
             host.Store.Dispatch(new HarborAppMsg.TogglePanel(selected.Id));
         }
 
-        if (host.Store.State.Workspace.PanelStates.ContainsKey(selected.Id))
+        if (host.Store.State.Ui.PanelStates.ContainsKey(selected.Id))
         {
             host.Store.Dispatch(new HarborAppMsg.FocusPanel(selected.Id));
             if (host is CellForgeReplRunner runner)

@@ -385,7 +385,7 @@ public class SettingsWindowRuntimeTests
         rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
         rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(140, 40);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
 
         SettingsWindow window = OpenSettings(rig);
@@ -401,7 +401,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.IsPanelEnabled("diagnostics")).IsFalse();
         await Assert.That(configStore.Current.Settings.DisabledPanels).IsEquivalentTo(new[] { "diagnostics" });
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("diagnostics")).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
         rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(140, 40);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
@@ -425,7 +425,7 @@ public class SettingsWindowRuntimeTests
         rig.Runner._palette.Model.Hide();
 
         await rig.Runner.Input.HandleKeyAsync(Key('6', KeyModifiers.Alt), CancellationToken.None);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.Values.Any(s => s != TuiPanelState.Hidden)).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.Values.Any(s => s != TuiPanelState.Hidden)).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
 
         // Re-enabling restores palette visibility and the default shortcut.
@@ -440,7 +440,7 @@ public class SettingsWindowRuntimeTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // enable
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.IsPanelEnabled("diagnostics")).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("diagnostics")).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsTrue();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
 
@@ -450,7 +450,7 @@ public class SettingsWindowRuntimeTests
         rig.Runner._palette.Model.Hide();
 
         await rig.Runner.Input.HandleKeyAsync(Key('6', KeyModifiers.Alt), CancellationToken.None);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
     }
 
@@ -488,12 +488,12 @@ public class SettingsWindowRuntimeTests
 
         // Old default does nothing; the new chord opens the panel immediately.
         await rig.Runner.Input.HandleKeyAsync(Key('3', KeyModifiers.Alt), CancellationToken.None);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.Values.Any(s => s != TuiPanelState.Hidden)).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.Values.Any(s => s != TuiPanelState.Hidden)).IsFalse();
 
         await rig.Runner.Input.HandleKeyAsync(
             Key('y', KeyModifiers.Ctrl | KeyModifiers.Shift),
             CancellationToken.None);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diff-preview"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diff-preview"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("diff-preview");
     }

@@ -478,15 +478,13 @@ public class CellForgeBuiltinPanelsTests
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Ui = FrameworkUiState.Empty with {
+                PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
+                    .Add("help", TuiPanelState.Focused)
+                    .Add("todo-list", TuiPanelState.Visible),
                 PanelSizes = ImmutableDictionary<string, int>.Empty
                     .Add("help", 48)
                     .Add("todo-list", 40),
                 FocusedPanelId = "help"
-            },
-            Workspace = HarborWorkspaceState.Empty with {
-                PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
-                    .Add("help", TuiPanelState.Focused)
-                    .Add("todo-list", TuiPanelState.Visible)
             },
         });
         var services = new PanelServices { Store = store, PanelRegistry = registry };
@@ -508,7 +506,7 @@ public class CellForgeBuiltinPanelsTests
         var services = new PanelServices { Store = store };
         bool consumed = new CellForgeHelpPanel().OnKey(UiKey.ForChar('?'), Ctx(store.State, services: services));
         await Assert.That(consumed).IsTrue();
-        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -603,7 +601,7 @@ public class CellForgeBuiltinPanelsTests
         var services = new PanelServices { Store = store };
         bool consumed = new CellForgeLogsPanel().OnKey(new UiKey(UiKeyCode.F12), Ctx(store.State, services: services));
         await Assert.That(consumed).IsTrue();
-        await Assert.That(store.State.Workspace.PanelStates["logs"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -788,7 +786,7 @@ public class CellForgeBuiltinPanelsTests
 
         // First selectable action is the one listed panel.
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
-        await Assert.That(store.State.Workspace.PanelStates["stub-a"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(store.State.Ui.PanelStates["stub-a"]).IsEqualTo(TuiPanelState.Focused);
 
         // Walk to the end of the action list: the last slash command.
         for (int i = 0; i < 60; i++)

@@ -113,10 +113,10 @@ public readonly record struct CostSnapshot(
 /// </remarks>
 public sealed record HarborUiState
 {
-    /// <summary>Generic framework shell state (input text, focus, panel layout, scroll, quit).</summary>
+    /// <summary>Generic framework shell state (input text, focus, panel layout/runtime state, scroll, quit).</summary>
     public FrameworkUiState Ui { get; init; } = FrameworkUiState.Empty;
 
-    /// <summary>Harbor workspace slice (prompt/focus, panel runtime state, file trees, PR comments).</summary>
+    /// <summary>Harbor workspace slice (prompt/focus, panel-local cursors/dirs/trees, PR comments).</summary>
     public HarborWorkspaceState Workspace { get; init; } = HarborWorkspaceState.Empty;
 
     /// <summary>Harbor chat-domain state (transcript, streaming, agent, costs, sessions).</summary>

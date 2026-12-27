@@ -81,9 +81,7 @@ public class SingleActivePanelTests
         return new HarborUiState
         {
             Ui = FrameworkUiState.Empty with {
-                PanelOrder = ["todo-list", "token-breakdown"]
-            },
-            Workspace = HarborWorkspaceState.Empty with {
+                PanelOrder = ["todo-list", "token-breakdown"],
                 PanelStates = panels
             },
         };
@@ -100,11 +98,8 @@ public class SingleActivePanelTests
         {
             Ui = state.Ui with
             {
+                PanelStates = state.Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
                 FocusedPanelId = "token-breakdown",
-            },
-            Workspace = state.Workspace with
-            {
-                PanelStates = state.Workspace.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
             },
         };
 
@@ -122,8 +117,7 @@ public class SingleActivePanelTests
         owner.Register(new CellForgeTokenBreakdownPanel());
         var state = new HarborUiState
         {
-            Ui = FrameworkUiState.Empty,
-            Workspace = HarborWorkspaceState.Empty with {
+            Ui = FrameworkUiState.Empty with {
                 PanelStates = ImmutableDictionary.Create<string, TuiPanelState>(StringComparer.Ordinal)
                     .Add("todo-list", TuiPanelState.Pinned)
                     .Add("token-breakdown", TuiPanelState.Visible)
@@ -158,11 +152,8 @@ public class SingleActivePanelTests
         {
             Ui = LegacyMultiState().Ui with
             {
+                PanelStates = LegacyMultiState().Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
                 FocusedPanelId = "removed-panel",
-            },
-            Workspace = LegacyMultiState().Workspace with
-            {
-                PanelStates = LegacyMultiState().Workspace.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
             },
         };
 
@@ -183,8 +174,8 @@ public class SingleActivePanelTests
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("token-breakdown"));
         _ = store.Dispatch(new HarborAppMsg.FocusPanel("token-breakdown"));
 
-        await Assert.That(store.State.Workspace.PanelStates["todo-list"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(store.State.Workspace.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(store.State.Ui.PanelStates["todo-list"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(store.State.Ui.FocusedPanelId).IsEqualTo("token-breakdown");
         var winner = PanelArbiter.ResolveActive(owner.Registry, store.State);
         await Assert.That(winner!.Id).IsEqualTo("token-breakdown");
@@ -201,11 +192,8 @@ public class SingleActivePanelTests
         {
             Ui = state.Ui with
             {
+                PanelStates = state.Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
                 FocusedPanelId = "token-breakdown",
-            },
-            Workspace = state.Workspace with
-            {
-                PanelStates = state.Workspace.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
             },
         };
 

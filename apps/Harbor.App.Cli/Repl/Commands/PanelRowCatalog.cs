@@ -50,7 +50,7 @@ internal static class PanelRowCatalog
                 continue;
             }
 
-            TuiPanelState panelState = state.Workspace.PanelStates.TryGetValue(provider.Id, out TuiPanelState s)
+            TuiPanelState panelState = state.Ui.PanelStates.TryGetValue(provider.Id, out TuiPanelState s)
                 ? s
                 : TuiPanelState.Hidden;
             bool open = winner is not null && string.Equals(winner.Id, provider.Id, StringComparison.Ordinal);

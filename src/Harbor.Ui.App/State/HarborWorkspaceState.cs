@@ -1,14 +1,14 @@
 using System.Collections.Immutable;
-using Harbor.Ui.App.Panels;
 
 namespace Harbor.Ui.App.State;
 
 /// <summary>
 ///     Harbor workspace UI slice beside the generic <see cref="Harbor.Ui.Framework.State.FrameworkUiState"/>
-///     shell and <see cref="ChatDomainState" />: the Harbor prompt/focus model,
-///     panel runtime state, and panel-local workspace data (cursors, directories,
-///     expanded tree nodes, file-tree snapshots and PR review comments). Generic
-///     input/focus/scroll/panel-order/size/quit state stays in the framework shell.
+///     shell and <see cref="ChatDomainState" />: the Harbor prompt/focus model and
+///     panel-local workspace data (cursors, directories, expanded tree nodes,
+///     file-tree snapshots and PR review comments). Generic input/focus/scroll and
+///     panel layout (order, runtime visibility, sizes, focused id, quit) stay in
+///     the framework shell.
 /// </summary>
 public sealed record HarborWorkspaceState
 {
@@ -17,14 +17,6 @@ public sealed record HarborWorkspaceState
 
     /// <summary>Which region currently owns the keyboard (drives highlight + routing).</summary>
     public FocusMode Focus { get; init; } = FocusMode.Input;
-
-    /// <summary>
-    ///     Per-panel runtime state. Mirrors the <c>PanelRegistry</c>; updated by
-    ///     <c>HarborAppReducer</c> on <c>TogglePanel</c> / <c>FocusPanel</c> /
-    ///     <c>ResizePanel</c>. Renderers read this to decide which panels to render.
-    /// </summary>
-    public ImmutableDictionary<string, TuiPanelState> PanelStates { get; init; }
-        = ImmutableDictionary<string, TuiPanelState>.Empty;
 
     /// <summary>
     ///     Per-panel cursor position keyed by panel id (#360). Owns the

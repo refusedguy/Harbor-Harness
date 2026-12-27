@@ -42,9 +42,7 @@ public class ShellLayoutContractTests
     private static HarborUiState DiagnosticsState() => new()
     {
         Ui = FrameworkUiState.Empty with {
-            PanelOrder = ImmutableArray.Create("diagnostics")
-        },
-        Workspace = HarborWorkspaceState.Empty with {
+            PanelOrder = ImmutableArray.Create("diagnostics"),
             PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
                 .SetItem("diagnostics", TuiPanelState.Focused)
         },

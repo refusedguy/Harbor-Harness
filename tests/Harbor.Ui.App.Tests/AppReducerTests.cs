@@ -83,14 +83,12 @@ public class AppReducerTests
         var state = new HarborUiState
         {
             Ui = FrameworkUiState.Empty with {
-                PanelOrder = ["p1"]
-            },
-            Workspace = HarborWorkspaceState.Empty with {
+                PanelOrder = ["p1"],
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("p1", TuiPanelState.Visible)
             }
         };
         var result = HarborChatReducer.Update(state, new HarborAppMsg.TogglePanel("p1"));
-        await Assert.That(result.State.Workspace.PanelStates["p1"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(result.State.Ui.PanelStates["p1"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]

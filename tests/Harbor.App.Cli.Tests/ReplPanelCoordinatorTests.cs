@@ -53,7 +53,7 @@ public class ReplPanelCoordinatorTests
         string[] ids = coordinator.Registry.All.Select(p => p.Id).ToArray();
         await Assert.That(ids).Contains("help");
         await Assert.That(ids).Contains("terminal");
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("help")).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("help")).IsTrue();
     }
 
     [Test]
@@ -79,8 +79,8 @@ public class ReplPanelCoordinatorTests
 
         await Assert.That(coordinator.IsPanelEnabled("logs")).IsFalse();
         await Assert.That(coordinator.Registry.Get("logs")).IsNotNull();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("logs")).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("help")).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("logs")).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("help")).IsTrue();
         await Assert.That(coordinator.Services!.Sessions is ReplPanelSessionGateway).IsTrue();
 
         rig.Runner.Commands.OpenCommandPalette();
@@ -89,13 +89,13 @@ public class ReplPanelCoordinatorTests
         rig.Runner._palette.Model.Hide();
 
         await Assert.That(coordinator.TryTogglePanelShortcut(UiKey.ForChar('3', KeyModifierSet.Alt))).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diff-preview"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diff-preview"])
             .IsEqualTo(TuiPanelState.Hidden)
             .Because("the remapped default chord is swallowed without opening the panel");
 
         await Assert.That(coordinator.TryTogglePanelShortcut(
             UiKey.ForChar('y', KeyModifierSet.Ctrl | KeyModifierSet.Shift))).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diff-preview"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diff-preview"])
             .IsEqualTo(TuiPanelState.Focused);
     }
 
@@ -119,7 +119,7 @@ public class ReplPanelCoordinatorTests
             rig.Runner.SettingsFlow.Controller.Current.WithPanelEnabled("diagnostics", false));
 
         await Assert.That(coordinator.IsPanelEnabled("diagnostics")).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("diagnostics")).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(coordinator.ShellPanelFocused).IsFalse();
         await Assert.That(coordinator.HasActivePanel).IsFalse();
@@ -128,13 +128,13 @@ public class ReplPanelCoordinatorTests
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
         await Assert.That(coordinator.TryTogglePanelShortcut(UiKey.ForChar('6', KeyModifierSet.Alt))).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("diagnostics")).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsFalse();
 
         _ = rig.Runner.SettingsFlow.Controller.Update(
             rig.Runner.SettingsFlow.Controller.Current.WithPanelEnabled("diagnostics", true));
         await Assert.That(coordinator.IsPanelEnabled("diagnostics")).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("diagnostics")).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
     }
 
@@ -148,18 +148,18 @@ public class ReplPanelCoordinatorTests
         _ = coordinator.Registry;
 
         await Assert.That(coordinator.TryTogglePanelShortcut(UiKey.ForChar('6', KeyModifierSet.Alt))).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(coordinator.ShellPanelFocused).IsTrue();
 
         await Assert.That(coordinator.TryTogglePanelShortcut(UiKey.ForChar('6', KeyModifierSet.Alt))).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(coordinator.ShellPanelFocused).IsFalse();
 
         await Assert.That(coordinator.TryTogglePanelShortcut(UiKey.ForChar('9', KeyModifierSet.Alt))).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.Values.Any(s => s != TuiPanelState.Hidden))
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.Values.Any(s => s != TuiPanelState.Hidden))
             .IsFalse();
     }
 
@@ -194,7 +194,7 @@ public class ReplPanelCoordinatorTests
 
         coordinator.ToggleShellDockPanel();
         rig.Screen.Tree.Solve(cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
@@ -216,7 +216,7 @@ public class ReplPanelCoordinatorTests
         coordinator.RefreshPanelsFromRegistry();
 
         await Assert.That(coordinator.Registry.Get("late-panel")).IsNotNull();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates.ContainsKey("late-panel")).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("late-panel")).IsTrue();
         await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "panel:late-panel")).IsTrue();
     }
 

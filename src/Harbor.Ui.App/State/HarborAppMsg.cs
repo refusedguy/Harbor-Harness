@@ -118,7 +118,7 @@ public abstract partial record HarborAppMsg
 
     /// <summary>
     ///     Host-side seeding of the registered panel ids + default states + default
-    ///     sizes into <see cref="FrameworkUiState" /> and <see cref="HarborWorkspaceState" />. Dispatched once at startup by
+    ///     sizes into <see cref="FrameworkUiState" />. Dispatched once at startup by
     ///     the host renderer (and on plugin reload). Not for renderer-time use — this
     ///     is a host initialization message, the TEA equivalent of dispatching
     ///     <see cref="HarborAppMsg.ConfigureRuntime" />.

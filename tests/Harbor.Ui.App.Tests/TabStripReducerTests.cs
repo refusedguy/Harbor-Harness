@@ -218,8 +218,8 @@ public class TabStripReducerTests
 
         var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseAllTabs());
 
-        await Assert.That(result.State.Workspace.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(result.State.Workspace.PanelStates["log"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(result.State.Ui.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(result.State.Ui.PanelStates["log"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     // ── pin / reorder / cycle ──────────────────────────────────────────────
@@ -331,9 +331,9 @@ public class TabStripReducerTests
 
         var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseTab(Id("s1")));
 
-        await Assert.That(result.State.Workspace.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(result.State.Ui.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(result.State.Ui.FocusedPanelId).IsNull();
-        await Assert.That(result.State.Workspace.PanelStates["log"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Ui.PanelStates["log"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -348,7 +348,7 @@ public class TabStripReducerTests
 
         var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseTab(Id("s1")));
 
-        await Assert.That(result.State.Workspace.PanelStates["tree"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Ui.PanelStates["tree"]).IsEqualTo(TuiPanelState.Visible);
         await Assert.That(Ids(result.State)).IsEqualTo("s2");
     }
 
@@ -361,8 +361,8 @@ public class TabStripReducerTests
 
         var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseOtherTabs(Id("s2")));
 
-        await Assert.That(result.State.Workspace.PanelStates["log"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(result.State.Workspace.PanelStates["tree"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Ui.PanelStates["log"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(result.State.Ui.PanelStates["tree"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -374,7 +374,7 @@ public class TabStripReducerTests
 
         var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseTab(Id("s1")));
 
-        await Assert.That(result.State.Workspace.PanelStates.Count).IsEqualTo(0);
+        await Assert.That(result.State.Ui.PanelStates.Count).IsEqualTo(0);
     }
 
     // ── store / projection invariants ──────────────────────────────────────
@@ -479,10 +479,8 @@ public class TabStripReducerTests
         {
             Ui = FrameworkUiState.Empty with {
                 PanelOrder = ids.ToImmutable(),
+                PanelStates = states,
                 FocusedPanelId = panels.FirstOrDefault(p => p.State == TuiPanelState.Focused).Id
-            },
-            Workspace = HarborWorkspaceState.Empty with {
-                PanelStates = states
             },
         };
     }

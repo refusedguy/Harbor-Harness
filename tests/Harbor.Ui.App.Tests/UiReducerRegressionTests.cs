@@ -85,14 +85,14 @@ public class UiReducerRegressionTests
             ImmutableDictionary<string, int>.Empty.Add("help", 48)));
         int linesBefore = store.State.Chat.Lines.Length;
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("help"));
-        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
         _ = store.Dispatch(new HarborAppMsg.FocusPanel("help"));
-        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
         _ = store.Dispatch(new HarborAppMsg.FocusPanel(null));
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("help"));
 
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(linesBefore);
-        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(store.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(store.State.Chat.Lines.Any(line => line.Role == ChatRole.System)).IsFalse();
     }

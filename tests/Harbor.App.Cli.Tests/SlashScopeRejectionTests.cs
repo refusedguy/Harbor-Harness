@@ -81,7 +81,7 @@ public class SlashScopeRejectionTests
         await rig.Runner.Input.HandleKeyAsync(Space(), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsNotEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._palette.Model.Results.Single(i => i.Id == "panel:diagnostics").Detail)
             .Contains("open");
@@ -89,7 +89,7 @@ public class SlashScopeRejectionTests
             .IsEqualTo("panel:diagnostics");
 
         await rig.Runner.Input.HandleKeyAsync(Space(), CancellationToken.None);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._palette.Model.Results.Single(i => i.Id == "panel:diagnostics").Detail)
             .Contains("closed");
@@ -120,7 +120,7 @@ public class SlashScopeRejectionTests
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
     }
 

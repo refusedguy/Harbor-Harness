@@ -34,9 +34,7 @@ public class AppReducerGenericTests
         new()
         {
             Ui = FrameworkUiState.Empty with {
-                PanelOrder = [.. ids]
-            },
-            Workspace = HarborWorkspaceState.Empty with {
+                PanelOrder = [.. ids],
                 PanelStates = Enumerable.Range(0, ids.Length)
                     .ToImmutableDictionary(i => ids[i], _ => TuiPanelState.Hidden)
             }
@@ -51,7 +49,7 @@ public class AppReducerGenericTests
     public async Task TogglePanel_FlipsHiddenToVisible()
     {
         var result = HarborAppReducer.Update(WithPanels("alpha"), new HarborAppMsg.TogglePanel("alpha"));
-        await Assert.That(result.State.Workspace.PanelStates["alpha"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Ui.PanelStates["alpha"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -76,7 +74,7 @@ public class AppReducerGenericTests
         var focused = HarborAppReducer.FocusPanel(WithPanels("alpha"), "alpha");
         var result = HarborAppReducer.Update(focused, new HarborAppMsg.FocusPanel(null));
         await Assert.That(result.State.Ui.FocusedPanelId).IsNull();
-        await Assert.That(result.State.Workspace.PanelStates["alpha"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Ui.PanelStates["alpha"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -84,16 +82,16 @@ public class AppReducerGenericTests
     {
         var state = WithPanels("a", "b");
         state = HarborAppReducer.Update(state, new HarborAppMsg.TogglePanel("a")).State;
-        await Assert.That(state.Workspace.PanelStates["a"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Visible);
 
         state = HarborAppReducer.Update(state, new HarborAppMsg.TogglePanel("b")).State;
-        await Assert.That(state.Workspace.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(state.Workspace.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
         await Assert.That(state.Ui.FocusedPanelId).IsNull();
 
         // Closing the only active panel leaves nothing open.
         state = HarborAppReducer.Update(state, new HarborAppMsg.TogglePanel("b")).State;
-        await Assert.That(state.Workspace.PanelStates["b"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]
@@ -102,22 +100,22 @@ public class AppReducerGenericTests
         var state = WithPanels("a", "b");
         state = state with
         {
-            Workspace = state.Workspace with
+            Ui = state.Ui with
             {
-                PanelStates = state.Workspace.PanelStates
+                PanelStates = state.Ui.PanelStates
                     .SetItem("a", TuiPanelState.Visible)
                     .SetItem("b", TuiPanelState.Visible),
             }
         };
 
         state = HarborAppReducer.Update(state, new HarborAppMsg.FocusPanel("b")).State;
-        await Assert.That(state.Workspace.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(state.Workspace.PanelStates["b"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(state.Ui.FocusedPanelId).IsEqualTo("b");
 
         // Releasing focus keeps the active panel painted, not background.
         state = HarborAppReducer.Update(state, new HarborAppMsg.FocusPanel(null)).State;
-        await Assert.That(state.Workspace.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
         await Assert.That(state.Ui.FocusedPanelId).IsNull();
     }
 
@@ -127,15 +125,15 @@ public class AppReducerGenericTests
         var state = WithPanels("a", "b");
         state = HarborAppReducer.Update(state, new HarborAppMsg.TogglePanel("a")).State;
         state = HarborAppReducer.Update(state, new HarborAppMsg.TogglePanel("b")).State;
-        await Assert.That(state.Workspace.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(state.Workspace.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(state.Ui.PanelStates["a"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(state.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
 
         var first = HarborAppReducer.Update(state, new HarborAppMsg.CyclePanelFocus());
         await Assert.That(first.State.Ui.FocusedPanelId).IsEqualTo("b");
 
         var second = HarborAppReducer.Update(first.State, new HarborAppMsg.CyclePanelFocus());
         await Assert.That(second.State.Ui.FocusedPanelId).IsNull();
-        await Assert.That(second.State.Workspace.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(second.State.Ui.PanelStates["b"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -150,7 +148,7 @@ public class AppReducerGenericTests
             ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("b", TuiPanelState.Hidden),
             ImmutableDictionary<string, int>.Empty.SetItem("b", 10))).State;
         await Assert.That(state.Ui.FocusedPanelId).IsNull();
-        await Assert.That(state.Workspace.PanelStates.ContainsKey("a")).IsFalse();
+        await Assert.That(state.Ui.PanelStates.ContainsKey("a")).IsFalse();
     }
 
     [Test]
@@ -181,7 +179,7 @@ public class AppReducerGenericTests
             ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("x", TuiPanelState.Visible),
             ImmutableDictionary<string, int>.Empty.SetItem("x", 12)));
         await Assert.That(result.State.Ui.PanelOrder).IsEquivalentTo(new[] { "x", "y" });
-        await Assert.That(result.State.Workspace.PanelStates["x"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Ui.PanelStates["x"]).IsEqualTo(TuiPanelState.Visible);
         await Assert.That(result.State.Ui.PanelSizes["x"]).IsEqualTo(12);
     }
 

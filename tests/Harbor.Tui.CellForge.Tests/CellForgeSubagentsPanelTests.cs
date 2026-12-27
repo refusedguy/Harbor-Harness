@@ -361,7 +361,7 @@ public class CellForgeSubagentsPanelTests
         _ = panel.Build(ctx);
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Escape), ctx)).IsTrue();
 
-        await Assert.That(uiStore.State.Workspace.PanelStates[OverlayIds.Subagents]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(uiStore.State.Ui.PanelStates[OverlayIds.Subagents]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(store.Appends).IsEqualTo(0);
         await Assert.That(store.Updates).IsEqualTo(0);
     }

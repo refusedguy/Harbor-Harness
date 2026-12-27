@@ -33,7 +33,7 @@ internal sealed partial class UiDebugStepExecutor
         }
 
         _ = _host.Panels.EnsureSeeded(_host.Store);
-        TuiPanelState state = _host.Store.State.Workspace.PanelStates.TryGetValue(id, out TuiPanelState known)
+        TuiPanelState state = _host.Store.State.Ui.PanelStates.TryGetValue(id, out TuiPanelState known)
             ? known
             : TuiPanelState.Hidden;
         if (state == TuiPanelState.Hidden)
@@ -41,7 +41,7 @@ internal sealed partial class UiDebugStepExecutor
             _ = _host.DispatchMessage(new HarborAppMsg.TogglePanel(id));
         }
 
-        if (!_host.Store.State.Workspace.PanelStates.ContainsKey(id))
+        if (!_host.Store.State.Ui.PanelStates.ContainsKey(id))
         {
             return Result.Failure($"panel '{id}' is not registered");
         }
@@ -69,7 +69,7 @@ internal sealed partial class UiDebugStepExecutor
             _ = _host.DispatchMessage(new HarborAppMsg.FocusPanel(null));
         }
 
-        TuiPanelState state = _host.Store.State.Workspace.PanelStates.TryGetValue(id, out TuiPanelState known)
+        TuiPanelState state = _host.Store.State.Ui.PanelStates.TryGetValue(id, out TuiPanelState known)
             ? known
             : TuiPanelState.Hidden;
         if (state != TuiPanelState.Hidden)
@@ -259,7 +259,7 @@ internal sealed partial class UiDebugStepExecutor
             }
 
             bool open = winner is not null && string.Equals(winner.Id, provider.Id, StringComparison.Ordinal);
-            TuiPanelState state = _host.Store.State.Workspace.PanelStates.TryGetValue(provider.Id, out TuiPanelState known)
+            TuiPanelState state = _host.Store.State.Ui.PanelStates.TryGetValue(provider.Id, out TuiPanelState known)
                 ? known
                 : TuiPanelState.Hidden;
             string status = open ? "● open" : "○ closed";

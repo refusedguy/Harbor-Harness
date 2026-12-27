@@ -97,20 +97,20 @@ public class PanelInteractionTests
 
         rig.Runner.Panels.OpenShellPanel("tools", toggle: true);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["tools"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["tools"]).IsEqualTo(TuiPanelState.Focused);
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("No tool calls yet.");
 
         rig.Runner.Panels.OpenShellPanel("terminal", toggle: true);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["terminal"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["terminal"]).IsEqualTo(TuiPanelState.Focused);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("No live terminal session.");
 
         rig.Runner.Panels.OpenShellPanel("terminal", toggle: true);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["terminal"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["terminal"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]
@@ -163,7 +163,7 @@ public class PanelInteractionTests
         RenderKeyEvent toggle = Key('D', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift);
         await rig.Runner.Input.HandleKeyAsync(toggle, CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await Assert.That(rig.Screen.Status.ShellHint).Contains("Panel focused: Diagnostics");
@@ -172,7 +172,7 @@ public class PanelInteractionTests
         // Esc closes the focused panel and keeps the app alive.
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.ShouldQuit).IsFalse();
@@ -193,7 +193,7 @@ public class PanelInteractionTests
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
         await rig.Runner.Input.HandleKeyAsync(toggle, CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
     }
 
@@ -215,14 +215,14 @@ public class PanelInteractionTests
         {
             await rig.Runner.Input.HandleKeyAsync(key, CancellationToken.None);
             Sync(rig, cols, rows);
-            await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates[panel])
+            await Assert.That(rig.Runner._replStore.State.Ui.PanelStates[panel])
                 .IsEqualTo(TuiPanelState.Focused).Because(panel);
             await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue().Because(panel);
             await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo(panel).Because(panel);
 
             await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
             Sync(rig, cols, rows);
-            await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates[panel])
+            await Assert.That(rig.Runner._replStore.State.Ui.PanelStates[panel])
                 .IsEqualTo(TuiPanelState.Hidden).Because(panel);
             await Assert.That(rig.Runner._replStore.State.Ui.ShouldQuit).IsFalse().Because(panel);
         }
@@ -248,26 +248,26 @@ public class PanelInteractionTests
         // Kitty standard CSI-u: Ctrl+Shift+D (D with shift=1|ctrl=4 -> 6).
         await FeedAsync("\u001b[100:68;6u");
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await FeedAsync("\u001b[27u"); // kitty Escape
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.ShouldQuit).IsFalse();
 
         // Alt+T (Alt bit=2 -> 3) opens Tools; Ctrl+` (Ctrl bit=4 -> 5) opens Terminal.
         await FeedAsync("\u001b[116;3u");
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["tools"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["tools"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
         await FeedAsync("\u001b[96;5u");
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["terminal"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["terminal"])
             .IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["tools"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["tools"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
     }
@@ -299,7 +299,7 @@ public class PanelInteractionTests
                 Harbor.Tui.CellForge.Input.KeyModifiers.None)),
             CancellationToken.None);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
 
@@ -317,7 +317,7 @@ public class PanelInteractionTests
                 Harbor.Tui.CellForge.Input.KeyModifiers.None)),
             CancellationToken.None);
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Visible);
         await rig.Runner.Input.HandleKeyAsync(Key('z'), CancellationToken.None);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).Contains("z");
@@ -341,6 +341,6 @@ public class PanelInteractionTests
 
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Visible);
     }
 }

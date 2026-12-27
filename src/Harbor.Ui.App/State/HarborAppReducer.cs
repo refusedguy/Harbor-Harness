@@ -117,12 +117,9 @@ public static class HarborAppReducer
             Ui = state.Ui with
             {
                 PanelOrder = msg.Ids,
+                PanelStates = msg.States,
                 PanelSizes = msg.Sizes,
                 FocusedPanelId = focused,
-            },
-            Workspace = state.Workspace with
-            {
-                PanelStates = msg.States,
             }
         };
     }
@@ -135,7 +132,7 @@ public static class HarborAppReducer
     /// </summary>
     public static HarborUiState TogglePanel(HarborUiState state, string id)
     {
-        var panels = state.Workspace.PanelStates;
+        var panels = state.Ui.PanelStates;
         if (string.IsNullOrEmpty(id) || !panels.ContainsKey(id))
             return state;
 
@@ -148,8 +145,7 @@ public static class HarborAppReducer
                 focused = null;
             return state with
             {
-                Ui = state.Ui with { FocusedPanelId = focused },
-                Workspace = state.Workspace with { PanelStates = closed }
+                Ui = state.Ui with { PanelStates = closed, FocusedPanelId = focused }
             };
         }
 
@@ -166,8 +162,11 @@ public static class HarborAppReducer
         opened = opened.SetItem(id, hadFocusedPanel ? TuiPanelState.Focused : TuiPanelState.Visible);
         return state with
         {
-            Ui = state.Ui with { FocusedPanelId = hadFocusedPanel ? id : null },
-            Workspace = state.Workspace with { PanelStates = opened }
+            Ui = state.Ui with
+            {
+                PanelStates = opened,
+                FocusedPanelId = hadFocusedPanel ? id : null,
+            }
         };
     }
 
@@ -179,18 +178,14 @@ public static class HarborAppReducer
     /// </summary>
     public static HarborUiState FocusPanel(HarborUiState state, string? id)
     {
-        var panels = state.Workspace.PanelStates;
+        var panels = state.Ui.PanelStates;
         if (id is null)
         {
             // Demote any Focused panel back to Visible.
             var states = panels;
             if (state.Ui.FocusedPanelId is { } prev && states.ContainsKey(prev))
                 states = states.SetItem(prev, TuiPanelState.Visible);
-            return state with
-            {
-                Ui = state.Ui with { FocusedPanelId = null },
-                Workspace = state.Workspace with { PanelStates = states }
-            };
+            return state with { Ui = state.Ui with { PanelStates = states, FocusedPanelId = null } };
         }
 
         if (!panels.ContainsKey(id))
@@ -204,11 +199,7 @@ public static class HarborAppReducer
         }
 
         next = next.SetItem(id, TuiPanelState.Focused);
-        return state with
-        {
-            Ui = state.Ui with { FocusedPanelId = id },
-            Workspace = state.Workspace with { PanelStates = next }
-        };
+        return state with { Ui = state.Ui with { PanelStates = next, FocusedPanelId = id } };
     }
 
     /// <summary>
@@ -219,7 +210,7 @@ public static class HarborAppReducer
     public static HarborUiState CycleFocus(HarborUiState state)
     {
         var visible = state.Ui.PanelOrder
-            .Where(id => state.Workspace.PanelStates.TryGetValue(id, out var s) && s != TuiPanelState.Hidden)
+            .Where(id => state.Ui.PanelStates.TryGetValue(id, out var s) && s != TuiPanelState.Hidden)
             .ToList();
         if (visible.Count == 0)
             return state.Ui.FocusedPanelId is null ? state : FocusPanel(state, null);
@@ -236,7 +227,7 @@ public static class HarborAppReducer
     public static HarborUiState ResizePanel(HarborUiState state, string id, int delta)
     {
         var ui = state.Ui;
-        if (string.IsNullOrEmpty(id) || !state.Workspace.PanelStates.ContainsKey(id) || delta == 0)
+        if (string.IsNullOrEmpty(id) || !state.Ui.PanelStates.ContainsKey(id) || delta == 0)
             return state;
         int current = ui.PanelSizes.TryGetValue(id, out int s) ? s : 0;
         int next = Math.Clamp(current + delta, PanelRegistry.MinSize, PanelRegistry.MaxSize);

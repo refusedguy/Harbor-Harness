@@ -67,12 +67,12 @@ public class SelectorMemoizationBenchmark
                 ScrollOffset = 0,
                 ViewportLines = 40,
                 TotalLines = LineCount,
+                PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty,
                 PanelSizes = ImmutableDictionary<string, int>.Empty
             },
             Workspace = new HarborWorkspaceState {
                 Input = new InputModel("test input", ImmutableArray<string>.Empty, -1),
-                Focus = FocusMode.Input,
-                PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
+                Focus = FocusMode.Input
             },
             Chat = new ChatDomainState
             {

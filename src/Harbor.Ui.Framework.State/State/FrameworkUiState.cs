@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Harbor.Ui.Framework.Panels;
 
 namespace Harbor.Ui.Framework.State;
 
@@ -23,6 +24,10 @@ public sealed record FrameworkUiState
 
     /// <summary>Registered panel ids in registration order.</summary>
     public ImmutableArray<string> PanelOrder { get; init; } = ImmutableArray<string>.Empty;
+
+    /// <summary>Per-panel runtime visibility and focus state keyed by panel id.</summary>
+    public ImmutableDictionary<string, TuiPanelState> PanelStates { get; init; }
+        = ImmutableDictionary<string, TuiPanelState>.Empty;
 
     /// <summary>Per-panel size overrides keyed by panel id.</summary>
     public ImmutableDictionary<string, int> PanelSizes { get; init; }

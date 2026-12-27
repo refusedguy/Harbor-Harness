@@ -34,7 +34,7 @@ internal sealed class DiagnosticsCommand : IReplCommand
             return Task.CompletedTask;
         }
 
-        bool wasHidden = !host.Store.State.Workspace.PanelStates.TryGetValue("diagnostics", out TuiPanelState state)
+        bool wasHidden = !host.Store.State.Ui.PanelStates.TryGetValue("diagnostics", out TuiPanelState state)
             || state == TuiPanelState.Hidden;
         if (wasHidden)
         {
