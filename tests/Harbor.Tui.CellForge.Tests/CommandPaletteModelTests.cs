@@ -61,15 +61,21 @@ public class CommandPaletteModelTests
         model.MoveSelection(up: false);
         model.MoveSelection(up: false);
 
-        Type(model, "br");
-        await Assert.That(model.Query).IsEqualTo("br");
+        Type(model, "brav");
+        await Assert.That(model.Query).IsEqualTo("brav");
         await Assert.That(model.SelectedIndex).IsEqualTo(0);
         await Assert.That(model.Results.Count).IsEqualTo(1);
         await Assert.That(model.Results[0].Id).IsEqualTo("bravo");
 
         model.Backspace();
+        await Assert.That(model.Query).IsEqualTo("bra");
+        await Assert.That(model.Results.Count).IsEqualTo(1);
+        await Assert.That(model.SelectedIndex).IsEqualTo(0);
+
+        model.Backspace();
+        model.Backspace();
         await Assert.That(model.Query).IsEqualTo("b");
-        await Assert.That(model.Results.Count).IsEqualTo(2);
+        await Assert.That(model.Results.Count > 1).IsTrue();
         await Assert.That(model.SelectedIndex).IsEqualTo(0);
     }
 

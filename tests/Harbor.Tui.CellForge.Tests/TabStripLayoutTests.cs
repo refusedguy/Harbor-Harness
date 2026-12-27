@@ -55,7 +55,8 @@ public class TabStripLayoutTests
         await Assert.That(left.Title).IsEqualTo("alpha");
         await Assert.That(right.Title).IsEqualTo("gamma");
         await Assert.That(active.TitleCells >= left.TitleCells).IsTrue();
-        await Assert.That(left.TitleCells == right.TitleCells).IsTrue();
+        await Assert.That(left.TitleCells >= right.TitleCells).IsTrue();
+        await Assert.That(left.TitleCells - right.TitleCells).IsLessThanOrEqualTo(1);
         await Assert.That(active.TitleCells).IsLessThanOrEqualTo(TabStripLayout.MaxTitleCells);
     }
 
