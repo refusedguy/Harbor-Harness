@@ -714,7 +714,7 @@ public sealed class LayerDocAgreementRule
     ///     Box-drawing characters, in one place so the parser and the synthetic rows in the
     ///     positive control cannot disagree about what a box looks like. Literal rather than
     ///     escaped because U+2500-block characters are already used this way across the C#
-    ///     tree (<c>src/Harbor.Ui.Framework.Sessions/Sessions/SessionManager.cs</c> and others),
+    ///     tree (<c>src/Harbor.Ui.App/Sessions/SessionManager.cs</c> and others),
     ///     and the file is UTF-8 without BOM by <c>.editorconfig</c>. A mis-decoded source
     ///     file would turn every match below into a no-op and the rule would report a clean
     ///     document without ever having read one — which is why test 3 exists.

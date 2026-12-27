@@ -3,7 +3,7 @@
 // THE DEFECT
 // ----------
 // "Which agent is the default?" was answered in three places inside
-// src/Harbor.Ui.Framework.Sessions, and one of the three did not answer it at all:
+// Harbor.Ui.App.Sessions, and one of the three did not answer it at all:
 //
 //   SessionFactory.ResolveAgentDefinitionAsync   `a.Name.Value == (agentName ?? "code")`
 //   SessionLifecycleService.RebindFromCommonConfigAsync   `a.Name.Value == "code"`
@@ -28,10 +28,10 @@
 //      time rather than written as a literal here, so rolling the fallback agent
 //      over re-points the guard instead of quietly disarming it.
 //
-//   2. SOURCE. Inside src/Harbor.Ui.Framework.Sessions there is no code line that
+//   2. SOURCE. Inside Harbor.Ui.App/Sessions there is no code line that
 //      spells the fallback agent's name at all. The name has exactly one home
 //      (AgentName.Fallback, in Harbor.Abstractions.Contracts — the innermost
-//      layer both Harbor.Application and Harbor.Ui.Framework.Sessions can see),
+//      layer both Harbor.Application and Harbor.Ui.App/Sessions can see),
 //      and the policy that APPLIES it has exactly one home
 //      (SessionFactory.ResolveDefaultAgentDefinition).
 //
@@ -82,7 +82,6 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
-using Harbor.Ui.Framework.Sessions;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.Architecture.Tests;
@@ -100,7 +99,6 @@ public sealed class DefaultAgentSingleSourceTests
     ///     this specific project.
     /// </summary>
     private const string SessionsProjectDir = "Harbor.Ui.App";
-    private const string LegacySessionsProjectDir = "Harbor.Ui.Framework.Sessions";
     private const string SessionsSliceDir = SessionsProjectDir + "/Sessions";
 
     /// <summary>
@@ -218,7 +216,7 @@ public sealed class DefaultAgentSingleSourceTests
     // (BuildRule(IdentityConfig.FallbackAgent)), not stored as static data: the
     // guard is value-agnostic on purpose, and static data would pin a stale
     // string the day the fallback rolls over. Scope parity is exact:
-    // Trees ["src/Harbor.Ui.Framework.Sessions"] walks what
+    // Trees ["src/Harbor.Ui.App/Sessions"] walks what
     // EnumerateProjectCsFiles walks — no *.cs path under that project carries
     // a /tests/, /contrib/ or /.worktrees/ segment, and both sides drop /obj/
     // + /bin/.
@@ -227,7 +225,7 @@ public sealed class DefaultAgentSingleSourceTests
     private static ScanRule BuildRule(string fallbackAgent) => new()
     {
         Id = "DefaultAgentSingleSource",
-        Trees = ["src/" + SessionsSliceDir, "src/" + LegacySessionsProjectDir],
+        Trees = ["src/" + SessionsSliceDir],
         Forbidden =
         [
             new ScanForbidden(
@@ -288,7 +286,7 @@ public sealed class DefaultAgentSingleSourceTests
     // ── 2. Source: the policy has one home ───────────────────────────────────
 
     /// <summary>
-    ///     No code line in the sessions project spells the fallback agent's name. The
+    ///     No code line in the sessions slice spells the fallback agent's name. The
     ///     name lives in <c>AgentName.Fallback</c>; the slice reads it.
     /// </summary>
     [Test]
@@ -306,7 +304,6 @@ public sealed class DefaultAgentSingleSourceTests
         IReadOnlyList<string> files =
         [
             .. EnumerateProjectCsFiles(root, SessionsSliceDir),
-            .. EnumerateProjectCsFiles(root, LegacySessionsProjectDir),
         ];
         List<string> sites = [];
         foreach (string relative in files)
@@ -361,7 +358,7 @@ public sealed class DefaultAgentSingleSourceTests
             .Because(
                 "No `AgentName.Fallback = \"…\"` declaration was found in "
                 + AgentNameSourceRelativePath + ". The default agent's name has to have ONE home, and the "
-                + "innermost layer both Harbor.Application and Harbor.Ui.Framework.Sessions can see is the "
+                + "innermost layer both Harbor.Application and Harbor.Ui.App/Sessions can see is the "
                 + "only place that qualifies — the UI slice cannot reference Harbor.Application without "
                 + "inverting the layering documented in docs/ARCHITECTURE_LAYERS.md. See issue #683.");
 

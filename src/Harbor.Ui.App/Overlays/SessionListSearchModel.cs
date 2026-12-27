@@ -1,6 +1,6 @@
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Overlays;
+namespace Harbor.Ui.App.Overlays;
 
 /// <summary>
 ///     Session-list scope switch (opencode <c>dialog-session-list.tsx</c> parity,

@@ -164,7 +164,6 @@ public class FullLayerMatrixTests
         "Harbor.Ui.Framework.Projection",
         "Harbor.Ui.Framework.Rendering",
         "Harbor.DesignSystem",
-        "Harbor.Ui.Framework.Sessions",
         "Harbor.Tui.AnsiPlain",
         "Harbor.Tui.CellForge.Engine",
         "Harbor.Tui.CellForge",
@@ -353,10 +352,11 @@ public class FullLayerMatrixTests
         // way round: the INTERFACE is in State, the implementation in Services.
         // Naming the concrete loader in `PanelServices` would have needed the
         // reverse edge and a project cycle.
-        // ADR-088 F1 moved SystemCommandProvider and UiStringsRegistration to
-        // Harbor.Ui.App, so Services no longer binds Ui.Framework.Abstractions.
+        // ADR-088 F1/F2 moved the Harbor services and palettes to Harbor.Ui.App,
+        // so Services now binds only the generic Ui.Framework.State dispatcher
+        // contract (IDispatcherAdapter); it is a Presentation leaf over State.
         ["Harbor.Ui.Framework.Services"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.Ui.Framework.State", "Harbor.Extensions"]),
+            ["Harbor.Ui.Framework.State"]),
         // #567: ToolCallViewModel.Status is a ToolCallState, so the view-models
         // now bind the Abstractions package in IL rather than carrying an
         // unbound reference to it. Same Presentation → Domain edge the other
@@ -393,24 +393,16 @@ public class FullLayerMatrixTests
         // namespace) plus the cell-style primitives and ChatPalette, so
         // Projection/Rendering/CellForge/apps all resolve them from here.
         ["Harbor.DesignSystem"] = new(Layer.Presentation, []),
-        // #663: "Harbor.Ui.Framework.ViewModels" joined this row. It was a
-        // #450 dead edge (declared, permitted, bound in no IL) until
-        // SessionContext.StatusText started calling
-        // StatusMappers.SessionStatusToText instead of keeping its own
-        // SessionStatus→label switch. Both projects are Presentation-layer
-        // siblings, which the matrix permits; the reference is now live, so
-        // EnforcerIntegrityTests demanded the exemption be deleted and the edge
-        // be justified here. That is the same shape #567 recorded for
-        // ViewModels → Abstractions below.
-        ["Harbor.Ui.Framework.Sessions"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.ViewModels"]),
-        // ADR-088 F1: Harbor UI application layer — non-packable Presentation
-        // row holding Harbor ports, strings, slash commands, overlay ids and
-        // the port-consuming session cluster. It may reference Domain and the
-        // generic Ui.Framework modules only; App boundary rules enforce it.
+        // ADR-088 F1/F2: Harbor UI application layer — non-packable Presentation
+        // row holding Harbor ports, strings, slash commands, overlay ids, the
+        // session orchestration cluster, palettes and Harbor file-tree/git/status
+        // services. SessionContext.StatusText binds StatusMappers through
+        // ViewModels (the #663 edge moved with SessionContext). It may reference
+        // Domain and the generic Ui.Framework modules only; App boundary rules
+        // enforce it. Harbor.Ui.Framework.Sessions retired into this row in F2.
         ["Harbor.Ui.App"] = new(Layer.Presentation,
             ["Harbor.Abstractions", "Harbor.Extensions", "Harbor.Ui.Framework.Abstractions",
-             "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.Sessions", "Harbor.Ui.Framework.State"]),
+             "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.ViewModels"]),
         // #450: "Harbor.Terminal.Abstractions" and "Harbor.Ui.Framework" were both
         // permitted but never referenced. Terminal.Abstractions is dead permission
         // (no file names the ITuiRenderer/ITuiView vocabulary); Ui.Framework is an
@@ -469,7 +461,6 @@ public class FullLayerMatrixTests
                 "Harbor.Ui.Framework.Rendering",
                 "Harbor.Ui.Framework.Services",
                 "Harbor.Ui.Framework.ViewModels",
-                "Harbor.Ui.Framework.Sessions",
                 "Harbor.Ui.Framework.Abstractions",
                 "Harbor.Ui.App",
                 "Harbor.DesignSystem", "Harbor.Extensions",
@@ -768,16 +759,10 @@ public class FullLayerMatrixTests
             // ADR-088 I2: IpcModule resolves IDiagnosticsPanel for the shared
             // daemon operations panel-data layer.
             "Harbor.Ui.Framework.Abstractions",
-            // #667: FileTreeLoader, registered in TuiModule. First direct edge
-            // from the composition root to Ui.Framework.Services; the reference
-            // is real (TuiModule names the type), so the IL gate would redden
-            // if this permission were dropped.
-            "Harbor.Ui.Framework.Services",
+            // #667/ADR-088 F2: FileTreeLoader and GitService are registered in
+            // TuiModule from Harbor.Ui.App.Services; Hosting no longer binds any
+            // generic Ui.Framework.Services type directly.
             "Harbor.Ui.App",
-            // #450: "Harbor.Ui.Framework.Sessions" was removed here on the theory
-            // that no file named the namespace, but the IL reference is real (the
-            // IL gate caught the regression), so it is permitted again.
-            "Harbor.Ui.Framework.Sessions",
             "Harbor.Storage.Jsonl", "Harbor.Storage.Memory", "Harbor.Tui.AnsiPlain",
             "Harbor.Tui.CellForge",
             // #536: the theme marketplace's persistence half — ThemeStore and
@@ -793,8 +778,8 @@ public class FullLayerMatrixTests
             "Harbor.DesignSystem",
             "Harbor.Providers.Ollama", "Harbor.Providers.OpenAiCompatible", "Harbor.Providers.Anthropic", "Harbor.Providers.OpenAI", "Harbor.Storage.Sqlite", "Harbor.Tools.Builtin", "Harbor.Lsp", "Harbor.Ipc.Abstractions",
             "Harbor.Ipc.InProcess", "Harbor.Ipc.Server", "Harbor.Ipc.Client", "Harbor.Ipc.Operations",
-            // #450: "Harbor.Plugins.Runtime" and "Harbor.Ui.Framework.Sessions"
-            // were permitted but never bound — the composition root composes the
+            // #450: "Harbor.Plugins.Runtime" was permitted but never bound —
+            // the composition root composes the
             // plugin family through Plugins.Hosting/Abstractions and the session
             // slice through Hosting's own modules. Dead permission, removed.
             // #1055s3: Storage/Compilation/Instantiation/Registration were the

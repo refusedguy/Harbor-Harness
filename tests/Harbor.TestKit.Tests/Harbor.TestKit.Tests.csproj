@@ -24,6 +24,7 @@
     <ProjectReference Include="../Harbor.TestKit/Harbor.TestKit.csproj"/>
     <ProjectReference Include="../Harbor.TestKit.Support/Harbor.TestKit.Support.csproj"/>
     <ProjectReference Include="../Harbor.TestKit.Tui/Harbor.TestKit.Tui.csproj"/>
+    <ProjectReference Include="../../src/Harbor.Ui.App/Harbor.Ui.App.csproj"/>
   </ItemGroup>
 
 </Project>

@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\src\Harbor.Terminal.Abstractions\Harbor.Terminal.Abstractions.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.AnsiPlain\Harbor.Tui.AnsiPlain.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Hosting\Harbor.Hosting.csproj"/>
+    <ProjectReference Include="..\..\src\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
     <!-- #1772/#1773: the shared test doubles and the three scopes. This
          project already has every product assembly the library needs, so the
          reference adds none. -->
@@ -45,8 +46,7 @@
 
         Microsoft.Extensions.Logging      (src/Harbor.Application,
                                          src/Harbor.Registries,
-                                         src/Harbor.Ui.Framework.Services,
-                                         src/Harbor.Ui.Framework.Sessions)
+                                         src/Harbor.Ui.Framework.Services)
         Microsoft.Extensions.Hosting       (contrib/tui/Harbor.Tui.Termina)
         RazorConsole.Core                  (contrib/tui/Harbor.Tui.RazorConsole)
 

@@ -1,7 +1,7 @@
 using Harbor.Abstractions.Git;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Overlays;
+namespace Harbor.Ui.App.Overlays;
 
 /// <summary>
 ///     Session-side seed row. The host maps this from <c>SessionInfo</c> plus

@@ -28,7 +28,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    moved desktop projects; see the update note below)           │
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
 │  - Harbor.Ui.App (Harbor UI application layer — ports, strings, │
-│    slash commands, overlay ids; non-packable)                   │
+│    slash commands, overlay ids, palettes, Harbor services and   │
+│    session orchestration; non-packable)                         │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
 │    .Primitives) / Harbor.Tui.CellForge.Effects /                │
@@ -49,18 +50,19 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 ┌─────────────────────────────────────────────────────────────────┐
 │  UI FRAMEWORK (TEA + reusable VMs + components)                 │
 │  - Harbor.Ui.Framework (+ split projects Abstractions/, State/, │
-│    ViewModels/, Rendering/, Projection/, Services/, Sessions/;  │
-│    shell csproj is a meta-package)                              │
+│    ViewModels/, Rendering/, Projection/, Services/; shell      │
+│    csproj is a meta-package)                                    │
 │    State/      (UiStore, UiState{Ui,Chat}, AppMsg/ChatAppMsg,   │
 │                AppReducer/ChatAppReducer — TEA)                 │
 │    ViewModels/ (ChatLineVM, ToolCallVM, TokenUsageVM, ...)      │
 │    Rendering/  (ChatMessageRenderer, ChatStreamingPresenter)    │
-│    Sessions/   (SessionFactory, SessionSwitcher, SessionContext,│
-│                 SessionGitTracker, IChatViewBinder)             │
 │    Panels/     (dockable panel system)                          │
-│    Services/   (IDispatcherAdapter, IThemeService,              │
-│                 IToastService, GitService,                      │
-│                 SessionStatusTracker)                           │
+│    Services/   (generic contracts/helpers: IDispatcherAdapter,  │
+│                 IThemeService, IToastService, OverlayController,│
+│                 PaletteSelectController, PanelFuzzy)            │
+│    Harbor product UI code (session orchestration, palettes,     │
+│    file-tree/git/status services, strings, commands) lives in   │
+│    Harbor.Ui.App after ADR-088 F1/F2.                           │
 │  Depends on: Abstractions + Ui.Framework siblings               │
 │              (circular-dep workaround: #453, ADR-009)           │
 └─────────────────────────────────────────────────────────────────┘
@@ -301,7 +303,9 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `Harbor.Ui.App`, plus the CellForge widget, host and UiDebug boundaries. Phase 1 has
 > extracted `Harbor.Tui.CellForge.UiDebug` into its own non-packable Presentation row;
 > F1 creates the non-packable `Harbor.Ui.App` row and moves Harbor ports, strings,
-> slash commands and overlay ids into it; the CellForge host stays a future row. The Phase 0 guardrails
+> slash commands and overlay ids into it; F2 moves Harbor palettes, file-tree/git/status
+> services and the rest of session orchestration into `Harbor.Ui.App` and deletes the
+> `Harbor.Ui.Framework.Sessions` project; the CellForge host stays a future row. The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
 > `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
 > enforced.
@@ -365,7 +369,7 @@ narrow one grows a write member, a second implementer, or a re-derivation of
 
 The UI framework forks sessions, and the fork is Application-layer business logic
 (`SessionForkService`). `FullLayerMatrixTests.Matrix_AllowedEntries_RespectLayerRules`
-draws `Presentation → Application` as a violation, so `Harbor.Ui.Framework.Sessions`
+draws `Presentation → Application` as a violation, so `Harbor.Ui.App.Sessions`
 cannot reference `Harbor.Application` — and the single existing exception on that
 edge (`Harbor.Desktop.ViewModels` → `ProviderPresets`, #188/#96; it was
 `Harbor.Desktop.Abstractions` until #1899 moved it with the view-models) is a named

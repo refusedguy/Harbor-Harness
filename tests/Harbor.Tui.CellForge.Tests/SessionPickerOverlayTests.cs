@@ -1,6 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Overlays;
+using Harbor.Ui.App.Overlays;
 using TUnit.Assertions;
 
 namespace Harbor.Tui.CellForge.Tests;

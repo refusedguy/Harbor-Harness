@@ -8,7 +8,6 @@ using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
 using Harbor.Application.Filesystem;
 using Harbor.Application.Git;
-using Harbor.Ui.Framework.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -107,7 +106,7 @@ internal static class TuiModule
         // #1573: the UI string catalogue and its locale resolve are a DI
         // singleton (one instance per host), not the static process-global
         // `UiStrings`. The registration goes through `AddUiStrings` (Harbor.
-        // Ui.Framework.Services) rather than naming Abstractions types here:
+        // Ui.App.Services) rather than naming Abstractions types here:
         // the full layer matrix does not allow the CompositionRoot to bind
         // the pure Domain assembly the catalogue lives in. The static type
         // stays as a forwarder over its own default instance until the #434

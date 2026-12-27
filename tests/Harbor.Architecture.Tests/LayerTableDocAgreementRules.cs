@@ -499,7 +499,7 @@ public sealed class LayerTableDocAgreementRules
         // Rows built from real matrix rows of three different layers, so a grader that
         // only ever saw one layer cannot satisfy the set.
 
-        // Harbor.Plugins.Storage is Infrastructure; Harbor.Ui.Framework.Sessions is
+        // Harbor.Plugins.Storage is Infrastructure; Harbor.Ui.App is
         // Presentation; Harbor.Extensions is Domain.
         string[] plantedWrong =
         [

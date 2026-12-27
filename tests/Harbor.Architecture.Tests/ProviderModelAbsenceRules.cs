@@ -80,7 +80,6 @@ using Harbor.Ui.App.Sessions;
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Ui.Framework.Sessions;
 
 namespace Harbor.Architecture.Tests;
 

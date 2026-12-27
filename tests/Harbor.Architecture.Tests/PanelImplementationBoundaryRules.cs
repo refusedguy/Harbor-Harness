@@ -71,7 +71,7 @@
 //      assembly keeps no `IServiceProvider` in a field and takes none in a
 //      constructor. This is the implementer-side half of the boundary.
 //      `ServiceLocatorBoundaryRules` already rules the CONTRACT side — it sweeps
-//      `Harbor.Ui.Framework.Sessions` + `.State`, where `PanelContext` and
+//      `Harbor.Ui.App.Sessions` + `.State`, where `PanelContext` and
 //      `PanelServices` live, and asserts the three hot contracts expose no locator.
 //      It never looks at a panel, because a panel is not in either assembly. That
 //      gap is this file: the contract was guarded and the implementers were not.

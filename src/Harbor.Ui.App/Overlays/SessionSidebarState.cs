@@ -1,6 +1,6 @@
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Overlays;
+namespace Harbor.Ui.App.Overlays;
 
 /// <summary>
 ///     Interaction state for the session sidebar (issue #1483). Holds the

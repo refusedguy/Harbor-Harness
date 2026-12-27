@@ -482,7 +482,7 @@ public sealed class FatInterfaceShapeRatchet
     [
         new(ThemeServiceName, "Harbor.Ui.Framework.Services.IThemeService", ThemeRoleMembers, MeasuredFromSource: false),
         new(ApprovalCoordinatorName, "Harbor.Abstractions.Permissions.IApprovalCoordinator", BaselineApprovalMembers, MeasuredFromSource: false),
-        new(SessionManagerName, "Harbor.Ui.Framework.Sessions.ISessionManager", SessionManagerEffectiveMembers, MeasuredFromSource: false),
+        new(SessionManagerName, "Harbor.Ui.App.Sessions.ISessionManager", SessionManagerEffectiveMembers, MeasuredFromSource: false),
         new(ReplHostName, "apps/Harbor.App.Cli/Repl/Commands/IReplHost.cs", BaselineReplHostMembers, MeasuredFromSource: true),
     ];
 

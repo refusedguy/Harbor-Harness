@@ -6,7 +6,7 @@ namespace Harbor.Ui.Framework.Panels;
 /// <remarks>
 ///     <para>
 ///         Framework panels need a handful of per-session facts, but the real
-///         owner (<c>Harbor.Ui.Framework.Sessions.ISessionManager</c>) lives in an
+///         owner (<c>Harbor.Ui.App.Sessions.ISessionManager</c>) lives in an
 ///         assembly that already depends on this one — naming it from
 ///         <see cref="PanelContext" /> would invert the layer. This interface
 ///         is the seam: the composition root adapts the session manager to it

@@ -2,7 +2,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.Converters;
 using Harbor.Ui.Framework.State;
 
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Per-session context — holds the session's UiStore (chat state),
 ///     status, and git info. One SessionContext per session.

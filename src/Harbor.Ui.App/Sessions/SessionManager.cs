@@ -1,8 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.Sessions;
+using Harbor.Ui.App.Services;
 namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Facade that owns the active session and delegates creation, switching,

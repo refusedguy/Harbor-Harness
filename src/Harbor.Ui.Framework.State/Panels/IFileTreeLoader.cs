@@ -8,7 +8,7 @@ namespace Harbor.Ui.Framework.Panels;
 /// <remarks>
 /// <para>
 ///     <b>Why an interface at all.</b> <c>FileTreeLoader</c> is a
-///     Presentation service in <c>Harbor.Ui.Framework.Services</c>, and
+///     Presentation service in <c>Harbor.Ui.App.Services</c>, and
 ///     <see cref="PanelServices" /> lives in
 ///     <c>Harbor.Ui.Framework.State</c> — which Services references, not the
 ///     other way round. Naming the concrete type here would invert that edge and

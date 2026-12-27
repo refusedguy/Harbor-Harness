@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Harbor.Ui.Framework.Services;
-using Microsoft.Extensions.Logging;
 
 namespace Harbor.Ui.Framework.Overlays;
 

@@ -18,7 +18,7 @@ namespace Harbor.Ui.Framework.Strings;
 ///         <see cref="CurrentLocale" /> rides along so a consumer that only asks
 ///         for strings never needs <see cref="ILocaleService" /> separately (the
 ///         <c>IThemeService</c> aggregate shape in
-///         <c>Harbor.Ui.Framework.Services</c>). Depend on the narrow role you
+///         <c>Harbor.Ui.App.Services</c>). Depend on the narrow role you
 ///         resolve.
 ///     </para>
 /// </remarks>

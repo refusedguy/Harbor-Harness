@@ -30,7 +30,7 @@
 //
 // WHAT IS RULED
 // -------------
-//   1. Every concrete type in `Harbor.Ui.Framework.Sessions` STORES no locator —
+//   1. Every concrete type in `Harbor.Ui.App.Sessions` STORES no locator —
 //      no `IServiceProvider` field (instance or static), none in any constructor.
 //   2. Same rule for every concrete type in `Harbor.Ui.Framework.State` — the
 //      per-frame state layer where `PanelContext` / `PanelServices` live.
@@ -174,7 +174,6 @@ using System.Runtime.CompilerServices;
 using Harbor.Abstractions.Tools;
 using Harbor.Ipc;
 using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.Sessions;
 using Microsoft.Extensions.DependencyInjection;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;

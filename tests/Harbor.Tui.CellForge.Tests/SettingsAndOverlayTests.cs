@@ -3,7 +3,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Overlays;
+using Harbor.Ui.App.Overlays;
 
 namespace Harbor.Tui.CellForge.Tests;
 

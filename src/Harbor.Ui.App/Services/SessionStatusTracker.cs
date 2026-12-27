@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.State;
-namespace Harbor.Ui.Framework.Services;
+namespace Harbor.Ui.App.Services;
 /// <summary>
 ///     Projects the <see cref="SessionStatus" /> the reducer already decided in
 ///     <see cref="UiState.Chat" /> onto the per-session status events the sidebar

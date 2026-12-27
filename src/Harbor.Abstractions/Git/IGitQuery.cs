@@ -23,7 +23,7 @@ public sealed record GitWorkspaceStatus(string? Branch, bool IsDirty, int DirtyF
 ///         <b>Why the record is here and not in the consumer.</b> #666: the
 ///         jump-palette panel forked <c>git worktree list --porcelain</c> from a
 ///         Presentation assembly and parsed the output in
-///         <c>WorktreeJumpSeeder</c>, which lives in <c>Harbor.Ui.Framework.Services</c>.
+///         <c>WorktreeJumpSeeder</c>, which lives in <c>Harbor.Ui.App.Overlays</c>.
 ///         Application cannot reference that assembly, so a contract returning
 ///         porcelain text would leak the wire format through a Domain interface; and
 ///         a record left in the palette's assembly would give each side its own copy

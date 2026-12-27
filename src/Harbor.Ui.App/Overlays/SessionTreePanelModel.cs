@@ -1,6 +1,7 @@
+using Harbor.Ui.Framework.Overlays;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Overlays;
+namespace Harbor.Ui.App.Overlays;
 
 /// <summary>
 ///     Host-side seed row for the session-tree panel. The host maps it from

@@ -5,7 +5,7 @@ using TUnit.Assertions;
 
 /// <summary>
 ///     <c>WorktreePorcelainParser</c> — the parser that used to be
-///     <c>WorktreeJumpSeeder.ParsePorcelain</c> in <c>Harbor.Ui.Framework.Services</c>
+///     <c>WorktreeJumpSeeder.ParsePorcelain</c> in <c>Harbor.Ui.App.Overlays</c>
 ///     and moved here in #666, next to the <c>Process.Start</c> whose output it
 ///     reads.
 /// </summary>

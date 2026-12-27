@@ -1,5 +1,5 @@
 using Harbor.Abstractions.Git;
-using Harbor.Ui.Framework.Overlays;
+using Harbor.Ui.App.Overlays;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 

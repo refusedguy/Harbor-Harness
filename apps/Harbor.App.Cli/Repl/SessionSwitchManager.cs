@@ -8,9 +8,8 @@ using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Overlays;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.Framework.Projection;
-using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Harbor.Registries.Agents;
 

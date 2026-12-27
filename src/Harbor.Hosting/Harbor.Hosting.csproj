@@ -94,17 +94,9 @@
     <ProjectReference Include="..\Harbor.Tui.AnsiPlain\Harbor.Tui.AnsiPlain.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
     <ProjectReference Include="..\Harbor.Tui.CellForge\Harbor.Tui.CellForge.csproj"/>
-    <!--
-      #667: FileTreeLoader — the loader behind the file-tree panel's
-      IDirectoryLister demand signal. It already reaches Harbor.Application and
-      Harbor.Ui.Framework.State transitively; this is the first DIRECT edge from
-      the composition root to Harbor.Ui.Framework.Services, and it is needed here
-      because the registration belongs in TuiModule (the one place that knows the
-      TUI is being composed) rather than in each app.
-    -->
+    <!-- ADR-088 I2: IpcModule resolves IDiagnosticsPanel for the shared daemon operations panel-data layer. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
-    <ProjectReference Include="..\Harbor.Ui.Framework.Services\Harbor.Ui.Framework.Services.csproj"/>
-    <!-- ADR-088 F1: TuiModule registers AddUiStrings and the session cluster. -->
+    <!-- ADR-088 F1/F2: TuiModule registers AddUiStrings, the session cluster, FileTreeLoader and GitService. -->
     <ProjectReference Include="..\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
 
     <!--

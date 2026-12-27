@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Services;
+namespace Harbor.Ui.App.Services;
 
 /// <summary>
 ///     Git status snapshot for a session working directory.

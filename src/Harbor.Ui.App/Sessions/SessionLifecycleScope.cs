@@ -1,5 +1,3 @@
-using Harbor.Ui.Framework.Sessions;
-
 namespace Harbor.Ui.App.Sessions;
 
 /// <summary>

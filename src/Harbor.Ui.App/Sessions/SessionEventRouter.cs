@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Harbor.Abstractions.Models;
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Owns the per-session <see cref="SessionContext" /> registry and the
 ///     active-session pointer. Extracted from the <c>SessionManager</c>

@@ -578,7 +578,6 @@ jobs:
               - 'src/Harbor.Ui.Framework.Projection/**'
               - 'src/Harbor.Ui.Framework.Rendering/**'
               - 'src/Harbor.Ui.Framework.Services/**'
-              - 'src/Harbor.Ui.Framework.Sessions/**'
               - 'src/Harbor.Ui.Framework.State/**'
               - 'src/Harbor.Ui.Framework.ViewModels/**'
 

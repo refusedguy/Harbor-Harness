@@ -5,7 +5,6 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Ui.App.Configuration;
 using Harbor.Ui.App.Forking;
-using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Ui.App.Sessions;

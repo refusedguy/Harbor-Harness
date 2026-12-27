@@ -1,6 +1,7 @@
+using Harbor.Ui.Framework.Overlays;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Overlays;
+namespace Harbor.Ui.App.Overlays;
 
 /// <summary>
 ///     One worktree/session row in the jump palette (UI_AND_DESIGN §2.7 Feature 3,
