@@ -65,12 +65,12 @@ internal sealed class ReplPanelCoordinator(
         {
             Store = host._replStore,
             PanelRegistry = owner.Registry,
-            FileTrees = optional.FileTrees,
+            PanelData = optional.PanelData,
             Diagnostics = optional.Diagnostics,
             SessionStore = optional.SessionStore,
             Sessions = optional.PanelSessions
                 ?? new ReplPanelSessionGateway(id => host.Sessions.SwitchToSessionAsync(id, CancellationToken.None)),
-            Git = optional.GitQuery,
+            SessionClient = optional.SessionClient,
         };
         host._replStore.Changed += OnReplStoreChanged;
         UiSettings settings = host.SettingsFlow.Current;

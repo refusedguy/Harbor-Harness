@@ -284,7 +284,7 @@ public class AttachTests
                 sessionStore,
                 new OnboardingWizard(configStore, authStore),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
-        var optional = new CellForgeOptionalServices(sessionStore, null, null, null, null, null, null, null)
+        var optional = new CellForgeOptionalServices(sessionStore, null, null, null, null, null, null)
         {
             ClientHost = eventBus,
         };

@@ -1,5 +1,7 @@
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ipc;
 using Harbor.Ui.App.Navigation;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
@@ -236,7 +238,10 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
             _rowsCache = null;
         }
 
-        if (store is null)
+        bool hasSource = ctx.Deps.SessionClient is not null
+            || ctx.Deps.PanelData is not null
+            || store is not null;
+        if (!hasSource)
         {
             if (!_loaded)
             {
@@ -256,15 +261,14 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
     /// <summary>Kick a store re-listing (completed-task fast path applies inline). Call only under <c>_gate</c>.</summary>
     private void KickRefreshLocked(PanelContext ctx, ISessionStore? store = null)
     {
-        store ??= ctx.Deps.SessionStore;
-        if (store is null)
+        Task<Result<IReadOnlyList<Session>>> task = ListSessionsAsync(ctx, store);
+        if (task is null)
         {
             return;
         }
 
         _refreshRequested = false;
         _lastRefreshTicks = Environment.TickCount64;
-        var task = store.ListAsync();
         if (task.IsCompletedSuccessfully)
         {
             ApplyListResult(task.Result);
@@ -286,6 +290,95 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
                 }
             }
         }, TaskScheduler.Default);
+    }
+
+    private static Task<Result<IReadOnlyList<Session>>>? ListSessionsAsync(PanelContext ctx, ISessionStore? store)
+    {
+        if (ctx.Deps.SessionClient is { } client)
+        {
+            return client.ListSessionsAsync();
+        }
+
+        if (ctx.Deps.PanelData is { } panelData)
+        {
+            return ListViaPanelDataAsync(panelData, ctx.State.Chat.ActiveSessionId?.Value);
+        }
+
+        store ??= ctx.Deps.SessionStore;
+        return store?.ListAsync();
+    }
+
+    private static async Task<Result<IReadOnlyList<Session>>> ListViaPanelDataAsync(
+        IPanelDataGateway panelData,
+        string? activeSessionId)
+    {
+        Result<PanelDataResult> allResult = await panelData.QueryPanelDataAsync(
+            new PanelDataQuery(PanelDataKind.Subagents, Limit: 100)).ConfigureAwait(false);
+        if (allResult.IsFailure)
+        {
+            return allResult.ConvertFailure<IReadOnlyList<Session>>();
+        }
+
+        Result<SubagentsPanelDocument> allDocument = PanelDataDocuments.ParseSubagents(allResult.Value.DataJson);
+        if (allDocument.IsFailure)
+        {
+            return allDocument.ConvertFailure<IReadOnlyList<Session>>();
+        }
+
+        var sessions = new List<Session>(allDocument.Value.Subagents.Length + 4);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        AppendSessions(sessions, seen, allDocument.Value.Subagents);
+        if (!string.IsNullOrWhiteSpace(activeSessionId))
+        {
+            Result<PanelDataResult> childrenResult = await panelData.QueryPanelDataAsync(
+                new PanelDataQuery(PanelDataKind.Subagents, SessionId: activeSessionId, Limit: 100)).ConfigureAwait(false);
+            if (childrenResult.IsSuccess)
+            {
+                Result<SubagentsPanelDocument> childrenDocument =
+                    PanelDataDocuments.ParseSubagents(childrenResult.Value.DataJson);
+                if (childrenDocument.IsSuccess)
+                {
+                    AppendSessions(sessions, seen, childrenDocument.Value.Subagents);
+                }
+            }
+        }
+
+        return Result.Success<IReadOnlyList<Session>>(sessions);
+    }
+
+    private static void AppendSessions(
+        List<Session> sessions,
+        HashSet<string> seen,
+        SubagentPanelEntry[] entries)
+    {
+        for (int i = 0; i < entries.Length; i++)
+        {
+            SubagentPanelEntry entry = entries[i];
+            if (string.IsNullOrEmpty(entry.SessionId) || !seen.Add(entry.SessionId))
+            {
+                continue;
+            }
+
+            SessionStatus status = Enum.TryParse(entry.Status, ignoreCase: true, out SessionStatus parsed)
+                ? parsed
+                : SessionStatus.Idle;
+            DateTimeOffset updated = DateTimeOffset.TryParse(
+                entry.UpdatedAt,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out DateTimeOffset parsedTime)
+                ? parsedTime
+                : DateTimeOffset.UtcNow;
+            Session session = Session.Create("/", entry.Agent, entry.ProviderId, entry.Model, entry.Title) with
+            {
+                Id = entry.SessionId,
+                ParentSessionId = entry.ParentSessionId,
+                Kind = SessionKind.Subagent,
+                Status = status,
+                UpdatedAt = updated,
+            };
+            sessions.Add(session);
+        }
     }
 
     /// <summary>Apply a finished listing to the snapshot. Call only under <c>_gate</c>.</summary>
@@ -321,8 +414,8 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
         _transcriptLoading = true;
         _transcriptWidth = -1;
 
-        var store = ctx.Deps.SessionStore;
-        if (store is null)
+        Task<Result<IReadOnlyList<AgentMessage>>>? task = GetMessagesAsync(ctx, row.SessionId);
+        if (task is null)
         {
             _transcriptBody = new List<string> { "(session store unavailable)" };
             _transcriptLoading = false;
@@ -330,7 +423,6 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
         }
 
         string sessionId = row.SessionId;
-        var task = store.GetMessagesAsync(sessionId);
         if (task.IsCompletedSuccessfully)
         {
             ApplyTranscriptResult(task.Result, ctx.Width);
@@ -377,6 +469,16 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
             _transcriptBody = BodyOf(SubagentsModel.TranscriptRows(_transcriptTitle, _transcriptMessages, width));
             _transcriptWidth = width;
         }
+    }
+
+    private static Task<Result<IReadOnlyList<AgentMessage>>>? GetMessagesAsync(PanelContext ctx, string sessionId)
+    {
+        if (ctx.Deps.SessionClient is { } client)
+        {
+            return client.GetMessagesAsync(sessionId);
+        }
+
+        return ctx.Deps.SessionStore?.GetMessagesAsync(sessionId);
     }
 
     private static List<string> BodyOf(List<string> rows)
@@ -492,14 +594,13 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
             return;
         }
 
-        var store = ctx.Deps.SessionStore;
-        if (store is null)
+        Task<Result<IReadOnlyList<AgentMessage>>>? task = GetMessagesAsync(ctx, sessionId);
+        if (task is null)
         {
             return;
         }
 
         _transcriptLoading = true;
-        var task = store.GetMessagesAsync(sessionId);
         if (task.IsCompletedSuccessfully)
         {
             ApplyTranscriptResult(task.Result, ctx.Width);

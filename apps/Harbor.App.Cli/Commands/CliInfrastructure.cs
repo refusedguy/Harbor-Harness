@@ -170,13 +170,15 @@ internal static class CliInfrastructure
         services.GetService<Harbor.Hosting.PluginReloadService>(),
         services.GetService<IProviderHealthCheck>(),
         services.GetService<Harbor.Ui.App.Panels.IPanelRegistry>(),
-        services.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>(),
-        services.GetService<Harbor.Abstractions.Git.IGitQuery>())
+        services.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>())
     {
         TurnChanges = services.GetService<Harbor.Application.Observability.TurnChangeOracle>(),
         UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
         SettingsClient = services.GetService<Harbor.Ipc.IHarborSettingsClient>()
             ?? services.GetService<Harbor.Ipc.IHarborClient>(),
+        PanelData = services.GetService<Harbor.Ui.App.Panels.IPanelDataGateway>()
+            ?? services.GetService<Harbor.Ui.App.Client.HarborClientHost>()?.PanelData,
+        SessionClient = services.GetService<Harbor.Ipc.IHarborClient>(),
     };
 
     /// <summary>

@@ -1,4 +1,5 @@
 using Harbor.Ipc;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -26,7 +27,9 @@ public static class HarborClientHostServiceCollectionExtensions
                 : new HarborClientHost(
                     sp.GetRequiredService<IHarborClient>(),
                     sp.GetService<HarborUiStore>(),
-                    sp.GetService<ILoggerFactory>()));
+                    sp.GetService<ILoggerFactory>(),
+                    localFileTreeFallback: sp.GetService<IFileTreeLoader>()));
+        services.TryAddSingleton<IPanelDataGateway>(sp => sp.GetRequiredService<HarborClientHost>().PanelData);
         return services;
     }
 }

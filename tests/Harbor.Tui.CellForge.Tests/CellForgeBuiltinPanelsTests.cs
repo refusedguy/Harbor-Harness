@@ -881,7 +881,7 @@ public class CellForgeBuiltinPanelsTests
         };
 
         string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(
-            Ctx(state, services: new PanelServices { Store = store, FileTrees = loader })));
+            Ctx(state, services: new PanelServices { Store = store, PanelData = loader })));
 
         await Assert.That(loader.Requests.Count).IsEqualTo(1);
         await Assert.That(loader.Requests[0].PanelId).IsEqualTo("file-tree");
@@ -934,7 +934,7 @@ public class CellForgeBuiltinPanelsTests
             },
         };
 
-        var services = new PanelServices { Store = store, FileTrees = new RecordingLoader() };
+        var services = new PanelServices { Store = store, PanelData = new RecordingLoader() };
         var panel = new HarborFileTreePanel();
         var ctx = Ctx(state, services: services);
 
@@ -1001,7 +1001,7 @@ public class CellForgeBuiltinPanelsTests
             [new FileTreeEntry("src", child, true, false)]));
 
         var panel = new HarborFileTreePanel();
-        var services = new PanelServices { Store = store, FileTrees = new RecordingLoader() };
+        var services = new PanelServices { Store = store, PanelData = new RecordingLoader() };
         var ctx = Ctx(store.State, services: services);
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
 
@@ -1093,13 +1093,19 @@ public class CellForgeBuiltinPanelsTests
         await Assert.That(text).DoesNotContain("ghost.txt");
     }
 
-    private sealed class RecordingLoader : IFileTreeLoader
+    private sealed class RecordingLoader : IPanelDataGateway
     {
         public List<(string PanelId, string Directory)> Requests { get; } = [];
 
         public List<string> Cancels { get; } = [];
 
-        public void Request(string panelId, string directory, HarborUiStore? store) =>
+        public int InFlightCount => 0;
+
+        public Task<CSharpFunctionalExtensions.Result<Harbor.Ipc.PanelDataResult>> QueryPanelDataAsync(
+            Harbor.Ipc.PanelDataQuery query, CancellationToken ct = default) =>
+            Harbor.Ipc.HarborClientErrors.UnsupportedAsync<Harbor.Ipc.PanelDataResult>(nameof(QueryPanelDataAsync));
+
+        public void RequestFileTree(string panelId, string directory, HarborUiStore? store) =>
             Requests.Add((panelId, directory));
 
         public void CancelPanelLoad(string panelId) => Cancels.Add(panelId);

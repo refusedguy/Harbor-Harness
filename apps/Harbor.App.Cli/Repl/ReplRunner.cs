@@ -402,12 +402,7 @@ internal sealed class ReplRunner
                 // #674: the headless core owns diagnostic classification; the REPL is
                 // only the pipe that carries its snapshot to the store. Null in a host
                 // that registers no aggregator, which leaves the panel honestly empty.
-                _rendererHost.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>(),
-                // #857: the /jump palette's worktree column. TuiModule registers
-                // IGitQuery for the CLI (same reason it registers the file-tree
-                // seam — the consumer is a TUI surface, and the CLI is the default
-                // CellForge backend), so this resolves on the normal path.
-                _rendererHost.GetService<Harbor.Abstractions.Git.IGitQuery>())
+                _rendererHost.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>())
             {
                 // #1745: the harness-side change oracle. Resolved HERE, at the
                 // composition root, because the oracle subscribes to the bus in
@@ -415,7 +410,9 @@ internal sealed class ReplRunner
                 // would have missed that turn's changes.
                 TurnChanges = _rendererHost.GetService<TurnChangeOracle>(),
                 UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
-                FileTrees = _rendererHost.GetService<Harbor.Ui.App.Panels.IFileTreeLoader>(),
+                PanelData = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelDataGateway>()
+                    ?? _rendererHost.GetService<Harbor.Ui.App.Client.HarborClientHost>()?.PanelData,
+                SessionClient = _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
                 Diagnostics = _rendererHost.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
                 PanelSessions = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
                 SettingsClient = _rendererHost.GetService<Harbor.Ipc.IHarborSettingsClient>()

@@ -13,16 +13,9 @@ namespace Harbor.Ui.App.Panels;
 /// </summary>
 public sealed class HarborToolsPanel : PanelProviderBase
 {
-    private enum ToolFilter : byte
-    {
-        All = 0,
-        Active = 1,
-        Errors = 2,
-    }
-
     private readonly object _gate = new();
     private readonly PanelCursorState _cursor = new("tools");
-    private ToolFilter _filter = ToolFilter.All;
+    private PanelToolFilter _filter = PanelToolFilter.All;
     private bool _details;
     private int _detailScroll;
 
@@ -42,15 +35,10 @@ public sealed class HarborToolsPanel : PanelProviderBase
     {
         Ensure.NotNull(ctx);
         var all = ctx.State.Chat.ToolCalls;
-        ToolFilter filter;
-        bool details;
-        int detailScroll;
-        lock (_gate)
-        {
-            filter = _filter;
-            details = _details;
-            detailScroll = _detailScroll;
-        }
+        bool stored = ctx.Deps.Store is not null;
+        PanelToolFilter filter = stored ? ctx.State.Panels.ToolsFilter : ReadFallbackFilter();
+        bool details = stored ? ctx.State.Panels.ToolsDetails : ReadFallbackDetails();
+        int detailScroll = stored ? ctx.State.Panels.ToolsDetailScroll : ReadFallbackScroll();
 
         var rows = new List<PanelLine>(12)
         {
@@ -75,7 +63,7 @@ public sealed class HarborToolsPanel : PanelProviderBase
             if (active) running++;
             bool error = call.Status is ToolCallState.Error or ToolCallState.TimedOut;
             if (error) errors++;
-            if (filter == ToolFilter.All || (filter == ToolFilter.Active && active) || (filter == ToolFilter.Errors && error))
+            if (filter == PanelToolFilter.All || (filter == PanelToolFilter.Active && active) || (filter == PanelToolFilter.Errors && error))
             {
                 visible.Add(call);
             }
@@ -139,13 +127,9 @@ public sealed class HarborToolsPanel : PanelProviderBase
         }
 
         var all = ctx.State.Chat.ToolCalls;
-        ToolFilter filter;
-        bool details;
-        lock (_gate)
-        {
-            filter = _filter;
-            details = _details;
-        }
+        bool stored = ctx.Deps.Store is not null;
+        PanelToolFilter filter = stored ? ctx.State.Panels.ToolsFilter : ReadFallbackFilter();
+        bool details = stored ? ctx.State.Panels.ToolsDetails : ReadFallbackDetails();
 
         var visible = new List<ToolCallSnapshot>(all.Length);
         for (int i = 0; i < all.Length; i++)
@@ -153,7 +137,7 @@ public sealed class HarborToolsPanel : PanelProviderBase
             ToolCallSnapshot call = all[i];
             bool active = call.Status is ToolCallState.Pending or ToolCallState.Running;
             bool error = call.Status is ToolCallState.Error or ToolCallState.TimedOut;
-            if (filter == ToolFilter.All || (filter == ToolFilter.Active && active) || (filter == ToolFilter.Errors && error))
+            if (filter == PanelToolFilter.All || (filter == PanelToolFilter.Active && active) || (filter == PanelToolFilter.Errors && error))
             {
                 visible.Add(call);
             }
@@ -161,10 +145,17 @@ public sealed class HarborToolsPanel : PanelProviderBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
         {
-            lock (_gate)
+            if (ctx.Deps.Store is { } store)
             {
-                _filter = (ToolFilter)(((int)_filter + 1) % 3);
-                _detailScroll = 0;
+                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.CycleToolsFilter()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _filter = (PanelToolFilter)(((int)_filter + 1) % 3);
+                    _detailScroll = 0;
+                }
             }
 
             _cursor.Write(ctx, 0);
@@ -173,10 +164,17 @@ public sealed class HarborToolsPanel : PanelProviderBase
 
         if (PanelKeys.IsEnter(key))
         {
-            lock (_gate)
+            if (ctx.Deps.Store is { } store)
             {
-                _details = !_details;
-                _detailScroll = 0;
+                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleToolsDetails()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _details = !_details;
+                    _detailScroll = 0;
+                }
             }
 
             return true;
@@ -187,12 +185,23 @@ public sealed class HarborToolsPanel : PanelProviderBase
         if (details && key.Code is UiKeyCode.PageUp or UiKeyCode.PageDown && visible.Count > 0)
         {
             int detailCount = BuildDetail(visible[cursor], ctx.Width, 0).Count;
-            lock (_gate)
+            if (ctx.Deps.Store is { } store)
             {
+                int currentScroll = ctx.State.Panels.ToolsDetailScroll;
                 int next = key.Code == UiKeyCode.PageUp
-                    ? Math.Max(0, _detailScroll - page)
-                    : Math.Min(Math.Max(0, detailCount - 1), _detailScroll + page);
-                _detailScroll = next;
+                    ? Math.Max(0, currentScroll - page)
+                    : Math.Min(Math.Max(0, detailCount - 1), currentScroll + page);
+                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetToolsDetailScroll(next)));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    int next = key.Code == UiKeyCode.PageUp
+                        ? Math.Max(0, _detailScroll - page)
+                        : Math.Min(Math.Max(0, detailCount - 1), _detailScroll + page);
+                    _detailScroll = next;
+                }
             }
 
             return true;
@@ -201,9 +210,16 @@ public sealed class HarborToolsPanel : PanelProviderBase
         if (PanelKeys.TryMove(key, cursor, visible.Count, page, out int moved))
         {
             _cursor.Write(ctx, moved);
-            lock (_gate)
+            if (ctx.Deps.Store is { } store)
             {
-                _detailScroll = 0;
+                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetToolsDetailScroll(0)));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _detailScroll = 0;
+                }
             }
 
             return true;
@@ -277,10 +293,34 @@ public sealed class HarborToolsPanel : PanelProviderBase
         _ => PanelLineKind.Muted,
     };
 
-    private static string FilterName(ToolFilter filter) => filter switch
+    private PanelToolFilter ReadFallbackFilter()
     {
-        ToolFilter.Active => "active",
-        ToolFilter.Errors => "errors",
+        lock (_gate)
+        {
+            return _filter;
+        }
+    }
+
+    private bool ReadFallbackDetails()
+    {
+        lock (_gate)
+        {
+            return _details;
+        }
+    }
+
+    private int ReadFallbackScroll()
+    {
+        lock (_gate)
+        {
+            return _detailScroll;
+        }
+    }
+
+    private static string FilterName(PanelToolFilter filter) => filter switch
+    {
+        PanelToolFilter.Active => "active",
+        PanelToolFilter.Errors => "errors",
         _ => "all",
     };
 

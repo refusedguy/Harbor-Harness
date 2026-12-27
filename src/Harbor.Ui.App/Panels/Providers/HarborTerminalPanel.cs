@@ -38,6 +38,14 @@ public sealed class HarborTerminalPanel : PanelProviderBase
     /// <inheritdoc />
     public override int DefaultSize => 10;
 
+    private int ReadScrollFallback()
+    {
+        lock (_gate)
+        {
+            return _scroll;
+        }
+    }
+
     private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
@@ -56,19 +64,20 @@ public sealed class HarborTerminalPanel : PanelProviderBase
         }
 
         IReadOnlyList<string> lines = session.Lines;
-        int scroll;
-        lock (_gate)
-        {
-            scroll = _scroll;
-        }
+        int scroll = ctx.Deps.Store is not null
+            ? ctx.State.Panels.TerminalScroll
+            : ReadScrollFallback();
 
         rows.Add(PanelView.Label($"{session.Title} · live · {lines.Count} lines"));
         rows.Add(PanelView.Rule(ctx.Width));
         int maxScroll = Math.Max(0, lines.Count - Math.Max(1, ctx.Height - 4));
         scroll = Math.Clamp(scroll, 0, maxScroll);
-        lock (_gate)
+        if (ctx.Deps.Store is null)
         {
-            _scroll = scroll;
+            lock (_gate)
+            {
+                _scroll = scroll;
+            }
         }
 
         bool showBelow = scroll > 0;
@@ -108,45 +117,56 @@ public sealed class HarborTerminalPanel : PanelProviderBase
         int lines = session.Lines.Count;
         int max = Math.Max(0, lines - Math.Max(1, ctx.Height - 4));
         int page = Math.Max(1, ctx.Height - 5);
-        lock (_gate)
+        int current = Math.Clamp(
+            ctx.Deps.Store is not null ? ctx.State.Panels.TerminalScroll : ReadScrollFallback(),
+            0,
+            max);
+        int next = current;
+        bool moved = true;
+        switch (key.Code)
         {
-            int current = Math.Clamp(_scroll, 0, max);
-            int next = current;
-            bool moved = true;
-            switch (key.Code)
-            {
-                case UiKeyCode.Up:
-                case UiKeyCode.Char when key.Character is 'k' or 'K':
-                    next = Math.Min(max, current + 1);
-                    break;
-                case UiKeyCode.Down:
-                case UiKeyCode.Char when key.Character is 'j' or 'J':
-                    next = Math.Max(0, current - 1);
-                    break;
-                case UiKeyCode.PageUp:
-                    next = Math.Min(max, current + page);
-                    break;
-                case UiKeyCode.PageDown:
-                    next = Math.Max(0, current - page);
-                    break;
-                case UiKeyCode.Home:
-                    next = max;
-                    break;
-                case UiKeyCode.End:
-                    next = 0;
-                    break;
-                default:
-                    moved = false;
-                    break;
-            }
-
-            if (!moved)
-            {
-                return false;
-            }
-
-            _scroll = next;
-            return true;
+            case UiKeyCode.Up:
+            case UiKeyCode.Char when key.Character is 'k' or 'K':
+                next = Math.Min(max, current + 1);
+                break;
+            case UiKeyCode.Down:
+            case UiKeyCode.Char when key.Character is 'j' or 'J':
+                next = Math.Max(0, current - 1);
+                break;
+            case UiKeyCode.PageUp:
+                next = Math.Min(max, current + page);
+                break;
+            case UiKeyCode.PageDown:
+                next = Math.Max(0, current - page);
+                break;
+            case UiKeyCode.Home:
+                next = max;
+                break;
+            case UiKeyCode.End:
+                next = 0;
+                break;
+            default:
+                moved = false;
+                break;
         }
+
+        if (!moved)
+        {
+            return false;
+        }
+
+        if (ctx.Deps.Store is { } store)
+        {
+            _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.SetTerminalScroll(next)));
+        }
+        else
+        {
+            lock (_gate)
+            {
+                _scroll = next;
+            }
+        }
+
+        return true;
     }
 }

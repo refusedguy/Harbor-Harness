@@ -1,5 +1,6 @@
-using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ipc;
+using Harbor.Ui.App.Client;
 using Harbor.Ui.Framework.Diagnostics;
 using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Panels;
@@ -43,13 +44,13 @@ public sealed record PanelServices
     public IPanelRegistry? PanelRegistry { get; init; }
 
     /// <summary>
-    ///     File-tree listing loader (#667). A panel that wants to show a
-    ///     directory's contents asks this; it starts a cancellable walk off the
-    ///     render thread and publishes the result into the store. Null on a host
-    ///     that registered none, and the file-tree panel then shows nothing it
-    ///     has not been told — it never falls back to reading the disk itself.
+    ///     Panel-data role (files, git, diagnostics, skills, subagents, logs):
+    ///     typed queries over <see cref="IHarborPanelDataClient" /> plus the
+    ///     demand-driven file-tree load. Local in-process and remote IPC both
+    ///     satisfy this role. Null on a host that registered no panel-data
+    ///     gateway; panels then show an honest unavailable state.
     /// </summary>
-    public IFileTreeLoader? FileTrees { get; init; }
+    public IPanelDataGateway? PanelData { get; init; }
 
     /// <summary>Log ring buffer behind the logs/diagnostics panels; null shows a placeholder.</summary>
     public IDiagnosticsPanel? Diagnostics { get; init; }
@@ -61,13 +62,11 @@ public sealed record PanelServices
     public IPanelSessionGateway? Sessions { get; init; }
 
     /// <summary>
-    ///     Read-only git queries for the jump-palette panel (#666): branch badge
-    ///     facts and, since #666, the repository's linked worktrees. Null on a
-    ///     host that registered none — and the jump palette then lists sessions
-    ///     only. It never falls back to forking <c>git</c> itself, which is the
-    ///     defect <see cref="Git" /> exists to end.
+    ///     Session role for read-only transcript reads in the subagents panel.
+    ///     Null on a host that registered no client; the panel falls back to the
+    ///     workspace-local <see cref="SessionStore" /> when present.
     /// </summary>
-    public IGitQuery? Git { get; init; }
+    public IHarborSessionClient? SessionClient { get; init; }
 
     /// <summary>
     ///     Project a container into the bag, once, at composition time. Uses
@@ -111,15 +110,18 @@ public sealed record PanelServices
     public static PanelServices FromContainer(IServiceProvider container)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(container);
+        var harborClient = container.GetService(typeof(IHarborClient)) as IHarborClient;
         return new PanelServices
         {
             Store = container.GetService(typeof(HarborUiStore)) as HarborUiStore,
             PanelRegistry = container.GetService(typeof(IPanelRegistry)) as IPanelRegistry,
-            FileTrees = container.GetService(typeof(IFileTreeLoader)) as IFileTreeLoader,
             Diagnostics = container.GetService(typeof(IDiagnosticsPanel)) as IDiagnosticsPanel,
             SessionStore = container.GetService(typeof(ISessionStore)) as ISessionStore,
             Sessions = container.GetService(typeof(IPanelSessionGateway)) as IPanelSessionGateway,
-            Git = container.GetService(typeof(IGitQuery)) as IGitQuery,
+            PanelData = container.GetService(typeof(IPanelDataGateway)) as IPanelDataGateway
+                ?? (harborClient is null ? null : new PanelDataController(harborClient)),
+            SessionClient = container.GetService(typeof(IHarborSessionClient)) as IHarborSessionClient
+                ?? harborClient,
         };
     }
 

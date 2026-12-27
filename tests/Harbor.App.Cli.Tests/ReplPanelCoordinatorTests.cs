@@ -31,7 +31,7 @@ public class ReplPanelCoordinatorTests
         using var rig = ReplTestRig.Create(
             shell: ShellChromeConfig.Default,
             sessionStore: store,
-            fileTrees: loader,
+            panelData: loader,
             diagnostics: diagnostics,
             panelSessions: gateway);
 
@@ -45,11 +45,11 @@ public class ReplPanelCoordinatorTests
         await Assert.That(services).IsNotNull();
         await Assert.That(services!.Store).IsSameReferenceAs(rig.Runner._replStore);
         await Assert.That(services.PanelRegistry).IsSameReferenceAs(coordinator.Registry);
-        await Assert.That(services.FileTrees).IsSameReferenceAs(loader);
+        await Assert.That(services.PanelData).IsSameReferenceAs(loader);
         await Assert.That(services.Diagnostics).IsSameReferenceAs(diagnostics);
         await Assert.That(services.SessionStore).IsSameReferenceAs(store);
         await Assert.That(services.Sessions).IsSameReferenceAs(gateway);
-        await Assert.That(services.Git).IsNull();
+        await Assert.That(services.SessionClient).IsNull();
 
         string[] ids = coordinator.Registry.All.Select(p => p.Id).ToArray();
         await Assert.That(ids).Contains("help");
@@ -221,9 +221,15 @@ public class ReplPanelCoordinatorTests
         await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Id == "panel:late-panel")).IsTrue();
     }
 
-    private sealed class StubFileTreeLoader : IFileTreeLoader
+    private sealed class StubFileTreeLoader : IPanelDataGateway
     {
-        public void Request(string panelId, string directory, HarborUiStore? store)
+        public int InFlightCount => 0;
+
+        public Task<CSharpFunctionalExtensions.Result<Harbor.Ipc.PanelDataResult>> QueryPanelDataAsync(
+            Harbor.Ipc.PanelDataQuery query, CancellationToken ct = default) =>
+            Harbor.Ipc.HarborClientErrors.UnsupportedAsync<Harbor.Ipc.PanelDataResult>(nameof(QueryPanelDataAsync));
+
+        public void RequestFileTree(string panelId, string directory, HarborUiStore? store)
         {
         }
 

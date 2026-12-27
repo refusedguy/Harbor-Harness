@@ -33,10 +33,10 @@ public sealed class HarborFileTreePanel : PanelProviderBase
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         string dir = ctx.State.Workspace.ResolvePanelDirectory(Id);
-        IFileTreeLoader? loader = ctx.Deps.FileTrees;
+        IPanelDataGateway? loader = ctx.Deps.PanelData;
         if (loader is not null)
         {
-            loader.Request(Id, dir, ctx.Deps.Store);
+            loader.RequestFileTree(Id, dir, ctx.Deps.Store);
         }
 
         FileTreeSnapshot snapshot = ctx.State.Workspace.FileTreeFor(Id, dir);
@@ -65,7 +65,7 @@ public sealed class HarborFileTreePanel : PanelProviderBase
             if (loader is null)
             {
                 rows.Add(PanelView.Error("Directory loader unavailable."));
-                rows.Add(PanelView.Label("This host did not register an IFileTreeLoader."));
+                rows.Add(PanelView.Label("This host did not wire a panel-data gateway."));
                 return rows;
             }
 
@@ -149,7 +149,7 @@ public sealed class HarborFileTreePanel : PanelProviderBase
                     _ = store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
                     if (!wasExpanded
                         && current.Entry.ChildEntries.IsEmpty
-                        && ctx.Deps.FileTrees is not null)
+                        && ctx.Deps.PanelData is not null)
                     {
                         // The loader walks expanded directories on demand; drop
                         // the settled snapshot so the next frame reloads with

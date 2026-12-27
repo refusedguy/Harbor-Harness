@@ -60,7 +60,7 @@ internal sealed class ReplTestRig : IDisposable
         TerminalInputSource input,
         ISessionStore? sessionStore,
         Harbor.App.Cli.Update.UpdateService? updateService,
-        Harbor.Ui.App.Panels.IFileTreeLoader? fileTrees = null,
+        Harbor.Ui.App.Panels.IPanelDataGateway? panelData = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
         Harbor.Ui.App.Panels.IPanelSessionGateway? panelSessions = null,
         Harbor.Ui.App.Panels.IPanelRegistry? panelRegistry = null,
@@ -102,10 +102,10 @@ internal sealed class ReplTestRig : IDisposable
                 agent,
                 slashes,
                 NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(SessionStore, null, null, null, healthCheck, panelRegistry, null, null)
+            new CellForgeOptionalServices(SessionStore, null, null, null, healthCheck, panelRegistry, null)
             {
                 UpdateService = updateService,
-                FileTrees = fileTrees,
+                PanelData = panelData,
                 Diagnostics = diagnostics,
                 PanelSessions = panelSessions,
                 ClientHost = clientHost,
@@ -172,7 +172,7 @@ internal sealed class ReplTestRig : IDisposable
         IAgentRegistry? agentRegistry = null,
         ShellChromeConfig? shell = null,
         Harbor.App.Cli.Update.UpdateService? updateService = null,
-        Harbor.Ui.App.Panels.IFileTreeLoader? fileTrees = null,
+        Harbor.Ui.App.Panels.IPanelDataGateway? panelData = null,
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
         Harbor.Ui.App.Panels.IPanelSessionGateway? panelSessions = null,
         Harbor.Ui.App.Panels.IPanelRegistry? panelRegistry = null,

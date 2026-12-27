@@ -55,11 +55,9 @@ public sealed class HarborPrCommentCardsPanel : PanelProviderBase
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         var cards = ctx.State.Workspace.PrCommentsFor(Id);
         int cursor = ResolveCursor(ctx, cards.Length);
-        bool expanded;
-        lock (_gate)
-        {
-            expanded = _expanded;
-        }
+        bool expanded = ctx.Deps.Store is not null
+            ? ctx.State.Panels.PrCommentsExpanded
+            : ReadExpandedFallback();
 
         List<string> text = Rows(cards, cursor, expanded, ctx.Width);
         var rows = new List<PanelLine>(text.Count);
@@ -133,15 +131,30 @@ public sealed class HarborPrCommentCardsPanel : PanelProviderBase
             }
 
             case ' ':
-                lock (_gate)
+                if (ctx.Deps.Store is { } store)
                 {
-                    _expanded = !_expanded;
+                    _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.TogglePrCommentsExpanded()));
+                }
+                else
+                {
+                    lock (_gate)
+                    {
+                        _expanded = !_expanded;
+                    }
                 }
 
                 return true;
 
             default:
                 return false;
+        }
+    }
+
+    private bool ReadExpandedFallback()
+    {
+        lock (_gate)
+        {
+            return _expanded;
         }
     }
 

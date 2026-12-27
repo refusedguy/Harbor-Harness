@@ -33,13 +33,8 @@ public sealed class HarborDiagnosticsPanel : PanelProviderBase
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         IReadOnlyList<PanelDiagnostic> all = PanelExtractors.CollectDiagnostics(ctx.State);
-        bool errorsOnly;
-        bool details;
-        lock (_gate)
-        {
-            errorsOnly = _errorsOnly;
-            details = _details;
-        }
+        bool errorsOnly = ctx.Deps.Store is not null ? ctx.State.Panels.DiagnosticsErrorsOnly : ReadErrorsOnlyFallback();
+        bool details = ctx.Deps.Store is not null ? ctx.State.Panels.DiagnosticsDetails : ReadDetailsFallback();
 
         var visible = new List<PanelDiagnostic>(all.Count);
         int errors = 0;
@@ -141,11 +136,7 @@ public sealed class HarborDiagnosticsPanel : PanelProviderBase
         }
 
         IReadOnlyList<PanelDiagnostic> all = PanelExtractors.CollectDiagnostics(ctx.State);
-        bool errorsOnly;
-        lock (_gate)
-        {
-            errorsOnly = _errorsOnly;
-        }
+        bool errorsOnly = ctx.Deps.Store is not null ? ctx.State.Panels.DiagnosticsErrorsOnly : ReadErrorsOnlyFallback();
 
         var visible = new List<PanelDiagnostic>(all.Count);
         for (int i = 0; i < all.Count; i++)
@@ -158,9 +149,16 @@ public sealed class HarborDiagnosticsPanel : PanelProviderBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
         {
-            lock (_gate)
+            if (ctx.Deps.Store is { } store)
             {
-                _errorsOnly = !_errorsOnly;
+                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleDiagnosticsErrorsOnly()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _errorsOnly = !_errorsOnly;
+                }
             }
 
             _cursor.Write(ctx, 0);
@@ -169,9 +167,16 @@ public sealed class HarborDiagnosticsPanel : PanelProviderBase
 
         if (PanelKeys.IsEnter(key))
         {
-            lock (_gate)
+            if (ctx.Deps.Store is { } store)
             {
-                _details = !_details;
+                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.ToggleDiagnosticsDetails()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _details = !_details;
+                }
             }
 
             return true;
@@ -185,6 +190,22 @@ public sealed class HarborDiagnosticsPanel : PanelProviderBase
         }
 
         return false;
+    }
+
+    private bool ReadErrorsOnlyFallback()
+    {
+        lock (_gate)
+        {
+            return _errorsOnly;
+        }
+    }
+
+    private bool ReadDetailsFallback()
+    {
+        lock (_gate)
+        {
+            return _details;
+        }
     }
 
     private static string OriginLabel(Harbor.Abstractions.Models.DiagnosticIssueSource origin) => origin switch

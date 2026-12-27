@@ -14,17 +14,9 @@ namespace Harbor.Ui.App.Panels;
 /// </summary>
 public sealed class HarborTodoListPanel : PanelProviderBase
 {
-    private enum TodoFilter : byte
-    {
-        All = 0,
-        Pending = 1,
-        Active = 2,
-        Done = 3,
-    }
-
     private readonly object _gate = new();
     private readonly PanelCursorState _cursor = new("todo-list");
-    private TodoFilter _filter = TodoFilter.All;
+    private PanelTodoFilter _filter = PanelTodoFilter.All;
 
     /// <inheritdoc />
     public override string Id => "todo-list";
@@ -43,11 +35,7 @@ public sealed class HarborTodoListPanel : PanelProviderBase
         Ensure.NotNull(ctx);
         IReadOnlyList<TodoItem> todos = PanelExtractors.ExtractTodos(ctx.State);
 
-        TodoFilter filter;
-        lock (_gate)
-        {
-            filter = _filter;
-        }
+        PanelTodoFilter filter = ctx.Deps.Store is not null ? ctx.State.Panels.TodoFilter : ReadFallbackFilter();
 
         var visible = new List<(string Icon, string Content)>(todos.Count);
         int done = 0;
@@ -56,12 +44,12 @@ public sealed class HarborTodoListPanel : PanelProviderBase
         for (int i = 0; i < todos.Count; i++)
         {
             TodoItem item = todos[i];
-            (string icon, TodoFilter bucket) = Classify(item.Marker);
-            if (bucket == TodoFilter.Done) done++;
-            else if (bucket == TodoFilter.Active) active++;
-            else if (bucket == TodoFilter.Pending) pending++;
+            (string icon, PanelTodoFilter bucket) = Classify(item.Marker);
+            if (bucket == PanelTodoFilter.Done) done++;
+            else if (bucket == PanelTodoFilter.Active) active++;
+            else if (bucket == PanelTodoFilter.Pending) pending++;
 
-            if (filter == TodoFilter.All || filter == bucket)
+            if (filter == PanelTodoFilter.All || filter == bucket)
             {
                 visible.Add((icon, item.Content));
             }
@@ -124,16 +112,12 @@ public sealed class HarborTodoListPanel : PanelProviderBase
         }
 
         IReadOnlyList<TodoItem> todos = PanelExtractors.ExtractTodos(ctx.State);
-        TodoFilter filter;
-        lock (_gate)
-        {
-            filter = _filter;
-        }
+        PanelTodoFilter filter = ctx.Deps.Store is not null ? ctx.State.Panels.TodoFilter : ReadFallbackFilter();
 
         int count = 0;
         for (int i = 0; i < todos.Count; i++)
         {
-            if (filter == TodoFilter.All || Classify(todos[i].Marker).Bucket == filter)
+            if (filter == PanelTodoFilter.All || Classify(todos[i].Marker).Bucket == filter)
             {
                 count++;
             }
@@ -141,9 +125,16 @@ public sealed class HarborTodoListPanel : PanelProviderBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
         {
-            lock (_gate)
+            if (ctx.Deps.Store is { } store)
             {
-                _filter = (TodoFilter)(((int)_filter + 1) % 4);
+                _ = store.Dispatch(new HarborAppMsg.Panels(new PanelsMsg.CycleTodoFilter()));
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    _filter = (PanelTodoFilter)(((int)_filter + 1) % 4);
+                }
             }
 
             _cursor.Write(ctx, 0);
@@ -160,19 +151,27 @@ public sealed class HarborTodoListPanel : PanelProviderBase
         return false;
     }
 
-    private static (string Icon, TodoFilter Bucket) Classify(string marker) => marker switch
+    private PanelTodoFilter ReadFallbackFilter()
     {
-        "[x]" or "[X]" => ("✓", TodoFilter.Done),
-        "[~]" => ("→", TodoFilter.Active),
-        "[ ]" => ("○", TodoFilter.Pending),
-        _ => ("?", TodoFilter.All),
+        lock (_gate)
+        {
+            return _filter;
+        }
+    }
+
+    private static (string Icon, PanelTodoFilter Bucket) Classify(string marker) => marker switch
+    {
+        "[x]" or "[X]" => ("✓", PanelTodoFilter.Done),
+        "[~]" => ("→", PanelTodoFilter.Active),
+        "[ ]" => ("○", PanelTodoFilter.Pending),
+        _ => ("?", PanelTodoFilter.All),
     };
 
-    private static string FilterName(TodoFilter filter) => filter switch
+    private static string FilterName(PanelTodoFilter filter) => filter switch
     {
-        TodoFilter.Pending => "pending",
-        TodoFilter.Active => "active",
-        TodoFilter.Done => "done",
+        PanelTodoFilter.Pending => "pending",
+        PanelTodoFilter.Active => "active",
+        PanelTodoFilter.Done => "done",
         _ => "all",
     };
 }

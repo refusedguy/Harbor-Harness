@@ -402,7 +402,7 @@ public sealed class GateGlowAgingTests
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, null, null, null, null),
+            new CellForgeOptionalServices(null, null, null, null, null, null, null),
             new CellForgeScreens(
                 screen, chatScreen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),

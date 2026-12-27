@@ -1,5 +1,5 @@
 using System.Reflection;
-using Harbor.Abstractions.Git;
+using Harbor.Ipc;
 using Harbor.Ui.Framework.Diagnostics;
 using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
@@ -73,13 +73,13 @@ public class PanelServicesTests
         var registry = new PanelRegistry();
         var diagnostics = new InMemoryDiagnosticsPanel();
         var sessions = new StubGateway();
-        var git = new StubGitQuery();
+        var panelData = new StubPanelDataGateway();
         var container = new StubContainer()
             .Add<HarborUiStore>(store)
             .Add<IPanelRegistry>(registry)
             .Add<IDiagnosticsPanel>(diagnostics)
             .Add<IPanelSessionGateway>(sessions)
-            .Add<IGitQuery>(git);
+            .Add<IPanelDataGateway>(panelData);
 
         PanelServices deps = PanelServices.FromContainer(container);
 
@@ -87,12 +87,10 @@ public class PanelServicesTests
         await Assert.That(deps.PanelRegistry).IsSameReferenceAs(registry);
         await Assert.That(deps.Diagnostics).IsSameReferenceAs(diagnostics);
         await Assert.That(deps.Sessions).IsSameReferenceAs(sessions);
-        // #666 added the Git field; registering it here keeps this test's claim
-        // ("every registered service lands in its field") true of the bag as it
-        // is now, rather than true of a bag that no longer exists.
-        await Assert.That(deps.Git).IsSameReferenceAs(git);
-        // ISessionStore was never registered above → honestly null, no throw.
+        await Assert.That(deps.PanelData).IsSameReferenceAs(panelData);
+        // ISessionStore and IHarborClient were never registered above → honestly null, no throw.
         await Assert.That(deps.SessionStore).IsNull();
+        await Assert.That(deps.SessionClient).IsNull();
     }
 
     /// <summary>An empty container degrades every field to null — no exception, no lie.</summary>
@@ -106,7 +104,8 @@ public class PanelServicesTests
         await Assert.That(deps.Diagnostics).IsNull();
         await Assert.That(deps.SessionStore).IsNull();
         await Assert.That(deps.Sessions).IsNull();
-        await Assert.That(deps.Git).IsNull();
+        await Assert.That(deps.PanelData).IsNull();
+        await Assert.That(deps.SessionClient).IsNull();
     }
 
     /// <summary>
@@ -169,19 +168,22 @@ public class PanelServicesTests
         public Task<bool> OpenPanelSessionAsync(string sessionId) => Task.FromResult(false);
     }
 
-    /// <summary>
-    ///     #666 added <see cref="IGitQuery" /> to the bag for the jump palette. This
-    ///     bag's test only cares that the projection reaches the container, so the
-    ///     double answers with nothing and is identified by reference.
-    /// </summary>
-    private sealed class StubGitQuery : IGitQuery
+    /// <summary>Panel-data gateway double: answers unsupported and records no requests.</summary>
+    private sealed class StubPanelDataGateway : IPanelDataGateway
     {
-        public IReadOnlyList<GitWorktreeInfo> ListWorktrees(
-            string directory,
-            CancellationToken cancellationToken = default)
-            => Array.Empty<GitWorktreeInfo>();
+        public int InFlightCount => 0;
 
-        public GitWorkspaceStatus GetStatus(string directory, CancellationToken cancellationToken = default)
-            => GitWorkspaceStatus.None;
+        public Task<CSharpFunctionalExtensions.Result<PanelDataResult>> QueryPanelDataAsync(
+            PanelDataQuery query,
+            CancellationToken ct = default) =>
+            HarborClientErrors.UnsupportedAsync<PanelDataResult>(nameof(QueryPanelDataAsync));
+
+        public void RequestFileTree(string panelId, string directory, HarborUiStore? store)
+        {
+        }
+
+        public void CancelPanelLoad(string panelId)
+        {
+        }
     }
 }

@@ -123,7 +123,7 @@ internal sealed class UiDebugHost : IDisposable
         {
             Store = _store,
             PanelRegistry = _panels.Registry,
-            FileTrees = new UiDebugFileTreeLoader(),
+            PanelData = new UiDebugFileTreeLoader(),
             Diagnostics = new UiDebugDiagnosticsPanel(),
             SessionStore = _sessionStore,
         };
@@ -548,7 +548,7 @@ internal sealed class UiDebugHost : IDisposable
         if (preload is not null
             && string.Equals(preload.Id, "file-tree", StringComparison.Ordinal))
         {
-            _panelServices.FileTrees?.Request(
+            _panelServices.PanelData?.RequestFileTree(
                 preload.Id,
                 _store.State.Workspace.ResolvePanelDirectory(preload.Id),
                 _store);

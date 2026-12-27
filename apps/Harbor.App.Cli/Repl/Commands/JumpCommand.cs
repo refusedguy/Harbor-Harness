@@ -1,5 +1,7 @@
 using Harbor.Abstractions.Extensions;
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Git;
+using Harbor.Ipc;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
@@ -85,7 +87,7 @@ internal sealed class JumpCommand : ITuiCommand
             return;
         }
 
-        var entries = WorktreeJumpSeeder.BuildEntries(Seeds(listed.Value), Worktrees(host));
+        var entries = WorktreeJumpSeeder.BuildEntries(Seeds(listed.Value), await WorktreesAsync(host, ct).ConfigureAwait(false));
 
         // `RowText` is "{title}  {branch}  {status}  {path}"; the palette
         // paints Title bold and Detail dimmed, so splitting the row at the
@@ -169,16 +171,40 @@ internal sealed class JumpCommand : ITuiCommand
     ///     exception here would take the input loop down rather than leave a
     ///     thinner list.
     /// </remarks>
-    private static IReadOnlyList<GitWorktreeInfo> Worktrees(ITuiCommandSurface host)
+    private static async Task<IReadOnlyList<GitWorktreeInfo>> WorktreesAsync(
+        ITuiCommandSurface host,
+        CancellationToken ct)
     {
-        if (host.Git is not { } git)
+        if (host.PanelData is not { } panelData)
         {
             return [];
         }
 
         try
         {
-            return git.ListWorktrees(Environment.CurrentDirectory, CancellationToken.None);
+            Result<PanelDataResult> result = await panelData.QueryPanelDataAsync(
+                new PanelDataQuery(PanelDataKind.WorktreeList, Path: Environment.CurrentDirectory),
+                ct).ConfigureAwait(false);
+            if (result.IsFailure)
+            {
+                return [];
+            }
+
+            Result<Harbor.Ui.App.Panels.WorktreeListDocument> parsed =
+                Harbor.Ui.App.Panels.PanelDataDocuments.ParseWorktreeList(result.Value.DataJson);
+            if (parsed.IsFailure)
+            {
+                return [];
+            }
+
+            var worktrees = new List<GitWorktreeInfo>(parsed.Value.Worktrees.Length);
+            for (int i = 0; i < parsed.Value.Worktrees.Length; i++)
+            {
+                Harbor.Ui.App.Panels.WorktreePanelEntry entry = parsed.Value.Worktrees[i];
+                worktrees.Add(new GitWorktreeInfo(entry.Path, entry.Branch, entry.IsBare));
+            }
+
+            return worktrees;
         }
         catch
         {

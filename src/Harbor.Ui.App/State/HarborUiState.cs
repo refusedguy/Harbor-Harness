@@ -180,6 +180,9 @@ public sealed record HarborUiState
     /// <summary>Which-key help overlay state (shown, context, leader rows, pending chord).</summary>
     public WhichKeyUiState WhichKey { get; init; } = WhichKeyUiState.Empty;
 
+    /// <summary>Builtin panel view state (filters, detail panes, scroll offsets, expansion flags).</summary>
+    public PanelsUiState Panels { get; init; } = PanelsUiState.Empty;
+
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.
     ///     Avoids allocating an intermediate list.
