@@ -19,7 +19,7 @@ internal sealed class AuthCommand : IReplCommand
         Ensure.NotNull(ctx);
         var host = ctx.Host;
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Auth", "auth",
             new List<CommandItem>
             {
@@ -70,7 +70,7 @@ internal sealed class AuthCommand : IReplCommand
         {
             host.Bridge.AppendSystemLine($"! {keysResult.Error}");
         }
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 
@@ -81,7 +81,7 @@ internal sealed class AuthCommand : IReplCommand
         if (keysResult.IsFailure)
         {
             host.Bridge.AppendSystemLine($"! {keysResult.Error}");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -90,7 +90,7 @@ internal sealed class AuthCommand : IReplCommand
             .Select(k => new CommandItem(k, k, string.Empty, string.Empty, "Providers"))
             .ToList();
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Remove API Key", "auth / reset", providerItems,
             OnCommitAsync: (providerItem, frameCt) => RemoveKeyAsync(host, authStore, providerItem, frameCt)));
         host.WakeUp();
@@ -102,7 +102,7 @@ internal sealed class AuthCommand : IReplCommand
         host.Bridge.AppendSystemLine(result.IsSuccess
             ? $"✓ API key removed for {providerItem.Id}"
             : $"✗ Failed: {result.Error}");
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 
@@ -110,7 +110,7 @@ internal sealed class AuthCommand : IReplCommand
     {
         if (host is IProviderAuthHost authHost)
         {
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             await authHost.OpenProviderAuthAsync(null, ct).ConfigureAwait(false);
             host.WakeUp();
             return;
@@ -120,7 +120,7 @@ internal sealed class AuthCommand : IReplCommand
             .Select(p => new CommandItem(p.Id, p.DisplayName, p.Description, string.Empty, "Providers"))
             .ToList();
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Set API Key", "auth / set", providerItems,
             OnCommitAsync: (providerItem, frameCt) => ShowKeyInput(host, providerItem)));
         host.WakeUp();
@@ -129,7 +129,7 @@ internal sealed class AuthCommand : IReplCommand
     private static Task ShowKeyInput(IReplHost host, CommandItem providerItem)
     {
         var authStore = host.AuthStore;
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             $"auth / set / {providerItem.Id}", $"auth / set / {providerItem.Id}",
             [],
             IsInput: true,
@@ -145,7 +145,7 @@ internal sealed class AuthCommand : IReplCommand
         host.Bridge.AppendSystemLine(result.IsSuccess
             ? $"✓ API key saved for {providerId}"
             : $"✗ Failed: {result.Error}");
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

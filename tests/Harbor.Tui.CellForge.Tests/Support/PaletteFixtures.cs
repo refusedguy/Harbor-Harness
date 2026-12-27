@@ -22,7 +22,7 @@ internal static class PaletteFixtures
         }
 
         var palette = new CommandPaletteView();
-        palette.Show(items);
+        palette.Model.Show(items);
         return palette;
     }
 }

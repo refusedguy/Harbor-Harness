@@ -41,7 +41,7 @@ internal sealed class TuiCommand : IReplCommand
                 "TUI"));
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Select TUI", "tui", items,
             OnCommitAsync: (item, frameCt) => ApplyTuiAsync(host, configStore, item, frameCt)));
         host.WakeUp();
@@ -93,7 +93,7 @@ internal sealed class TuiCommand : IReplCommand
         host.Bridge.AppendSystemLine(result.IsSuccess
             ? $"✓ TUI set to {canonicalId} (applies on restart or via /renderer)"
             : $"✗ Failed: {result.Error}");
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

@@ -79,7 +79,7 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
 
     internal void ShowLoading()
     {
-        host._palette.Hide();
+        host._palette.Model.Hide();
         Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
         Overlay.State.AgentBusy = host.Agent.IsRunning();
         Overlay.ShowLoading();
@@ -89,7 +89,7 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
 
     internal void ShowError(string error)
     {
-        host._palette.Hide();
+        host._palette.Model.Hide();
         Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
         Overlay.State.AgentBusy = host.Agent.IsRunning();
         Overlay.ShowError(error);
@@ -99,7 +99,7 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
 
     internal void Show(IReadOnlyList<SessionPickerEntry> entries)
     {
-        host._palette.Hide();
+        host._palette.Model.Hide();
         Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
         Overlay.State.AgentBusy = host.Agent.IsRunning();
         if (Overlay.Visible && !Overlay.State.IsLoading && !Overlay.State.IsError)

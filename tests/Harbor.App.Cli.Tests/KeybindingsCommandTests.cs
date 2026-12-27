@@ -23,15 +23,15 @@ public class KeybindingsCommandTests
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenCommandPalette();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "keybindings")).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "keybindings")).IsTrue();
 
         await new KeybindingsCommand().ExecuteAsync(
             new ReplCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         CommandPaletteView palette = rig.Runner._palette;
-        await Assert.That(palette.Visible).IsTrue();
-        await Assert.That(palette.CurrentBreadcrumb).IsEqualTo("keybindings");
+        await Assert.That(palette.Model.Visible).IsTrue();
+        await Assert.That(palette.Model.CurrentBreadcrumb).IsEqualTo("keybindings");
 
-        IReadOnlyList<CommandItem> results = palette.Results;
+        IReadOnlyList<CommandItem> results = palette.Model.Results;
         await Assert.That(results.Count).IsEqualTo(22);
         var groups = new List<string>();
         foreach (CommandItem item in results)
@@ -71,7 +71,7 @@ public class KeybindingsCommandTests
             new ReplCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         foreach (HelpKeymap.Entry row in HelpKeymap.Rows)
         {
-            await Assert.That(rig.Runner._palette.Results.Any(
+            await Assert.That(rig.Runner._palette.Model.Results.Any(
                 item => item.Title.Contains(row.Key, StringComparison.Ordinal))).IsTrue()
                 .Because($"Keybindings should cover {row.Key}.");
         }
@@ -85,7 +85,7 @@ public class KeybindingsCommandTests
             new ReplCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         PaletteKeys.Type(rig.Runner._palette, "panel");
 
-        IReadOnlyList<CommandItem> results = rig.Runner._palette.Results;
+        IReadOnlyList<CommandItem> results = rig.Runner._palette.Model.Results;
         await Assert.That(results.Count > 0).IsTrue();
         await Assert.That(results.Any(i => i.Group == "Panels")).IsTrue();
         string art = PaletteText(rig.Runner._palette);

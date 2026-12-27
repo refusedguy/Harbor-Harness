@@ -146,7 +146,7 @@ public sealed class SessionTabStripPanel : Panel
     /// </summary>
     public Action<AppMsg>? Dispatch { get; set; }
 
-    /// <summary>Plan produced by the last <see cref="Layout" /> call (test seam).</summary>
+    /// <summary>Plan produced by the last <see cref="Paint" /> call (test seam).</summary>
     public TabStripPlan LastPlan { get; private set; } = TabStripPlan.Hidden;
 
     private int _hoverTab = -1;

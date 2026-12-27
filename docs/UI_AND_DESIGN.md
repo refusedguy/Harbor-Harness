@@ -111,7 +111,10 @@ plain view state, painted by `ShellSidebarView`, `SideBarView`,
 `ContextSidebarRailView`, `ChatShellLayout`, and the overlay widgets, so the
 screen solver stays free of shell branches. `ShellChromeLayout` owns the pure
 shell geometry math and `ChatShellLayout` owns the live per-screen geometry;
-`SideBarProjection` owns the sidebar state projection.
+`SideBarProjection` owns the sidebar state projection. `TabStripLayout` owns
+the pure tab-strip fit and overflow plan while `SessionTabStripPanel` paints
+and hit-tests it; `CommandPaletteModel` owns palette frames, filtering,
+policies and aliases while `CommandPaletteView` paints and routes key input.
 
 - **Presets**: Left (default 28-column sidebar), Right (same sidebar on the
   right edge, also selectable through `Sidebar side`), Top (single-line strip),

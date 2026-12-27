@@ -630,7 +630,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
 
     internal void OpenSettings()
     {
-        host._palette.Hide();
+        host._palette.Model.Hide();
         if (host.Overlays.SessionPicker.Visible)
         {
             host.Overlays.SessionPicker.Hide();

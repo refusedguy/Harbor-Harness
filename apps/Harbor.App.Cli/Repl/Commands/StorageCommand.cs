@@ -36,7 +36,7 @@ internal sealed class StorageCommand : IReplCommand
                 "Storage"))
             .ToList();
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Select Storage", "storage", items,
             OnCommitAsync: (item, frameCt) => ApplyStorageAsync(host, configStore, item, frameCt)));
         host.WakeUp();
@@ -53,7 +53,7 @@ internal sealed class StorageCommand : IReplCommand
         host.Bridge.AppendSystemLine(result.IsSuccess
             ? $"✓ Storage set to {item.Id}"
             : $"✗ Failed: {result.Error}");
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

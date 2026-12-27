@@ -98,13 +98,13 @@ public class ReplSettingsFlowTests
 
         rig.Runner.Overlays.SessionPicker.ShowLoading();
         rig.Runner.Commands.OpenCommandPalette();
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
 
         flow.OpenSettings();
 
         await Assert.That(flow.Window.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsFalse();
 
         flow.ToggleSettings();

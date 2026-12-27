@@ -467,7 +467,7 @@ internal static class ScreenPreviewHarness
     private static ScreenBuffer RenderCommandPalette(PreviewScenario scenario)
     {
         var palette = new CommandPaletteView();
-        palette.Show([
+        palette.Model.Show([
             new CommandItem("clear", "Clear session", "wipe the visible transcript"),
             new CommandItem("fork", "Fork session", "branch from a message"),
             new CommandItem("model", "Switch model", "pick another provider model", "ctrl+m"),
@@ -524,7 +524,7 @@ internal static class ScreenPreviewHarness
         if (string.Equals(scenario.OverlayKind, "palette", StringComparison.Ordinal))
         {
             var palette = new CommandPaletteView();
-            palette.Show([
+            palette.Model.Show([
                 new CommandItem("model", "Переключить модель и провайдера", "long command detail"),
                 new CommandItem("agent", "Long English command title that overflows"),
                 new CommandItem("quit", "Quit"),

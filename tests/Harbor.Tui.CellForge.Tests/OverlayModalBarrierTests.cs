@@ -149,9 +149,9 @@ public sealed class OverlayModalBarrierTests
         await Assert.That(whichKey.IsShown).IsFalse();
 
         var palette = new CommandPaletteView();
-        palette.Show([new CommandItem("a", "A")]);
+        palette.Model.Show([new CommandItem("a", "A")]);
         await Assert.That(palette.HandleKey(Esc())).IsTrue();
-        await Assert.That(palette.Visible).IsFalse();
+        await Assert.That(palette.Model.Visible).IsFalse();
 
         var picker = new FilePickerView();
         picker.Show([new FilePickerItem("a.cs")]);
@@ -187,9 +187,9 @@ public sealed class OverlayModalBarrierTests
         await Assert.That(sheet.IsOpen).IsTrue();
 
         var palette = new CommandPaletteView();
-        palette.Show([new CommandItem("a", "A")]);
+        palette.Model.Show([new CommandItem("a", "A")]);
         await Assert.That(palette.HandleKey(Release(KeyCode.Char, new Rune('x')))).IsFalse();
-        await Assert.That(palette.Query).IsEqualTo(string.Empty);
+        await Assert.That(palette.Model.Query).IsEqualTo(string.Empty);
 
         var picker = new FilePickerView();
         picker.Show([new FilePickerItem("a.cs")]);
@@ -425,7 +425,7 @@ public sealed class OverlayModalBarrierTests
     public async Task ClosingOverlays_ReleasesOwnedFocus_AndStopsConsumingKeys()
     {
         var palette = new CommandPaletteView();
-        palette.Show([new CommandItem("a", "A")]);
+        palette.Model.Show([new CommandItem("a", "A")]);
         _ = palette.HandleKey(Esc());
         await Assert.That(palette.HandleKey(KeyEvent.Char(new Rune('a')))).IsFalse();
 

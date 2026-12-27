@@ -61,7 +61,7 @@ internal sealed class ReplModelPickerController(CellForgeReplRunner host)
             return;
         }
 
-        host._palette.Hide();
+        host._palette.Model.Hide();
         if (host.Overlays.SessionPicker.Visible)
         {
             host.Overlays.SessionPicker.Hide();

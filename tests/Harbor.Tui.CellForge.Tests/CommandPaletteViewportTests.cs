@@ -37,10 +37,10 @@ public class CommandPaletteViewportTests
         palette.Paint(buffer, rect);
         string art = TestRender.Art(buffer);
 
-        await Assert.That(palette.SelectedIndex).IsEqualTo(10);
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(10);
         await Assert.That(art).Contains("Command 10");
         await Assert.That(art.Contains("█")).IsTrue(); // scrollbar thumb while overflowing
-        await Assert.That(palette.Viewport.Offset == 7).IsTrue();
+        await Assert.That(palette.Model.Viewport.Offset == 7).IsTrue();
     }
 
     [Test]
@@ -51,7 +51,7 @@ public class CommandPaletteViewportTests
         palette.Paint(buffer, new Rect(0, 0, 30, 8));
         string art = TestRender.Art(buffer);
 
-        await Assert.That(palette.Viewport.MaxOffset == 0).IsTrue();
+        await Assert.That(palette.Model.Viewport.MaxOffset == 0).IsTrue();
         await Assert.That(art.Contains("█")).IsFalse();
     }
 
@@ -64,13 +64,13 @@ public class CommandPaletteViewportTests
         palette.Paint(buffer, rect);
         Down(palette, 12);
         palette.Paint(buffer, rect);
-        await Assert.That(palette.Viewport.Offset > 0).IsTrue();
+        await Assert.That(palette.Model.Viewport.Offset > 0).IsTrue();
 
         _ = palette.HandleKey(KeyEvent.Char(new Rune('9')));
         palette.Paint(buffer, rect);
 
-        await Assert.That(palette.SelectedIndex).IsEqualTo(0);
-        await Assert.That(palette.Viewport.Offset == 0).IsTrue();
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.Model.Viewport.Offset == 0).IsTrue();
         await Assert.That(TestRender.Art(buffer)).Contains("Command 09");
     }
 
@@ -85,7 +85,7 @@ public class CommandPaletteViewportTests
         _ = palette.HandleKey(Key(KeyCode.PageDown));
         palette.Paint(buffer, rect);
 
-        await Assert.That(palette.SelectedIndex).IsEqualTo(5);
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(5);
         await Assert.That(TestRender.Art(buffer)).Contains("Command 05");
     }
 }

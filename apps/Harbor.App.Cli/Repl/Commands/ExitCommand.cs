@@ -16,7 +16,7 @@ internal sealed class ExitCommand : IReplCommand
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.RequestQuit(0);
         host.WakeUp();
         return Task.CompletedTask;

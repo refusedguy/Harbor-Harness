@@ -32,8 +32,8 @@ internal sealed class CdCommand : IReplCommand
         string? requested = ExtractPath(ctx.RawInput);
         if (string.IsNullOrWhiteSpace(requested))
         {
-            host.Palette.Hide();
-            host.Palette.PushFrame(new PaletteFrame(
+            host.Palette.Model.Hide();
+            host.Palette.Model.PushFrame(new PaletteFrame(
                 "Change Directory",
                 "cd",
                 [],
@@ -61,7 +61,7 @@ internal sealed class CdCommand : IReplCommand
 
     private static async Task ChangeDirectoryAsync(IReplHost host, string? requested, CancellationToken ct)
     {
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         if (RejectIfBusy(host))
         {
             return;

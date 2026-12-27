@@ -764,7 +764,7 @@ public sealed partial class UiDebugSession : IDisposable
             }
 
             case "opendialog":
-                _palette.Hide();
+                _palette.Model.Hide();
                 _screen.Dialog.ShowSelect(
                     string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!,
                     step.Message ?? step.Text ?? string.Empty,
@@ -780,7 +780,7 @@ public sealed partial class UiDebugSession : IDisposable
                 return ApplyPaletteOpen(step);
 
             case "closepalette":
-                _palette.Hide();
+                _palette.Model.Hide();
                 return Result.Success();
 
             case "opentab":
@@ -876,7 +876,7 @@ public sealed partial class UiDebugSession : IDisposable
             case "settings":
             case "opensettings":
             case "opensettingswindow":
-                _palette.Hide();
+                _palette.Model.Hide();
                 _settingsWindow.Open();
                 return Result.Success();
 
@@ -1348,12 +1348,12 @@ public sealed partial class UiDebugSession : IDisposable
             _screen.SyncOverlays(viewport);
             SyncHostOverlays(viewport, fullViewport);
 
-            if (_palette.Visible && _screen.Tree.Overlays.TopModal is not null)
+            if (_palette.Model.Visible && _screen.Tree.Overlays.TopModal is not null)
             {
-                _palette.Hide();
+                _palette.Model.Hide();
             }
 
-            if (_palette.Visible)
+            if (_palette.Model.Visible)
             {
                 _paletteLayer.Sync(viewport);
                 _screen.Tree.Overlays.Push(_paletteLayer);
@@ -1433,7 +1433,7 @@ public sealed partial class UiDebugSession : IDisposable
     private bool HasNonInputOverlay() =>
         AttachedSubAgentCard?.IsTranscriptOpen == true
         || _settingsWindow.Visible
-        || _palette.Visible
+        || _palette.Model.Visible
         || _modelPicker.Visible
         || _sessionPicker.Visible
         || _providerAuth.Visible
@@ -2822,7 +2822,7 @@ public sealed partial class UiDebugSession : IDisposable
             return;
         }
 
-        if (_palette.Visible)
+        if (_palette.Model.Visible)
         {
             _ = _palette.HandleKey(key);
             return;
@@ -3565,7 +3565,7 @@ public sealed partial class UiDebugSession : IDisposable
 
         public Rect Bounds { get; private set; }
 
-        public bool Visible => _palette.Visible && Bounds.Width > 0 && Bounds.Height > 0;
+        public bool Visible => _palette.Model.Visible && Bounds.Width > 0 && Bounds.Height > 0;
 
         public bool Opaque => true;
 
@@ -3577,7 +3577,7 @@ public sealed partial class UiDebugSession : IDisposable
         {
             int cols = viewport.Width;
             int rows = viewport.Height;
-            if (!_palette.Visible || cols <= 0 || rows <= 0)
+            if (!_palette.Model.Visible || cols <= 0 || rows <= 0)
             {
                 Bounds = default;
                 return;

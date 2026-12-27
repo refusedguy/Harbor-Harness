@@ -16,7 +16,7 @@ public class CommandPaletteLayoutTests
     public async Task Paint_ReservesShortcutColumn_AndTruncatesDetailBeforeShortcut()
     {
         var palette = new CommandPaletteView();
-        palette.Show(
+        palette.Model.Show(
         [
             new("cost-alert", "Cost Alert", "warn when session spend exceeds a threshold", "Ctrl+X z"),
             new("model", "Model", "switch active LLM model", "Ctrl+X m"),
@@ -43,7 +43,7 @@ public class CommandPaletteLayoutTests
     public async Task Paint_RowWithoutShortcut_StillStopsBeforeReservedShortcutColumn()
     {
         var palette = new CommandPaletteView();
-        palette.Show(
+        palette.Model.Show(
         [
             new("a", "Alpha", new string('d', 60), "Ctrl+K"),
             new("b", "Beta", new string('e', 60)),
@@ -64,9 +64,9 @@ public class CommandPaletteLayoutTests
     public async Task PreferredWidth_AdaptsToContent_AndFitWidthCapsToAvailable()
     {
         var palette = new CommandPaletteView();
-        palette.Show([new("q", "Quit")]);
+        palette.Model.Show([new("q", "Quit")]);
         int compact = palette.PreferredWidth;
-        palette.Show([new("long", "Long command", new string('d', 80), "Ctrl+X l")]);
+        palette.Model.Show([new("long", "Long command", new string('d', 80), "Ctrl+X l")]);
         int wide = palette.PreferredWidth;
 
         await Assert.That(compact < 56).IsTrue();

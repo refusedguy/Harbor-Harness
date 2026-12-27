@@ -82,7 +82,7 @@ internal sealed class PluginsPanelCommand : IReplCommand
             items.Add(new CommandItem(e.FullPath, e.Title, e.Detail, string.Empty, e.Group));
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Plugins", "plugins", items,
             OnCommitAsync: (selected, frameCt) => ToggleAsync(host, reload, selected, frameCt)));
     }
@@ -134,7 +134,7 @@ internal sealed class PluginsPanelCommand : IReplCommand
     {
         // Re-push instead of mutating: frames are immutable, and hiding first
         // keeps Esc closing a fresh panel instead of a stale stacked one.
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         PushPanel(host, reload);
         host.WakeUp();
     }

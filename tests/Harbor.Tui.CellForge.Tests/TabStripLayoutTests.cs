@@ -36,7 +36,7 @@ public class TabStripLayoutTests
         await Assert.That(first.Cells == second.Cells).IsTrue();
         await Assert.That(first).IsEqualTo(second);
         await Assert.That(resized.FirstVisible).IsEqualTo(0);
-        await Assert.That(changed.Cells[0].IsActive).IsTrue();
+        await Assert.That(changed.Cells.Single(cell => cell.IsActive).Index).IsEqualTo(1);
     }
 
     [Test]

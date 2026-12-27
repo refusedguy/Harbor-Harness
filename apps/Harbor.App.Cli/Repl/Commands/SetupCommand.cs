@@ -20,7 +20,7 @@ internal sealed class SetupCommand : IReplCommand
     public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
-        ctx.Host.Palette.Hide();
+        ctx.Host.Palette.Model.Hide();
 
         if (!string.Equals(ctx.RawId, "checklist", StringComparison.OrdinalIgnoreCase)
             && ctx.Host is Harbor.App.Cli.Repl.CellForgeReplRunner runner)

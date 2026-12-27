@@ -202,7 +202,7 @@ public sealed partial class UiDebugSession
                     item.Group ?? string.Empty));
             }
 
-            _palette.PushFrame(new PaletteFrame(title, step.Kind ?? string.Empty, commands));
+            _palette.Model.PushFrame(new PaletteFrame(title, step.Kind ?? string.Empty, commands));
         }
         else if (step.Options is { Count: > 0 } options)
         {
@@ -212,26 +212,26 @@ public sealed partial class UiDebugSession
                 commands.Add(new CommandItem("cmd-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), options[i]));
             }
 
-            _palette.Show(commands);
+            _palette.Model.Show(commands);
         }
         else
         {
             string mode = Normalize(step.Name ?? string.Empty);
             if (mode is "launcher" or "actions")
             {
-                _palette.ShowLauncherDefault();
+                _palette.Model.ShowLauncherDefault();
             }
             else if (mode is "panels" or "panel")
             {
-                _palette.PushFrame(new PaletteFrame("Panels", "panels", BuildPanelPaletteItems(), PreserveOrder: true));
+                _palette.Model.PushFrame(new PaletteFrame("Panels", "panels", BuildPanelPaletteItems(), PreserveOrder: true));
             }
             else if (mode is "keybindings" or "keys")
             {
-                _palette.PushFrame(new PaletteFrame("Keybindings", "keybindings", UiDebugKeybindings.BuildItems(), PreserveOrder: true));
+                _palette.Model.PushFrame(new PaletteFrame("Keybindings", "keybindings", UiDebugKeybindings.BuildItems(), PreserveOrder: true));
             }
             else
             {
-                _palette.ShowDefaultCatalog();
+                _palette.Model.ShowDefaultCatalog();
             }
         }
 
@@ -381,7 +381,7 @@ public sealed partial class UiDebugSession
         string key = Normalize(selector);
         if (key is "settings" or "settingswindow")
         {
-            _palette.Hide();
+            _palette.Model.Hide();
             _settingsWindow.Open();
             return Result.Success();
         }
@@ -415,7 +415,7 @@ public sealed partial class UiDebugSession
 
         if (key is "palette" or "commandpalette")
         {
-            _palette.ShowDefaultCatalog();
+            _palette.Model.ShowDefaultCatalog();
             return Result.Success();
         }
 
@@ -440,7 +440,7 @@ public sealed partial class UiDebugSession
 
     private void CloseHostOverlays()
     {
-        _palette.Hide();
+        _palette.Model.Hide();
         _settingsWindow.Close();
         _modelPicker.Hide();
         _sessionPicker.Hide();

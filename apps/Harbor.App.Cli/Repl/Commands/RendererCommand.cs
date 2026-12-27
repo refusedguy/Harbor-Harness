@@ -38,7 +38,7 @@ internal sealed class RendererCommand : IReplCommand
                 "Renderer"))
             .ToList();
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Select Renderer", "renderer", items,
             OnCommitAsync: (item, frameCt) => ApplyRendererAsync(host, pipeline, item, frameCt)));
         host.WakeUp();
@@ -51,7 +51,7 @@ internal sealed class RendererCommand : IReplCommand
         host.Bridge.AppendSystemLine(swapped
             ? $"✓ Renderer swapped to {item.Id}"
             : $"✗ Failed to swap renderer to {item.Id}");
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

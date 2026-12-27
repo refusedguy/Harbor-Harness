@@ -74,7 +74,7 @@ internal sealed class SessionTreeCommand : IReplCommand
             items.Add(new CommandItem(e.SessionId, e.Title, e.Detail, string.Empty, e.Group));
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Session Tree", "sessions / tree", items,
             OnCommitAsync: (selected, frameCt) => SwitchAsync(host, selected, frameCt),
             PreserveOrder: true));
@@ -84,7 +84,7 @@ internal sealed class SessionTreeCommand : IReplCommand
     private static async Task SwitchAsync(IReplHost host, CommandItem selected, CancellationToken ct)
     {
         await host.SwitchToSessionAsync(selected.Id, ct).ConfigureAwait(false);
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

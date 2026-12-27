@@ -50,7 +50,7 @@ internal sealed class CellForgeProviderAuthController
 
     internal async Task OpenAsync(string? providerId, CancellationToken ct)
     {
-        _host._palette.Hide();
+        _host._palette.Model.Hide();
         if (_host.Overlays.SessionPicker.Visible)
         {
             _host.Overlays.SessionPicker.Hide();

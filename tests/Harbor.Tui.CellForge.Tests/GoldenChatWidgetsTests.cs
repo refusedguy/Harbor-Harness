@@ -161,7 +161,7 @@ public class GoldenChatWidgetsTests
     public async Task CommandPaletteView_List_Golden()
     {
         var palette = new CommandPaletteView();
-        palette.Show([
+        palette.Model.Show([
             new CommandItem("setup", "Setup", "First-run wizard"),
             new CommandItem("reload", "Reload config"),
             new CommandItem("quit", "Quit harbor"),
