@@ -223,16 +223,16 @@ public sealed class UiRendererOwnershipRules
     {
         string root = RequireRoot();
         IReadOnlyList<UiProjectFact> projects = EnumerateSrcFacts().OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
-        UiProjectFact? cli = projects.FirstOrDefault(p => p.Name == "Harbor.App.Cli");
+        UiProjectFact cli = UiArchitectureProjectFacts.Read(
+            Path.Combine(root, "apps", "Harbor.App.Cli", "Harbor.App.Cli.csproj"));
         UiProjectFact? cellForge = projects.FirstOrDefault(p => p.Name == UiDebugBoundaryProbe.CellForgeProject);
         UiProjectFact? debug = projects.FirstOrDefault(p => p.Name == "Harbor.Tui.CellForge.UiDebug");
-        await Assert.That(cli).IsNotNull();
         await Assert.That(cellForge).IsNotNull();
         await Assert.That(debug).IsNotNull()
             .Because("ADR-088 Phase 1 extracts UiDebug into its own src project");
 
         var findings = new List<string>();
-        if (!cli!.ProjectReferences.Contains("Harbor.Tui.CellForge.UiDebug", StringComparer.Ordinal))
+        if (!cli.ProjectReferences.Contains("Harbor.Tui.CellForge.UiDebug", StringComparer.Ordinal))
         {
             findings.Add("Harbor.App.Cli must reference Harbor.Tui.CellForge.UiDebug for the dev ui-debug verb");
         }

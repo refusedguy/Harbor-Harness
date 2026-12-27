@@ -67,7 +67,8 @@ harbor ui-debug scenario.json --present
 | `Harbor.Tui.CellForge.Engine` | engine input, rendering and capability types |
 | `Harbor.Tui.CellForge.Primitives` | shared `Scrollbar` geometry for timeline capture |
 | `Harbor.Tui.CellForge.Raster` | PNG output and welcome scene contracts |
-| `Harbor.Ui.Framework.Rendering` / `.State` / `.Services` / `.Abstractions` | shared rendering, state, services and diagnostics vocabulary |
+| `Harbor.Terminal.Abstractions` | TUI renderer contract vocabulary surfaced by the renderer stack |
+| `Harbor.Ui.Framework.Rendering` / `.State` / `.Services` / `.Projection` / `.Abstractions` | shared rendering, state, services, projection and diagnostics vocabulary |
 | `Harbor.Abstractions`, `Harbor.DesignSystem` | domain models, theme and palette types |
 
 Referenced by: `Harbor.App.Cli`, `Harbor.App.Cli.Tests`,
