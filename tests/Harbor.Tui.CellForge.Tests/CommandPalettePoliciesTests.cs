@@ -129,14 +129,9 @@ public class CommandPalettePoliciesTests
     public async Task FailedInvocation_DoesNotPromoteTheRow()
     {
         var palette = new CommandPaletteView();
-        CommandItem? committed = null;
         palette.Controller.PushFrame(
             new PaletteFrame("Commands", "", Commands, ActionId: CommandPaletteActions.ExecuteItem),
-            onCommitAsync: (item, _) =>
-            {
-                committed = item;
-                throw new InvalidOperationException("boom");
-            });
+            onCommitAsync: (_, _) => throw new InvalidOperationException("boom"));
         Type(palette, "bravo");
         _ = palette.HandleKey(Key(KeyCode.Enter));
 
