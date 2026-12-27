@@ -98,6 +98,12 @@ run/session/interaction controllers. The CellForge runner reaches those
 controllers through minimal `IAgent`/`ISessionStore`/`IEventBus` adapters until
 the TUI adapter extraction (ADR-088 H1-H2).
 
+Overlay state (toast queue, context breakdown, file picker, setup checklist,
+which-key/leader chords, image viewer and the single overlay seat registry) lives
+in `Harbor.Ui.App/Overlays`; `ReplFilePickerController`, `ReplContextBreakdownController`
+and `SetupChecklistController` are thin CLI adapters that keep detection, file I/O,
+damage/nudge effects and the CellForge paint/key forwarding.
+
 Type messages, hit Enter to send. The default CellForge shell starts on the L1 Left layout: `Ctrl+B` collapses the sidebar to the 5-column custom Harbor icon rail (drag its border 22..40 columns, or double-click to toggle), and Settings (`Ctrl+,`) switches between Left, Right, Top, Rail, and Off presets and sets the sidebar side. Session tabs and sidebar session rows close with `×` and open a right-click `Close` / `Close others` / `Close all` menu; Settings → Panels picks the panel side (left/right), dock or full page, and panel width, and the dock border drags to resize live. `/` opens the compact Prompt/Session slash popup; `Ctrl+P` opens the grouped Workspace/App palette with `Panels`, `Workspace`, and `App` sections (panels, settings, theme, help, keybindings, quit). `/model`, `/providers`, and `/sessions` open the unified model picker, masked provider auth modal, and sessions picker. A palette-only command typed as slash redirects to `Ctrl+P`. Onboarding wizard runs on first launch if not completed yet. See [docs/OPERATIONS.md](../../docs/OPERATIONS.md#interactive-shell-cellforge) for the shell map and keybindings.
 
 ### Pick a TUI renderer

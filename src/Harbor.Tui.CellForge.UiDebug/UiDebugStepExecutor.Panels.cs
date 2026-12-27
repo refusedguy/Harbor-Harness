@@ -7,6 +7,7 @@ using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Palette;
 namespace Harbor.Tui.CellForge.UiDebug;
 

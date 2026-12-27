@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Harbor.Ui.App.ModelPicker;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Welcome;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Panels;
@@ -126,6 +127,34 @@ public static class HarborAppReducer
         HarborAppMsg.Streaming message => HarborEffects.NoOp(state with
         {
             Streaming = StreamingReducer.Reduce(state.Streaming, message.Message),
+        }),
+        HarborAppMsg.Overlay message => HarborEffects.NoOp(state with
+        {
+            Overlays = OverlayReducer.Reduce(state.Overlays, message.Message),
+        }),
+        HarborAppMsg.Toast message => HarborEffects.NoOp(state with
+        {
+            Toasts = ToastReducer.Reduce(state.Toasts, message.Message),
+        }),
+        HarborAppMsg.ContextBreakdown message => HarborEffects.NoOp(state with
+        {
+            ContextBreakdown = ContextBreakdownReducer.Reduce(state.ContextBreakdown, message.Message),
+        }),
+        HarborAppMsg.ImageViewer message => HarborEffects.NoOp(state with
+        {
+            ImageViewer = ImageViewerReducer.Reduce(state.ImageViewer, message.Message),
+        }),
+        HarborAppMsg.FilePicker message => HarborEffects.NoOp(state with
+        {
+            FilePicker = FilePickerReducer.Reduce(state.FilePicker, message.Message),
+        }),
+        HarborAppMsg.SetupChecklist message => HarborEffects.NoOp(state with
+        {
+            SetupChecklist = SetupChecklistReducer.Reduce(state.SetupChecklist, message.Message),
+        }),
+        HarborAppMsg.WhichKey message => HarborEffects.NoOp(state with
+        {
+            WhichKey = WhichKeyReducer.Reduce(state.WhichKey, message.Message),
         }),
         _ => HarborEffects.NoOp(state)
     };

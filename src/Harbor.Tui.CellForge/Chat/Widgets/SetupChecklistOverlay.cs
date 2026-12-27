@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Strings;
 using Harbor.Ui.App.Strings;
@@ -13,10 +14,9 @@ namespace Harbor.Tui.CellForge.Widgets;
 //
 // Hidden paint is a no-op so steady-state frames and goldens stay
 // byte-identical until the host shows it.
-// Thread model: `SetModel` may run on a host thread while the render thread
-// paints — the model reference is swapped through `Volatile`, and the model
-// itself is immutable, so no lock is needed and no paint can observe a torn
-// snapshot.
+// Thread model: `SetModel`/task updates may run on a host thread while the
+// render thread paints — the immutable state reference is published by
+// `SetupChecklistController` and no paint can observe a torn snapshot.
 
 /// <summary>
 /// Setup-guide checklist overlay (issue #383): "you are 3/5 done, here is what
@@ -40,7 +40,7 @@ public sealed class SetupChecklistOverlay
     internal const string FooterKey = "SetupGuide_FooterHint";
 
     private readonly IUiStrings _strings;
-    private SetupChecklistModel _model = SetupChecklistModel.Empty;
+    private readonly SetupChecklistController _controller;
 
     /// <summary>
     ///     Creates the overlay. The catalogue is injectable so a test can pin a
@@ -48,7 +48,17 @@ public sealed class SetupChecklistOverlay
     ///     without mutating <c>HARBOR_LOCALE</c> or ambient culture.
     /// </summary>
     /// <param name="strings">UI strings; null uses the shared current-locale catalogue.</param>
-    public SetupChecklistOverlay(IUiStrings? strings = null) => _strings = strings ?? new UiStringsCatalog();
+    /// <param name="controller">App-owned checklist controller; null creates a detached one.</param>
+    public SetupChecklistOverlay(
+        IUiStrings? strings = null,
+        SetupChecklistController? controller = null)
+    {
+        _strings = strings ?? new UiStringsCatalog();
+        _controller = controller ?? new SetupChecklistController();
+    }
+
+    /// <summary>App-owned checklist controller painted and forwarded by this overlay.</summary>
+    public SetupChecklistController Controller => _controller;
 
     /// <summary>Title shown in the modal header, resolved from the shared catalogue.</summary>
     internal string Title => _strings.Get(TitleKey);
@@ -57,36 +67,28 @@ public sealed class SetupChecklistOverlay
     internal string FooterHint => _strings.Get(FooterKey);
 
     /// <summary>True while the checklist owns the screen.</summary>
-    public bool Visible { get; private set; }
+    public bool Visible => _controller.Visible;
 
     /// <summary>
-    /// Current checklist snapshot (never null). Volatile read so a host-side
-    /// refresh is visible to the next frame without a lock.
+    /// Current checklist snapshot (never null). The controller publishes an
+    /// immutable state reference, so host-side refresh is visible to the next
+    /// frame without a lock.
     /// </summary>
-    public SetupChecklistModel Model => Volatile.Read(ref _model);
+    public SetupChecklistModel Model => _controller.Model;
 
     /// <summary>
-    /// Publish a new snapshot. Safe from any thread — the reference swap is
+    /// Publish a new snapshot. Safe from any thread — the state reference swap is
     /// atomic and the model is immutable.
     /// </summary>
     /// <param name="model">New snapshot; null resets to the empty checklist.</param>
-    public void SetModel(SetupChecklistModel? model) =>
-        Volatile.Write(ref _model, model ?? SetupChecklistModel.Empty);
+    public void SetModel(SetupChecklistModel? model) => _controller.SetModel(model);
 
     /// <summary>Show the checklist over the current (or supplied) snapshot.</summary>
     /// <param name="model">Optional snapshot to publish before showing.</param>
-    public void Show(SetupChecklistModel? model = null)
-    {
-        if (model is not null)
-        {
-            SetModel(model);
-        }
-
-        Visible = true;
-    }
+    public void Show(SetupChecklistModel? model = null) => _controller.Show(model);
 
     /// <summary>Hide the checklist (the host decides whether it may re-open).</summary>
-    public void Hide() => Visible = false;
+    public void Hide() => _controller.Hide();
 
     /// <summary>
     /// Key routing for the strictly modal checklist. <c>Esc</c>, <c>q</c>,

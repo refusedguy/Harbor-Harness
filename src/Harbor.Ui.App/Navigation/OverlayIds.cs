@@ -35,4 +35,34 @@ public static class OverlayIds
 
     /// <summary>Focus-session overlay.</summary>
     public const string FocusSession = "focusSession";
+
+    /// <summary>Context-window breakdown modal (<c>/context</c>).</summary>
+    public const string ContextBreakdown = "context";
+
+    /// <summary>At-mention file picker overlay.</summary>
+    public const string FilePicker = "file-picker";
+
+    /// <summary>Setup-guide checklist modal.</summary>
+    public const string SetupChecklist = "setup-checklist";
+
+    /// <summary>Fullscreen image zoom viewer.</summary>
+    public const string ImageViewer = "image-viewer";
+
+    /// <summary>Screenshot-markup overlay.</summary>
+    public const string Markup = "markup";
+
+    /// <summary>Floating terminal pane.</summary>
+    public const string FloatingTerminal = "floating-terminal";
+
+    /// <summary>Edge-anchored sheet overlay.</summary>
+    public const string Sheet = "sheet";
+
+    /// <summary>Which-key help overlay.</summary>
+    public const string WhichKey = "whichkey";
+
+    /// <summary>Transient toast strip.</summary>
+    public const string Toast = "toast";
+
+    /// <summary>Modal dialog layer.</summary>
+    public const string Dialog = "dialog";
 }

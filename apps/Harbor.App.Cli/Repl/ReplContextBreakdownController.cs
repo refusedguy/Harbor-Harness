@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
@@ -12,7 +13,7 @@ internal sealed class ReplContextBreakdownController(CellForgeReplRunner host)
     private ContextBreakdownLayer? _layer;
 
     /// <summary>Context-window breakdown modal (/context or click on ctx %).</summary>
-    internal ContextBreakdownOverlay Overlay => _overlay ??= new ContextBreakdownOverlay();
+    internal ContextBreakdownOverlay Overlay => _overlay ??= new ContextBreakdownOverlay(host._replStore);
 
     /// <summary>Overlay layer that paints and hit-tests the context breakdown.</summary>
     internal ContextBreakdownLayer Layer => _layer ??= new ContextBreakdownLayer(Overlay);

@@ -2,6 +2,7 @@ using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Core;
+using Harbor.Ui.App.Overlays;
 
 namespace Harbor.Tui.CellForge.Tests;
 

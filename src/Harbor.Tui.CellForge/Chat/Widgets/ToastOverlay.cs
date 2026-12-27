@@ -1,4 +1,6 @@
 using System.Text;
+using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Services;
 
@@ -9,7 +11,8 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// Renders queued toast notifications above the chat feed, stacked
 /// top-to-bottom, with a 3-cell accent strip on the left edge and a
 /// 280-380 px content area (capped to the terminal width).
-/// Pure over its queue state — no layout side effects.
+/// Pure over the renderer-neutral <see cref="ToastUiState" /> queue (ADR-088
+/// S10) — no layout side effects; the widget keeps paint, bounds and geometry.
 /// </summary>
 public sealed class ToastOverlay
 {
@@ -17,8 +20,6 @@ public sealed class ToastOverlay
     private const int MaxWidth = 38;
     private const int AccentWidth = 3;
     private const int MinInnerHeight = 1;
-    private const int MaxVisible = 4;
-    private const int DefaultDismissAfterTicks = 240;
 
     /// <summary>
     ///     Cells a toast row may take: the glyph, the separator, the message
@@ -27,18 +28,37 @@ public sealed class ToastOverlay
     /// </summary>
     private const int MaxRowChars = MaxWidth + 2;
 
-    private readonly List<ToastNotification> _active = new();
-    private readonly Queue<ToastNotification> _pending = new();
-    private long _tick;
+    private readonly HarborUiStore? _store;
+    private ToastUiState _state = ToastUiState.Empty;
 
     public ToastOverlay()
     {
     }
 
-    /// <summary>Number of toasts currently painted (visible + queued).</summary>
-    public int Count => _active.Count + _pending.Count;
+    /// <summary>Store-backed overlay over the shared toast queue.</summary>
+    public ToastOverlay(HarborUiStore store)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+    }
 
-    public bool IsEmpty => _active.Count == 0 && _pending.Count == 0;
+    private ToastUiState State => _store?.State.Toasts ?? _state;
+
+    private void Apply(ToastMsg message)
+    {
+        if (_store is not null)
+        {
+            _ = _store.Dispatch(new HarborAppMsg.Toast(message));
+        }
+        else
+        {
+            _state = ToastReducer.Reduce(_state, message);
+        }
+    }
+
+    /// <summary>Number of toasts currently painted (visible + queued).</summary>
+    public int Count => State.Count;
+
+    public bool IsEmpty => State.IsEmpty;
 
     public void Show(string message, ToastKind kind = ToastKind.Info) =>
         Show(new ToastNotification(message, kind));
@@ -54,41 +74,26 @@ public sealed class ToastOverlay
         {
             return;
         }
-        _pending.Enqueue(toast);
+
+        Apply(new ToastMsg.Show(toast));
     }
 
     public bool Dismiss(Guid id)
     {
-        for (int i = 0; i < _active.Count; i++)
+        if (!State.HasActive(id))
         {
-            if (_active[i].Id != id)
-            {
-                continue;
-            }
-            _active.RemoveAt(i);
-            DrainPending();
-            return true;
+            return false;
         }
-        return false;
+
+        Apply(new ToastMsg.Dismiss(id));
+        return true;
     }
 
-    public void Clear()
-    {
-        _active.Clear();
-        _pending.Clear();
-    }
+    public void Clear() => Apply(new ToastMsg.Clear());
 
-    public void Tick()
-    {
-        _tick++;
-        if (_active.Count > 0 && _tick % DefaultDismissAfterTicks == 0)
-        {
-            _active.RemoveAt(0);
-            DrainPending();
-        }
-    }
+    public void Tick() => Apply(new ToastMsg.Tick());
 
-    public IReadOnlyList<ToastNotification> Active => _active;
+    public IReadOnlyList<ToastNotification> Active => State.Active;
 
     /// <summary>
     /// Computes the toast strip for <paramref name="viewport"/>: top-right with a
@@ -109,7 +114,7 @@ public sealed class ToastOverlay
             return default;
         }
 
-        int count = Math.Min(Count, MaxVisible);
+        int count = Math.Min(Count, ToastUiState.MaxVisible);
         if (count <= 0)
         {
             return default;
@@ -134,13 +139,18 @@ public sealed class ToastOverlay
 
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        if (_active.Count == 0)
+        if (State.Active.Length == 0)
         {
-            DrainPending();
-            if (_active.Count == 0)
+            Apply(new ToastMsg.Drain());
+            if (State.Active.Length == 0)
             {
                 return;
             }
+        }
+        IReadOnlyList<ToastNotification> active = State.Active;
+        if (active.Count == 0)
+        {
+            return;
         }
         if (rect.Width < MinWidth + AccentWidth || rect.Height < MinInnerHeight)
         {
@@ -158,7 +168,7 @@ public sealed class ToastOverlay
         // the same pass) and never published, so a per-paint ToArray copied a
         // list nothing else can touch mid-pass. Capped index loop: at most
         // MaxVisible reads, no allocation.
-        int count = Math.Min(_active.Count, MaxVisible);
+        int count = Math.Min(active.Count, ToastUiState.MaxVisible);
         int bottom = Math.Min(rect.Y + count - 1, rect.Bottom - 1);
         int painted = 0;
         // One row buffer for the whole strip. The row used to be built as a
@@ -169,7 +179,7 @@ public sealed class ToastOverlay
         Span<char> row = stackalloc char[MaxRowChars];
         for (int i = 0; i < count && rect.Y + painted <= bottom; i++)
         {
-            PaintToast(buffer, rect.X, rect.Y + painted, right, _active[i], row);
+            PaintToast(buffer, rect.X, rect.Y + painted, right, active[i], row);
             painted++;
         }
     }
@@ -253,11 +263,4 @@ public sealed class ToastOverlay
         buffer.SetText(textX, top, row[..len], textStyle);
     }
 
-    private void DrainPending()
-    {
-        while (_pending.Count > 0 && _active.Count < MaxVisible)
-        {
-            _active.Add(_pending.Dequeue());
-        }
-    }
 }

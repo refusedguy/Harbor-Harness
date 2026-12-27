@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using CSharpFunctionalExtensions;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Panels;
 // Alias, not a namespace import: the engine Input namespace and the Rendering
 // Input namespace both declare IsCommandModifier(ConsoleModifiers), and this
@@ -7,24 +9,6 @@ using Harbor.Ui.App.Panels;
 using KeyLegendInput = Harbor.Tui.CellForge.Input;
 
 namespace Harbor.Tui.CellForge.Widgets;
-
-/// <summary>
-/// Passive context for the which-key help overlay (PRIM11, #306): which panel
-/// is focused and which overlay sits on top of the z-stack. Pure data — the
-/// overlay renders it, never routes keys (keymap logic stays in
-/// <c>ChatKeyMap</c> / <c>HelpKeymap</c>, untouched).
-/// </summary>
-public sealed record WhichKeyContext(string? FocusedPanelId, string? ActiveOverlayId);
-
-/// <summary>
-/// One leader-chord row for the which-key panel (opencode steal O6, #1175):
-/// the group it belongs to (session / panel / diff …), the single chord
-/// character after the leader, and what it does. The host pushes its live
-/// <see cref="LeaderKeyRouter"/> bindings here via
-/// <see cref="WhichKeyHelpOverlay.SetLeaderBindings"/> — the overlay never
-/// reads the router itself, so it stays a pure render surface.
-/// </summary>
-public sealed record LeaderEntry(string Group, char Chord, string Description);
 
 /// <summary>
 /// Context-aware which-key help overlay (PRIM11, crush ctrl+g / codex
@@ -46,27 +30,17 @@ public sealed class WhichKeyHelpOverlay
     private const int Padding = 1;
     private const int Chrome = 2 + (Padding * 2);
 
-    // ONE source of truth for "no context was supplied". Was a bare `WhichKeyContext?`
-    // that three members each re-derived from, so `Show(null)` produced a shown
-    // overlay whose Context was null while HasContext asked a different question
-    // (#592). Maybe makes the absence explicit at every read, and `Context` below is
-    // the only projection of it — HasContext and BuildLines both read through that.
-    private Maybe<WhichKeyContext> _context;
-
-    private bool _shown;
-
-    // ── leader groups + pending preview (opencode steal O6, #1175) ──────
-    // The host mirrors its LeaderKeyRouter bindings here (grouped rows) and
-    // the in-flight chord while the router is armed (pending preview). Both
-    // default to empty/absent so hidden paint and the no-context goldens stay
-    // byte-identical until the host supplies them.
-    private readonly List<LeaderEntry> _leader = new();
-    private char? _pendingChord;
+    // Shown flag, context, leader rows and pending chord live in the
+    // renderer-neutral WhichKeyUiState (ADR-088 S10); this overlay keeps only
+    // the renderer-local legend binding and paint.
+    private WhichKeyUiState _state = WhichKeyUiState.Empty;
 
     // #2325: the hotkey rows and the dismiss hint can come from the bindings
     // registry instead of HelpKeymap's curated strings. Null keeps the legacy
     // rendering byte-identical for hosts that have not supplied a legend.
     private Maybe<KeyLegendInput.KeyLegend> _legend;
+
+    private void Apply(WhichKeyMsg message) => _state = WhichKeyReducer.Reduce(_state, message);
 
     /// <summary>
     ///     The single authority on "did the host show this overlay?". The layer's
@@ -76,43 +50,25 @@ public sealed class WhichKeyHelpOverlay
     ///     tell a geometry problem from a state problem. That is now
     ///     <see cref="WhichKeyHelpOverlayLayer.HasRoom" />, named for what it answers.
     /// </summary>
-    public bool IsShown => _shown;
+    public bool IsShown => _state.IsShown;
 
     /// <summary>Alias of <see cref="IsShown" />, kept for the existing caller surface.</summary>
-    public bool Visible => _shown;
+    public bool Visible => _state.IsShown;
 
     /// <summary>
     ///     Host-supplied context. <see cref="Maybe{T}.None" /> when the host showed the
     ///     overlay with no context — a real, expected state, not a missing value.
     /// </summary>
-    public Maybe<WhichKeyContext> Context => _context;
+    public Maybe<WhichKeyContext> Context => _state.Context;
 
     /// <summary>
     ///     True when the context section has something to print: a context was supplied
     ///     AND it names a focused panel or an active overlay. Derived from
     ///     <see cref="Context" /> rather than re-deriving the lookup.
     /// </summary>
-    public bool HasContext
-    {
-        get
-        {
-            Maybe<WhichKeyContext> context = Context;
-            if (context.HasNoValue)
-            {
-                return false;
-            }
+    public bool HasContext => _state.HasContext;
 
-            WhichKeyContext value = context.Value;
-            return !string.IsNullOrEmpty(value.FocusedPanelId) ||
-                   !string.IsNullOrEmpty(value.ActiveOverlayId);
-        }
-    }
-
-    public void Show(WhichKeyContext? context = null)
-    {
-        _context = Maybe.From(context);
-        _shown = true;
-    }
+    public void Show(WhichKeyContext? context = null) => Apply(new WhichKeyMsg.Show(context));
 
     /// <summary>
     ///     Dismiss. The context is deliberately NOT cleared: a host primes it with
@@ -122,12 +78,9 @@ public sealed class WhichKeyHelpOverlay
     ///     unconditionally, so calling it with no argument clears the primed context — that
     ///     is pre-existing behaviour, not something this wave changed.
     /// </summary>
-    public void Hide()
-    {
-        _shown = false;
-    }
+    public void Hide() => Apply(new WhichKeyMsg.Hide());
 
-    public void SetContext(WhichKeyContext? context) => _context = Maybe.From(context);
+    public void SetContext(WhichKeyContext? context) => Apply(new WhichKeyMsg.SetContext(context));
 
     /// <summary>
     /// Mirrors the host's live leader bindings as grouped which-key rows.
@@ -136,23 +89,23 @@ public sealed class WhichKeyHelpOverlay
     /// </summary>
     public void SetLeaderBindings(IEnumerable<LeaderEntry>? entries)
     {
-        _leader.Clear();
-        if (entries is null)
+        var builder = ImmutableArray.CreateBuilder<LeaderEntry>();
+        if (entries is not null)
         {
-            return;
-        }
-
-        foreach (var entry in entries)
-        {
-            if (entry is not null)
+            foreach (LeaderEntry entry in entries)
             {
-                _leader.Add(entry);
+                if (entry is not null)
+                {
+                    builder.Add(entry);
+                }
             }
         }
+
+        Apply(new WhichKeyMsg.SetLeaderBindings(builder.ToImmutable()));
     }
 
     /// <summary>Grouped leader rows mirrored from the host (empty until <see cref="SetLeaderBindings"/>).</summary>
-    public IReadOnlyList<LeaderEntry> LeaderBindings => _leader;
+    public IReadOnlyList<LeaderEntry> LeaderBindings => _state.LeaderBindings;
 
     /// <summary>
     /// Supplies the registry-derived legend (#2325): its rows replace the
@@ -171,14 +124,10 @@ public sealed class WhichKeyHelpOverlay
     /// Stages the in-flight chord for the pending preview (the router is
     /// armed and waiting for this chord). Null clears — no preview.
     /// </summary>
-    public void SetPending(char? chord) => _pendingChord = chord is null
-        ? null
-        : char.ToLowerInvariant(chord.Value);
+    public void SetPending(char? chord) => Apply(new WhichKeyMsg.SetPending(chord));
 
     /// <summary>In-flight chord awaiting resolution (None when the router is not armed).</summary>
-    public Maybe<char> PendingChord => _pendingChord.HasValue
-        ? Maybe<char>.From(_pendingChord.Value)
-        : Maybe<char>.None;
+    public Maybe<char> PendingChord => _state.PendingChord;
 
     /// <summary>
     /// Overlay-local dismissal (Esc / '?'), mirroring
@@ -412,12 +361,12 @@ public sealed class WhichKeyHelpOverlay
             }
         }
 
-        if (_leader.Count > 0)
+        if (_state.LeaderBindings.Length > 0)
         {
             lines.Add(string.Empty);
             lines.Add("Leader");
             string? currentGroup = null;
-            foreach (LeaderEntry entry in _leader)
+            foreach (LeaderEntry entry in _state.LeaderBindings)
             {
                 if (!string.Equals(currentGroup, entry.Group, StringComparison.Ordinal))
                 {
@@ -429,10 +378,10 @@ public sealed class WhichKeyHelpOverlay
             }
         }
 
-        if (_pendingChord.HasValue)
+        if (PendingChord.HasValue)
         {
             lines.Add(string.Empty);
-            lines.Add($"  pending ctrl+x {_pendingChord.Value} …");
+            lines.Add($"  pending ctrl+x {PendingChord.Value} …");
         }
 
         if (_legend.HasNoValue)

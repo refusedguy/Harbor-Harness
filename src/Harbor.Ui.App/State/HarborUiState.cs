@@ -9,6 +9,7 @@ using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Onboarding;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Shell;
 using Harbor.Ui.App.Streaming;
@@ -161,6 +162,26 @@ public sealed record HarborUiState
 
     /// <summary>Streaming state slice (live tool/task cards, read groups, sub-agent runs, adaptation state).</summary>
     public StreamingUiState Streaming { get; init; } = StreamingUiState.Empty;
+    /// <summary>Semantic overlay stack (active ids, deterministic order, focus).</summary>
+    public OverlayUiState Overlays { get; init; } = OverlayUiState.Empty;
+
+    /// <summary>Transient toast queue (active strip, pending backlog, lifetime tick).</summary>
+    public ToastUiState Toasts { get; init; } = ToastUiState.Empty;
+
+    /// <summary>Context-window breakdown modal state and snapshot.</summary>
+    public ContextBreakdownUiState ContextBreakdown { get; init; } = ContextBreakdownUiState.Empty;
+
+    /// <summary>Fullscreen image viewer open/zoom state.</summary>
+    public ImageViewerUiState ImageViewer { get; init; } = ImageViewerUiState.Empty;
+
+    /// <summary>At-mention file picker state (query, results, selection/scroll).</summary>
+    public FilePickerUiState FilePicker { get; init; } = FilePickerUiState.Empty;
+
+    /// <summary>Setup-guide checklist visibility and model state.</summary>
+    public SetupChecklistUiState SetupChecklist { get; init; } = SetupChecklistUiState.Empty;
+
+    /// <summary>Which-key help overlay state (shown, context, leader rows, pending chord).</summary>
+    public WhichKeyUiState WhichKey { get; init; } = WhichKeyUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.
