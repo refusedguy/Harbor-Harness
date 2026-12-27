@@ -115,6 +115,11 @@ shell geometry math and `ChatShellLayout` owns the live per-screen geometry;
 the pure tab-strip fit and overflow plan while `SessionTabStripPanel` paints
 and hit-tests it; `CommandPaletteModel` owns palette frames, filtering,
 policies and aliases while `CommandPaletteView` paints and routes key input.
+`ToolCallCardState` owns tool-call lifecycle/result state, `ToolCallCardPainter`
+owns card paint and collapse-budget math, and `DiffRenderer` keeps the single
+tool-card diff blitter; `SubAgentCardTracker` owns sub-agent entries, activity
+and transcripts while `SubAgentCardFeed` folds child events into it and
+`SubAgentCardBlock` paints the card.
 
 - **Presets**: Left (default 28-column sidebar), Right (same sidebar on the
   right edge, also selectable through `Sidebar side`), Top (single-line strip),
