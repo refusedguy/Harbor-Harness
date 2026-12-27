@@ -151,6 +151,12 @@ internal sealed class ToolCardTracker
         {
             _startedMs[id] = NowMs;
             var block = new ToolCallBlock(created.Card);
+            if (created.Placement == ToolCardPlacement.AppendTaskCard)
+            {
+                ICollapsibleChatBlock taskCard = block;
+                taskCard.MaxBodyLines = 0;
+            }
+
             _views[id] = block;
             _panel.Timeline.Append(block);
             _panel.Timeline.MarkLastDirty();
@@ -193,12 +199,12 @@ internal sealed class ToolCardTracker
     {
         TimeSpan elapsed = ElapsedFor(e.ToolCallId);
         ToolCardCompletionResult result = _stream.CompleteCard(e.ToolCallId, e.Result, elapsed);
+        _startedMs.Remove(e.ToolCallId);
         if (!result.Handled || result.Card is null)
         {
             return;
         }
 
-        _startedMs.Remove(e.ToolCallId);
         MarkDirty(e.ToolCallId);
 
         if (!result.TaskFinished && e.Result.Attachments is { Count: > 0 } attachments)
