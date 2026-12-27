@@ -20,7 +20,7 @@ public sealed class HarborClientHostCompositionTests
             Path.GetTempPath(), "harbor-client-host-" + Guid.NewGuid().ToString("N"));
         try
         {
-            using ServiceProvider sp = EnvScope.With("HARBOR_MODE", "inprocess", () =>
+            await using ServiceProvider sp = EnvScope.With("HARBOR_MODE", "inprocess", () =>
                 CompositionFixtures.Compose(new HarborComposeOptions
                 {
                     HarborDir = dir,

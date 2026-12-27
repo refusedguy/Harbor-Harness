@@ -7,8 +7,10 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Sessions;
 using Harbor.Ipc;
+using Harbor.Ipc.Protocol;
 using Harbor.Ui.App.Client;
 using Harbor.Ui.App.State;
+using MessagePack;
 
 namespace Harbor.Ui.App.Tests;
 
@@ -93,6 +95,24 @@ public class HarborClientHostTests
         await Assert.That(interaction.AgentEvent).IsNull();
         await Assert.That(interaction.Interaction).IsNotNull();
         await Assert.That(interaction.Interaction!.RequestId).IsEqualTo("ap1");
+    }
+
+    [Test]
+    public async Task EventProjector_ProjectsMessagePackRoundTrippedWireEvent()
+    {
+        HarborEvent original = new HarborEvent.ToolStart("tc-wire", "read");
+        byte[] bytes = MessagePackSerializer.Serialize(HarborEventMapping.ToData(original));
+        HarborEventData? data = MessagePackSerializer.Deserialize<HarborEventData>(bytes);
+        await Assert.That(data).IsNotNull();
+
+        HarborEvent decoded = HarborEventMapping.FromData(data!);
+        var projector = new EventProjector(
+            (_, _) => Task.FromResult<IReadOnlyList<AgentMessage>>([]),
+            () => "s-wire");
+        HarborEventProjection projection = await projector.ProjectAsync(decoded);
+
+        await Assert.That(decoded).IsEqualTo(original);
+        await Assert.That(projection.AgentEvent).IsTypeOf<ToolExecutionStartEvent>();
     }
 
     [Test]
