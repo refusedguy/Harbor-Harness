@@ -14,6 +14,7 @@ using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
@@ -496,7 +497,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
             mascot.ShowQuipBubble = engine.IsEnabled;
             mascot.Images = host.ScreenSession.Images;
             mascot.KittyMode = kittyMode;
-            mascot.ArtStyle = current.MascotStyle;
+            mascot.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
         }
 
         host.Screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? panelPack : pack;
@@ -508,7 +509,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         host.Screen.Timeline.Welcome.Quips = engine;
         host.Screen.Timeline.Welcome.Images = host.ScreenSession.Images;
         host.Screen.Timeline.Welcome.KittyMode = kittyMode;
-        host.Screen.Timeline.Welcome.ArtStyle = current.MascotStyle;
+        host.Screen.Timeline.Welcome.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
         host.Screen.Timeline.Welcome.Backdrop = current.WelcomeBackdrop;
         host.Bridge.Quips = engine;
         if (host.Screen.Timeline.Welcome.ModelLine.Length > 0)
@@ -540,7 +541,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         ArgumentNullException.ThrowIfNull(current);
         using RandomNumberGenerator rng = RandomNumberGenerator.Create();
         ResolvedWelcomeScene = WelcomeScenePicker.Resolve(current, explicitMascot: null, rng);
-        string wire = UiSettings.ToWire(ResolvedWelcomeScene);
+        string wire = WelcomeSceneCatalog.ToWire(ResolvedWelcomeScene);
         if (!string.Equals(wire, UiSettings.ParseLastWelcomeScene(current.LastWelcomeScene), StringComparison.Ordinal))
         {
             _ = Controller.Update(current with { LastWelcomeScene = wire });
@@ -660,20 +661,8 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
 
     internal void CycleTheme()
     {
-        UiSettings current = Current;
-        IReadOnlyList<string> choices = UiSettings.ThemeChoices;
-        int index = -1;
-        for (int i = 0; i < choices.Count; i++)
-        {
-            if (string.Equals(choices[i], current.Theme, StringComparison.OrdinalIgnoreCase))
-            {
-                index = i;
-                break;
-            }
-        }
-
-        string next = choices[(index + 1) % choices.Count];
-        host.Bridge.AppendSystemLine(Controller.Update(current with { Theme = next })
+        bool applied = Controller.CycleTheme(out string next);
+        host.Bridge.AppendSystemLine(applied
             ? $"theme: {next}"
             : $"! theme: {Controller.LastError}");
         host._replStore.DamageAll();

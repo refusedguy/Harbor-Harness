@@ -18,7 +18,7 @@ implementations.
 | Subfolder | Contents |
 |-----------|----------|
 | `Client/` | `HarborClientHost`, `ConnectionController`, `RunController`, `SessionController`, `SessionHistoryPager`, `SessionHydration`, `SessionUsageProjection`, `EventProjector`, `InteractionController`, `QueueController`, `TurnChangeController`, `CostAlertMonitor`, `CostAlertThreshold` and `AddHarborClientHost` - the renderer-neutral client host over the `IHarborClient` role contracts, shared by in-process and remote clients. |
-| `Commands/` | The single command metadata catalog (`SlashCommandCatalog`, `SlashCommandDefinition`, `CommandMetadata`, `CommandSource`/`CommandSourceLabels`), the renderer-neutral `CommandContext`/`ICommandPorts`/`IHarborCommand` seam, `SlashCommandOutcome` and the moved app command handlers under `Handlers/` (`HelpCommand`, `ExitCommand`, `VimCommand`, `ThemeCommand`, `ToggleSidebarCommand`, `BoopCommand`, `QueueCommand`, `ContextCommand`, `EditorCommand`, `CloseOtherTabsCommand`, `DiagnosticsCommand`). |
+| `Commands/` | The single command metadata catalog (`SlashCommandCatalog`, `SlashCommandDefinition`, `CommandMetadata`, `CommandSource`/`CommandSourceLabels`), the renderer-neutral `CommandContext`/`ICommandPorts`/`IHarborCommand` seam, `SlashCommandOutcome` and the moved app command handlers under `Handlers/` (`HelpCommand`, `ExitCommand`, `VimCommand`, `ThemeCommand`, `ToggleSidebarCommand`, `BoopCommand`, `QueueCommand`, `ContextCommand`, `EditorCommand`, `CloseOtherTabsCommand`, `DiagnosticsCommand`, `SettingsCommand`). |
 | `Configuration/` | `ICommonConfigModelRefReader` - read-only port over the one provider/model reference session bootstrap needs. |
 | `Forking/` | `ISessionForker` and `SessionForked` - narrow port over the core session fork operation. |
 | `Navigation/` | `IWorkspaceCommands` and `OverlayIds` - Harbor workspace command and overlay identifier contracts. |
@@ -26,6 +26,7 @@ implementations.
 | `State/` | `HarborUiState` (`Ui` framework shell + `Workspace` Harbor workspace + `Chat` domain), `HarborWorkspaceState`, `ChatDomainState`, `HarborAppMsg` (+ chat arms), `HarborAppReducer`, `HarborChatReducer`, `HarborEffect`, `HarborEffectHost`, `HarborUiStore`, `ChatKeyMap`, `InputModel`, `StatusBarText`, `ShellStatus`, `AgentReducer`, `SessionReducer`, `TabStripReducer`, `MarkupReducer`, `DiffPreview`, `ToolCallState`/`ToolCallStateExtensions`, and the session/tool/file-tree/PR state records moved from `Harbor.Ui.Framework.State` in ADR-088 F5b/F5d (tool-call vocabulary moved from `Harbor.Ui.Framework.Abstractions` in F7). |
 | `Panels/` | `IPanelRegistry`, `PanelRegistry`, `IPanelProvider`, `PanelContext`, `PanelServices`, `ITuiPanelPlugin`, `IFileTreeLoader`, `IPanelSessionGateway` and `HelpKeymap` moved from `Harbor.Ui.Framework.State` in ADR-088 F5b. The generic `TuiPanel`/`TuiPanelPlacement`/`TuiPanelState` layout vocabulary stayed in `Harbor.Ui.Framework.State/Panels` (ADR-088 F5c). |
 | `Services/` | `UiStringsRegistration.AddUiStrings`, `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker` - Harbor file-tree loading, git status projection, session status projection and string registration. |
+| `Settings/` | `UiSettings`, `SettingsCatalog`, `SettingsController`, `SettingsUiState` and the `IClientPreferencesStore` port - persisted UI preferences, settings categories/rows, staged validation and dialog state; `ShellChromeConfig`/`ShellChromeLayout`, `PanelShortcuts` and the `MascotMode`/`MascotQuipMode` preference enums moved with them. The CellForge `SettingsWindow` paints and hit-tests this state; the CLI composition root implements `IClientPreferencesStore` over `IConfigStore`. |
 | `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` plus the plugin, provider, session-list, session-sidebar, session-tree and worktree-jump palette models. |
 | `Projection/` | `IUiProjector`, `DefaultUiProjector`, `IUiViewport`, `UiScreenModel` record hierarchy, `UiRenderedLine`, `StyledSpan`, `StatusProjector`, `StatusBarFacts`, `StatusSegmentOrdering`, `ChatStreamingPresenter`, `PanelRows`, `PanelExtractors`, `PanelDescriptorRegistry`, `SubagentsModel`, `SetupChecklistModel`, `SkillFreshnessModel` and their supporting records - the Harbor-specific projection layer moved from `Harbor.Ui.Framework.Projection` by ADR-088 F3. |
 | `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`, `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`, `SessionContext`, `SessionLog`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`, `ISessionQueries` and `ISessionStatusTracker` - the full harbor session orchestration cluster. |
@@ -75,6 +76,10 @@ implementations.
   `SessionItemViewModel`, `TokenUsageViewModel`, `ToolCallViewModel`,
   `ToolCallProjection`, `StatusMappers` and `CostAnimator` own the Harbor
   chat/session/tool/status/diff-base view-model projections.
+- `UiSettings`, `SettingsCatalog`, `SettingsController`, `SettingsUiState` and
+  `IClientPreferencesStore` own persisted UI preferences, validation, wire
+  parsing and dialog state; `SettingsCommand` opens the settings window through
+  `ICommandPorts`.
 - `HarborClientHost` owns the client role facade, connection lifecycle, one
   event subscription/resume cursor and the renderer-facing event bus;
   `ConnectionController`, `RunController`, `SessionController`,

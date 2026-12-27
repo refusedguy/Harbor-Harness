@@ -29,6 +29,7 @@ using UiKeyDto = Harbor.Ui.Framework.Rendering.Input.UiKeyDto;
 using UiKeyKind = Harbor.Ui.Framework.Rendering.Input.UiKeyKind;
 using UiKeyMods = Harbor.Ui.Framework.Rendering.Input.UiKeyMods;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Demo;
 

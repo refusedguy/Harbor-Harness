@@ -3,6 +3,7 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -32,8 +33,8 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(UiSettings.ParseWelcomeScene("nowhere")).IsEqualTo("auto");
         await Assert.That(UiSettings.ParseWelcomeScene(null)).IsEqualTo("auto");
         await Assert.That(UiSettings.ParseWelcomeScene(string.Empty)).IsEqualTo("auto");
-        await Assert.That(UiSettings.ToWire(WelcomeSceneId.Transmission01)).IsEqualTo("transmission-01");
-        await Assert.That(UiSettings.ToWire(WelcomeSceneId.HermitSignal)).IsEqualTo("hermit-signal");
+        await Assert.That(Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(WelcomeSceneId.Transmission01)).IsEqualTo("transmission-01");
+        await Assert.That(Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(WelcomeSceneId.HermitSignal)).IsEqualTo("hermit-signal");
     }
 
     [Test]
@@ -178,7 +179,7 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(store.Value.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
     }
 
-    private sealed class MemorySettingsStore : ISettingsStore
+    private sealed class MemorySettingsStore : IClientPreferencesStore
     {
         public UiSettings Value { get; private set; } = UiSettings.Default;
 

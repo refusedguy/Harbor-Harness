@@ -11,6 +11,7 @@ using TUnit.Core;
 using EngineInput = Harbor.Tui.CellForge.Input;
 using RenderKeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Tests;
 

@@ -9,6 +9,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -630,8 +631,8 @@ public sealed class WelcomeStageTests
         // Appearance rows: Mascot header 11, mascot 12, candidate 13, pack 14,
         // style 15; Welcome backdrop is below the fold until selected.
         await Assert.That(window.TryHandleMouse(rightX + 1, box.Y + 3 + 15)).IsTrue();
-        await Assert.That(controller.Current.MascotStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
-        await Assert.That(store.Value.MascotStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(controller.Current.MascotStyle).IsEqualTo("balatro");
+        await Assert.That(store.Value.MascotStyle).IsEqualTo("balatro");
         for (int i = 0; i < 4; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips -> locale -> scene -> backdrop
@@ -670,7 +671,7 @@ public sealed class WelcomeStageTests
         await Assert.That(defaults.Value.WelcomeBackdrop).IsEqualTo("swirl");
     }
 
-    private sealed class MemorySettingsStore : ISettingsStore
+    private sealed class MemorySettingsStore : IClientPreferencesStore
     {
         public UiSettings Value { get; private set; } = UiSettings.Default;
 

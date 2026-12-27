@@ -15,6 +15,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.Tests;
 
 internal enum PreviewKind

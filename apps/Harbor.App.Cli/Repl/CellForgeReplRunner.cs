@@ -48,6 +48,7 @@ using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -473,11 +474,11 @@ internal sealed class CellForgeReplRunner(
         welcome.Pack = SettingsFlow.ActivePanelPack;
         welcome.Quips = SettingsFlow.Quips;
         UiSettings current = SettingsFlow.Current;
-        welcome.ArtStyle = current.MascotStyle;
+        welcome.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
         welcome.Backdrop = current.WelcomeBackdrop;
         WelcomeStagePanel stage = Screen.Timeline.Stage;
         stage.InputCard.ModelLine = modelLine;
-        stage.ArtStyle = current.MascotStyle;
+        stage.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
         stage.SceneId = SettingsFlow.ResolvedWelcomeScene;
         SettingsFlow.ApplyWelcomeStageLayers(current);
 

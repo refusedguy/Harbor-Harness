@@ -238,7 +238,9 @@ apps/Harbor.App.Cli/
 │   ├── CellForgeReplRunner.cs  # Event-driven frame-loop runner when CellForge is active
 │   └── SlashCommandDispatcher.cs # /help, /model, /agent, ... dispatch
 ├── Commands/                   # Top-level ICommand impls: daemon, status, logs, config, auth
-├── Configuration/CliConfig.cs  # ~/.harbor/cli.json (default renderer, disabled tools, ...)
+├── Configuration/
+│   ├── CliConfig.cs            # ~/.harbor/cli.json (default renderer, disabled tools, ...)
+│   └── ConfigSettingsStore.cs  # IClientPreferencesStore adapter over IConfigStore
 ├── Logging/                    # File + console logging managers
 └── Harbor.App.Cli.csproj
 ```

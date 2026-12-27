@@ -369,6 +369,17 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `LegacySlashRunner`, `ReplCommandRegistry` and `InfoCommand` are deleted;
 > `SlashCommandDispatcher` keeps one renderer-free `DispatchAsync` entry point.
 
+> **ADR-088 S2 settings slice (2026-12-27).** `Harbor.Ui.App/Settings/` owns
+> `UiSettings`, `SettingsCatalog`, `SettingsController`, `SettingsUiState` and the
+> `IClientPreferencesStore` port, together with `ShellChromeConfig`,
+> `ShellChromeLayout`, `PanelShortcuts` and the `MascotMode`/`MascotQuipMode`
+> preference enums. The CellForge `SettingsWindow` keeps paint, hit boxes and key
+> forwarding only; `SettingsEditorState` is deleted, and the renderer-neutral
+> `SettingsCommand` moved to `Harbor.Ui.App.Commands.Handlers`. The CLI
+> composition root keeps the `ConfigSettingsStore` adapter over `IConfigStore`
+> (moved to `apps/Harbor.App.Cli/Configuration/`) because `IConfigStore` and
+> `UserSettings` live in PolicyConfig/Application, outside `Harbor.Ui.App`.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |

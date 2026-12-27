@@ -8,6 +8,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Core;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -20,7 +21,7 @@ namespace Harbor.Tui.CellForge.Tests;
 [NotInParallel("pty")]
 public class V071CompetitorUxTests
 {
-    private sealed class MouseSettingsStore : ISettingsStore
+    private sealed class MouseSettingsStore : IClientPreferencesStore
     {
         public UiSettings Value { get; private set; } = UiSettings.Default;
         public int Saves { get; private set; }

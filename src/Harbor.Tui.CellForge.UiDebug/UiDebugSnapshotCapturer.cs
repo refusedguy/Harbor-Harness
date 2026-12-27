@@ -6,6 +6,7 @@ using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>
@@ -240,7 +241,7 @@ internal sealed class UiDebugSnapshotCapturer
             UiDebugCaptureHelpers.ToDebugRect(welcome.BubbleRect),
             UiDebugCaptureHelpers.ToDebugRect(welcome.CheatSheetRect),
             UiSettings.ToWire(welcome.Backdrop),
-            UiSettings.ToWire(welcome.ArtStyle),
+            MascotArtStyles.Name(welcome.ArtStyle),
             _host.SettingsController.Current.WelcomeScene,
             UiSettings.ToWire(_host.SettingsController.Current.WelcomeEffects),
             WelcomeSceneCatalog.ToWire(_host.ResolvedWelcomeScene),

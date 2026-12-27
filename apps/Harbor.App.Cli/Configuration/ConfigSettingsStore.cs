@@ -1,10 +1,9 @@
 using CSharpFunctionalExtensions;
 using Harbor.Application.Configuration;
-using Harbor.Tui.CellForge.Mascot;
-using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Settings;
 
-namespace Harbor.App.Cli.Repl;
+namespace Harbor.App.Cli.Configuration;
 
 /// <summary>
 ///     Settings adapter over the whole-config store: the presentation layer
@@ -12,7 +11,7 @@ namespace Harbor.App.Cli.Repl;
 ///     the <c>settings</c> section of <c>HarborConfig</c> behind the async
 ///     <see cref="IConfigStore"/>.
 /// </summary>
-internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsStore
+internal sealed class ConfigSettingsStore(IConfigStore configStore) : IClientPreferencesStore
 {
     public Result<UiSettings> Load() =>
         configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult()
@@ -73,7 +72,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
             _ => MascotQuipMode.Off,
         },
         QuipLocale: string.IsNullOrWhiteSpace(stored.QuipLocale) ? "auto" : stored.QuipLocale,
-        MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack,
+        MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? UiSettings.BuiltInMascotPackId : stored.MascotPack,
         MascotCandidate: UiSettings.NormalizeMascotCandidate(stored.MascotCandidate),
         MascotStyle: UiSettings.ParseMascotStyle(stored.MascotStyle),
         WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop),

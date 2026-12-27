@@ -7,6 +7,8 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Settings;
+using Harbor.App.Cli.Configuration;
 
 namespace Harbor.App.Cli.Tests;
 

@@ -9,6 +9,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using TUnit.Core;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

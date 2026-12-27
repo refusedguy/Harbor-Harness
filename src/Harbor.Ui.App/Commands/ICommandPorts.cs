@@ -35,6 +35,12 @@ public interface ICommandPorts
     /// <summary>Hides any visible palette or picker.</summary>
     void HidePalette();
 
+    /// <summary>True when this host owns the settings window.</summary>
+    bool HasSettingsOverlay { get; }
+
+    /// <summary>Opens the settings window (hides any palette first).</summary>
+    void OpenSettings();
+
     /// <summary>Requests the interactive loop to quit with <paramref name="exitCode" />.</summary>
     void RequestQuit(int exitCode);
 

@@ -7,6 +7,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.App.Cli.Commands;
 
 /// <summary>One entry in the built-in headless UI debug gallery.</summary>

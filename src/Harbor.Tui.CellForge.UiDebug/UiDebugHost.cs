@@ -11,6 +11,7 @@ using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>
@@ -93,7 +94,7 @@ internal sealed class UiDebugHost : IDisposable
                 : scenario.Provider + "/" + scenario.Model;
         _paletteLayer = new DebugPaletteLayer(_palette);
         _reducedMotion = scenario.ReducedMotion;
-        _mascotArtStyle = UiSettings.ParseMascotStyle(scenario.MascotStyle);
+        _mascotArtStyle = MascotArtStyles.Parse(scenario.MascotStyle);
         _welcomeBackdrop = UiSettings.ParseWelcomeBackdrop(scenario.WelcomeBackdrop);
         _welcomeSceneSetting = UiSettings.ParseWelcomeScene(scenario.WelcomeScene);
         _welcomeEffects = UiSettings.ParseWelcomeEffects(scenario.WelcomeEffects);
@@ -686,7 +687,7 @@ internal sealed class UiDebugHost : IDisposable
                 ? UiSettings.Default.MascotCandidate
                 : _scenario.MascotCandidate,
             MascotPack = _customPack is null ? MascotPack.BuiltInId : _customPack.Id,
-            MascotStyle = _mascotArtStyle,
+            MascotStyle = UiSettings.ParseMascotStyle(_scenario.MascotStyle),
             WelcomeBackdrop = _welcomeBackdrop,
             WelcomeScene = _welcomeSceneSetting,
             LastWelcomeScene = UiSettings.ParseLastWelcomeScene(_scenario.LastWelcomeScene),

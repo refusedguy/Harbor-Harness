@@ -1,9 +1,6 @@
 using CSharpFunctionalExtensions;
-using Harbor.Tui.CellForge.Brand;
-using Harbor.Tui.CellForge.Mascot;
-using Harbor.Tui.CellForge.Panels;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Settings;
 
 /// <summary>How the sidebar presents token usage.</summary>
 public enum TokenDetailMode : byte
@@ -87,9 +84,9 @@ public enum WelcomeTransitionStyle : byte
 }
 
 /// <summary>
-/// Persisted terminal UI preferences edited by <see cref="SettingsWindow"/>.
-/// The presentation layer owns the model; the host owns the bytes through
-/// <see cref="ISettingsStore"/>.
+/// Persisted terminal UI preferences edited by the settings window.
+/// The app layer owns the model; the host owns the bytes through
+/// <see cref="IClientPreferencesStore"/>.
 /// </summary>
 public sealed record UiSettings(
     string Theme = "system",
@@ -105,14 +102,14 @@ public sealed record UiSettings(
     bool ShowTrace = true,
     MascotQuipMode Quips = MascotQuipMode.Off,
     string QuipLocale = "auto",
-    string MascotPack = MascotPack.BuiltInId,
+    string MascotPack = "builtin",
     string MascotCandidate = "portopus",
-    MascotArtStyle MascotStyle = MascotArtStyle.HarborMix,
+    string MascotStyle = "mix",
     WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl,
     string WelcomeScene = "auto",
     string LastWelcomeScene = "",
     WelcomeEffectsMode WelcomeEffects = WelcomeEffectsMode.Full,
-    SidebarSide SidebarSide = SidebarSide.Left,
+    SidebarSide SidebarSide = global::Harbor.Ui.App.Settings.SidebarSide.Left,
     int SidebarWidth = ShellChromeConfig.DefaultWidth,
     WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus,
     ShellSessionsStyle Sessions = ShellSessionsStyle.List,
@@ -125,6 +122,9 @@ public sealed record UiSettings(
     IReadOnlyList<string>? DisabledPanels = null,
     IReadOnlyDictionary<string, string>? PanelShortcuts = null)
 {
+    /// <summary>Selection id for the built-in mascot.</summary>
+    public const string BuiltInMascotPackId = "builtin";
+
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
 
@@ -146,7 +146,7 @@ public sealed record UiSettings(
     public string ShortcutForPanel(string id) =>
         EffectivePanelShortcuts.TryGetValue(id, out string? chord) && chord.Length > 0
             ? chord
-            : global::Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(id);
+            : global::Harbor.Ui.App.Settings.PanelShortcuts.DefaultFor(id);
 
     /// <summary>Enables or disables a panel id; empty sets normalize back to the default null.</summary>
     public UiSettings WithPanelEnabled(string id, bool enabled)
@@ -188,8 +188,8 @@ public sealed record UiSettings(
 
         string trimmed = chord?.Trim() ?? string.Empty;
         if (trimmed.Length == 0
-            || !global::Harbor.Tui.CellForge.Panels.PanelShortcuts.TryNormalize(trimmed, out string normalized)
-            || string.Equals(normalized, global::Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(panelId), StringComparison.Ordinal))
+            || !global::Harbor.Ui.App.Settings.PanelShortcuts.TryNormalize(trimmed, out string normalized)
+            || string.Equals(normalized, global::Harbor.Ui.App.Settings.PanelShortcuts.DefaultFor(panelId), StringComparison.Ordinal))
         {
             _ = shortcuts.Remove(panelId);
         }
@@ -282,19 +282,19 @@ public sealed record UiSettings(
     };
 
     /// <summary>Wire spelling of <see cref="MascotStyle"/>.</summary>
-    public static string ToWire(MascotArtStyle style) => style switch
+    public static string ToWire(string? style) => style?.Trim().ToLowerInvariant() switch
     {
-        MascotArtStyle.HarborCel => "cel",
-        MascotArtStyle.HarborMix => "mix",
-        _ => "balatro",
+        "cel" => "cel",
+        "balatro" => "balatro",
+        _ => "mix",
     };
 
     /// <summary>Parses a persisted art-style value; unknown values fall back to mix.</summary>
-    public static MascotArtStyle ParseMascotStyle(string? value) => value?.Trim().ToLowerInvariant() switch
+    public static string ParseMascotStyle(string? value) => value?.Trim().ToLowerInvariant() switch
     {
-        "cel" => MascotArtStyle.HarborCel,
-        "balatro" => MascotArtStyle.BalatroArcade,
-        _ => MascotArtStyle.HarborMix,
+        "cel" => "cel",
+        "balatro" => "balatro",
+        _ => "mix",
     };
 
     /// <summary>Wire spelling of <see cref="WelcomeBackdrop"/>.</summary>
@@ -335,10 +335,6 @@ public sealed record UiSettings(
 
     /// <summary>Canonical wire spelling of a welcome-scene setting or scene id.</summary>
     public static string ToWireWelcomeScene(string? value) => ParseWelcomeScene(value);
-
-    /// <summary>Wire spelling of a concrete welcome scene id.</summary>
-    public static string ToWire(Harbor.Tui.CellForge.Raster.Welcome.WelcomeSceneId scene) =>
-        Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(scene);
 
     /// <summary>Wire spelling of <see cref="WelcomeEffects"/>.</summary>
     public static string ToWire(WelcomeEffectsMode mode) => mode switch
@@ -524,35 +520,35 @@ public sealed record UiSettings(
             "left" => this with
             {
                 Sidebar = SidebarMode.Always,
-                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarSide = global::Harbor.Ui.App.Settings.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.List,
             },
             "right" => this with
             {
                 Sidebar = SidebarMode.Always,
-                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Right,
+                SidebarSide = global::Harbor.Ui.App.Settings.SidebarSide.Right,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.List,
             },
             "top" => this with
             {
                 Sidebar = SidebarMode.Top,
-                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarSide = global::Harbor.Ui.App.Settings.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.Strip,
             },
             "rail" => this with
             {
                 Sidebar = SidebarMode.Rail,
-                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarSide = global::Harbor.Ui.App.Settings.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.List,
             },
             "off" => this with
             {
                 Sidebar = SidebarMode.Hidden,
-                SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
+                SidebarSide = global::Harbor.Ui.App.Settings.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.Overlay,
             },
@@ -566,7 +562,7 @@ public sealed record UiSettings(
         SidebarMode.Top => "top",
         SidebarMode.Rail => "rail",
         SidebarMode.Hidden => "off",
-        SidebarMode.Always when SidebarSide == global::Harbor.Tui.CellForge.Widgets.SidebarSide.Right => "right",
+        SidebarMode.Always when SidebarSide == global::Harbor.Ui.App.Settings.SidebarSide.Right => "right",
         SidebarMode.Always => "left",
         _ => "legacy",
     };
@@ -603,7 +599,7 @@ public sealed record UiSettings(
 /// composition root, where the config file or existing config stores are
 /// reachable; Presentation never touches disk.
 /// </summary>
-public interface ISettingsStore
+public interface IClientPreferencesStore
 {
     /// <summary>Loads the current preferences.</summary>
     Result<UiSettings> Load();
@@ -670,16 +666,16 @@ public sealed class UiSettingsChangedEventArgs(UiSettings previous, UiSettings c
 
 /// <summary>
 /// State owner for the settings window: loads preferences once, validates and
-/// persists every edit immediately through <see cref="ISettingsStore"/>, and
+/// persists every edit immediately through <see cref="IClientPreferencesStore"/>, and
 /// applies the selected theme when it changes.
 /// </summary>
 public sealed class SettingsController
 {
-    private readonly ISettingsStore _store;
+    private readonly IClientPreferencesStore _store;
     private readonly bool _applyTheme;
 
     /// <summary>Creates a controller and loads the initial preferences.</summary>
-    public SettingsController(ISettingsStore store, bool applyTheme = true)
+    public SettingsController(IClientPreferencesStore store, bool applyTheme = true)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
@@ -754,6 +750,28 @@ public sealed class SettingsController
 
         Changed?.Invoke(this, new UiSettingsChangedEventArgs(previous, next));
         return true;
+    }
+
+    /// <summary>
+    /// Cycles the persisted theme to the next <see cref="UiSettings.ThemeChoices" />
+    /// entry. Returns false and keeps the previous snapshot when the store
+    /// rejects the save.
+    /// </summary>
+    public bool CycleTheme(out string nextTheme)
+    {
+        IReadOnlyList<string> choices = UiSettings.ThemeChoices;
+        int index = -1;
+        for (int i = 0; i < choices.Count; i++)
+        {
+            if (string.Equals(choices[i], Current.Theme, StringComparison.OrdinalIgnoreCase))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        nextTheme = choices[(index + 1) % choices.Count];
+        return Update(Current with { Theme = nextTheme });
     }
 
     /// <summary>

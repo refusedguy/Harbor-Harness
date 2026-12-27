@@ -2,13 +2,14 @@ using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 
 [NotInParallel]
 public class SettingsWindowEditingTests
 {
-    private sealed class MemorySettingsStore : ISettingsStore
+    private sealed class MemorySettingsStore : IClientPreferencesStore
     {
         public UiSettings Value { get; private set; } = UiSettings.Default;
         public int Saves { get; private set; }

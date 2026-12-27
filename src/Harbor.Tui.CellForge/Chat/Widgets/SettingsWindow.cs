@@ -27,7 +27,7 @@ public sealed class SettingsWindow
     private const int PreviewRows = 4;
     private static readonly CellStyle GroupHeaderStyle = new(ChatPalette.Muted, attrs: StyleAttr.Bold);
 
-    private readonly SettingsEditorState _editor;
+    private readonly SettingsUiState _editor;
     private Rect _lastBox;
     private Rect[] _categoryHits = [];
     private Rect[] _controlHits = [];
@@ -39,35 +39,27 @@ public sealed class SettingsWindow
     public SettingsWindow(SettingsController controller, SettingsContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        _editor = new SettingsEditorState(controller, context);
+        _editor = new SettingsUiState(controller, context);
     }
 
-    internal SettingsEditorState Editor => _editor;
+    internal SettingsUiState Editor => _editor;
 
     /// <summary>Inline layout schematic for the current settings, one line per reference viewport.</summary>
     public IReadOnlyList<string> PanelPreviewLines => PanelLayoutPreview.Build(_editor.Controller.Current);
 
-    /// <summary>True while the window is up.</summary>
-    public bool Visible { get; private set; }
+    /// <summary>True while the window is up; owned by the app-layer settings state.</summary>
+    public bool Visible => _editor.IsOpen;
 
     /// <summary>Opens the window.</summary>
-    public void Open()
-    {
-        _editor.Open();
-        Visible = true;
-    }
+    public void Open() => _editor.Open();
 
     /// <summary>Closes the window, keeping committed autosaved changes.</summary>
-    public void Close()
-    {
-        _editor.Close();
-        Visible = false;
-    }
+    public void Close() => _editor.Close();
 
     /// <summary>Routes one key while the window owns focus.</summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!Visible)
+        if (!_editor.IsOpen)
         {
             return false;
         }
@@ -75,7 +67,7 @@ public sealed class SettingsWindow
         SettingsKeyOutcome outcome = _editor.HandleKey(in key);
         if (outcome.CloseWindow)
         {
-            Close();
+            _editor.Close();
         }
 
         return outcome.Handled;
@@ -88,7 +80,7 @@ public sealed class SettingsWindow
     /// </summary>
     public bool TryHandleMouse(int column, int row)
     {
-        if (!Visible)
+        if (!_editor.IsOpen)
         {
             return false;
         }
@@ -185,7 +177,7 @@ public sealed class SettingsWindow
     public void Paint(ScreenBuffer buffer, Rect viewport)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        if (!Visible)
+        if (!_editor.IsOpen)
         {
             return;
         }

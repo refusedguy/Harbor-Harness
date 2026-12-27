@@ -1,16 +1,15 @@
 using System.Globalization;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Tui.CellForge.Mascot;
-using Harbor.Tui.CellForge.Panels;
+using Harbor.Ui.Framework.Rendering.Input;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Settings;
 
-internal readonly record struct SettingsKeyOutcome(bool Handled, bool CloseWindow)
+public readonly record struct SettingsKeyOutcome(bool Handled, bool CloseWindow)
 {
-    internal static readonly SettingsKeyOutcome NotHandled = new(false, false);
-    internal static readonly SettingsKeyOutcome HandledResult = new(true, false);
-    internal static readonly SettingsKeyOutcome CloseRequested = new(true, true);
+    public static readonly SettingsKeyOutcome NotHandled = new(false, false);
+    public static readonly SettingsKeyOutcome HandledResult = new(true, false);
+    public static readonly SettingsKeyOutcome CloseRequested = new(true, true);
 }
 
 /// <summary>
@@ -19,7 +18,7 @@ internal readonly record struct SettingsKeyOutcome(bool Handled, bool CloseWindo
 ///     draft/suggestions/cursor/error, shortcut capture and session-value
 ///     validation. The window only forwards input and paints from this state.
 /// </summary>
-internal sealed class SettingsEditorState
+public sealed class SettingsUiState
 {
     private readonly SettingsController _controller;
     private readonly SettingsCatalog _catalog;
@@ -45,7 +44,7 @@ internal sealed class SettingsEditorState
     private string? _captureShortcutId;
     private SettingsControl? _captureShortcutControl;
 
-    internal SettingsEditorState(SettingsController controller, SettingsContext? context = null)
+    public SettingsUiState(SettingsController controller, SettingsContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         _controller = controller;
@@ -54,57 +53,60 @@ internal sealed class SettingsEditorState
         _catalog = new SettingsCatalog(_context.Panels);
     }
 
-    internal SettingsController Controller => _controller;
+    public SettingsController Controller => _controller;
 
-    internal int HitResetEpoch { get; private set; }
+    /// <summary>True while the settings dialog is open.</summary>
+    public bool IsOpen { get; private set; }
 
-    internal int CategoryIndex => _categoryIndex;
+    public int HitResetEpoch { get; private set; }
 
-    internal string CategoryTitle => SettingsCatalog.CategoryTitles[_categoryIndex];
+    public int CategoryIndex => _categoryIndex;
 
-    internal int ControlIndex => _controlIndex;
+    public string CategoryTitle => SettingsCatalog.CategoryTitles[_categoryIndex];
 
-    internal bool FocusOnControls => _focusControls;
+    public int ControlIndex => _controlIndex;
 
-    internal int ScrollOffset => _scrollOffset;
+    public bool FocusOnControls => _focusControls;
 
-    internal int EditScrollOffset => _editScrollOffset;
+    public int ScrollOffset => _scrollOffset;
 
-    internal bool IsEditing => _editingId is not null;
+    public int EditScrollOffset => _editScrollOffset;
 
-    internal string EditDraft => _draft;
+    public bool IsEditing => _editingId is not null;
 
-    internal int DraftCursor => _draftCursor;
+    public string EditDraft => _draft;
 
-    internal string? EditingId => _editingId;
+    public int DraftCursor => _draftCursor;
 
-    internal SettingsControl? EditingControl => _editingControl;
+    public string? EditingId => _editingId;
 
-    internal bool IsSearching => _searchActive;
+    public SettingsControl? EditingControl => _editingControl;
 
-    internal string SearchQuery => _searchQuery;
+    public bool IsSearching => _searchActive;
 
-    internal bool IsResetPending => _resetConfirmId is not null;
+    public string SearchQuery => _searchQuery;
 
-    internal string? ResetConfirmId => _resetConfirmId;
+    public bool IsResetPending => _resetConfirmId is not null;
 
-    internal bool SelectedIsModified => SelectedControl() is { } control && IsModified(control);
+    public string? ResetConfirmId => _resetConfirmId;
 
-    internal string ThemePreview => _themePreview ?? string.Empty;
+    public bool SelectedIsModified => SelectedControl() is { } control && IsModified(control);
 
-    internal string? ThemePreviewValue => _themePreview;
+    public string ThemePreview => _themePreview ?? string.Empty;
 
-    internal bool IsCapturingShortcut => _captureShortcutId is not null;
+    public string? ThemePreviewValue => _themePreview;
 
-    internal string? CaptureShortcutId => _captureShortcutId;
+    public bool IsCapturingShortcut => _captureShortcutId is not null;
 
-    internal IReadOnlyList<string> Suggestions => _suggestions;
+    public string? CaptureShortcutId => _captureShortcutId;
 
-    internal int SuggestionIndex => _suggestionIndex;
+    public IReadOnlyList<string> Suggestions => _suggestions;
 
-    internal string CurrentError => string.IsNullOrEmpty(_editError) ? _controller.LastError : _editError;
+    public int SuggestionIndex => _suggestionIndex;
 
-    internal void UpdateContext(SettingsContext context)
+    public string CurrentError => string.IsNullOrEmpty(_editError) ? _controller.LastError : _editError;
+
+    public void UpdateContext(SettingsContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
         _context = context;
@@ -124,15 +126,16 @@ internal sealed class SettingsEditorState
         RefreshPanelControls();
     }
 
-    internal void UpdateModelChoices(IReadOnlyList<string> choices)
+    public void UpdateModelChoices(IReadOnlyList<string> choices)
     {
         ArgumentNullException.ThrowIfNull(choices);
         _context = _context with { ModelChoices = choices };
         _openContext = _openContext with { ModelChoices = choices };
     }
 
-    internal void Open()
+    public void Open()
     {
+        IsOpen = true;
         CancelThemePreview();
         _categoryIndex = 0;
         _focusControls = false;
@@ -145,15 +148,16 @@ internal sealed class SettingsEditorState
         ResetEdit();
     }
 
-    internal void Close()
+    public void Close()
     {
+        IsOpen = false;
         CancelThemePreview();
         _searchActive = false;
         _resetConfirmId = null;
         ResetEdit();
     }
 
-    internal SettingsKeyOutcome HandleKey(in KeyEvent key)
+    public SettingsKeyOutcome HandleKey(in KeyEvent key)
     {
         if (key.EventType == KeyEventType.Release)
         {
@@ -580,7 +584,7 @@ internal sealed class SettingsEditorState
         }
     }
 
-    internal void SelectCategoryFromMouse(int index)
+    public void SelectCategoryFromMouse(int index)
     {
         CancelThemePreview();
         _searchActive = false;
@@ -589,7 +593,7 @@ internal sealed class SettingsEditorState
         _focusControls = false;
     }
 
-    internal void FocusSearchFromMouse()
+    public void FocusSearchFromMouse()
     {
         _captureShortcutId = null;
         _captureShortcutControl = null;
@@ -597,7 +601,7 @@ internal sealed class SettingsEditorState
         _focusControls = true;
     }
 
-    internal void ClickSuggestion(int index)
+    public void ClickSuggestion(int index)
     {
         _suggestionIndex = index;
         _draft = _suggestions[index];
@@ -605,7 +609,7 @@ internal sealed class SettingsEditorState
         CommitEdit();
     }
 
-    internal void DismissSearchForControlClick()
+    public void DismissSearchForControlClick()
     {
         if (_searchActive)
         {
@@ -614,7 +618,7 @@ internal sealed class SettingsEditorState
         }
     }
 
-    internal void ClickControl(int index, int cycleDelta)
+    public void ClickControl(int index, int cycleDelta)
     {
         SettingsControl[] controls = ActiveControls();
         if (index < 0 || index >= controls.Length)
@@ -659,7 +663,7 @@ internal sealed class SettingsEditorState
 
     private void RefreshPanelControls() => _catalog.RefreshPanels(_context.Panels);
 
-    internal SettingsControl[] ControlsForCategory(int index)
+    public SettingsControl[] ControlsForCategory(int index)
     {
         if (index != SettingsCatalog.PanelsCategoryIndex)
         {
@@ -674,7 +678,7 @@ internal sealed class SettingsEditorState
         return _catalog.ControlsForCategory(index);
     }
 
-    internal SettingsRow[] RowsForCategory(int index)
+    public SettingsRow[] RowsForCategory(int index)
     {
         if (index != SettingsCatalog.PanelsCategoryIndex)
         {
@@ -689,13 +693,13 @@ internal sealed class SettingsEditorState
         return _catalog.RowsForCategory(index);
     }
 
-    internal SettingsControl? SelectedControl()
+    public SettingsControl? SelectedControl()
     {
         SettingsControl[] controls = ActiveControls();
         return _controlIndex >= 0 && _controlIndex < controls.Length ? controls[_controlIndex] : null;
     }
 
-    internal SettingsControl[] ActiveControls()
+    public SettingsControl[] ActiveControls()
     {
         if (_searchQuery.Length == 0)
         {
@@ -735,7 +739,7 @@ internal sealed class SettingsEditorState
         || control.Description.Contains(query, StringComparison.OrdinalIgnoreCase)
         || categoryTitle.Contains(query, StringComparison.OrdinalIgnoreCase);
 
-    internal SettingsRow[] ActiveRows(SettingsControl[] controls)
+    public SettingsRow[] ActiveRows(SettingsControl[] controls)
     {
         if (_searchQuery.Length == 0)
         {
@@ -876,7 +880,7 @@ internal sealed class SettingsEditorState
             int currentWidth = control.Id == "contextSidebarWidth"
                 ? _controller.Current.ContextSidebarWidth
                 : _controller.Current.SidebarWidth;
-            int nextWidth = Math.Clamp(currentWidth + (delta * SideBarLayout.ResizeStep), ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth);
+            int nextWidth = Math.Clamp(currentWidth + (delta * ShellChromeLayout.ResizeStep), ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth);
             return nextWidth != currentWidth && SetValue(control, nextWidth.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -912,7 +916,7 @@ internal sealed class SettingsEditorState
         _resetConfirmId = null;
     }
 
-    internal void CancelThemePreview()
+    public void CancelThemePreview()
     {
         if (_themePreview is null)
         {
@@ -1004,7 +1008,7 @@ internal sealed class SettingsEditorState
     private IReadOnlyList<string> OptionsOf(SettingsControl control) =>
         SettingsCatalog.OptionsOf(control, _controller.Current, _context);
 
-    internal IReadOnlyList<string> OptionsForValue(SettingsControl control) =>
+    public IReadOnlyList<string> OptionsForValue(SettingsControl control) =>
         SettingsCatalog.OptionsForValue(control, _context);
 
     private void BeginEdit(SettingsControl control)
@@ -1147,7 +1151,7 @@ internal sealed class SettingsEditorState
         }
     }
 
-    internal void ResetEdit()
+    public void ResetEdit()
     {
         _captureShortcutId = null;
         _captureShortcutControl = null;
@@ -1477,7 +1481,7 @@ internal sealed class SettingsEditorState
         };
     }
 
-    internal string ActiveValue(SettingsControl control)
+    public string ActiveValue(SettingsControl control)
     {
         if (control.Id == "theme" && _themePreview is not null)
         {
@@ -1492,7 +1496,7 @@ internal sealed class SettingsEditorState
         return ValueOf(_controller.Current, control.Id, _context);
     }
 
-    internal bool IsModified(SettingsControl control)
+    public bool IsModified(SettingsControl control)
     {
         if (control.Kind == SettingsControlKind.Action)
         {
@@ -1519,7 +1523,7 @@ internal sealed class SettingsEditorState
         _ => string.Empty,
     };
 
-    internal void ClampControlIndex(int controlCount)
+    public void ClampControlIndex(int controlCount)
     {
         if (_controlIndex >= controlCount)
         {
@@ -1527,7 +1531,7 @@ internal sealed class SettingsEditorState
         }
     }
 
-    internal void ScrollSelectedIntoView(SettingsRow[] rows, int listRows)
+    public void ScrollSelectedIntoView(SettingsRow[] rows, int listRows)
     {
         if (listRows <= 0)
         {
@@ -1560,7 +1564,7 @@ internal sealed class SettingsEditorState
         _scrollOffset = Math.Clamp(_scrollOffset, 0, Math.Max(0, rows.Length - listRows));
     }
 
-    internal void UpdateSuggestionScroll(int listRows)
+    public void UpdateSuggestionScroll(int listRows)
     {
         if (_suggestionIndex < _editScrollOffset)
         {
@@ -1582,18 +1586,18 @@ internal sealed class SettingsEditorState
             string id = normalized["custom:".Length..];
             return current with { MascotCandidate = normalized, MascotPack = id };
         }
-        return current with { MascotCandidate = normalized, MascotPack = MascotPack.BuiltInId };
+        return current with { MascotCandidate = normalized, MascotPack = UiSettings.BuiltInMascotPackId };
     }
 
     private static UiSettings ApplyPack(UiSettings current, string value)
     {
-        string pack = string.IsNullOrWhiteSpace(value) ? MascotPack.BuiltInId : value.Trim();
-        if (string.Equals(pack, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
+        string pack = string.IsNullOrWhiteSpace(value) ? UiSettings.BuiltInMascotPackId : value.Trim();
+        if (string.Equals(pack, UiSettings.BuiltInMascotPackId, StringComparison.OrdinalIgnoreCase))
         {
             string candidate = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
             if (candidate.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
                 candidate = "portopus";
-            return current with { MascotPack = MascotPack.BuiltInId, MascotCandidate = candidate };
+            return current with { MascotPack = UiSettings.BuiltInMascotPackId, MascotCandidate = candidate };
         }
         return current with { MascotPack = pack, MascotCandidate = "custom:" + pack };
     }

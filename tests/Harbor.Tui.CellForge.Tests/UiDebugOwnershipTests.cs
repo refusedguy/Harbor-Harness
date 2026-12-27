@@ -8,6 +8,7 @@ using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Services;
 using TUnit.Assertions;
 using TUnit.Core;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 

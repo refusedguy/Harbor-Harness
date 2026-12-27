@@ -5,6 +5,7 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Services;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.UiDebug;
 
