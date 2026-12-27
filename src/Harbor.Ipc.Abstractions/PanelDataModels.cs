@@ -33,7 +33,7 @@ public enum PanelDataKind
     TurnChanges = 8,
 
     /// <summary>Skill freshness report.</summary>
-    SkillFreshness = 9,
+    SkillFreshnessReport = 9,
 }
 
 /// <summary>Typed panel-data query. <c>ArgsJson</c> carries kind-specific args as raw JSON text.</summary>
