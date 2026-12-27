@@ -3,7 +3,7 @@ namespace Harbor.Ui.Framework.Strings;
 /// <summary>
 ///     The UI string catalogue as an injectable service (issue #1573): the same
 ///     lookup, drift-guard and fallback contract the static
-///     <see cref="UiStrings" /> forwards exposed, held by a singleton in the
+///     <c>UiStrings</c> forwards exposed, held by a singleton in the
 ///     composition root instead of a process-global static type.
 /// </summary>
 /// <remarks>

@@ -36,7 +36,7 @@ public sealed record SessionFork(Session Session, int Copied);
 ///         project cannot reference <c>Harbor.Application</c>. The copy drifted until a UI fork
 ///         set no <c>ParentSessionId</c>, persisted no title and regenerated every copied
 ///         message id. The UI framework now reaches this service through the
-///         <c>ISessionForker</c> port (<c>Harbor.Ui.Framework.Abstractions/Forking</c>), so this
+///         <c>ISessionForker</c> port (<c>Harbor.Ui.App/Forking</c>), so this
 ///         is the only fork left — and anything a caller needs guaranteed has to be guaranteed
 ///         here. One diagnostic moved IN with the deletion: a failed copy reports how far it
 ///         got. Since #2226 the prefix is copied in one atomic batch, so the number is always

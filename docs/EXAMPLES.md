@@ -824,7 +824,7 @@ copied messages keep their original ids — so a message named in the parent is
 namable in the child, and `/tree` renders the fork indented under its parent.
 
 The UI framework reaches this same service through the `ISessionForker` port
-(`Harbor.Ui.Framework.Abstractions/Forking/`, adapted by `SessionForkerAdapter` in
+(`Harbor.Ui.App/Forking/`, adapted by `SessionForkerAdapter` in
 the Avalonia composition root). It used to carry a hand-written second copy, which
 drifted until a desktop fork set no lineage, persisted no title and regenerated
 every copied message id — issue #670, closed by deleting the copy.

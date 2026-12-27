@@ -21,7 +21,7 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Commands;
+using Harbor.Ui.App.Commands;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.DependencyInjection;

@@ -5,7 +5,7 @@
 // ~/.harbor/config.json atomically and is thread-safe.
 //
 // #453: this is the WRITE half of the shared-config contract pair. Its
-// counterpart is Harbor.Ui.Framework.Configuration.ICommonConfigModelRefReader —
+// counterpart is Harbor.Ui.App.Configuration.ICommonConfigModelRefReader —
 // one member, read-only, handing out the single ModelRef that session bootstrap
 // needs. They are two capabilities over one file, not one contract declared
 // twice: the names differ in what they hand out, and the reader's header says
@@ -25,7 +25,7 @@ namespace Harbor.Application.Configuration;
 ///     <para>
 ///         <b>Not to be confused with the read-only seam:</b> session bootstrap
 ///         reads one value out of this file through
-///         <c>Harbor.Ui.Framework.Configuration.ICommonConfigModelRefReader</c>,
+///         <c>Harbor.Ui.App.Configuration.ICommonConfigModelRefReader</c>,
 ///         which is a projection of this contract and not a second copy of it. Use
 ///         this one to load, change or persist the config; use the reader only to
 ///         ask which provider/model is selected. Both are declared on purpose —

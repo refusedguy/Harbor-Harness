@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 
 /// <summary>
 ///     SG7: BCL <c>[LoggerMessage]</c> delegates for the session orchestration

@@ -2,7 +2,8 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Services;
-namespace Harbor.Ui.Framework.Sessions;
+using Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Facade that owns the active session and delegates creation, switching,
 ///     git-tracking, and status-tracking to dedicated services. The sidebar

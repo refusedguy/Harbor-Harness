@@ -1,14 +1,15 @@
 using System.Globalization;
 using Harbor.Abstractions.Env;
+using Harbor.Ui.Framework.Strings;
 
-namespace Harbor.Ui.Framework.Strings;
+namespace Harbor.Ui.App.Strings;
 
 /// <summary>
 ///     Shared UI string catalogue (issue #434, slice 2: second locale + fallback).
-///     The decision to home the catalogue here is
-///     <c>docs/adr/ADR-015-i18n-string-catalogue-home.md</c>: this project is already
-///     <c>Layer.Domain</c>, so TUI renderers, both apps and <c>contrib</c>-Blazor can
-///     reach it with zero new matrix edges while <c>Harbor.Abstractions</c> stays frozen.
+///     The product catalogue moved from Harbor.Ui.Framework.Abstractions to
+///     Harbor.Ui.App by ADR-088 F1. Harbor.Ui.App is the Presentation home for
+///     Harbor product UI contracts and state, so renderers and composition roots
+///     reach it without polluting the generic UI framework library.
 /// </summary>
 /// <remarks>
 ///     <para>

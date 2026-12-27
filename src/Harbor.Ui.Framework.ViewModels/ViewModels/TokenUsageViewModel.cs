@@ -174,7 +174,7 @@ public sealed partial class TokenUsageViewModel : ObservableObject
     ///         <c>[RelayCommand]</c> wrapper that backs the
     ///         <c>ClearCommand</c> binding in <c>TokenUsageView.axaml</c>)
     ///         delegates here so the UI button and the
-    ///         <see cref="SessionManager" /> switch-path share a single
+    ///         <c>SessionManager</c> switch-path share a single
     ///         source of truth.
     ///     </para>
     /// </remarks>
@@ -199,7 +199,7 @@ public sealed partial class TokenUsageViewModel : ObservableObject
     ///     <c>Clear</c> button in <c>TokenUsageView.axaml</c> can bind to
     ///     <c>ClearCommand</c>. Delegates to <see cref="Reset" /> — the
     ///     canonical entry point used by both the UI and the
-    ///     <see cref="SessionManager" /> session-switch path.
+    ///     <c>SessionManager</c> session-switch path.
     /// </summary>
     [RelayCommand]
     public void Clear() => Reset();

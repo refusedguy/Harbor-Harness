@@ -1,7 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 
-namespace Harbor.Ui.Framework.Forking;
+namespace Harbor.Ui.App.Forking;
 
 /// <summary>
 ///     A completed fork: the materialized child session plus how many history

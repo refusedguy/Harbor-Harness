@@ -76,6 +76,7 @@
 // trailing-comment line that must still fire and the comment lines that must
 // stay silent.
 
+using Harbor.Ui.App.Sessions;
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
@@ -110,8 +111,8 @@ public sealed class ProviderModelAbsenceRules
     /// </remarks>
     private static readonly string[] ConsumerFiles =
     [
-        "src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs",
-        "src/Harbor.Ui.Framework.Sessions/Sessions/SessionLifecycleService.cs",
+        "src/Harbor.Ui.App/Sessions/SessionFactory.cs",
+        "src/Harbor.Ui.App/Sessions/SessionLifecycleService.cs",
     ];
 
     /// <summary>

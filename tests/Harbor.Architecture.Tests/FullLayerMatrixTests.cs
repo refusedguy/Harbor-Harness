@@ -156,6 +156,7 @@ public class FullLayerMatrixTests
         "Harbor.Ui.Framework.Abstractions",
         // Presentation
         "Harbor.Terminal.Abstractions",
+        "Harbor.Ui.App",
         "Harbor.Ui.Framework",
         "Harbor.Ui.Framework.State",
         "Harbor.Ui.Framework.Services",
@@ -319,27 +320,10 @@ public class FullLayerMatrixTests
         // declared-but-unbound. An earlier attempt to keep the entry, on the
         // theory that the SDK-generated AssemblyInfo forces the reference, was
         // wrong — the compiled reference list is the authority.
-        // #453: the empty set was the honest answer while this project bound no
-        // type from anywhere — it was a leaf over BCL and the logging abstractions
-        // only. The narrow shared-config port now returns Maybe<ModelRef>, and
-        // ModelRef is a type in Harbor.Abstractions.Contracts, so the reference
-        // became a REAL IL edge instead of a transitive one. Domain -> Domain,
-        // the same direction as Harbor.Abstractions -> Harbor.Abstractions.Contracts
-        // below, and the carrier is the whole point of the fix: #729 established
-        // ModelRef as the only type in the repo whose two halves are non-null by
-        // construction, and a port that hands out a pair of nullable strings
-        // cannot be moved onto it without losing the property.
-        // #453: the empty set was the honest answer while this project bound no
-        // type from anywhere — it was a leaf over BCL and the logging abstractions
-        // only. The narrow shared-config port now returns Maybe<ModelRef>, and
-        // ModelRef is a type in Harbor.Abstractions.Contracts, so the reference
-        // became a REAL IL edge instead of a transitive one. Domain -> Domain,
-        // the same direction as Harbor.Abstractions -> Harbor.Abstractions.Contracts
-        // below, and the carrier is the whole point of the fix: #729 established
-        // ModelRef as the only type in the repo whose two halves are non-null by
-        // construction, and a port that hands out a pair of nullable strings
-        // cannot be moved onto it without losing the property.
-        ["Harbor.Ui.Framework.Abstractions"] = new(Layer.Domain, ["Harbor.Abstractions.Contracts", "Harbor.Extensions"]),
+        // ADR-088 F1: the Harbor-specific ports, strings, slash commands and
+        // overlay ids moved to Harbor.Ui.App. The remaining generic contracts
+        // bind only the Harbor.Extensions Ensure helper and BCL/logging.
+        ["Harbor.Ui.Framework.Abstractions"] = new(Layer.Domain, ["Harbor.Extensions"]),
 
         // ---- Presentation -------------------------------------------------
         // #450: "Harbor.Ui.Framework" was permitted here but never used. The
@@ -368,11 +352,10 @@ public class FullLayerMatrixTests
         // way round: the INTERFACE is in State, the implementation in Services.
         // Naming the concrete loader in `PanelServices` would have needed the
         // reverse edge and a project cycle.
-        // #1186 T4: SystemCommandProvider reuses OverlayIds, so Services
-        // binds the Abstractions package in IL. Same Presentation → Domain
-        // edge the other Ui.Framework.* rows already declare (#567 precedent).
+        // ADR-088 F1 moved SystemCommandProvider and UiStringsRegistration to
+        // Harbor.Ui.App, so Services no longer binds Ui.Framework.Abstractions.
         ["Harbor.Ui.Framework.Services"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Abstractions", "Harbor.Extensions"]),
+            ["Harbor.Abstractions", "Harbor.Ui.Framework.State", "Harbor.Extensions"]),
         // #567: ToolCallViewModel.Status is a ToolCallState, so the view-models
         // now bind the Abstractions package in IL rather than carrying an
         // unbound reference to it. Same Presentation → Domain edge the other
@@ -419,7 +402,14 @@ public class FullLayerMatrixTests
         // be justified here. That is the same shape #567 recorded for
         // ViewModels → Abstractions below.
         ["Harbor.Ui.Framework.Sessions"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.Abstractions", "Harbor.Ui.Framework.ViewModels", "Harbor.Extensions"]),
+            ["Harbor.Abstractions", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.ViewModels"]),
+        // ADR-088 F1: Harbor UI application layer — non-packable Presentation
+        // row holding Harbor ports, strings, slash commands, overlay ids and
+        // the port-consuming session cluster. It may reference Domain and the
+        // generic Ui.Framework modules only; App boundary rules enforce it.
+        ["Harbor.Ui.App"] = new(Layer.Presentation,
+            ["Harbor.Abstractions", "Harbor.Extensions", "Harbor.Ui.Framework.Abstractions",
+             "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.Sessions", "Harbor.Ui.Framework.State"]),
         // #450: "Harbor.Terminal.Abstractions" and "Harbor.Ui.Framework" were both
         // permitted but never referenced. Terminal.Abstractions is dead permission
         // (no file names the ITuiRenderer/ITuiView vocabulary); Ui.Framework is an
@@ -480,6 +470,7 @@ public class FullLayerMatrixTests
                 "Harbor.Ui.Framework.ViewModels",
                 "Harbor.Ui.Framework.Sessions",
                 "Harbor.Ui.Framework.Abstractions",
+                "Harbor.Ui.App",
                 "Harbor.DesignSystem", "Harbor.Extensions",
                 // #1617: Presentation→Presentation sibling holding the extracted
                 // syntax-highlight + themes cluster; realized by
@@ -769,6 +760,7 @@ public class FullLayerMatrixTests
             // is real (TuiModule names the type), so the IL gate would redden
             // if this permission were dropped.
             "Harbor.Ui.Framework.Services",
+            "Harbor.Ui.App",
             // #450: "Harbor.Ui.Framework.Sessions" was removed here on the theory
             // that no file named the namespace, but the IL reference is real (the
             // IL gate caught the regression), so it is permitted again.

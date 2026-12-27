@@ -1,8 +1,9 @@
+using Harbor.Ui.App.Sessions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Sessions;
-using Harbor.Ui.Framework.Forking;
+using Harbor.Ui.App.Forking;
 
 namespace Harbor.Architecture.Tests;
 

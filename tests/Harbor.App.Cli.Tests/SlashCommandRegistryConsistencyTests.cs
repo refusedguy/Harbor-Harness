@@ -9,6 +9,7 @@ using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.TestKit;
 using Harbor.Ui.Framework.Commands;
+using Harbor.Ui.App.Commands;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;

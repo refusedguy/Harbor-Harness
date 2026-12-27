@@ -586,7 +586,7 @@
     for a measurement.
   -->
   <PropertyGroup>
-    <HarborAnalyzerDiLifetimeProjects Condition="'$(HarborAnalyzerDiLifetimeProjects)' == ''">;Harbor.Abstractions;Harbor.App.Cli;Harbor.Hosting;Harbor.Ipc.Client;Harbor.Ipc.InProcess;Harbor.Ipc.Server;Harbor.Plugins.Abstractions;Harbor.Plugins.Host;Harbor.Plugins.Hosting;Harbor.Plugins.Registration;Harbor.Terminal.Abstractions;Harbor.Transport.Remote;Harbor.Ui.Framework.Services;Harbor.Ui.Framework.State;</HarborAnalyzerDiLifetimeProjects>
+    <HarborAnalyzerDiLifetimeProjects Condition="'$(HarborAnalyzerDiLifetimeProjects)' == ''">;Harbor.Abstractions;Harbor.App.Cli;Harbor.Hosting;Harbor.Ipc.Client;Harbor.Ipc.InProcess;Harbor.Ipc.Server;Harbor.Plugins.Abstractions;Harbor.Plugins.Host;Harbor.Plugins.Hosting;Harbor.Plugins.Registration;Harbor.Terminal.Abstractions;Harbor.Transport.Remote;Harbor.Ui.App;Harbor.Ui.Framework.Services;Harbor.Ui.Framework.State;</HarborAnalyzerDiLifetimeProjects>
   </PropertyGroup>
 
   <PropertyGroup>

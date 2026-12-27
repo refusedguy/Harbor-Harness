@@ -413,6 +413,7 @@ jobs:
               - 'tools/test-package-exceptions.txt'
             ui:
               - 'src/Harbor.Tui*/**'
+              - 'src/Harbor.Ui.App/**'
               - 'src/Harbor.Ui.Framework*/**'
               - 'src/Harbor.Terminal.*/**'
               - 'src/Harbor.DesignSystem/**'
@@ -427,6 +428,7 @@ jobs:
             # fixtures, so panels/sidebar regressions reach review.
             ui_artifacts:
               - 'src/Harbor.Tui*/**'
+              - 'src/Harbor.Ui.App/**'
               - 'src/Harbor.Ui.Framework*/**'
               - 'src/Harbor.Terminal.*/**'
               - 'src/Harbor.DesignSystem/**'
@@ -569,6 +571,7 @@ jobs:
               - 'src/Harbor.Tui.CellForge.Prompts/**'
               - 'src/Harbor.Tui.CellForge.Raster/**'
               - 'src/Harbor.Tui.CellForge.Syntax/**'
+              - 'src/Harbor.Ui.App/**'
               - 'src/Harbor.Ui.Framework/**'
               - 'src/Harbor.Ui.Framework.Abstractions/**'
               - 'src/Harbor.Ui.Framework.Projection/**'

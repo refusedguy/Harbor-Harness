@@ -14,6 +14,7 @@ using Harbor.Abstractions.Env;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.Strings;
+using Harbor.Ui.App.Strings;
 
 namespace Harbor.Tui.CellForge.StarNag;
 

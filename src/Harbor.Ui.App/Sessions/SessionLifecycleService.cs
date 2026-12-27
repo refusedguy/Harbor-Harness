@@ -4,9 +4,10 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Session lifecycle orchestration: create/open/branch/delete/rename plus
 ///     git refresh and config rebind. Extracted from the

@@ -1,6 +1,7 @@
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Strings;
+using Harbor.Ui.App.Strings;
 
 namespace Harbor.Tui.CellForge.Widgets;
 

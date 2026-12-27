@@ -1,7 +1,8 @@
+using Harbor.Ui.App.Strings;
 using Harbor.Ui.Framework.Strings;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Harbor.Ui.Framework.Services;
+namespace Harbor.Ui.App.Services;
 
 /// <summary>
 ///     Composition-root seam for the UI string catalogue (issue #1573):
@@ -10,13 +11,9 @@ namespace Harbor.Ui.Framework.Services;
 ///     through DI instead of the static <c>UiStrings</c> process-global.
 /// </summary>
 /// <remarks>
-///     Deliberately hosted in Services, not in the Abstractions project the
-///     catalogue lives in: hosts compose through their Dependencies-layer edge
-///     to Services (the same shape as registering
-///     <see cref="IFileTreeLoader" />), while
-///     <c>Harbor.Ui.Framework.Abstractions</c> stays a pure Domain contract
-///     assembly the CompositionRoot is not allowed to bind (the full layer
-///     matrix rule blocks it).
+///     Hosted beside the catalogue in <c>Harbor.Ui.App</c>: hosts compose
+///     through the application layer without binding the generic
+///     <c>Harbor.Ui.Framework.Abstractions</c> contracts directly.
 /// </remarks>
 public static class UiStringsRegistration
 {

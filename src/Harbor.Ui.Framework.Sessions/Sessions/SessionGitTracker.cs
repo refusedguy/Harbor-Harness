@@ -4,9 +4,9 @@ namespace Harbor.Ui.Framework.Sessions;
 /// <summary>
 ///     Tracks git status (branch + dirty flag) per session, keyed on session
 ///     id. Refreshed on every session switch via
-///     <see cref="SessionManager.OpenSessionAsync" /> /
-///     <see cref="SessionManager.EnsureDefaultSessionAsync" />. Decoupled
-///     from <see cref="SessionManager" /> so the tracker can be unit-tested
+///     <c>SessionManager.OpenSessionAsync</c> /
+///     <c>SessionManager.EnsureDefaultSessionAsync</c>. Decoupled
+///     from <c>SessionManager</c> so the tracker can be unit-tested
 ///     in isolation (and so the git refresh can be mocked in tests that
 ///     don't have a real git binary on PATH).
 /// </summary>
@@ -14,8 +14,8 @@ public sealed class SessionGitTracker
 {
     /// <summary>
     ///     Per-session git info. Written from thread-pool continuations in
-    ///     <see cref="SessionLifecycleService.RefreshGitInfo" /> and read on the UI
-    ///     thread via <see cref="SessionManager.GetGitInfo" />, so the cache must
+    ///     <c>SessionLifecycleService.RefreshGitInfo</c> and read on the UI
+    ///     thread via <c>SessionManager.GetGitInfo</c>, so the cache must
     ///     tolerate concurrent readers and writers.
     /// </summary>
     private readonly ConcurrentDictionary<string, GitSessionInfo> _gitInfo = new(StringComparer.Ordinal);

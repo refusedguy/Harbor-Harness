@@ -5,7 +5,7 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Commands;
+using Harbor.Ui.App.Commands;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 

@@ -1,6 +1,6 @@
-using Harbor.Ui.Framework.Navigation;
+using Harbor.Ui.App.Navigation;
 
-namespace Harbor.Ui.Framework.Overlays;
+namespace Harbor.Ui.App.Overlays;
 
 // Steal/textual T4 (#1186): the system-command table is the single source
 // CellForge's CommandPaletteCatalog projects from, so the builtin vocabulary

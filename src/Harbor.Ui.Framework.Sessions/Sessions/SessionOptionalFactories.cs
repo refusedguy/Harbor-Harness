@@ -5,7 +5,7 @@ namespace Harbor.Ui.Framework.Sessions;
 /// <summary>
 ///     Optional (host-only) session collaborators as explicit Func-factories.
 ///     Replaces the <see cref="IServiceProvider" /> Service Locator previously
-///     held by <see cref="SessionManager" /> (issue #189): every optional
+///     held by <c>SessionManager</c> (issue #189): every optional
 ///     dependency is now a declared constructor input, so headless/test hosts
 ///     simply pass factories returning null instead of a service provider.
 /// </summary>

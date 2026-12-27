@@ -169,6 +169,7 @@
 // which is why the captive case is an empty set here rather than a suppressed
 // one.
 
+using Harbor.Ui.App.Sessions;
 using System.Runtime.CompilerServices;
 using Harbor.Abstractions.Tools;
 using Harbor.Ipc;
@@ -195,7 +196,7 @@ public class ServiceLocatorBoundaryRules
     [Test]
     public async Task SessionLayer_StoresNoServiceLocator()
     {
-        IReadOnlyList<string> hits = FindStoredLocators(typeof(SessionFactory).Assembly);
+        IReadOnlyList<string> hits = [.. FindStoredLocators(typeof(SessionFactory).Assembly), .. FindStoredLocators(typeof(SessionContext).Assembly)];
         await Assert.That(hits.ToArray()).IsEmpty();
     }
 
@@ -279,7 +280,7 @@ public class ServiceLocatorBoundaryRules
     [Test]
     public async Task Sweeps_CoverRealTypes()
     {
-        int sessionTypes = CountScannableTypes(typeof(SessionFactory).Assembly);
+        int sessionTypes = CountScannableTypes(typeof(SessionFactory).Assembly) + CountScannableTypes(typeof(SessionContext).Assembly);
         int stateTypes = CountScannableTypes(typeof(PanelServices).Assembly);
 
         await Assert.That(sessionTypes).IsGreaterThan(5);

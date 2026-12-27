@@ -103,6 +103,8 @@
       TUI is being composed) rather than in each app.
     -->
     <ProjectReference Include="..\Harbor.Ui.Framework.Services\Harbor.Ui.Framework.Services.csproj"/>
+    <!-- ADR-088 F1: TuiModule registers AddUiStrings and the session cluster. -->
+    <ProjectReference Include="..\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
 
     <!--
       #536: Harbor.Hosting.Themes — the theme marketplace's persistence half

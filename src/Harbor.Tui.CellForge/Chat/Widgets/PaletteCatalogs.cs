@@ -1,5 +1,6 @@
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.Commands;
+using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.Framework.Overlays;
 using Harbor.Ui.Framework.Rendering;
 
@@ -76,7 +77,7 @@ public static class PaletteIconMap
 /// <summary>
 /// CF-E-017: catalog feeding the CellForge command palette.
 /// <para>
-/// The slash half is projected from <c>Harbor.Ui.Framework.Commands.SlashCommandCatalog</c>
+/// The slash half is projected from <c>Harbor.Ui.App.Commands.SlashCommandCatalog</c>
 /// (#462) — the same registry the CLI slash dispatcher binds handlers to. It used to be a
 /// 15-entry literal that had drifted: the palette advertised <c>/tokens</c>, <c>/theme</c>,
 /// <c>/editor</c>, <c>/diff</c> and <c>/branch</c>, none of which the dispatcher can run, so
@@ -90,7 +91,7 @@ public static class PaletteIconMap
 /// vocabulary and are not part of the slash registry. No project reference to
 /// <c>Harbor.Desktop.Shared</c> is taken on purpose — the architecture matrix
 /// forbids a <c>Harbor.Tui.CellForge → Harbor.Desktop.Shared</c> edge
-/// (the provider lives in <c>Harbor.Ui.Framework.Services</c>, which CellForge
+/// (the provider lives in <c>Harbor.Ui.App.Overlays</c>, which CellForge
 /// already references). Existing palette behavior (fuzzy via
 /// <see cref="FuzzyMatcher" />, groups, navigation,
 /// <see cref="CommandPaletteModel.OnCommit" />) is untouched — only item sources change.

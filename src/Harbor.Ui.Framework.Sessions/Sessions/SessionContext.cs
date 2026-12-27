@@ -35,7 +35,7 @@ public sealed class SessionContext
 
     /// <summary>Whether the per-session <see cref="Store" /> has been hydrated with
     ///     the persisted message history (or restored from a previous visit).
-    ///     False on first sight of the session — <see cref="SessionSwitcher.OpenAsync" />
+    ///     False on first sight of the session — <c>SessionSwitcher.OpenAsync</c>
     ///     replays the message history into the store and sets this to true.
     ///     Subsequent switches to this session skip the replay because the
     ///     in-memory store already has the state.

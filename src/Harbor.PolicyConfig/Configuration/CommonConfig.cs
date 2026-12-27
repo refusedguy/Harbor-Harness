@@ -145,7 +145,7 @@ public sealed record CommonConfig
     ///     write a config with an overwritten provider beside an untouched model.
     ///     <para>
     ///         The read counterpart is
-    ///         <c>Harbor.Ui.Framework.Configuration.ICommonConfigModelRefReader</c>,
+    ///         <c>Harbor.Ui.App.Configuration.ICommonConfigModelRefReader</c>,
     ///         which hands the pair out as a <c>Maybe&lt;ModelRef&gt;</c> — one
     ///         absence for both halves. Spelled rather than <c>cref</c>-ed for the
     ///         reason <c>ICommonConfigStore</c> spells its counterpart: naming the

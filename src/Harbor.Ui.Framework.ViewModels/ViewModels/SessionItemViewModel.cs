@@ -27,7 +27,7 @@ public sealed partial class SessionItemViewModel : ObservableObject
     ///     Live message count for this session. Originally populated from the
     ///     persisted <c>SessionMetadata.MessageCount</c> at refresh time, but
     ///     also updated in real time by <see cref="SessionListViewModel" />
-    ///     (subscribed to <see cref="Services.SessionManager.MessageCountChanged" />)
+    ///     (subscribed to <c>SessionManager.MessageCountChanged</c>)
     ///     so the count tracks new messages without a full RefreshAsync round-trip
     ///     (Task S2 / Problem 2: “stale message count after send”).
     /// </summary>

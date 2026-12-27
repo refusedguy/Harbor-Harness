@@ -1,5 +1,5 @@
 using Harbor.App.Cli.Repl.Commands;
-using Harbor.Ui.Framework.Commands;
+using Harbor.Ui.App.Commands;
 using TUnit.Assertions;
 using TUnit.Core;
 

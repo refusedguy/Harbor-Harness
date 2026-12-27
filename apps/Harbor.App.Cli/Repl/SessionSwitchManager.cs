@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Sessions;
 using System.Collections.Immutable;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;

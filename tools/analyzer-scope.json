@@ -180,13 +180,14 @@
         "Harbor.Plugins.Registration",
         "Harbor.Terminal.Abstractions",
         "Harbor.Transport.Remote",
+        "Harbor.Ui.App",
         "Harbor.Ui.Framework.Services",
         "Harbor.Ui.Framework.State"
       ],
       "projects_property": "HarborAnalyzerDiLifetimeProjects",
       "surface_scan": "di",
       "mode": "scope",
-      "reason": "37 DI ids; DI003, DI013, DI015, DI017 and DI019 are errors and they are the composition root's gate. MEASURED on the product tree (PR #4375 head 0e3e04fe, run 51974421523): 68.38 analyzer-seconds in the 63-compilation ordinary build and 60.07 in the 57-compilation AOT graph. Only the 14 product projects that declare or consume DI APIs carry the package; the other 49 product compilations contributed 58.68 ordinary and 53.99 AOT seconds with no DI surface. The allowlist is HarborAnalyzerDiLifetimeProjects in Directory.Build.props; the gate fails when the props allowlist differs from this list, when the switch default stops consulting it, or when an excluded product project uses a DI API symbol (comments and strings stripped). A project outside the allowlist needs an explicit list edit, not a silent package reference."
+      "reason": "37 DI ids; DI003, DI013, DI015, DI017 and DI019 are errors and they are the composition root's gate. MEASURED on the product tree (PR #4375 head 0e3e04fe, run 51974421523): 68.38 analyzer-seconds in the 63-compilation ordinary build and 60.07 in the 57-compilation AOT graph. Only the 15 product projects that declare or consume DI APIs carry the package; the other 48 product compilations contributed 58.68 ordinary and 53.99 AOT seconds with no DI surface. The allowlist is HarborAnalyzerDiLifetimeProjects in Directory.Build.props; the gate fails when the props allowlist differs from this list, when the switch default stops consulting it, or when an excluded product project uses a DI API symbol (comments and strings stripped). A project outside the allowlist needs an explicit list edit, not a silent package reference."
     },
     {
       "id": "CSharpFunctionalExtensions.Analyzers",

@@ -341,7 +341,7 @@ public sealed class ModelRefSingleParserTests
     public async Task TheConfigSeam_DoesNotRequalifyInTheConsumer()
     {
         string root = RequireRepoRoot();
-        const string consumer = "src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs";
+        const string consumer = "src/Harbor.Ui.App/Sessions/SessionFactory.cs";
 
         await Assert.That(CountDelegations(root, consumer)).IsEqualTo(0)
             .Because(

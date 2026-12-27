@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Navigation;
+namespace Harbor.Ui.App.Navigation;
 
 /// <summary>
 ///     Port for workspace-level commands that operate on chat, sessions,
