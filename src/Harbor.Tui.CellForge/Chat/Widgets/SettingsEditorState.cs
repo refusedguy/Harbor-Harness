@@ -1376,7 +1376,7 @@ internal sealed class SettingsEditorState
                 PanelWidth = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPanelWidth)
                     ? parsedPanelWidth <= 0
                         ? 0
-                        : ShellChromeConfig.ClampPanelWidth(parsedPanelWidth)
+                        : ShellChromeLayout.ClampPanelWidth(parsedPanelWidth)
                     : current.PanelWidth,
             },
             "mascot" => current with { Mascot = UiSettings.ParseMascot(value) },

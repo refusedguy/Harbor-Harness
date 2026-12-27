@@ -495,7 +495,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
                 ActiveIcon = "search";
                 if (host.Screen.ShellSidebar is { IsVisible: true } side && side.Rect.Width > 0
                     && host.Screen.Shell.Config.Mode is SidebarMode.Always or SidebarMode.Rail
-                    && !ShellChromeConfig.IsNarrow(host.ScreenSession.CurrentCols))
+                    && !ShellChromeLayout.IsNarrow(host.ScreenSession.CurrentCols))
                 {
                     if (host.Screen.Shell.Collapsed)
                     {
@@ -748,7 +748,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
             Mode: config.Mode,
             Title: title,
             Tabs: tabs,
-            IsCompact: ShellChromeConfig.IsNarrow(cols),
+            IsCompact: ShellChromeLayout.IsNarrow(cols),
             Hint: Hint);
     }
 
@@ -774,17 +774,17 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
 
         if (host.Resize.ShellWidthPreview > 0)
         {
-            config = config with { Width = ShellChromeConfig.ClampWidth(host.Resize.ShellWidthPreview) };
+            config = config with { Width = ShellChromeLayout.ClampWidth(host.Resize.ShellWidthPreview) };
         }
 
         if (host.Resize.ContextWidthPreview > 0)
         {
-            config = config with { ContextWidth = ShellChromeConfig.ClampWidth(host.Resize.ContextWidthPreview) };
+            config = config with { ContextWidth = ShellChromeLayout.ClampWidth(host.Resize.ContextWidthPreview) };
         }
 
         if (host.Resize.PanelWidthPreview > 0)
         {
-            config = config with { PanelWidth = ShellChromeConfig.ClampPanelWidth(host.Resize.PanelWidthPreview) };
+            config = config with { PanelWidth = ShellChromeLayout.ClampPanelWidth(host.Resize.PanelWidthPreview) };
         }
 
         host.Screen.Shell.SetConfig(config);

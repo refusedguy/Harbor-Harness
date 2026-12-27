@@ -112,7 +112,7 @@ public class SideBarViewTests
     [Test]
     public async Task Area_DocksLeft_FullHeight()
     {
-        var area = SideBarView.Area(160, 40);
+        var area = SideBarLayout.Area(160, 40);
         await Assert.That(area.Width).IsEqualTo(42);
         await Assert.That(area.X).IsEqualTo(0);
         await Assert.That(area.Right).IsEqualTo(42);
@@ -122,10 +122,10 @@ public class SideBarViewTests
     [Test]
     public async Task FormatTokens_Scales()
     {
-        await Assert.That(SideBarView.FormatTokens(999)).IsEqualTo("999");
-        await Assert.That(SideBarView.FormatTokens(1_000)).IsEqualTo("1k");
-        await Assert.That(SideBarView.FormatTokens(12_345)).IsEqualTo("12.3k");
-        await Assert.That(SideBarView.FormatTokens(1_234_567)).IsEqualTo("1.2M");
+        await Assert.That(TokenCell.ToCompact(999)).IsEqualTo("999");
+        await Assert.That(TokenCell.ToCompact(1_000)).IsEqualTo("1k");
+        await Assert.That(TokenCell.ToCompact(12_345)).IsEqualTo("12.3k");
+        await Assert.That(TokenCell.ToCompact(1_234_567)).IsEqualTo("1.2M");
     }
 
     [Test]
@@ -162,7 +162,7 @@ public class SideBarViewTests
         string dump = Dump(buffer, rect);
         await Assert.That(dump).Contains("cache 50%");
 
-        var projected = SideBarView.ProjectFromStore(new UiState
+        var projected = SideBarProjection.ProjectFromStore(new UiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -195,7 +195,7 @@ public class SideBarViewTests
             },
         };
 
-        SideBarState projected = SideBarView.ProjectFromStore(state);
+        SideBarState projected = SideBarProjection.ProjectFromStore(state);
 
         await Assert.That(projected.LspErrors).IsEqualTo(2)
             .Because("#674 found these spelled as literal zeros, so the section could never light up "
@@ -216,7 +216,7 @@ public class SideBarViewTests
             },
         };
 
-        SideBarState projected = SideBarView.ProjectFromStore(state);
+        SideBarState projected = SideBarProjection.ProjectFromStore(state);
 
         await Assert.That(projected.LspErrors).IsEqualTo(0);
         await Assert.That(projected.LspWarnings).IsEqualTo(0)
@@ -228,7 +228,7 @@ public class SideBarViewTests
     [Test]
     public async Task Project_AnEmptySnapshotCountsZero()
     {
-        await Assert.That(SideBarView.ProjectFromStore(new UiState()).LspErrors).IsEqualTo(0)
+        await Assert.That(SideBarProjection.ProjectFromStore(new UiState()).LspErrors).IsEqualTo(0)
             .Because("zero is the right answer here and the wrong answer was, too. #674 could not tell "
                    + "them apart, which is why the architecture guard forbids pinning the literal.");
     }
@@ -245,7 +245,7 @@ public class SideBarViewTests
             },
         };
 
-        _ = SideBarView.Project(before, cache);
+        _ = SideBarProjection.Project(before, cache);
         int missesAfterFirst = cache.MissCount;
 
         // Same session, same model, same cost — the fingerprint is unchanged on
@@ -260,7 +260,7 @@ public class SideBarViewTests
             },
         };
 
-        SideBarState projected = SideBarView.Project(after, cache);
+        SideBarState projected = SideBarProjection.Project(after, cache);
 
         await Assert.That(cache.MissCount).IsGreaterThan(missesAfterFirst)
             .Because("the counts are read from the snapshot, so a snapshot that changed has to "
@@ -281,9 +281,9 @@ public class SideBarViewTests
             },
         };
 
-        _ = SideBarView.Project(state, cache);
+        _ = SideBarProjection.Project(state, cache);
         int misses = cache.MissCount;
-        _ = SideBarView.Project(state, cache);
+        _ = SideBarProjection.Project(state, cache);
 
         await Assert.That(cache.MissCount).IsEqualTo(misses)
             .Because("the cache exists for a per-frame path; adding a fingerprint input must not turn "

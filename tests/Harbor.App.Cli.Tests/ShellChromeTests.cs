@@ -448,7 +448,7 @@ public class ShellChromeTests
             AssertDisjoint(mascot, dock);
             AssertDisjoint(sidebar, dock);
             await Assert.That(rig.Screen.Shell.PageActive).IsFalse();
-            await Assert.That(dock.Width).IsEqualTo(ShellChromeConfig.ResolveDockWidth(cols));
+            await Assert.That(dock.Width).IsEqualTo(ShellChromeLayout.ResolveDockWidth(cols));
 
             await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
             await Assert.That(rig.Runner._palette.Visible).IsTrue();

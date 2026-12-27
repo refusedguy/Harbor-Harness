@@ -108,8 +108,10 @@ form each renderer consumes. It is specified in
 
 The CellForge shell wraps chat in one responsive chrome. Its pieces are
 plain view state, painted by `ShellSidebarView`, `SideBarView`,
-`ContextSidebarRailView`, `ChatScreenLayout`, and the overlay widgets, so the
-screen solver stays free of shell branches.
+`ContextSidebarRailView`, `ChatShellLayout`, and the overlay widgets, so the
+screen solver stays free of shell branches. `ShellChromeLayout` owns the pure
+shell geometry math and `ChatShellLayout` owns the live per-screen geometry;
+`SideBarProjection` owns the sidebar state projection.
 
 - **Presets**: Left (default 28-column sidebar), Right (same sidebar on the
   right edge, also selectable through `Sidebar side`), Top (single-line strip),

@@ -412,7 +412,7 @@ public class UiGlowupTests
         };
 
         var cache = new SideBarProjectionCache();
-        SideBarState projected = SideBarView.Project(state, cache);
+        SideBarState projected = SideBarProjection.Project(state, cache);
         await Assert.That(projected.Agent).IsEqualTo("code");
         await Assert.That(projected.MessageCount).IsEqualTo(3);
         await Assert.That(projected.ModifiedFiles).IsNotNull();
@@ -424,14 +424,14 @@ public class UiGlowupTests
         await Assert.That(projected.TraceDebug).IsEqualTo(1);
 
         int misses = cache.MissCount;
-        _ = SideBarView.Project(state, cache);
+        _ = SideBarProjection.Project(state, cache);
         await Assert.That(cache.MissCount).IsEqualTo(misses);
 
         var withLine = state with
         {
             Chat = state.Chat.AddLine(ChatRole.User, "four"),
         };
-        SideBarState updated = SideBarView.Project(withLine, cache);
+        SideBarState updated = SideBarProjection.Project(withLine, cache);
         await Assert.That(cache.MissCount).IsGreaterThan(misses);
         await Assert.That(updated.MessageCount).IsEqualTo(4);
     }

@@ -251,6 +251,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
     /// <summary>
     /// Host-screen slice: the status panel's projected state plus the
     /// sidebar snapshot. The sidebar goes through
+    /// <see cref="SideBarProjection.Project" /> and its
     /// <see cref="SideBarProjectionCache" />, which answers from the
     /// previous instance while its fingerprint holds — the active-session
     /// scan and the session-array copy it would otherwise repeat per frame.
@@ -268,7 +269,7 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
 
         if (screen.Sidebar is SideBarPanel sidebar)
         {
-            sidebar.State = SideBarView.Project(state, _sideBarCache);
+            sidebar.State = SideBarProjection.Project(state, _sideBarCache);
         }
 
         // Issue #389 — pure projection. The panel keeps no selection of its
