@@ -1,29 +1,22 @@
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Abstractions.Providers;
 using Harbor.Application.Configuration;
-using Harbor.Tui.CellForge.Widgets;
 using Harbor.Registries.Agents;
-using Harbor.Registries.Providers;
-
+using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+
 namespace Harbor.App.Cli.Repl.Commands;
 
-/// <summary>Model switcher: provider/model list → config update → agent rebind.</summary>
-internal sealed class ModelCommand : ITuiCommand
+/// <summary>
+///     TUI adapter fallback for hosts without the unified model picker: lists
+///     the provider catalogue in the command palette and applies the chosen
+///     model to config, sidebar, session and agent. Renderer-neutral dispatch
+///     lives in <c>Harbor.Ui.App.Commands.Handlers.ModelCommand</c>.
+/// </summary>
+internal static class TuiModelPalette
 {
-
-    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
+    internal static async Task ShowAsync(ITuiCommandSurface host, CancellationToken ct)
     {
-        Ensure.NotNull(ctx);
-        var host = ctx.Host;
-        if (host.HasModelPicker)
-        {
-            await host.OpenModelPickerAsync(ct).ConfigureAwait(false);
-            return;
-        }
-
         if (host.Agent.IsRunning())
         {
             host.Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");

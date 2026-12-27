@@ -532,6 +532,9 @@ public class FullLayerMatrixTests
             [
                 "Harbor.Abstractions",
                 "Harbor.DesignSystem",
+                // ADR-088 S3: the headless model-picker controller talks through
+                // the catalog role contract (IHarborCatalogClient) in UiDebug.
+                "Harbor.Ipc.Abstractions",
                 "Harbor.Tui.CellForge",
                 "Harbor.Tui.CellForge.Engine",
                 "Harbor.Tui.CellForge.Primitives",

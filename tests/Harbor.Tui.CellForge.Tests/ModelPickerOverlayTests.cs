@@ -1,6 +1,14 @@
 using System.Text;
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Tools;
+using Harbor.Ipc;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.ModelPicker;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -49,6 +57,23 @@ public sealed class ModelPickerOverlayTests
         return TestRender.Art(buffer);
     }
 
+    private sealed class PickerHarness(ModelPickerOverlay picker, ModelPickerController controller, RecordingHost host, RecordingCatalog catalog)
+    {
+        public ModelPickerOverlay Picker { get; } = picker;
+        public ModelPickerController Controller { get; } = controller;
+        public RecordingHost Host { get; } = host;
+        public RecordingCatalog Catalog { get; } = catalog;
+    }
+
+    private static PickerHarness NewPicker()
+    {
+        HarborUiStore store = HarborAppReducer.CreateStore();
+        var host = new RecordingHost();
+        var catalog = new RecordingCatalog();
+        var controller = new ModelPickerController(catalog, new RecordingProjector(), store, host);
+        return new PickerHarness(new ModelPickerOverlay(controller), controller, host, catalog);
+    }
+
     [Test]
     public async Task DisplayRules_CoverContextFormattingAndCanonicalId()
     {
@@ -65,8 +90,9 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task Show_OpensGlobalFirst_WithCountsAndAllColumns()
     {
-        var picker = new ModelPickerOverlay();
-        picker.Show(Catalog(), Providers, "openrouter", "anthropic/claude-sonnet-4.5");
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(Catalog(), Providers, "openrouter", "anthropic/claude-sonnet-4.5");
 
         await Assert.That(picker.Visible).IsTrue();
         await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.All);
@@ -96,8 +122,9 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task ProviderScope_AndFreeOnly_ToggleAndBackBehavior()
     {
-        var picker = new ModelPickerOverlay();
-        picker.Show(Catalog(), Providers);
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(Catalog(), Providers);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Recent
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Favorites
@@ -130,8 +157,9 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task FreeOnly_ClickToggle_WorksInGlobalView()
     {
-        var picker = new ModelPickerOverlay();
-        picker.Show(Catalog(), Providers);
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(Catalog(), Providers);
         var buffer = TestRender.Buffer(80, 24);
         picker.Paint(buffer, new Rect(0, 0, 80, 24));
 
@@ -147,8 +175,9 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task EmptyStates_NoFreeInProvider_NoKeyProvider_NoProviders()
     {
-        var picker = new ModelPickerOverlay();
-        picker.Show(PaidOnlyOpenRouter(), Providers);
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(PaidOnlyOpenRouter(), Providers);
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right));
@@ -163,8 +192,9 @@ public sealed class ModelPickerOverlayTests
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(picker.State.VisibleCount).IsEqualTo(2);
 
-        var noKey = new ModelPickerOverlay();
-        noKey.Show([], [new ModelPickerProviderInfo("anthropic", "Anthropic", true, false, false)]);
+        PickerHarness noKeyHarness = NewPicker();
+        ModelPickerOverlay noKey = noKeyHarness.Picker;
+        noKeyHarness.Controller.Show([], [new ModelPickerProviderInfo("anthropic", "Anthropic", true, false, false)]);
         _ = noKey.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = noKey.HandleKey(KeyEvent.Simple(KeyCode.Right));
         _ = noKey.HandleKey(KeyEvent.Simple(KeyCode.Right));
@@ -173,8 +203,9 @@ public sealed class ModelPickerOverlayTests
         await Assert.That(noKey.State.EmptyTitle).IsEqualTo("No API key for anthropic");
         await Assert.That(noKey.State.EmptyHint).Contains("/providers");
 
-        var empty = new ModelPickerOverlay();
-        empty.Show([], []);
+        PickerHarness emptyHarness = NewPicker();
+        ModelPickerOverlay empty = emptyHarness.Picker;
+        emptyHarness.Controller.Show([], []);
         await Assert.That(empty.State.EmptyTitle).IsEqualTo("No providers connected");
         await Assert.That(empty.State.EmptyHint).Contains("/providers");
     }
@@ -182,8 +213,9 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task Search_FlattensAcrossProviders_ResetsSelection_AndReportsNoMatches()
     {
-        var picker = new ModelPickerOverlay();
-        picker.Show(Catalog(), Providers);
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(Catalog(), Providers);
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
         await Assert.That(picker.State.SelectedIndex).IsEqualTo(1);
 
@@ -216,10 +248,9 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task CurrentMarker_IsDistinctFromFocus_And_EnterSelectsAndCloses()
     {
-        var picker = new ModelPickerOverlay();
-        ModelPickerModel? selected = null;
-        picker.OnSelect = model => selected = model;
-        picker.Show(Catalog(), Providers, "openrouter", "anthropic/claude-sonnet-4.5");
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(Catalog(), Providers, "openrouter", "anthropic/claude-sonnet-4.5");
 
         string initial = Paint(picker);
         string[] initialLines = initial.Split('\n');
@@ -232,11 +263,11 @@ public sealed class ModelPickerOverlayTests
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(picker.Visible).IsFalse();
-        await Assert.That(selected).IsNotNull();
-        await Assert.That(selected!.CanonicalId).IsEqualTo("openrouter/anthropic/claude-sonnet-4.5");
+        await Assert.That(h.Host.Applied.Count).IsEqualTo(1);
+        await Assert.That(h.Host.Applied[0].CanonicalId).IsEqualTo("openrouter/anthropic/claude-sonnet-4.5");
 
         // Recent populates after a selection and survives the next open.
-        picker.Show(Catalog(), Providers);
+        h.Controller.Show(Catalog(), Providers);
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right));
         await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.Recent);
         await Assert.That(picker.State.VisibleCount).IsEqualTo(3);
@@ -246,9 +277,10 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task Recent_AndFavorites_ScopesUseCatalogCounts()
     {
-        var picker = new ModelPickerOverlay();
-        picker.State.SetFavoriteProviders(["kilocode"]);
-        picker.Show(Catalog(), Providers);
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.SetFavoriteProviders(["kilocode"]);
+        h.Controller.Show(Catalog(), Providers);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Recent
         await Assert.That(picker.State.Scope).IsEqualTo(ModelPickerScope.Recent);
@@ -275,8 +307,9 @@ public sealed class ModelPickerOverlayTests
             models.Add(Model($"model-{i:000}", i % 2 == 0 ? "openrouter" : "kilocode", $"Model {i:000}", 128_000, price: "$0.50 / $1.50"));
         }
 
-        var picker = new ModelPickerOverlay();
-        picker.Show(models, Providers);
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(models, Providers);
         picker.Paint(TestRender.Buffer(108, 34), new Rect(0, 0, 108, 34));
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.PageDown));
@@ -296,28 +329,113 @@ public sealed class ModelPickerOverlayTests
     [Test]
     public async Task LoadingAndErrorStates_ExposeHintsAndRetry()
     {
-        var picker = new ModelPickerOverlay();
-        picker.ShowLoading(Providers);
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.ShowLoading(Providers);
         await Assert.That(picker.State.Phase).IsEqualTo(ModelPickerPhase.Loading);
         await Assert.That(picker.State.EmptyTitle).IsEqualTo("Loading models…");
         await Assert.That(Paint(picker)).Contains("Loading models");
-        bool closed = false;
-        picker.OnClose = () => closed = true;
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Escape));
-        await Assert.That(closed).IsTrue();
         await Assert.That(picker.Visible).IsFalse();
 
-        int retries = 0;
-        picker.OnRetry = () => retries++;
-        picker.ShowError("network down", Providers);
+        h.Controller.ShowError("network down", Providers);
         await Assert.That(picker.State.Phase).IsEqualTo(ModelPickerPhase.Error);
         await Assert.That(picker.State.EmptyTitle).IsEqualTo("Failed to load models");
         await Assert.That(picker.State.EmptyHint).Contains("network down");
         await Assert.That(Paint(picker)).Contains("Enter or R retry");
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(retries).IsEqualTo(1);
-        _ = picker.HandleKey(Char('R'));
-        await Assert.That(retries).IsEqualTo(2);
+        for (int i = 0; i < 50 && h.Catalog.ListModelsCalls < 1; i++)
+        {
+            await Task.Delay(5);
+        }
+
+        await Assert.That(h.Catalog.ListModelsCalls).IsEqualTo(1);
         await Assert.That(picker.Visible).IsTrue();
+
+        h.Controller.ShowError("network down", Providers);
+        _ = picker.HandleKey(Char('R'));
+        for (int i = 0; i < 50 && h.Catalog.ListModelsCalls < 2; i++)
+        {
+            await Task.Delay(5);
+        }
+
+        await Assert.That(h.Catalog.ListModelsCalls).IsEqualTo(2);
+        await Assert.That(picker.Visible).IsTrue();
+    }
+
+    private sealed class RecordingCatalog : IHarborCatalogClient
+    {
+        public int ListModelsCalls { get; private set; }
+
+        public Task<Result<IReadOnlyList<AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<AgentDefinition>>([]));
+
+        public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<ProviderId>>([]));
+
+        public Task<Result<IReadOnlyList<ModelInfo>>> ListModelsAsync(
+            string? providerId = null,
+            CancellationToken ct = default)
+        {
+            ListModelsCalls++;
+            return Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>([]));
+        }
+
+        public Task<Result<IReadOnlyList<ToolDescriptor>>> ListToolsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<ToolDescriptor>>([]));
+    }
+
+    private sealed class RecordingProjector : IModelPickerCatalogProjector
+    {
+        public ModelPickerModel Project(ModelInfo model, bool isLocalProvider)
+        {
+            string price = isLocalProvider ? "$0.00 / $0.00" : "$1.00 / $2.00";
+            return new ModelPickerModel(
+                model.Id,
+                model.ProviderId,
+                model.DisplayName,
+                model.ContextWindow,
+                price,
+                isLocalProvider,
+                isLocalProvider);
+        }
+    }
+
+    private sealed class RecordingHost : IModelPickerHostPort
+    {
+        public List<ModelPickerModel> Applied { get; } = [];
+        public int Wakes { get; private set; }
+        public List<string> Lines { get; } = [];
+
+        public bool IsAgentRunning { get; set; }
+
+        public string CurrentProviderId => string.Empty;
+
+        public string CurrentModelId => string.Empty;
+
+        public Task<IReadOnlyList<ModelPickerProviderInfo>> BuildProvidersAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ModelPickerProviderInfo>>(Providers);
+
+        public void PrepareForOpen()
+        {
+        }
+
+        public Task ApplySelectionAsync(ModelPickerModel model, CancellationToken ct)
+        {
+            Applied.Add(model);
+            return Task.CompletedTask;
+        }
+
+        public void AppendSystemLine(string line) => Lines.Add(line);
+
+        public void WakeUp() => Wakes++;
+
+        public void ReportSelectionFailure(Exception error)
+        {
+        }
+
+        public void ReportLoadFailure(Exception error)
+        {
+        }
     }
 }

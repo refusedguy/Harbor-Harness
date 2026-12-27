@@ -6,6 +6,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Ui.App.Auth;
+using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -129,6 +130,9 @@ public sealed record HarborUiState
 
     /// <summary>First-run onboarding flow state (masked key length only).</summary>
     public OnboardingUiState Onboarding { get; init; } = OnboardingUiState.Empty;
+
+    /// <summary>Unified model-picker state (open/filter/selection/rail/loading phases).</summary>
+    public ModelPickerUiState ModelPicker { get; init; } = ModelPickerUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.

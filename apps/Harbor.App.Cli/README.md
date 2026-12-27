@@ -155,11 +155,14 @@ commands. Palette-only commands typed as a slash line redirect to `Ctrl+P`.
 Renderer-neutral command handlers live in `Harbor.Ui.App.Commands.Handlers`;
 TUI-only commands register through the CLI's TUI adapter seam
 (`ITuiCommandSurface`/`TuiCommandContext`), while `SlashCommandDispatcher` keeps
-the non-CellForge line fallback for the classic verbs.
+the non-CellForge line fallback for the classic verbs. `/model` dispatches to the
+app handler; `ReplModelPickerController` is the CLI host port over the shared
+store and `IHarborCatalogClient`, and `TuiModelPalette` keeps the fallback
+palette path for hosts without the unified picker.
 
 | Surface / key       | Command                         | Description                                                       |
 |---------------------|---------------------------------|-------------------------------------------------------------------|
-| Slash               | `/model` (`Ctrl+M`)             | Open the unified model picker (global/provider views, `$in/$out` prices, `FREE`/`paid`, `F` free-only). |
+| Slash               | `/model` (`Ctrl+M`)             | Open the unified model picker (global/provider views, `$in/$out` prices, `FREE`/`paid`, `F` free-only; state/controller in `Harbor.Ui.App/ModelPicker`, CellForge `ModelPickerOverlay` paints/hit-tests/forwards keys only). |
 | Slash               | `/providers`                    | Open the master-detail provider auth modal (masked key field, key-page action row, saved/error states). |
 | Slash               | `/sessions` (`Ctrl+S`)          | Open the sessions picker (search, scope, groups, preview, rename, delete ×2, busy guard). |
 | Slash               | `/agent <name>` (alias `/mode`) | Switch the active agent/mode.                                     |

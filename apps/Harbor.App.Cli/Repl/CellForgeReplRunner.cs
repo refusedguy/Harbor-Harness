@@ -25,6 +25,7 @@ using Harbor.Application.Models;
 using Harbor.DesignSystem;
 using Harbor.Hosting.Rendering;
 using Harbor.Hosting.Themes;
+using Harbor.Ipc;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
@@ -228,6 +229,10 @@ internal sealed class CellForgeReplRunner(
 
     /// <summary>Attach client host when the runner is driven through <c>HarborClientHost</c>.</summary>
     internal Harbor.Ui.App.Client.HarborClientHost? ClientHost => optional.ClientHost;
+
+    /// <summary>Catalog role client for renderer-neutral UI controllers (model picker).</summary>
+    internal IHarborCatalogClient? CatalogClient =>
+        (IHarborCatalogClient?)optional.ClientHost?.Client ?? optional.CatalogClient;
 
     private ReplThemeController? _theme;
 
