@@ -316,6 +316,102 @@ INSERT INTO session_v2 VALUES ('c1','','Minimal',0,1000);
 	}
 }
 
+func TestSubagentTraceObservabilityDetection(t *testing.T) {
+	if _, err := exec.LookPath("sqlite3"); err != nil {
+		t.Skip("sqlite3 CLI not available")
+	}
+	mkPart := func(name string, input map[string]any) string {
+		data, _ := json.Marshal(map[string]any{
+			"type": "tool",
+			"name": name,
+			"state": map[string]any{
+				"status": "completed",
+				"input":  input,
+				"metadata": map[string]any{
+					"status": "completed",
+					"exit":   0,
+				},
+			},
+		})
+		return string(data)
+	}
+	cases := []struct {
+		name      string
+		toolName  string
+		input     map[string]any
+		wantMCP   int
+		wantCLI   int
+		wantNoMCP bool
+	}{
+		{
+			name:     "go agent-map affected",
+			toolName: "shell",
+			input:    map[string]any{"command": "cd /repo && go -C tools/agent-map run . affected --graph ~/.cache/harbor-insights/project-graph.json --file src/Harbor.Application/Foo.cs"},
+			wantCLI:  1,
+		},
+		{
+			name:     "harbor-insights cli prs",
+			toolName: "shell",
+			input:    map[string]any{"command": "cd /repo && harbor-insights prs --branch w16/example --limit 5"},
+			wantCLI:  1,
+		},
+		{
+			name:     "mcp project_affected",
+			toolName: "project_affected",
+			input:    map[string]any{"files": []any{"src/Harbor.Application/Foo.cs"}},
+			wantMCP:  1,
+		},
+		{
+			name:      "neither",
+			toolName:  "shell",
+			input:     map[string]any{"command": "cd /repo && echo hi"},
+			wantNoMCP: true,
+		},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			db := filepath.Join(dir, "observability.db")
+			partData := mkPart(tc.toolName, tc.input)
+			sql := `
+CREATE TABLE session_v2 (id text PRIMARY KEY, parent_id text, title text, time_created integer, time_updated integer);
+CREATE TABLE session_part (message_id text, session_id text, ordinal integer, type text, data text, time_created integer, time_updated integer);
+INSERT INTO session_v2 VALUES ('root','','Root',0,5000);
+INSERT INTO session_v2 VALUES ('c1','root','Observability','1',5000);
+INSERT INTO session_part VALUES ('m','c1',1,'tool',` + traceSQLString(partData) + `,1000,` + itoa(2000+i) + `000);
+`
+			writeSQLiteFixture(t, db, sql)
+			res, err := subagentTrace(context.Background(), db, TraceOptions{SessionID: "c1", DBPath: db})
+			if err != nil {
+				t.Fatalf("subagentTrace: %v", err)
+			}
+			ci := res.Summary.CI
+			if ci.MCPToolCalls != tc.wantMCP || ci.CLIObservabilityCalls != tc.wantCLI || ci.ObservabilityToolCalls != tc.wantMCP+tc.wantCLI {
+				t.Fatalf("observability counts mismatch: got mcp=%d cli=%d total=%d want mcp=%d cli=%d total=%d",
+					ci.MCPToolCalls, ci.CLIObservabilityCalls, ci.ObservabilityToolCalls, tc.wantMCP, tc.wantCLI, tc.wantMCP+tc.wantCLI)
+			}
+			hasNoMCP := false
+			for _, f := range res.Flags {
+				if f.Code == "no-mcp-use" {
+					hasNoMCP = true
+				}
+			}
+			if hasNoMCP != tc.wantNoMCP {
+				t.Fatalf("no-mcp-use flag = %v, want %v; flags=%+v", hasNoMCP, tc.wantNoMCP, res.Flags)
+			}
+			encoded, err := json.Marshal(res)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, field := range []string{`"mcpToolCalls"`, `"cliObservabilityCalls"`, `"observabilityToolCalls"`} {
+				if !strings.Contains(string(encoded), field) {
+					t.Fatalf("trace JSON missing %s", field)
+				}
+			}
+		})
+	}
+}
+
 func TestSubagentTraceFailureGuards(t *testing.T) {
 	// Synthetic part data via direct helper logic.
 	if _, err := exec.LookPath("sqlite3"); err != nil {

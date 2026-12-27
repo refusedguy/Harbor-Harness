@@ -69,8 +69,12 @@ Malformed files are skipped with a diagnostic, never crash.
 matching child with `--parent-id`/`--since`): phases, milestones, tool and
 output stats, shell categories, edit-vs-shell edit counts, CI red/rebase/push
 counts, PR/merge/cleanup/self-merge indicators, repeated reads/commands,
-bounded timeline, top outputs/slow tools, and improvement flags. No message
-prose, reasoning, full script bodies, or secrets.
+bounded timeline, top outputs/slow tools, and improvement flags. Observability
+usage includes `summary.ci.mcpToolCalls`, `summary.ci.cliObservabilityCalls`
+(`harbor-insights` CLI and `agent-map` / `go -C tools/agent-map run ...` shell
+invocations), and `summary.ci.observabilityToolCalls`; `no-mcp-use` is emitted
+only when neither MCP nor CLI observability was used. No message prose,
+reasoning, full script bodies, or secrets.
 
 All tools and CLI commands use compact bounded defaults to protect the calling
 agent context and enforce a server-side `maxOutputChars` cap (default 32000,
