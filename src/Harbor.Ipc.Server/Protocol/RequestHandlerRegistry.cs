@@ -135,6 +135,11 @@ public sealed class RequestHandlerRegistry
     ///     wired operations still succeed while settings/auth/panel-data report
     ///     their absent services explicitly.
     /// </param>
+    /// <param name="interactions">
+    ///     Shared interaction broker for approval/question replies. Nullable: a
+    ///     host without one keeps the interaction replies fail-closed and omits
+    ///     the <c>interactions</c> handshake capability.
+    /// </param>
     public static RequestHandlerRegistry CreateDefault(
         IAgent agent,
         IAgentRegistry agents,
@@ -144,7 +149,8 @@ public sealed class RequestHandlerRegistry
         EventBroadcaster broadcaster,
         SessionLeaseRegistry leases,
         IApprovalCoordinator? coordinator = null,
-        HarborDaemonOperations? operations = null)
+        HarborDaemonOperations? operations = null,
+        InteractionBroker? interactions = null)
     {
         operations ??= HarborDaemonOperations.CreateMinimal(
             agent,
@@ -170,10 +176,10 @@ public sealed class RequestHandlerRegistry
             Entry(new ListModelsRequestHandler(providers)),
             Entry(new ListToolsRequestHandler(tools)),
             Entry(new SubscribeToEventsRequestHandler(broadcaster)),
-            Entry(new ConnectRequestHandler()),
+            Entry(new ConnectRequestHandler(interactions is not null)),
             Entry(new DisconnectRequestHandler()),
-            Entry(new UnsupportedRequestHandler<RespondApprovalRequest>()),
-            Entry(new UnsupportedRequestHandler<RespondQuestionRequest>()),
+            Entry(new RespondApprovalRequestHandler(interactions)),
+            Entry(new RespondQuestionRequestHandler(interactions)),
             Entry(new SteerAgentRequestHandler(operations)),
             Entry(new BindSessionRequestHandler(operations, leases)),
             Entry(new ListSessionsPageRequestHandler(operations)),

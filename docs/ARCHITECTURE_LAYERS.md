@@ -624,6 +624,13 @@ Concrete implementations of:
 - **Forbidden:** references to the Application layer (`Harbor.Application`,
   `Harbor.Registries`) or to each other (`Harbor.Providers.Anthropic` must not
   reference `Harbor.Providers.OpenAI`).
+- **IPC family exception:** the enforced `FullLayerMatrixTests` rows for
+  `Harbor.Ipc.Operations`, `Harbor.Ipc.Server` and `Harbor.Ipc.InProcess` permit
+  the Application-layer siblings they compose. `Harbor.Ipc.Operations` carries
+  the shared daemon operations and the ADR-088 I3 `InteractionBroker`, so its
+  row includes `Harbor.Application`, `Harbor.Permissions` (for the broker's
+  fallback attachment to `PermissionService`), `Harbor.Intelligence`,
+  `Harbor.PolicyConfig` and `Harbor.SessionContext`.
 - **Allowed NuGet:** anything I/O-related — `Microsoft.Data.Sqlite`,
   `Microsoft.Extensions.Http`, `Jint`, etc.
 

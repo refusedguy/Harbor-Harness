@@ -12,7 +12,8 @@ public sealed class PermissionService : IPermissionService
 
     private readonly IAgentRegistry _agents;
     private readonly ILogger<PermissionService> _logger;
-    private readonly Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? _userAsker;
+    private Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? _userAsker;
+    private Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? _fallbackAsker;
     private readonly string? _workspaceRoot;
     private readonly IPermissionConfigStore? _configStore;
     private readonly IPathExtractionPolicy[] _pathPolicies;
@@ -136,6 +137,31 @@ public sealed class PermissionService : IPermissionService
         return service;
     }
 
+    /// <summary>
+    ///     Attach the interactive asker used when no asker was supplied at
+    ///     construction time. The last attached asker wins; composition roots
+    ///     that own a local UI attach it here after the container is built.
+    /// </summary>
+    public void AttachAsker(Func<PermissionRequest, CancellationToken, Task<PermissionResponse>> asker)
+    {
+        ArgumentNullException.ThrowIfNull(asker);
+        Volatile.Write(ref _userAsker, asker);
+    }
+
+    /// <summary>
+    ///     Attach a fallback asker used only when no primary asker is present.
+    ///     The daemon interaction broker attaches through this door so a local
+    ///     interactive UI's asker keeps priority.
+    /// </summary>
+    public void AttachFallbackAsker(Func<PermissionRequest, CancellationToken, Task<PermissionResponse>> asker)
+    {
+        ArgumentNullException.ThrowIfNull(asker);
+        Volatile.Write(ref _fallbackAsker, asker);
+    }
+
+    private Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? ActiveAsker()
+        => Volatile.Read(ref _userAsker) ?? Volatile.Read(ref _fallbackAsker);
+
     private Task EnsureLoadedAsync(CancellationToken ct)
     {
         // Fast path: load already finished (the common case after warmup).
@@ -249,7 +275,7 @@ public sealed class PermissionService : IPermissionService
         }
 
         // No UI configured — default to deny for safety
-        if (_userAsker is null)
+        if (ActiveAsker() is null)
         {
             if (activity is not null) activity.SetTag("permission.policy", "asker:none");
             return Result.Success(new PermissionResponse(PermissionAction.Deny, false));
@@ -296,12 +322,13 @@ public sealed class PermissionService : IPermissionService
         // cancellation propagates instead of collapsing into Deny.
         ct.ThrowIfCancellationRequested();
 
-        if (_userAsker is null)
+        Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? asker = ActiveAsker();
+        if (asker is null)
             return Result.Success(new PermissionResponse(PermissionAction.Deny, false));
 
         try
         {
-            PermissionResponse response = await _userAsker(request, ct).ConfigureAwait(false);
+            PermissionResponse response = await asker(request, ct).ConfigureAwait(false);
 
             // #1584: a misbehaving injected asker may badly answer null. It must
             // not ride the success rail — Success(null) previously flowed past

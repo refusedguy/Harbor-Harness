@@ -514,7 +514,8 @@ public class OperationsParityTests
                 sp.GetRequiredService<Harbor.Abstractions.Tools.IToolRegistry>(),
                 sp.GetRequiredService<IEventBus>(),
                 sp.GetRequiredService<ILogger<InProcessHarborClient>>(),
-                operations: TestHost.Operations(sp));
+                operations: TestHost.Operations(sp),
+                broker: sp.GetService<InteractionBroker>());
             var ipc = new IpcHarborClient(
                 pipe, sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>());
             await ipc.ConnectAsync();

@@ -30,6 +30,9 @@ namespace Harbor.Ipc;
 public sealed class HarborIpcServer : IHarborServer
 {
     private readonly EventBroadcaster _broadcaster;
+    private readonly IDisposable? _brokerOwnerSubscription;
+    private readonly IDisposable? _brokerPublisherSubscription;
+    private readonly InteractionBroker? _interactions;
     private readonly ILoggerFactory _loggerFactory;
     private readonly MessagePackRpcServer _rpc;
     private readonly IIpcServerTransport _transport;
@@ -80,6 +83,14 @@ public sealed class HarborIpcServer : IHarborServer
             serviceProvider.GetRequiredService<IEventBus>(),
             _loggerFactory.CreateLogger<EventBroadcaster>(),
             _leases);
+        _interactions = serviceProvider.GetService<InteractionBroker>();
+        if (_interactions is not null)
+        {
+            _brokerOwnerSubscription = _interactions.AttachOwnerResolver(sessionId => _leases.GetOwner(sessionId));
+            _brokerPublisherSubscription = _interactions.Subscribe(
+                (requested, ownerClientId, ct) => _broadcaster.PublishInteractionAsync(requested, ownerClientId, ct));
+        }
+
         var handlers = RequestHandlerRegistry.CreateDefault(
             serviceProvider.GetRequiredService<IAgent>(),
             serviceProvider.GetRequiredService<IAgentRegistry>(),
@@ -93,7 +104,10 @@ public sealed class HarborIpcServer : IHarborServer
             serviceProvider.GetService<IApprovalCoordinator>(),
             // Optional shared operations; a host without the registration gets
             // the minimal fallback built by CreateDefault.
-            serviceProvider.GetService<HarborDaemonOperations>());
+            serviceProvider.GetService<HarborDaemonOperations>(),
+            // Optional interaction broker; absent keeps replies fail-closed and
+            // omits the interactions capability.
+            _interactions);
 
         // #485: RequestDispatcher's constructor checks this table against the
         // reflection census of the HarborRequest union and refuses to start if
@@ -103,7 +117,8 @@ public sealed class HarborIpcServer : IHarborServer
         var dispatcher = new RequestDispatcher(
             handlers,
             _leases,
-            _loggerFactory.CreateLogger<RequestDispatcher>());
+            _loggerFactory.CreateLogger<RequestDispatcher>(),
+            _interactions);
 
         _rpc = new MessagePackRpcServer(
             _transport, dispatcher, _broadcaster,
@@ -151,6 +166,7 @@ public sealed class HarborIpcServer : IHarborServer
         if (Interlocked.Exchange(ref _running, 0) != 1) return;
         try
         {
+            _interactions?.FailAllInteractions();
             await _rpc.StopAsync(ct).ConfigureAwait(false);
         }
         finally
@@ -164,5 +180,8 @@ public sealed class HarborIpcServer : IHarborServer
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         await StopAsync().ConfigureAwait(false);
+        _interactions?.FailAllInteractions();
+        _brokerPublisherSubscription?.Dispose();
+        _brokerOwnerSubscription?.Dispose();
     }
 }

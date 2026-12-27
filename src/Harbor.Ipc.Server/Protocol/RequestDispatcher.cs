@@ -43,6 +43,7 @@ public sealed class RequestDispatcher
     private static readonly bool DebugOptIn =
         Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly RequestHandlerRegistry _handlers;
+    private readonly InteractionBroker? _interactions;
     private readonly SessionLeaseRegistry _leases;
     private readonly ILogger _logger;
     private long _unhandledRequests;
@@ -57,6 +58,10 @@ public sealed class RequestDispatcher
     ///     releases a connection's leases through this object on teardown.
     /// </param>
     /// <param name="logger">Logger for the unhandled-request boundary.</param>
+    /// <param name="interactions">
+    ///     Optional interaction broker; connection teardown fails the
+    ///     disconnecting owner's pending approvals/questions closed.
+    /// </param>
     /// <exception cref="InvalidOperationException">
     ///     <b>The startup boundary.</b> At least one member of the
     ///     <see cref="HarborRequest" /> union has neither a handler here nor an
@@ -68,7 +73,8 @@ public sealed class RequestDispatcher
     public RequestDispatcher(
         RequestHandlerRegistry handlers,
         SessionLeaseRegistry leases,
-        ILogger<RequestDispatcher> logger)
+        ILogger<RequestDispatcher> logger,
+        InteractionBroker? interactions = null)
     {
         IReadOnlyList<Type> unhandled = handlers.UnhandledRequestTypes();
         if (unhandled.Count > 0)
@@ -86,6 +92,7 @@ public sealed class RequestDispatcher
 
         _handlers = handlers;
         _leases = leases;
+        _interactions = interactions;
         _logger = logger;
     }
 
@@ -170,8 +177,15 @@ public sealed class RequestDispatcher
         return activity;
     }
 
-    /// <summary>Release all session leases owned by this connection (teardown).</summary>
-    public void ReleaseClientLeases(string clientId) => _leases.ReleaseAll(clientId);
+    /// <summary>
+    ///     Release all session leases owned by this connection and fail closed
+    ///     any pending interaction that expected its reply (teardown).
+    /// </summary>
+    public void ReleaseClientLeases(string clientId)
+    {
+        _leases.ReleaseAll(clientId);
+        _interactions?.FailInteractionsForOwner(clientId);
+    }
 
     /// <summary>
     ///     The wire boundary, for the one case the constructor cannot rule

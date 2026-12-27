@@ -36,6 +36,8 @@
     <ProjectReference Include="..\..\src\Harbor.Ipc.Server\Harbor.Ipc.Server.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Ipc.Client\Harbor.Ipc.Client.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Application\Harbor.Application.csproj"/>
+    <!-- ADR-088 I3: tests construct PermissionService and attach the broker fallback asker. -->
+    <ProjectReference Include="..\..\src\Harbor.Permissions\Harbor.Permissions.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Intelligence\Harbor.Intelligence.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.PolicyConfig\Harbor.PolicyConfig.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>

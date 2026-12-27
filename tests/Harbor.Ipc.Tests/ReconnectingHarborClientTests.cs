@@ -82,6 +82,16 @@ public class ReconnectingHarborClientTests
         await Assert.That(set.IsSuccess).IsTrue();
         await Assert.That(inner.SetProviderKeys.Single()).IsEqualTo("openrouter");
         await Assert.That(set.Value.ToString()).DoesNotContain(secret);
+
+        var approval = new ApprovalReply("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false);
+        Result<InteractionReplyResult> approvalReply = await client.RespondApprovalAsync(approval);
+        await Assert.That(approvalReply.IsSuccess).IsTrue();
+        await Assert.That(inner.ApprovalReplies.Single()).IsEqualTo(approval);
+
+        var question = new QuestionReply("s1", "q1", [new QuestionReplyAnswer("approach", ["A"], null)]);
+        Result<InteractionReplyResult> questionReply = await client.RespondQuestionAsync(question);
+        await Assert.That(questionReply.IsSuccess).IsTrue();
+        await Assert.That(inner.QuestionReplies.Single()).IsEqualTo(question);
     }
 
     [Test]

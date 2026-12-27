@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Harbor.Abstractions.Env;
 using CSharpFunctionalExtensions;
+using Harbor.Application.Interaction;
 using Harbor.Ipc;
 #if HARBOR_WITH_DAEMON
 // Slice A (#1144): Client/Server/Transport assemblies leave the graph when the
@@ -53,6 +54,27 @@ internal static class IpcModule
             fileTreePolicy: sp.GetService<Harbor.Abstractions.Filesystem.IFileTreePolicy>(),
             logPanel: sp.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
             coordinator: sp.GetService<IApprovalCoordinator>()));
+
+        // ADR-088 I3: one daemon-side interaction broker shared by the IPC
+        // server handlers and the in-process client. It attaches as the
+        // fallback asker/presenter so a local interactive UI keeps priority.
+        services.AddSingleton(sp =>
+        {
+            var broker = new InteractionBroker(
+                sp.GetRequiredService<IAgent>(),
+                sp.GetRequiredService<ILogger<InteractionBroker>>());
+            if (sp.GetService<IPermissionService>() is PermissionService permissions)
+            {
+                permissions.AttachFallbackAsker(broker.AskApprovalAsync);
+            }
+
+            if (sp.GetService<UserQuestionService>() is { } questions)
+            {
+                questions.AttachFallbackPresenter(broker.AskQuestionAsync);
+            }
+
+            return broker;
+        });
 
         FrozenDictionary<string, IHarborModeStrategy> registry = HarborModeRegistry.Build();
         Maybe<IHarborModeStrategy> strategy = HarborModeRegistry.Resolve(registry, mode);

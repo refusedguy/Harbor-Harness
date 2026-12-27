@@ -64,6 +64,17 @@ var client = host.Services.GetRequiredService<IHarborClient>();
 await client.ConnectAsync();
 ```
 
+## Interactions
+
+`RespondApprovalAsync` and `RespondQuestionAsync` forward the typed replies on
+the wire (`RespondApprovalRequest` / `RespondQuestionRequest`) and return the
+server's `InteractionReplyResult` outcome (`accepted`, `already_decided`,
+`already_cancelled`, `stale`). `InteractionRequested` arrives on the existing
+`SubscribeToEventsAsync` stream as `HarborEvent.InteractionRequested`; the
+server addresses it only to the connection that owns the session lease.
+`ReconnectingHarborClient` forwards both replies without retry, because a
+replayed reply is a different interaction identity.
+
 ## Concurrency
 
 - A single read loop drains the stream. `OkResponse` / `ErrorResponse` complete pending request TCSs by `RequestId`; `EventEnvelope` frames are pushed to an unbounded event channel.

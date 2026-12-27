@@ -46,6 +46,8 @@ public sealed class InProcessHarborClient : IHarborClient
     private readonly IAgent _agent;
     private readonly IAgentRegistry _agents;
     private readonly IApprovalCoordinator? _coordinator;
+    private readonly InteractionBroker? _broker;
+    private readonly IDisposable? _brokerSubscription;
     private readonly IEventBus _eventBus;
     private readonly CancellationTokenSource _eventBusCts = new();
     private readonly IDisposable _eventBusSubscription;
@@ -82,6 +84,10 @@ public sealed class InProcessHarborClient : IHarborClient
     ///     builds a minimal instance over the core services, so session/run
     ///     operations work and absent optional services report UNSUPPORTED.
     /// </param>
+    /// <param name="broker">
+    ///     Shared interaction broker. Nullable: a host without one keeps
+    ///     approvals/questions explicitly fail-closed.
+    /// </param>
     public InProcessHarborClient(
         IAgent agent,
         IAgentRegistry agents,
@@ -91,7 +97,8 @@ public sealed class InProcessHarborClient : IHarborClient
         IEventBus eventBus,
         ILogger<InProcessHarborClient> logger,
         IApprovalCoordinator? coordinator = null,
-        HarborDaemonOperations? operations = null)
+        HarborDaemonOperations? operations = null,
+        InteractionBroker? broker = null)
     {
         _agent = agent;
         _agents = agents;
@@ -101,6 +108,7 @@ public sealed class InProcessHarborClient : IHarborClient
         _eventBus = eventBus;
         _logger = logger;
         _coordinator = coordinator;
+        _broker = broker;
         _operations = operations ?? HarborDaemonOperations.CreateMinimal(
             agent,
             agents,
@@ -109,6 +117,7 @@ public sealed class InProcessHarborClient : IHarborClient
             coordinator);
 
         _eventBusSubscription = _eventBus.Subscribe(OnEventBusEventAsync);
+        _brokerSubscription = broker?.Subscribe(OnInteractionRequestedAsync);
     }
 
     /// <inheritdoc />
@@ -368,13 +377,17 @@ public sealed class InProcessHarborClient : IHarborClient
     public Task<Result<InteractionReplyResult>> RespondApprovalAsync(
         ApprovalReply reply,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<InteractionReplyResult>(nameof(RespondApprovalAsync));
+        _broker is null
+            ? HarborClientErrors.UnsupportedAsync<InteractionReplyResult>(nameof(RespondApprovalAsync))
+            : _broker.ReplyApprovalAsync(reply, InteractionBroker.LocalOwnerId, ct);
 
     /// <inheritdoc />
     public Task<Result<InteractionReplyResult>> RespondQuestionAsync(
         QuestionReply reply,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<InteractionReplyResult>(nameof(RespondQuestionAsync));
+        _broker is null
+            ? HarborClientErrors.UnsupportedAsync<InteractionReplyResult>(nameof(RespondQuestionAsync))
+            : _broker.ReplyQuestionAsync(reply, InteractionBroker.LocalOwnerId, ct);
 
     /// <inheritdoc />
     public Task<Result<HarborSettings>> GetSettingsAsync(CancellationToken ct = default) =>
@@ -475,6 +488,8 @@ public sealed class InProcessHarborClient : IHarborClient
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
+        _brokerSubscription?.Dispose();
+        _broker?.FailInteractionsForOwner(InteractionBroker.LocalOwnerId);
         _eventBusSubscription?.Dispose();
         _eventBusCts.Cancel();
         _eventBusCts.Dispose();
@@ -501,6 +516,39 @@ public sealed class InProcessHarborClient : IHarborClient
     // EventBroadcaster, so a new event case cannot be added here and forgotten
     // there. What stays host-local is `_projection` (the state the table reads)
     // and the loud failure path below.
+
+    private ValueTask<bool> OnInteractionRequestedAsync(
+        HarborEvent.InteractionRequested requested,
+        string ownerClientId,
+        CancellationToken ct)
+    {
+        if (!string.Equals(ownerClientId, InteractionBroker.LocalOwnerId, StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult(false);
+        }
+
+        Channel<HarborEvent>[] subscribers;
+        lock (_subscribersLock)
+        {
+            if (_subscribers.Count == 0)
+            {
+                return ValueTask.FromResult(false);
+            }
+
+            subscribers = [.. _subscribers];
+        }
+
+        bool delivered = false;
+        for (int i = 0; i < subscribers.Length; i++)
+        {
+            if (subscribers[i].Writer.TryWrite(requested))
+            {
+                delivered = true;
+            }
+        }
+
+        return ValueTask.FromResult(delivered);
+    }
 
     private ValueTask OnEventBusEventAsync(AgentEvent evt, CancellationToken ct)
     {
