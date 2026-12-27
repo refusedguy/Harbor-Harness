@@ -9,6 +9,7 @@ using Harbor.App.Cli.Configuration;
 using Harbor.Application.Configuration;
 using Harbor.DesignSystem;
 using Harbor.Tui.CellForge;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Welcome;
