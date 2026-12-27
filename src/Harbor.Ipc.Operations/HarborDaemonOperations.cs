@@ -191,11 +191,12 @@ public sealed partial class HarborDaemonOperations
         }
 
         Maybe<AgentState> state = _agent.State;
-        AgentState? current = state.Match<AgentState?>(static value => value, static () => null);
-        if (current is null)
+        if (!state.HasValue)
         {
             return Result.Failure<AgentState>($"{HarborClientErrors.SessionNotActive}: no active run.");
         }
+
+        AgentState current = state.Value;
 
         if (!string.Equals(current.SessionId, sessionId, StringComparison.Ordinal))
         {

@@ -276,7 +276,7 @@ public sealed partial class HarborDaemonOperations
             if (_authStore is { } authStore)
             {
                 Result<string> resolved = await authStore.GetApiKeyAsync(id.Value, ct).ConfigureAwait(false);
-                secret = resolved.Match<string?>(key => key, _ => null);
+                secret = resolved.IsSuccess ? resolved.Value : null;
             }
 
             string? defaultModel = ProviderPresets.Find(id.Value)?.DefaultModel;
@@ -365,7 +365,7 @@ public sealed partial class HarborDaemonOperations
         CancellationToken ct)
     {
         Result<string> keyResult = await authStore.GetApiKeyAsync(providerId, ct).ConfigureAwait(false);
-        string? key = keyResult.Match<string?>(value => value, _ => null);
+        string? key = keyResult.IsSuccess ? keyResult.Value : null;
         if (string.IsNullOrEmpty(key))
         {
             return new ProviderAuthStatusInfo(providerId, Configured: false);
