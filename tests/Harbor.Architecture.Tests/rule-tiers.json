@@ -4,15 +4,15 @@
   "issue": 1725,
   "population": {
     "tree": "tests/Harbor.Architecture.Tests",
-    "cs_files": 166,
-    "top_level_classes": 220,
-    "classes_with_tests": 144,
-    "guards": 133,
+    "cs_files": 173,
+    "top_level_classes": 234,
+    "classes_with_tests": 149,
+    "guards": 138,
     "instrument_self_tests": 11,
     "engine_or_probe": 1,
-    "helper_classes_without_tests": 76,
-    "test_attributes": 937,
-    "tree_lines": 96901,
+    "helper_classes_without_tests": 85,
+    "test_attributes": 954,
+    "tree_lines": 99098,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -47,18 +47,18 @@
   "tier_counts_scope": "guard entries only; all_entry_tier_counts counts every live entry",
   "tier_counts": {
     "A": 46,
-    "B": 81,
+    "B": 86,
     "C": 6
   },
   "all_entry_tier_counts": {
     "A": 58,
-    "B": 81,
+    "B": 86,
     "C": 6
   },
   "false_positive_cost_counts": {
     "0": 47,
-    "1": 68,
-    "2": 18
+    "1": 72,
+    "2": 19
   },
   "semantic_candidates": {
     "count": 57,
@@ -2639,6 +2639,27 @@
       "estimated_lines_saved": 0
     },
     {
+      "id": "StateSecretRules",
+      "file": "tests/Harbor.Architecture.Tests/StateSecretRules.cs",
+      "kind": "guard",
+      "note": null,
+      "tests": 3,
+      "file_lines": 388,
+      "subject": "Raw secret-shaped fields never enter HarborUiState, slice records, snapshots or debug artifacts.",
+      "checks": "Source-scans future Harbor.Ui.App*, UiDebug *Snapshot* files and the auth/onboarding debt files for Key/ApiKey/Secret/Password/Token-shaped members; compares findings with the five-row shrink-only debt ledger; sentinel helper controls cover state snapshot, manifest, frame, trace and log text.",
+      "defect_signal": "A new raw API key or secret field appears in immutable UI state, an onboarding/auth result or a snapshot artifact, or an old raw-key debt row survives after the field moves.",
+      "refactor_signal": "The debt ledger names five exact auth/onboarding members; moving or fixing one edits its row. New Ui.App/UiDebug source is discovered automatically.",
+      "false_positive_cost": 1,
+      "tier": "B",
+      "evidence": [
+        "ADR-088 Phase 0 StateSecretRules structural controls and sentinel scaffold; five pre-S5 raw-key debt rows frozen in StateSecretDebtLedger"
+      ],
+      "semantic_candidate": false,
+      "semantic_kind": null,
+      "already_semantic": false,
+      "estimated_lines_saved": 0
+    },
+    {
       "id": "TelemetryOtlpBoundaryRules",
       "file": "tests/Harbor.Architecture.Tests/TelemetryOtlpBoundaryRules.cs",
       "kind": "guard",
@@ -2975,6 +2996,27 @@
       "estimated_lines_saved": 0
     },
     {
+      "id": "UiAppLayerBoundaryRules",
+      "file": "tests/Harbor.Architecture.Tests/UiAppLayerBoundaryRules.cs",
+      "kind": "guard",
+      "note": null,
+      "tests": 4,
+      "file_lines": 353,
+      "subject": "Future Harbor.Ui.App* stays renderer-free, non-packable and outside the CellForge/TUI/GUI closure.",
+      "checks": "Discovers src/Harbor.Ui.App* csproj files and source; checks ProjectReference and PackageReference allowlists, packability, forbidden renderer/GUI/terminal type references in source, and the csproj closure against TUI/terminal/GUI names; synthetic projects, sources and graphs drive the positive and negative controls.",
+      "defect_signal": "A new Harbor.Ui.App* project or file references CellForge, a terminal or GUI toolkit, an application/infrastructure assembly, a renderer cell/ScreenBuffer/Rect type, or becomes packable.",
+      "refactor_signal": "No edit for ordinary changes while the project is absent; creating the project activates the rules from directory discovery, and adding an allowed reference class needs the ADR allowlist updated.",
+      "false_positive_cost": 1,
+      "tier": "B",
+      "evidence": [
+        "ADR-088 Phase 0 UiAppLayerBoundaryRules synthetic project/source/closure controls; current tree has no Harbor.Ui.App project"
+      ],
+      "semantic_candidate": false,
+      "semantic_kind": null,
+      "already_semantic": false,
+      "estimated_lines_saved": 0
+    },
+    {
       "id": "UiConfigDefaultsRule",
       "file": "tests/Harbor.Architecture.Tests/UiConfigDefaultsRule.cs",
       "kind": "guard",
@@ -3017,6 +3059,48 @@
       "estimated_lines_saved": 200
     },
     {
+      "id": "UiFrameworkPollutionRules",
+      "file": "tests/Harbor.Architecture.Tests/UiFrameworkPollutionRules.cs",
+      "kind": "guard",
+      "note": null,
+      "tests": 5,
+      "file_lines": 571,
+      "subject": "Shrink-only ledger and reference/InternalsVisibleTo freeze for Harbor-specific code in src/Harbor.Ui.Framework*.",
+      "checks": "Scans src/Harbor.Ui.Framework* source for Harbor.Abstractions references and product vocabulary plus the Projection/Sessions project moves; compares 122 file and 202 top-level-type ledger rows in both directions; freezes each project ProjectReference, PackageReference and InternalsVisibleTo list with reasons and forbidden reference patterns.",
+      "defect_signal": "A new Harbor-specific type or file, a Harbor domain reference, a forbidden Tui/Avalonia/App/Hosting/Application reference or a new InternalsVisibleTo friend lands in the generic UI library.",
+      "refactor_signal": "Every F1-F7 move or deletion edits the matching UiFrameworkPollutionLedger row and freeze-table row; adding a new generic project under the prefix needs the freeze tables updated deliberately.",
+      "false_positive_cost": 2,
+      "tier": "B",
+      "evidence": [
+        "ADR-088 Phase 0 shrink-only UiFrameworkPollutionLedger (122 files, 202 types); planted detector and reference controls"
+      ],
+      "semantic_candidate": false,
+      "semantic_kind": null,
+      "already_semantic": false,
+      "estimated_lines_saved": 0
+    },
+    {
+      "id": "UiRendererOwnershipRules",
+      "file": "tests/Harbor.Architecture.Tests/UiRendererOwnershipRules.cs",
+      "kind": "guard",
+      "note": null,
+      "tests": 3,
+      "file_lines": 213,
+      "subject": "Shipping Harbor.Tui.CellForge never references UiDebug and its InternalsVisibleTo allowlist is explicit.",
+      "checks": "Checks CellForge, generic Ui.Framework and future Ui.App csproj and assembly references for UiDebug; freezes the CellForge InternalsVisibleTo friends; when a UiDebug project exists requires explicit IsPackable=false, no nested UiDebug source leftovers and one discoverable source home; synthetic edges drive controls.",
+      "defect_signal": "The shipping renderer packages or references UiDebug, a new InternalsVisibleTo friend is added without review, or the extracted UiDebug project is packable or leaves duplicate source behind.",
+      "refactor_signal": "Phase 1 moving UiDebug adds its explicit friend to the allowlist and removes the nested folder; the rule activates when the project directory appears.",
+      "false_positive_cost": 1,
+      "tier": "B",
+      "evidence": [
+        "ADR-088 Phase 0 UiRendererOwnershipRules synthetic shipping/packaging/leftover/IVT controls; nested UiDebug folder exists today"
+      ],
+      "semantic_candidate": false,
+      "semantic_kind": null,
+      "already_semantic": false,
+      "estimated_lines_saved": 0
+    },
+    {
       "id": "UiSingletonThreadSafetyRules",
       "file": "tests/Harbor.Architecture.Tests/UiSingletonThreadSafetyRules.cs",
       "kind": "guard",
@@ -3035,6 +3119,27 @@
       "semantic_candidate": false,
       "semantic_kind": "il-probe",
       "already_semantic": true,
+      "estimated_lines_saved": 0
+    },
+    {
+      "id": "UiWorkflowFilterCoverageTests",
+      "file": "tests/Harbor.Architecture.Tests/UiWorkflowFilterCoverageTests.cs",
+      "kind": "guard",
+      "note": null,
+      "tests": 2,
+      "file_lines": 401,
+      "subject": "Every UI/TUI project, test project and CLI-closure project is covered by CI and demo triggers.",
+      "checks": "Parses ci.yml paths-filter sections, demo.yml on.push.paths and tools/ci-project-lists.json; requires dotnet/ui/ui_artifacts/demo coverage for Harbor.Ui*/Harbor.Tui* src projects, ui filter and shard rows for UI/TUI tests, and aot filter or exemption coverage for the CLI ProjectReference closure; synthetic filters and closures plant missing-project cases.",
+      "defect_signal": "A new UI/TUI/Ui.App/UiDebug project or UI test project is added without updating the CI path filters, the AOT closure list, the shard source or the demo trigger surface, so its changes silently skip a lane or its tests never run.",
+      "refactor_signal": "Each new src or test project updates ci.yml filters/tools/ci-project-lists.json/demo.yml in the same PR; the parser and coverage floors stay green on the current tree.",
+      "false_positive_cost": 1,
+      "tier": "B",
+      "evidence": [
+        "ADR-088 Phase 0 UiWorkflowFilterCoverageTests parser and planted uncovered Harbor.Ui.App controls; aot closure tightened for four missing projects"
+      ],
+      "semantic_candidate": false,
+      "semantic_kind": null,
+      "already_semantic": false,
       "estimated_lines_saved": 0
     },
     {
