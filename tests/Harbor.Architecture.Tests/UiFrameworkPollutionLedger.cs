@@ -13,7 +13,7 @@ internal static class UiFrameworkPollutionLedger
     internal static readonly UiFrameworkDebtRow[] Rows =
     [
         new("src/Harbor.Ui.Framework.Abstractions/Diagnostics/LogRow.cs", ["LogRow", "LogRowFormat"], "Generic log row still calls Harbor.Abstractions.Extensions.Ensure; drop the Domain-assembly helper edge (ADR-088 F7)."),
-        new("src/Harbor.Ui.Framework.Abstractions/ToolCallState.cs", ["ToolCallState", "ToolCallStateExtensions"], "Harbor tool-call lifecycle vocabulary; moves to Harbor.Ui.App (ADR-088 F5b)."),
+        new("src/Harbor.Ui.Framework.Abstractions/ToolCallState.cs", ["ToolCallState", "ToolCallStateExtensions"], "Harbor tool-call lifecycle vocabulary; kept in generic contracts for F1 and deferred to a later ADR-088 state slice."),
         new("src/Harbor.Ui.Framework.Projection/Projection/ChatColorSlot.cs", ["ChatColorSlot"], "Harbor-specific projection layer slated for Harbor.Ui.App; the Projection project retires (ADR-088 F3)."),
         new("src/Harbor.Ui.Framework.Projection/Projection/ChatRolePresentation.cs", ["ChatRolePolicy", "ChatRolePresentation"], "Harbor-specific projection layer slated for Harbor.Ui.App; the Projection project retires (ADR-088 F3)."),
         new("src/Harbor.Ui.Framework.Projection/Projection/DefaultUiProjector.cs", ["DefaultUiProjector"], "Harbor-specific projection layer slated for Harbor.Ui.App; the Projection project retires (ADR-088 F3)."),
