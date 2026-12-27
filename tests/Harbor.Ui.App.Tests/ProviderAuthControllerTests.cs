@@ -1,3 +1,4 @@
+using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Ipc;
 using Harbor.Ui.App.Auth;
@@ -192,7 +193,7 @@ public sealed class ProviderAuthControllerTests
             ]),
         };
         var store = HarborAppReducer.CreateStore();
-        var controller = new ProviderAuthController(store, settings);
+        var controller = ProviderAuthController.Create(store, settings);
         ProviderAuthPreset[] presets =
         [
             new("openrouter", "OpenRouter", "Router", true, "https://openrouter.ai/keys"),
@@ -235,7 +236,7 @@ public sealed class ProviderAuthControllerTests
     {
         var settings = new RecordingSettingsClient { FailWrites = true };
         var store = HarborAppReducer.CreateStore();
-        var controller = new ProviderAuthController(store, settings);
+        var controller = ProviderAuthController.Create(store, settings);
         controller.Show([Keyed("openrouter")]);
 
         controller.PasteKey("sk-retry-key");
@@ -260,7 +261,7 @@ public sealed class ProviderAuthControllerTests
     {
         var settings = new RecordingSettingsClient();
         var store = HarborAppReducer.CreateStore();
-        var controller = new ProviderAuthController(store, settings);
+        var controller = ProviderAuthController.Create(store, settings);
         controller.Show([Keyed("openrouter")]);
         controller.PasteKey(Sentinel);
         var artifacts = new List<(string Artifact, string Text)>
@@ -296,7 +297,7 @@ public sealed class ProviderAuthControllerTests
     {
         var settings = new RecordingSettingsClient();
         var store = HarborAppReducer.CreateStore();
-        var controller = new OnboardingController(store, settings);
+        var controller = OnboardingController.Create(store, settings);
         OnboardingProvider kilo = new("kilocode", "Kilo", "tencent/hy3:free", true, "Get a key at https://kilo.ai");
         OnboardingAgent code = new("code", "Code");
         controller.Start([kilo], null, null, [code]);

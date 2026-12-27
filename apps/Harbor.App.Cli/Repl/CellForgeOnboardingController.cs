@@ -22,7 +22,7 @@ internal sealed class CellForgeOnboardingController
     internal CellForgeOnboardingController(CellForgeReplRunner host)
     {
         _host = host;
-        _controller = new OnboardingController(host.StoreState, host.SettingsClient);
+        _controller = OnboardingController.Create(host.StoreState, host.SettingsClient);
     }
 
     internal OnboardingController Controller => _controller;

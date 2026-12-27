@@ -22,13 +22,31 @@ public sealed class OnboardingController
 
     public OnboardingController(
         HarborUiStore store,
-        IHarborSettingsClient? settings = null,
         ProviderAuthSecretBuffer? buffer = null)
+        : this(store, settings: null, buffer)
+    {
+    }
+
+    private OnboardingController(
+        HarborUiStore store,
+        object? settings,
+        ProviderAuthSecretBuffer? buffer)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _settings = settings;
+        _settings = settings as IHarborSettingsClient;
+        if (settings is not null && _settings is null)
+        {
+            throw new ArgumentException("settings must implement IHarborSettingsClient", nameof(settings));
+        }
+
         _buffer = buffer ?? new ProviderAuthSecretBuffer();
     }
+
+    /// <summary>Create a controller wired to the daemon-owned settings/auth client.</summary>
+    public static OnboardingController Create(
+        HarborUiStore store,
+        IHarborSettingsClient? settings,
+        ProviderAuthSecretBuffer? buffer = null) => new(store, settings, buffer);
 
     public OnboardingUiState State => _store.State.Onboarding;
 

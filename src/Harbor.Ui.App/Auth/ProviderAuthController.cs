@@ -23,15 +23,35 @@ public sealed class ProviderAuthController
 
     public ProviderAuthController(
         HarborUiStore store,
-        IHarborSettingsClient? settings = null,
         ProviderAuthSecretBuffer? buffer = null,
         Action? wake = null)
+        : this(store, settings: null, buffer, wake)
+    {
+    }
+
+    private ProviderAuthController(
+        HarborUiStore store,
+        object? settings,
+        ProviderAuthSecretBuffer? buffer,
+        Action? wake)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _settings = settings;
+        _settings = settings as IHarborSettingsClient;
+        if (settings is not null && _settings is null)
+        {
+            throw new ArgumentException("settings must implement IHarborSettingsClient", nameof(settings));
+        }
+
         _buffer = buffer ?? new ProviderAuthSecretBuffer();
         _wake = wake;
     }
+
+    /// <summary>Create a controller wired to the daemon-owned settings/auth client.</summary>
+    public static ProviderAuthController Create(
+        HarborUiStore store,
+        IHarborSettingsClient? settings,
+        ProviderAuthSecretBuffer? buffer = null,
+        Action? wake = null) => new(store, settings, buffer, wake);
 
     /// <summary>Masked auth state projected from the store.</summary>
     public ProviderAuthUiState State => _store.State.ProviderAuth;

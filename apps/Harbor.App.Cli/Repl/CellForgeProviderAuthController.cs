@@ -21,7 +21,7 @@ internal sealed class CellForgeProviderAuthController
     internal CellForgeProviderAuthController(CellForgeReplRunner host)
     {
         _host = host;
-        _controller = new ProviderAuthController(host.StoreState, host.SettingsClient, wake: () => host._wake.Writer.TryWrite(null));
+        _controller = ProviderAuthController.Create(host.StoreState, host.SettingsClient, wake: () => host._wake.Writer.TryWrite(null));
     }
 
     internal ProviderAuthController Controller => _controller;
