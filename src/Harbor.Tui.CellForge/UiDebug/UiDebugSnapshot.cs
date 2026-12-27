@@ -351,6 +351,8 @@ public sealed record UiDebugSnapshot(
     UiDebugWelcome? Welcome = null)
 {
     internal IReadOnlyList<UiDebugKittyImage>? Images { get; init; }
+
+    internal UiDebugSnapshot WithoutImages() => this with { Images = null };
 }
 
 /// <summary>

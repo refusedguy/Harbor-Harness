@@ -859,46 +859,44 @@ internal sealed partial class UiDebugStepExecutor
         _host.Palette.Model.Hide();
         string title = string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!;
         string message = step.Message ?? step.Text ?? string.Empty;
-        string kind = UiDebugStepParser.Normalize(step.Kind ?? string.Empty);
-        if (kind == "approval")
+        string kindName = UiDebugStepParser.Normalize(step.Kind ?? string.Empty);
+        if (step.Options is not { Count: > 0 } && (kindName is "select" or "radio"))
         {
-            _host.Screen.Dialog.ShowApproval(
-                toolName: string.IsNullOrWhiteSpace(step.Tool) ? "bash" : step.Tool,
-                detail: string.IsNullOrWhiteSpace(step.Message) ? step.Detail ?? string.Empty : step.Message,
-                diffText: step.Output,
-                filePath: step.Args,
-                selectedIndex: step.Count ?? 0);
-            return Result.Success();
+            return Result.Failure(kindName + " dialog requires 'options'");
         }
 
-        if (step.Options is { Count: > 0 } options)
+        DialogKind kind = DialogKind.Confirm;
+        if (kindName == "approval")
         {
-            _host.Screen.Dialog.ShowSelect(title, message, options, selectedIndex: step.Count ?? 0);
-            return Result.Success();
+            kind = DialogKind.Approval;
+        }
+        else if (kindName == "alert")
+        {
+            kind = DialogKind.Alert;
+        }
+        else if (kindName == "prompt")
+        {
+            kind = DialogKind.Prompt;
+        }
+        else if (kindName == "multiline")
+        {
+            kind = DialogKind.Multiline;
+        }
+        else if (kindName is "select" or "radio")
+        {
+            kind = DialogKind.Select;
         }
 
-        if (kind is "select" or "radio")
-        {
-            return Result.Failure(kind + " dialog requires 'options'");
-        }
-
-        if (kind == "alert")
-        {
-            _host.Screen.Dialog.ShowAlert(title, message);
-        }
-        else if (kind == "prompt")
-        {
-            _host.Screen.Dialog.ShowPrompt(title, message, step.Detail ?? string.Empty);
-        }
-        else if (kind == "multiline")
-        {
-            _host.Screen.Dialog.ShowMultiline(title, message, step.Detail ?? string.Empty);
-        }
-        else
-        {
-            _host.Screen.Dialog.ShowConfirm(title, message);
-        }
-
+        _host.Screen.Dialog.ShowScenario(
+            kind,
+            title,
+            message,
+            step.Options,
+            step.Detail,
+            step.Tool,
+            step.Output,
+            step.Args,
+            step.Count ?? 0);
         return Result.Success();
     }
 

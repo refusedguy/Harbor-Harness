@@ -644,7 +644,7 @@ internal static class UiDebugGallery
                 [
                     new UiDebugMessage("user", "explain the fix", "u1"),
                     new UiDebugMessage("assistant",
-                        "The parser now keeps **bold** and *italic* spans, renders `inline code` with the code palette, and preserves > quoted lines in blockquotes.",
+                        "The parser keeps **bold** and *italic* spans and renders `inline code` with the code palette.\n\n> Quoted guidance stays readable in a blockquote rail.",
                         "a1"),
                 ]),
                 Frame(),
@@ -1884,10 +1884,13 @@ internal static class UiDebugGallery
             ["regression:settings-naming", "overlay:settings", "settings:general", "flow:settings-naming"],
             Make(shell: "left", steps: namingSteps));
 
-        Add(list, "regression-narrow-layout-all-presets", "regression", "Regression: narrow layout presets",
-            "All five shell presets at 80x24 with conversation.",
-            ["regression:narrow-layout", "size:80x24", "shell:left"],
-            Make(cols: 80, rows: 24, shell: "left", steps: [History(), Frame()]));
+        foreach (string preset in new[] { "left", "right", "top", "rail", "off" })
+        {
+            Add(list, "regression-narrow-layout-" + preset, "regression", "Regression: narrow layout preset " + preset,
+                "Shell preset " + preset + " at 80x24 with conversation and seeded sessions.",
+                ["regression:narrow-layout", "size:80x24", "shell:" + preset, "state:conversation"],
+                Make(cols: 80, rows: 24, shell: preset, steps: [History(), Frame()]));
+        }
     }
 
     private static UiDebugScenario Make(

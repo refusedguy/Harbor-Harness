@@ -248,7 +248,10 @@ public sealed class UiDebugGalleryTests : CafVerbTestBase
         UiDebugPanel restoredMascot = restored.Panels.Single(p => p.Id == "chat.mascot");
         await Assert.That(abortMascot.Visible).IsTrue();
         await Assert.That(restoredMascot.Visible).IsTrue();
-        await Assert.That(GridText(abort)).IsNotEqualTo(GridText(restored));
+        await Assert.That(abortMascot.Rect.Width).IsGreaterThan(0);
+        await Assert.That(restoredMascot.Rect.Width).IsGreaterThan(0);
+        await Assert.That(UiDebugArtifacts.RenderPng(abort).AsSpan().SequenceEqual(
+            UiDebugArtifacts.RenderPng(restored))).IsFalse();
     }
 
     [Test]
@@ -297,7 +300,7 @@ public sealed class UiDebugGalleryTests : CafVerbTestBase
         await Assert.That(png[0]).IsEqualTo((byte)0x89);
         await Assert.That(png[1]).IsEqualTo((byte)0x50);
         await Assert.That(UiDebugArtifacts.RenderPng(workspace).AsSpan().SequenceEqual(
-            UiDebugArtifacts.RenderPng(workspace with { Images = null }))).IsFalse();
+            UiDebugArtifacts.RenderPng(workspace.WithoutImages()))).IsFalse();
 
         UiDebugSnapshot legacyWelcome = RunScenario("welcome-kitty-legacy")[^1];
         await Assert.That(legacyWelcome.Images).IsNotNull();

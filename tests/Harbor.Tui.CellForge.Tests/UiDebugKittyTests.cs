@@ -75,10 +75,10 @@ public sealed class UiDebugKittyTests
         await Assert.That(png.Length).IsGreaterThan(256);
         await Assert.That(png[0]).IsEqualTo((byte)0x89);
         await Assert.That(png[1]).IsEqualTo((byte)0x50);
-        await Assert.That(Harbor.Tui.CellForge.Rendering.Graphics.PngSize(png)).IsNotNull();
+        await Assert.That(Harbor.Tui.CellForge.Rendering.Graphics.PngSize(png) is not null).IsTrue();
 
         byte[] composed = UiDebugArtifacts.RenderPng(snapshot);
-        byte[] cellsOnly = UiDebugArtifacts.RenderPng(snapshot with { Images = null });
+        byte[] cellsOnly = UiDebugArtifacts.RenderPng(snapshot.WithoutImages());
         await Assert.That(composed.AsSpan().SequenceEqual(cellsOnly)).IsFalse()
             .Because("the Kitty placement must change the PNG instead of staying on the cell fallback");
 
@@ -115,7 +115,7 @@ public sealed class UiDebugKittyTests
         await Assert.That(snapshot.Images).IsNotNull();
         await Assert.That(snapshot.Images!.Count).IsGreaterThan(0);
         byte[] composed = UiDebugArtifacts.RenderPng(snapshot);
-        byte[] cellsOnly = UiDebugArtifacts.RenderPng(snapshot with { Images = null });
+        byte[] cellsOnly = UiDebugArtifacts.RenderPng(snapshot.WithoutImages());
         await Assert.That(composed.AsSpan().SequenceEqual(cellsOnly)).IsFalse();
     }
 }
