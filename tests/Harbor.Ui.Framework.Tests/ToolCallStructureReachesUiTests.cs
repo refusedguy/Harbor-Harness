@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.ViewModels;
+using Harbor.Ui.App.ViewModels;
 using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -86,7 +86,7 @@ public class ToolCallStructureReachesUiTests
 
         await Assert.That(vm.ToolCalls.Count).IsEqualTo(1);
 
-        Harbor.Ui.Framework.ViewModels.ToolCallViewModel card = vm.ToolCalls[0];
+        Harbor.Ui.App.ViewModels.ToolCallViewModel card = vm.ToolCalls[0];
 
         await Assert.That(card.Id).IsEqualTo(EditCallId);
         await Assert.That(card.ToolName).IsEqualTo("edit");
@@ -123,7 +123,7 @@ public class ToolCallStructureReachesUiTests
             EditStarted(),
             TestEvents.ToolExecutionEnd(EditCallId, ToolResult.Success("edited 1 line")));
 
-        Harbor.Ui.Framework.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
+        Harbor.Ui.App.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
 
         await Assert.That(card.Status).IsEqualTo(ToolCallState.Success);
         await Assert.That(card.ResultPreview).IsEqualTo("edited 1 line")
@@ -141,7 +141,7 @@ public class ToolCallStructureReachesUiTests
             EditStarted(),
             TestEvents.ToolExecutionEnd(EditCallId, ToolResult.Error("no such file"), true));
 
-        Harbor.Ui.Framework.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
+        Harbor.Ui.App.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
 
         await Assert.That(card.Status).IsEqualTo(ToolCallState.Error);
         await Assert.That(card.ResultPreview).IsEqualTo("no such file");
@@ -241,7 +241,7 @@ public class ToolCallStructureReachesUiTests
         var vm = new CountingChatViewModelStub(new TestDispatcherAdapter(), NullLogger.Instance);
 
         vm.TriggerStoreChanged(Reduce(EditStarted()));
-        Harbor.Ui.Framework.ViewModels.ToolCallViewModel first = vm.ToolCalls[0];
+        Harbor.Ui.App.ViewModels.ToolCallViewModel first = vm.ToolCalls[0];
         first.IsExpanded = true;
 
         // A later transition that does not touch the tool calls.
@@ -268,7 +268,7 @@ public class ToolCallStructureReachesUiTests
         UiState state = Reduce(
             TestEvents.ToolCallStartUpdate("tc_named", "edit", AssistantMessage.Empty("s1", "test-model")));
 
-        Harbor.Ui.Framework.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
+        Harbor.Ui.App.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
 
         await Assert.That(card.ToolName).IsEqualTo("edit")
             .Because("the model has named the tool, so the user should see the call begin — this is "
@@ -297,7 +297,7 @@ public class ToolCallStructureReachesUiTests
         await Assert.That(state.Chat.ToolCalls.Length).IsEqualTo(1)
             .Because("both events share one tool-call id, so the call is one entry upgraded in place");
 
-        Harbor.Ui.Framework.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
+        Harbor.Ui.App.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
 
         await Assert.That(card.Status).IsEqualTo(ToolCallState.Running);
         await Assert.That(card.IconText).IsEqualTo("✎")
@@ -318,7 +318,7 @@ public class ToolCallStructureReachesUiTests
             JsonDocument.Parse("""{"command":"ls"}""").RootElement.Clone(),
             "$");
 
-        Harbor.Ui.Framework.ViewModels.ToolCallViewModel card = Project(Reduce(started)).ToolCalls[0];
+        Harbor.Ui.App.ViewModels.ToolCallViewModel card = Project(Reduce(started)).ToolCalls[0];
 
         await Assert.That(card.IsDiffTool).IsFalse();
         await Assert.That(card.DiffFilePath).IsNull();

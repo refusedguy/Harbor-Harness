@@ -95,15 +95,12 @@ public sealed class EnforcerIntegrityTests
         // removed and the edge justified in the matrix instead (the Sessions
         // row in FullLayerMatrixTests.Matrix). Same shape as the #567 entry for
         // (ViewModels → Abstractions) a few lines below.
-        new("Harbor.Ui.Framework.ViewModels", "Harbor.Abstractions",
-            "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         // #567: the (ViewModels → Abstractions) exemption that sat here is GONE —
         // ToolCallViewModel.Status is a ToolCallState (the single tool-call
-        // lifecycle enum, Ui.Framework.Abstractions), so the edge is now bound in
-        // IL and is a real dependency. DeclaredButUnboundProjectReferences_AreReallyUnbound
-        // fails the moment an exempt edge turns out to be live, so the exemption
-        // was removed and the edge justified in the matrix instead (the ViewModels
-        // row in FullLayerMatrixTests.Matrix).
+        // lifecycle enum, Ui.Framework.Abstractions), so the edge was bound in
+        // IL. ADR-088 F4 moved ToolCallViewModel out of ViewModels to
+        // Harbor.Ui.App; the ViewModels ProjectReference to Harbor.Abstractions
+        // went with it, so the row is gone too.
         new("Harbor.Terminal.Abstractions", "Harbor.Ui.Framework",
             "#450/#542: declared but binds no type — Harbor.Ui.Framework is an empty assembly (see issue #542)."),
         // #1738: the (Hosting -> Storage) exemption is GONE. It was a #450

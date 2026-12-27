@@ -5,7 +5,7 @@
 // `SessionStatus` (idle / working / done / error / aborted) has exactly one
 // rendered form per concern, and both live in ONE file:
 //
-//   src/Harbor.Ui.Framework.ViewModels/Converters/StatusMappers.cs
+//   src/Harbor.Ui.App/ViewModels/StatusMappers.cs
 //     SessionStatusToText(status)      → "working" | "done" | ...
 //     SessionStatusToBrushKey(status)  → "MochaYellow" | "MochaGreen" | ...
 //
@@ -88,7 +88,7 @@
 using System.Collections.Frozen;
 using System.Text.RegularExpressions;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Converters;
+using Harbor.Ui.App.ViewModels;
 
 namespace Harbor.Architecture.Tests;
 
@@ -118,7 +118,7 @@ internal static partial class SessionStatusTableProbe
     ///     <c>StatusMappers.SessionStatusToBrushKey</c>.
     /// </summary>
     internal const string CanonicalFile =
-        "src/Harbor.Ui.Framework.ViewModels/Converters/StatusMappers.cs";
+        "src/Harbor.Ui.App/ViewModels/StatusMappers.cs";
 
     /// <summary>
     ///     A switch must name at least this many distinct <c>SessionStatus</c>
@@ -145,15 +145,16 @@ internal static partial class SessionStatusTableProbe
     ///     <para>
     ///         <c>SubagentsModel.StatusText</c> spells a fourth copy of the
     ///         labels and had already drifted (<c>Working</c> → "running"). It
-    ///         was not collapsed in #663 because the canonical table lives in
+    ///         was not collapsed in #663 because the canonical table lived in
     ///         <c>Harbor.Ui.Framework.ViewModels</c> and the old
     ///         <c>Harbor.Ui.Framework.Projection</c> project did NOT reference
     ///         ViewModels. ADR-088 F3 moved <c>SubagentsModel</c> to
-    ///         <c>Harbor.Ui.App/Projection</c>, and <c>Harbor.Ui.App</c> now
-    ///         references ViewModels (F2), so StatusMappers is reachable; the
-    ///         label is still pinned as "running" by the CellForge test, and
-    ///         changing that visible output needs its own decision. Follow-up,
-    ///         recorded here rather than absorbed silently.
+    ///         <c>Harbor.Ui.App/Projection</c>, and ADR-088 F4 moved
+    ///         <c>StatusMappers</c> into <c>Harbor.Ui.App.ViewModels</c>, so the
+    ///         canonical table is reachable from the same project; the label is
+    ///         still pinned as "running" by the CellForge test, and changing that
+    ///         visible output needs its own decision. Follow-up, recorded here
+    ///         rather than absorbed silently.
     ///     </para>
     ///     <para>
     ///         The probe does NOT grade <c>SessionStatus → SessionDotState</c>
@@ -171,9 +172,9 @@ internal static partial class SessionStatusTableProbe
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["src/Harbor.Ui.App/Projection/SubagentsModel.cs"] =
-                "SessionStatus→label copy, drifted (Working→\"running\"). Harbor.Ui.App now " +
-                "references Harbor.Ui.Framework.ViewModels after F2/F3, so StatusMappers is " +
-                "reachable, but the \"running\" label is pinned as visible CellForge output; " +
+                "SessionStatus→label copy, drifted (Working→\"running\"). Harbor.Ui.App owns " +
+                "StatusMappers in Harbor.Ui.App.ViewModels after F4, so it is reachable from the " +
+                "same project, but the \"running\" label is pinned as visible CellForge output; " +
                 "collapsing it needs its own visible-output decision.",
         }.ToFrozenDictionary(StringComparer.Ordinal);
 

@@ -1,9 +1,10 @@
 // UiFrameworkPollutionRules.cs — ADR-088 Phase 0 shrink-only anti-pollution
 // ledger for the reusable Harbor.Ui.Framework* library.
 //
-// Today's tree is not generic: the live inventory has 64 files and 101
+// Today's tree is not generic: the live inventory has 54 files and 90
 // top-level Harbor-specific types under src/Harbor.Ui.Framework* (after ADR-088
-// F1/F2/F3 moved Abstractions/Services/Sessions/Projection debt to Harbor.Ui.App). Moving it
+// F1/F2/F3/F4 moved Abstractions/Services/Sessions/Projection and Harbor
+// view-model debt to Harbor.Ui.App). Moving it
 // is the F3-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
 // assembly reference, forbidden project/package edge or InternalsVisibleTo
 // friend can land before the migration. Every ledger row names the exact file,
@@ -47,7 +48,7 @@ internal static class UiFrameworkPollutionProbe
         + @"UiState|UiStore|DefaultUiProjector|UiScreenModel|UiHeaderModel|UiTranscriptModel|UiInputModel|"
         + @"UiStatusBarModel|UiRenderedLine|UiRevisionFingerprint|PanelRows|PanelExtractor\w*|"
         + @"PanelDescriptor\w*|ChatStreamingPresenter|ChatLineViewModel|ChatViewModelBase|SessionItemViewModel|"
-        + @"StatusMappers|TokenUsageViewModel|StoreSubscriberViewModel|IWorkspaceCommands|"
+        + @"StatusMappers|TokenUsageViewModel|IWorkspaceCommands|"
         + @"DiagnosticIssue|SessionStatusTracker|DiffPreview\w*"
         + @")\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -172,14 +173,7 @@ public sealed class UiFrameworkPollutionRules
             "Harbor.Ui.Framework.Abstractions",
             "Harbor.Ui.Framework.Rendering",
         ],
-        ["Harbor.Ui.Framework.ViewModels"] =
-        [
-            "Harbor.Abstractions",
-            "Harbor.Ui.Framework.Abstractions",
-            "Harbor.Ui.Framework.Rendering",
-            "Harbor.Ui.Framework.Services",
-            "Harbor.Ui.Framework.State",
-        ],
+        ["Harbor.Ui.Framework.ViewModels"] = ["Harbor.Ui.Framework.Rendering"],
     };
 
     internal static readonly Dictionary<string, string[]> FrozenPackageReferences = new(StringComparer.Ordinal)
@@ -275,9 +269,9 @@ public sealed class UiFrameworkPollutionRules
 
         await Assert.That(sources.Count).IsGreaterThan(100)
             .Because($"the Ui.Framework source walk must see >100 files; saw {sources.Count}");
-        await Assert.That(current.Count).IsGreaterThanOrEqualTo(64)
-            .Because($"the Harbor-specificity detector must see the frozen debt (64 files today); saw {current.Count}");
-        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(101)
+        await Assert.That(current.Count).IsGreaterThanOrEqualTo(54)
+            .Because($"the Harbor-specificity detector must see the frozen debt (54 files today); saw {current.Count}");
+        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(90)
             .Because("the detector must still find the Harbor-specific types in the frozen ledger");
 
         var unlistedFiles = current.Keys

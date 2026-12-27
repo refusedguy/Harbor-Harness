@@ -1,7 +1,6 @@
-using Harbor.Ui.Framework.Converters;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
-namespace Harbor.Ui.Framework.ViewModels;
+
+namespace Harbor.Ui.App.ViewModels;
 /// <summary>
 ///     One chat line projected for the UI. Role + text + brush key + optional
 ///     timestamp, all driven by primitive properties so the same record can
@@ -25,7 +24,7 @@ namespace Harbor.Ui.Framework.ViewModels;
 ///     <para>
 ///         <b>Timestamp:</b> optional UTC <see cref="DateTime" /> for the
 ///         line. <see cref="TimestampText" /> returns a pre-formatted
-///         "5m ago" / "Mar 5" string via <see cref="Converters.StatusMappers.TimeAgo" />,
+///         "5m ago" / "Mar 5" string via <see cref="StatusMappers.TimeAgo" />,
 ///         so platforms without a relative-time converter can bind directly.
 ///     </para>
 /// </remarks>

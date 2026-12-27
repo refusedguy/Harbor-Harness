@@ -1150,6 +1150,41 @@ public sealed class DeadPublicMemberRule
             + "this helper. It stays as the shared panel-row API until a panel adopts it or the helper "
             + "is trimmed.",
             "ADR-088 F3"),
+        new(
+            "Harbor.Ui.App.ViewModels.TokenUsageBarViewModel",
+            "InFraction",
+            "The bar fraction is bound only by the evicted Avalonia TokenUsageView. The Harbor "
+            + "view-model moved to Harbor.Ui.App in ADR-088 F4 and keeps the chart surface for "
+            + "platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.App.ViewModels.TokenUsageBarViewModel",
+            "OutFraction",
+            "The bar fraction is bound only by the evicted Avalonia TokenUsageView. The Harbor "
+            + "view-model moved to Harbor.Ui.App in ADR-088 F4 and keeps the chart surface for "
+            + "platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.App.ViewModels.StatusMappers",
+            "StatusToBrushKey",
+            "Only the evicted Avalonia desktop status converter consumed this adapter. The "
+            + "mapper moved to Harbor.Ui.App.ViewModels in ADR-088 F4 and keeps the host surface "
+            + "for platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.App.ViewModels.ChatLineViewModel",
+            "RoleLabel",
+            "The chat-line role label is consumed only by the evicted Avalonia views. The line "
+            + "view-model moved to Harbor.Ui.App.ViewModels in ADR-088 F4 and keeps the presentation "
+            + "surface for platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.App.ViewModels.ChatLineViewModel",
+            "TimestampText",
+            "The pre-formatted relative timestamp is bound only by the evicted Avalonia views. The "
+            + "line view-model moved to Harbor.Ui.App.ViewModels in ADR-088 F4 and keeps the "
+            + "presentation surface for platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
     ];
 
     /// <summary>The live scan of the checkout, computed once.</summary>

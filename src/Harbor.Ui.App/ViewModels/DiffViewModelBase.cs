@@ -7,7 +7,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.ViewModels;
 using Microsoft.Extensions.Logging;
 
-namespace Harbor.Ui.Framework.ViewModels;
+namespace Harbor.Ui.App.ViewModels;
 
 /// <summary>
 ///     Base for the diff view-model. Holds the original and modified text,
@@ -15,7 +15,7 @@ namespace Harbor.Ui.Framework.ViewModels;
 ///     (Avalonia <c>AvaloniaEdit</c> diff, WPF <c>AvalonEdit</c> diff, Blazor
 ///     Monaco diff editor).
 /// </summary>
-public abstract partial class DiffViewModelBase : StoreSubscriberViewModel
+public abstract partial class DiffViewModelBase : StoreSubscriberViewModel<UiState>
 {
     /// <summary>File path being diffed (display only).</summary>
     [ObservableProperty]
@@ -46,7 +46,7 @@ public abstract partial class DiffViewModelBase : StoreSubscriberViewModel
     /// <param name="dispatcher">UI-thread marshaller / store binder.</param>
     /// <param name="logger">Logger.</param>
     protected DiffViewModelBase(IDispatcherAdapter dispatcher, ILogger logger)
-        : base(dispatcher, logger)
+        : base(new DispatcherStateSource(dispatcher), logger)
     {
         Select(s =>
         {

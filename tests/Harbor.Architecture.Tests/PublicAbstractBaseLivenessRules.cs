@@ -605,20 +605,20 @@ public sealed class PublicAbstractBaseLivenessRules
     private static readonly ReservedAbstractBase[] ReservedBases =
     [
         new(
-            "Harbor.Ui.Framework.ViewModels.DiffViewModelBase",
+            "Harbor.Ui.App.ViewModels.DiffViewModelBase",
             "The shared diff view-model base. The Avalonia shell that derived the chat "
             + "base and rendered diffs through the concrete DiffViewModel moved to "
             + "contrib/desktop-avalonia; in the product tree the only implementors are "
-            + "test doubles (Harbor.TestKit.Tui). The base is a public abstract type of "
-            + "the UI framework package, kept for platform shells outside the product tree.",
+            + "test doubles (Harbor.TestKit.Tui). The base moved to Harbor.Ui.App in "
+            + "ADR-088 F4 and stays reachable through the packable CellForge reference.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1875"),
         new(
-            "Harbor.Ui.Framework.ViewModels.ChatViewModelBase",
+            "Harbor.Ui.App.ViewModels.ChatViewModelBase",
             "The shared chat view-model base. Its only product implementor was "
             + "apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs, which moved to "
             + "contrib/desktop-avalonia with the Avalonia app; the in-tree implementor is "
-            + "the Harbor.TestKit.Tui double. The base stays part of the UI framework "
-            + "package for platform shells outside this tree.",
+            + "the Harbor.TestKit.Tui double. The base moved to Harbor.Ui.App in ADR-088 F4 "
+            + "and stays reachable through the packable CellForge reference.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1835"),
         new(
             "Harbor.Tui.CellForge.Input.FocusableBase",
@@ -804,7 +804,7 @@ public sealed class PublicAbstractBaseLivenessRules
 
         var known = report.Candidates.Select(c => c.FullName).ToHashSet(StringComparer.Ordinal);
 
-        await Assert.That(known.Contains("Harbor.Ui.Framework.ViewModels.ChatViewModelBase")).IsTrue().Because(
+        await Assert.That(known.Contains("Harbor.Ui.App.ViewModels.ChatViewModelBase")).IsTrue().Because(
             "the shared chat base must be in the population — if it is not, the scan is not "
             + "reading what it claims to read");
 

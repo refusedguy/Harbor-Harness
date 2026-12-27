@@ -24,9 +24,9 @@
           it.
         * `UiTestDoubles.cs` (#1549) — the dispatcher double and the counting
           view-model stubs. They need the Ui.Framework family
-          (`IDispatcherAdapter` / `UiState` / `StoreSubscriberViewModel`) and
-          the desktop view-model bases (`ChatViewModelBase` /
-          `DiffViewModelBase`).
+          (`IDispatcherAdapter` / `UiState` / `StoreSubscriberViewModel<TState>`)
+          and the Harbor view-model bases (`ChatViewModelBase` /
+          `DiffViewModelBase`, in `Harbor.Ui.App.ViewModels` after ADR-088 F4).
         * `NullRenderContext.cs` (#1772) — a render context that renders
           nothing. It implements `ITuiRenderContext`, which lives in
           `Harbor.Terminal.Abstractions`.
@@ -39,11 +39,10 @@
       and it is the same property the core had lost. The core's closure is
       pinned by `tests/Harbor.Architecture.Tests/TestKitCompositionRules.cs`.
 
-      #1835 owns moving `ChatViewModelBase` / `DiffViewModelBase` out of
-      `Harbor.Desktop.ViewModels` into `Harbor.Ui.Framework.ViewModels`; when
-      that lands, the `Harbor.Desktop.ViewModels` edge below goes away with it,
-      and this part stops reaching the preset catalogue's assembly
-      (`Harbor.PolicyConfig` since #1625) transitively.
+      ADR-088 F4 moved `ChatViewModelBase` / `DiffViewModelBase` into
+      `Harbor.Ui.App.ViewModels`; the Harbor view-models live there and the
+      generic `StoreSubscriberViewModel<TState>` / `IStateSource<TState>` stay
+      in `Harbor.Ui.Framework.ViewModels`.
     -->
     <RootNamespace>Harbor.TestKit</RootNamespace>
     <!--
@@ -67,9 +66,9 @@
       #1889: the four references the UI doubles cost the core kit.
       `Harbor.Ui.Framework.Services` holds `IDispatcherAdapter`,
       `Harbor.Ui.Framework.State` holds `UiState`/`UiStore`/`IPanelProvider`,
-      `Harbor.Ui.Framework.ViewModels` holds `StoreSubscriberViewModel`, and
-      `Harbor.Desktop.ViewModels` holds `ChatViewModelBase` /
-      `DiffViewModelBase` (#1899 moved them out of Harbor.Desktop.Abstractions).
+      `Harbor.Ui.Framework.ViewModels` holds `StoreSubscriberViewModel<TState>` /
+      `IStateSource<TState>`, and `Harbor.Ui.App.ViewModels` holds `ChatViewModelBase` /
+      `DiffViewModelBase` (ADR-088 F4 moved them out of Harbor.Ui.Framework.ViewModels).
     -->
     <ProjectReference Include="../../src/Harbor.Ui.Framework.Services/Harbor.Ui.Framework.Services.csproj" />
     <ProjectReference Include="../../src/Harbor.Ui.Framework.State/Harbor.Ui.Framework.State.csproj" />

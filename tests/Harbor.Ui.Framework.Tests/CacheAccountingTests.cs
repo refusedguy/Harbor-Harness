@@ -2,7 +2,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
 using Harbor.Ui.Framework.State;
-using Harbor.Ui.Framework.ViewModels;
+using Harbor.Ui.App.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.Ui.Framework.Tests;

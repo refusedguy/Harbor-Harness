@@ -356,18 +356,15 @@ public class FullLayerMatrixTests
         // contract (IDispatcherAdapter); it is a Presentation leaf over State.
         ["Harbor.Ui.Framework.Services"] = new(Layer.Presentation,
             ["Harbor.Ui.Framework.State"]),
-        // #567: ToolCallViewModel.Status is a ToolCallState, so the view-models
-        // now bind the Abstractions package in IL rather than carrying an
-        // unbound reference to it. Same Presentation → Domain edge the other
-        // Ui.Framework.* rows already declare.
-        // #679: SideBySideDiffViewModel.Compute (renamed from DiffViewModel by
-        // #570) projects the core line-level LCS (Rendering.Widgets.LineDiff)
-        // instead of comparing left[i]/right[i] itself, so the edge is bound.
-        // Direct rather than transitive through State (CF-A-001 precedent) —
-        // Presentation → Presentation conforms.
+        // ADR-088 F4 moved the Harbor-specific view-models (chat, tool, session,
+        // token, diff base, status mappers, cost animator) to Harbor.Ui.App.
+        // What remains is generic: StoreSubscriberViewModel<TState>, QueryHistory,
+        // CommandPalettePolicies and the two diff VMs. #679: DiffViewModel and
+        // SideBySideDiffViewModel.Compute project the core line-level LCS
+        // (Rendering.Widgets.LineDiff) instead of comparing left[i]/right[i],
+        // so the one remaining edge is Rendering (Presentation → Presentation).
         ["Harbor.Ui.Framework.ViewModels"] = new(Layer.Presentation,
-            [ "Harbor.Abstractions.Contracts", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Services",
-              "Harbor.Ui.Framework.Abstractions", "Harbor.Ui.Framework.Rendering"]),
+            ["Harbor.Ui.Framework.Rendering"]),
         // Renderer-agnostic shared layer: cell/screen primitives, input
         // vocabulary and chat widgets consumed by every renderer backend.
         // Leaf Presentation library over the HDS token catalog (DesignSystem)
@@ -388,19 +385,21 @@ public class FullLayerMatrixTests
         // namespace) plus the cell-style primitives and ChatPalette, so
         // Projection/Rendering/CellForge/apps all resolve them from here.
         ["Harbor.DesignSystem"] = new(Layer.Presentation, []),
-        // ADR-088 F1/F2/F3: Harbor UI application layer — non-packable Presentation
+        // ADR-088 F1/F2/F3/F4: Harbor UI application layer — non-packable Presentation
         // row holding Harbor ports, strings, slash commands, overlay ids, the
         // session orchestration cluster, palettes, Harbor file-tree/git/status
-        // services and the projection layer (IUiProjector, DefaultUiProjector,
-        // UiScreenModel, PanelRows, status facts, ...). SessionContext.StatusText
-        // binds StatusMappers through ViewModels (the #663 edge moved with
-        // SessionContext); DesignSystem supplies RgbColor to the moved StyledSpan.
-        // It may reference Domain and the generic Ui.Framework modules only; App
-        // boundary rules enforce it. Harbor.Ui.Framework.Sessions retired in F2 and
-        // Harbor.Ui.Framework.Projection retired in F3.
+        // services, the projection layer (IUiProjector, DefaultUiProjector,
+        // UiScreenModel, PanelRows, status facts, ...) and the Harbor view-models.
+        // SessionContext.StatusText and the moved VMs bind StatusMappers in this
+        // assembly (F4). DesignSystem supplies RgbColor to the moved StyledSpan;
+        // DiffViewModelBase binds Rendering.Widgets.LineDiff/UnifiedDiffParser,
+        // hence the Rendering edge. It may reference Domain and the generic
+        // Ui.Framework modules only; App boundary rules enforce it.
+        // Harbor.Ui.Framework.Sessions retired in F2 and Projection in F3.
         ["Harbor.Ui.App"] = new(Layer.Presentation,
             ["Harbor.Abstractions", "Harbor.DesignSystem", "Harbor.Extensions", "Harbor.Ui.Framework.Abstractions",
-             "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.ViewModels"]),
+             "Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.Services",
+             "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.ViewModels"]),
         // #450: "Harbor.Terminal.Abstractions" and "Harbor.Ui.Framework" were both
         // permitted but never referenced. Terminal.Abstractions is dead permission
         // (no file names the ITuiRenderer/ITuiView vocabulary); Ui.Framework is an

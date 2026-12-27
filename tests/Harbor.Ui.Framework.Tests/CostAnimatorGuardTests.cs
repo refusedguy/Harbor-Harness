@@ -33,7 +33,7 @@
 
 using System.Text.RegularExpressions;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.Animation;
+using Harbor.Ui.App.ViewModels;
 
 namespace Harbor.Ui.Framework.Tests;
 
@@ -237,7 +237,12 @@ public class CostAnimatorGuardTests
         List<string> offenders = [];
         int scanned = 0;
 
-        foreach (string project in Directory.GetDirectories(Path.Combine(root!, "src"), "Harbor.Ui.Framework*"))
+        string[] projects =
+        [
+            .. Directory.GetDirectories(Path.Combine(root!, "src"), "Harbor.Ui.Framework*"),
+            Path.Combine(root!, "src", "Harbor.Ui.App"),
+        ];
+        foreach (string project in projects)
         {
             foreach (string file in Directory.GetFiles(project, "*.cs", SearchOption.AllDirectories))
             {
@@ -274,7 +279,7 @@ public class CostAnimatorGuardTests
         await Assert.That(root).IsNotNull();
 
         string animator = Path.Combine(
-            root!, "src", "Harbor.Ui.Framework.ViewModels", "Animation", "CostAnimator.cs");
+            root!, "src", "Harbor.Ui.App", "ViewModels", "CostAnimator.cs");
 
         await Assert.That(File.Exists(animator)).IsTrue()
             .Because("CostAnimator is the type #676 is about; if it moved, re-point this gate");

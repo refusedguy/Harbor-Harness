@@ -1,8 +1,9 @@
 using System.Globalization;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.State;
-using Harbor.Ui.Framework.ViewModels;
-namespace Harbor.Ui.Framework.Converters;
+
+namespace Harbor.Ui.App.ViewModels;
 /// <summary>
 ///     Platform-agnostic helpers that map view-model state to resource
 ///     keys / display strings. UI frameworks (Avalonia / WPF / MAUI /

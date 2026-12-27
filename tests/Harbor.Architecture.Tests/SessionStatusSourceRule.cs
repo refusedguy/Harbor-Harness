@@ -725,7 +725,7 @@ public sealed class SessionStatusSourceRule
 
         var labelled = new List<SessionStatusDerivationSite>();
         SessionStatusSourceProbe.ScanSource(
-            "src/Harbor.Ui.Framework.ViewModels/Converters/StatusMappers.cs",
+            "src/Harbor.Ui.App/ViewModels/StatusMappers.cs",
             labeller.Split('\n'), labelled);
         await Assert.That(labelled.Count).IsEqualTo(0)
             .Because("the fourth snippet is the #663 canonical status table. It switches on a status "

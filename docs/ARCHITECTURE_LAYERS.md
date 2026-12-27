@@ -54,16 +54,17 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    package)                                                     │
 │    State/      (UiStore, UiState{Ui,Chat}, AppMsg/ChatAppMsg,   │
 │                AppReducer/ChatAppReducer — TEA)                 │
-│    ViewModels/ (ChatLineVM, ToolCallVM, TokenUsageVM, ...)      │
+│    ViewModels/ (generic StoreSubscriberViewModel<TState>, diff, │
+│                query history, command-palette policies)         │
 │    Rendering/  (ChatMessageRenderer, chat rendering widgets)    │
 │    Panels/     (dockable panel system)                          │
 │    Services/   (generic contracts/helpers: IDispatcherAdapter,  │
 │                 IThemeService, IToastService, OverlayController,│
 │                 PaletteSelectController, PanelFuzzy)            │
 │    Harbor product UI code (session orchestration, palettes,     │
-│    file-tree/git/status services, strings, commands and the     │
-│    projection layer) lives in Harbor.Ui.App after ADR-088       │
-│    F1/F2/F3.                                                    │
+│    file-tree/git/status services, strings, commands, the        │
+│    projection layer, Harbor view-models) lives in Harbor.Ui.App │
+│    after ADR-088 F1/F2/F3/F4.                                   │
 │  Depends on: Abstractions + Ui.Framework siblings               │
 │              (circular-dep workaround: #453, ADR-009)           │
 └─────────────────────────────────────────────────────────────────┘
@@ -307,8 +308,11 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > slash commands and overlay ids into it; F2 moves Harbor palettes, file-tree/git/status
 > services and the rest of session orchestration into `Harbor.Ui.App` and deletes the
 > `Harbor.Ui.Framework.Sessions` project; F3 moves the projection layer into `Harbor.Ui.App`
-> and deletes the `Harbor.Ui.Framework.Projection` project; the CellForge host stays a
-> future row. The Phase 0 guardrails
+> and deletes the `Harbor.Ui.Framework.Projection` project; F4 genericizes
+> `StoreSubscriberViewModel<TState>` and moves the Harbor view-models (`ChatLineViewModel`,
+> `ChatViewModelBase`, `DiffViewModelBase`, `SessionItemViewModel`, `TokenUsageViewModel`,
+> `ToolCallViewModel`, `ToolCallProjection`, `StatusMappers`, `CostAnimator`) into
+> `Harbor.Ui.App`; the CellForge host stays a future row. The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
 > `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
 > enforced.
@@ -1030,10 +1034,10 @@ The second table is a real `SessionStatus` → label switch that had already dri
 (`Working` → `"running"`, where `StatusMappers` says `"working"`), so it is not a
 harmless copy. It survives for a visible-output reason, and the reason is still true today:
 
-- The canonical table lives in `Harbor.Ui.Framework.ViewModels`.
-- `Harbor.Ui.Framework.Projection` did not reference ViewModels, which blocked the call
-  until ADR-088 F3 moved `SubagentsModel` into `Harbor.Ui.App/Projection`; `Harbor.Ui.App`
-  now references ViewModels (F2), so the structural blocker is gone.
+- The canonical table lives in `Harbor.Ui.App.ViewModels` (moved from
+  `Harbor.Ui.Framework.ViewModels` by ADR-088 F4).
+- ADR-088 F3 moved `SubagentsModel` into `Harbor.Ui.App/Projection`, and F4 moved
+  `StatusMappers` into the same `Harbor.Ui.App` project, so the structural blocker is gone.
 - Collapsing it means calling `StatusMappers` and accepting a label change, or
   relocating the canonical table downward — a behavior or architecture change, not a doc fix.
 - `"running"` is pinned as visible CellForge output by

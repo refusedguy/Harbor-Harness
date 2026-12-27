@@ -60,7 +60,7 @@ part follows it.
 
 This project references `Harbor.Ui.Framework.Services`,
 `Harbor.Ui.Framework.State`, `Harbor.Ui.Framework.ViewModels`,
-`Harbor.Ui.App` (the session orchestration and git-info types used by
+`Harbor.Ui.App` (session orchestration, git-info types and the Harbor view-model bases) used by
 `FakeSessionManager`), `Harbor.Terminal.Abstractions` and
 `Harbor.Tui.CellForge.Engine`. `Harbor.Ui.App` replaced the deleted
 `Harbor.Ui.Framework.Sessions` project in ADR-088 F2 and holds the projection

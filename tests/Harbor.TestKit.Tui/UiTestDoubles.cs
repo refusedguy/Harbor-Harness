@@ -21,6 +21,7 @@
 // consumer needs `using Harbor.TestKit;` and nothing else, whichever
 // assembly the type happens to live in.
 
+using Harbor.Ui.App.ViewModels;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.ViewModels;
@@ -49,7 +50,7 @@ namespace Harbor.TestKit;
 ///         the projection synchronously — no waiting, no pumping a UI loop.
 ///     </para>
 /// </remarks>
-public sealed class TestDispatcherAdapter : IDispatcherAdapter
+public sealed class TestDispatcherAdapter : IDispatcherAdapter, IStateSource<UiState>
 {
     /// <summary>Raised when a test asks for a store transition.</summary>
     public event EventHandler<UiState>? StateChanged;
@@ -75,7 +76,7 @@ public sealed class TestDispatcherAdapter : IDispatcherAdapter
 }
 
 /// <summary>
-///     A <see cref="StoreSubscriberViewModel" /> double that COUNTS the hook
+///     A <see cref="StoreSubscriberViewModel{TState}" /> double that COUNTS the hook
 ///     calls a test asserts on, and exposes the protected selector API the
 ///     base keeps to itself.
 /// </summary>
@@ -97,7 +98,7 @@ public sealed class TestDispatcherAdapter : IDispatcherAdapter
 ///         free.
 ///     </para>
 /// </remarks>
-public class CountingStoreSubscriberStub : StoreSubscriberViewModel
+public class CountingStoreSubscriberStub : StoreSubscriberViewModel<UiState>
 {
     private readonly TestDispatcherAdapter _dispatcher;
 

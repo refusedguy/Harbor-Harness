@@ -1,8 +1,8 @@
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Ui.Framework;
-using FrameworkStatusMappers = Harbor.Ui.Framework.Converters.StatusMappers;
-using VmToolCall = Harbor.Ui.Framework.ViewModels.ToolCallViewModel;
+using FrameworkStatusMappers = Harbor.Ui.App.ViewModels.StatusMappers;
+using VmToolCall = Harbor.Ui.App.ViewModels.ToolCallViewModel;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -102,7 +102,7 @@ public sealed class ToolCallCardState
     /// <summary>
     /// Framework-level <see cref="VmToolCall"/> snapshot for this call.
     /// Bridges the pure-paint widget into the shared
-    /// <c>Harbor.Ui.Framework.ViewModels</c> vocabulary so renderers can
+    /// <c>Harbor.Ui.App.ViewModels</c> vocabulary so renderers can
     /// bind against the same status / duration / diff surface used by
     /// Avalonia / WPF / Blazor. <see cref="Status"/> passes straight through —
     /// both sides speak <see cref="ToolCallState"/>, so there is nothing left

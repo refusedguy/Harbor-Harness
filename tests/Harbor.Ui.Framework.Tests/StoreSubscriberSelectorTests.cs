@@ -9,7 +9,7 @@ using TUnit.Assertions.Extensions;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
-///     Tests for <see cref="StoreSubscriberViewModel" /> selector DistinctUntilChanged behaviour.
+///     Tests for <see cref="StoreSubscriberViewModel{TState}" /> selector DistinctUntilChanged behaviour.
 /// </summary>
 /// <remarks>
 ///     The double this file used to carry — a

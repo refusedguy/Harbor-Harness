@@ -1,6 +1,6 @@
 using System.Globalization;
 using Harbor.Ui.Framework;
-using Harbor.Ui.Framework.Converters;
+using Harbor.Ui.App.ViewModels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
