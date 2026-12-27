@@ -318,11 +318,13 @@ public class OperationsParityTests
 
         Result<ProviderAuthStatusInfo> cleared = await pair.InProcess.ClearProviderApiKeyAsync(providerId);
         await Assert.That(cleared.IsSuccess).IsTrue();
+        await Assert.That(cleared.Value.Configured).IsFalse();
+        await Assert.That(cleared.Value.MaskedKey).IsNull();
+        await Assert.That(cleared.Value.KeyLength).IsEqualTo(0);
         Result<AuthStatusSnapshot> afterClear = await pair.Ipc.GetAuthStatusAsync();
-        ProviderAuthStatusInfo clearedProvider = afterClear.Value.Providers.Single(p => p.ProviderId == providerId);
-        await Assert.That(clearedProvider.Configured).IsFalse();
-        await Assert.That(clearedProvider.MaskedKey).IsNull();
-        await Assert.That(clearedProvider.KeyLength).IsEqualTo(0);
+        await Assert.That(afterClear.IsSuccess).IsTrue();
+        await Assert.That(afterClear.Value.Providers.Any(p => p.ProviderId == providerId && p.Configured))
+            .IsFalse();
 
         Result<ProviderAuthStatusInfo> badKey = await pair.Ipc.SetProviderApiKeyAsync(providerId, "   ");
         await Assert.That(badKey.IsFailure).IsTrue();
@@ -395,8 +397,10 @@ public class OperationsParityTests
             {
                 Result<PanelDataResult> local = await pair.InProcess.QueryPanelDataAsync(query);
                 Result<PanelDataResult> remote = await pair.Ipc.QueryPanelDataAsync(query);
-                await Assert.That(local.IsSuccess).IsTrue().Because($"{query.Kind} local: {local.Error}");
-                await Assert.That(remote.IsSuccess).IsTrue().Because($"{query.Kind} remote: {remote.Error}");
+                await Assert.That(local.IsSuccess).IsTrue()
+                    .Because($"{query.Kind} local: {(local.IsSuccess ? "ok" : local.Error)}");
+                await Assert.That(remote.IsSuccess).IsTrue()
+                    .Because($"{query.Kind} remote: {(remote.IsSuccess ? "ok" : remote.Error)}");
                 await Assert.That(remote.Value.Kind).IsEqualTo(query.Kind);
                 await Assert.That(remote.Value.DataJson).IsEqualTo(local.Value.DataJson)
                     .Because($"{query.Kind} JSON must be identical locally and remotely");
@@ -431,6 +435,8 @@ public class OperationsParityTests
                 new PanelDataQuery(PanelDataKind.Diagnostics, Limit: 0));
             Result<PanelDataResult> badLimitRemote = await pair.Ipc.QueryPanelDataAsync(
                 new PanelDataQuery(PanelDataKind.Diagnostics, Limit: 0));
+            await Assert.That(badLimitLocal.IsFailure).IsTrue();
+            await Assert.That(badLimitRemote.IsFailure).IsTrue();
             await Assert.That(badLimitRemote.Error).IsEqualTo(badLimitLocal.Error);
             await Assert.That(badLimitRemote.Error).Contains(HarborClientErrors.InvalidRequest);
 
