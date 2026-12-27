@@ -151,6 +151,28 @@ public class ContextOverflowRecovery1755Tests
     }
 
     [Test]
+    public async Task Overflow_ExhaustedBudget_ReportsCompactionAttempts()
+    {
+        var client = new ScriptedLlmClient(
+            [TestEvents.LlmError(OverflowMessage, kind: ProviderErrorKind.ContextOverflow, statusCode: 400)]);
+        var bus = new FakeEventBus();
+        var compaction = new ShrinkingCompactionService();
+        var loop = TestLoops.Create(
+            client, new FakeToolRegistry(), new TokenTracker(), compaction, bus);
+        var session = NewSession();
+
+        var result = await loop.RunAsync(session, TestAgents.AllowAll());
+
+        await Assert.That(result).IsFailed();
+        await Assert.That(compaction.Calls).IsEqualTo(CompactionBehavior.MaxOverflowRetries)
+            .Because("each shrinking recovery spends one retry of the overflow budget");
+        await Assert.That(client.StreamCalls).IsEqualTo(1 + CompactionBehavior.MaxOverflowRetries);
+        await Assert.That(result.Error).Contains(
+                $"after {CompactionBehavior.MaxOverflowRetries} compaction attempt(s)")
+            .Because("the final refusal names the exhausted recovery attempts instead of reading as a harness that gave up without trying");
+    }
+
+    [Test]
     public async Task Overflow_IsNotRetriedByTheTransportPolicy()
     {
         // The overflow is not transient: the SAME request fails the same way,
@@ -242,5 +264,40 @@ public class ContextOverflowRecovery1755Tests
             ModelInfo model,
             CancellationToken ct = default) =>
             Task.FromResult(Result.Failure<CompactionResult>("summarizer unavailable"));
+    }
+
+    /// <summary>
+    ///     A compaction that shrinks the view on every call — each retry pays for
+    ///     another smaller summary, so the retry budget itself is the only bound.
+    /// </summary>
+    private sealed class ShrinkingCompactionService : ICompactionService
+    {
+        public int Calls { get; private set; }
+
+        public bool ShouldCompact(IReadOnlyList<AgentMessage> messages, ModelInfo model) => false;
+
+        public Task<Result<CompactionResult>> CompactAsync(
+            string sessionId,
+            IReadOnlyList<AgentMessage> messages,
+            ModelInfo model,
+            CancellationToken ct = default)
+        {
+            Calls++;
+            string? firstKeptId = messages.Count > 0 ? messages[^1].Id : null;
+            string summaryText = new('s', 1_200 - (Calls * 200));
+            var summary = TestMessages.Assistant(
+                summaryText,
+                sessionId: sessionId,
+                model: model.Id,
+                isSummary: true,
+                summaryFirstKeptId: firstKeptId);
+
+            return Task.FromResult(Result.Success(new CompactionResult(
+                summaryText,
+                Math.Max(0, messages.Count - 1),
+                1_000,
+                TimeSpan.Zero,
+                summary)));
+        }
     }
 }
