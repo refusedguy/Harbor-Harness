@@ -81,7 +81,7 @@ public class ToolCallCardTests
     public async Task ToolStart_On_An_Open_Card_Keeps_The_Card_It_Opened()
     {
         var panel = new ChatTimelinePanel("chat", 20, 4);
-        var tracker = new ToolCardTracker(panel);
+        var tracker = new ToolCardTracker(panel, new InlineImageAdapter(panel));
 
         tracker.EnsureCard("tc1", "bash", argsSummary: null);
         tracker.EnsureCard("tc1", "bash", TestArgs.FromJson("{\"cmd\":\"make\"}"), restampStarted: true);
@@ -99,7 +99,7 @@ public class ToolCallCardTests
     public async Task ToolStart_On_A_New_Card_Shapes_Its_Args()
     {
         var panel = new ChatTimelinePanel("chat", 20, 4);
-        var tracker = new ToolCardTracker(panel);
+        var tracker = new ToolCardTracker(panel, new InlineImageAdapter(panel));
 
         tracker.EnsureCard("tc1", "bash", TestArgs.FromJson("{\"cmd\":\"make\"}"));
 

@@ -9,7 +9,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///     #1485 — the part of the render-path Visitor a compiler cannot check:
 ///     an <see cref="AgentEvent"/> union member with no arm. The bridge used to
 ///     dispatch with a typeof-switch, so a new kind was silently dropped. Now
-///     <see cref="ChatScreenBridge.AgentEventVisitor"/> names every member, and
+///     <see cref="AgentEventVisitor"/> names every member, and
 ///     these tests reflect over the union so an unarmed subtype fails a test
 ///     instead of disappearing from the render path.
 /// </summary>
@@ -23,7 +23,7 @@ public class AgentEventVisitorCensusTests
     public async Task Every_AgentEvent_Subtype_Has_A_Visitor_Arm()
     {
         var gaps = new List<string>();
-        Census(typeof(AgentEvent), typeof(ChatScreenBridge.AgentEventVisitor), gaps);
+        Census(typeof(AgentEvent), typeof(AgentEventVisitor), gaps);
 
         await Assert.That(gaps.Count).IsEqualTo(0).Because(string.Join("\n", gaps));
     }
@@ -118,7 +118,7 @@ public class AgentEventVisitorCensusTests
         return ctor.Invoke(values);
     }
 
-    private sealed class AgentProbe : ChatScreenBridge.AgentEventVisitor
+    private sealed class AgentProbe : AgentEventVisitor
     {
         private string? _seen;
         public string Route(AgentEvent e) { base.Accept(e); return _seen ?? "<none>"; }

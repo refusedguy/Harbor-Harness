@@ -88,7 +88,7 @@ public sealed class BashErrorScenarioTests : CellForgePtyScenarioBase
 
         // Only the header's error glyph and the echoed command are asserted.
         // The result body does not repaint behind an approval gate (#1137),
-        // and the args summary is capped at 48 chars (ToolCardTracker.SummaryCap),
+        // and the args summary is capped at 48 chars (ToolArgsShaper.SummaryCap),
         // so the missing cwd is truncated out of the rendered card — the
         // command text is the arg fragment that actually survives on screen.
         string raw = Session.RawText;

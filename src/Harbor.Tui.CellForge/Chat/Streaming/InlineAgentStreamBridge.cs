@@ -78,13 +78,13 @@ public sealed class InlineAgentStreamBridge : IDisposable
     // ── Event dispatch (visitors, #2651) ────────────────────────────────────
 
     /// <summary>
-    ///     Inline half of the <see cref="ChatScreenBridge.AgentEventVisitor" />
+    ///     Inline half of the <see cref="AgentEventVisitor" />
     ///     dispatch. Every union member is declared explicitly; only six change
     ///     inline state, the rest are inert. <c>VisitUnknown</c> is inherited
     ///     and throws, so an unrecognised kind is never silently ignored.
     /// </summary>
     private sealed class InlineStreamEventVisitor(InlineAgentStreamBridge bridge)
-        : ChatScreenBridge.AgentEventVisitor
+        : AgentEventVisitor
     {
         public override void Visit(AgentStartEvent e) { }
         public override void Visit(TurnStartEvent e) { }

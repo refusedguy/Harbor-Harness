@@ -235,9 +235,9 @@ public class ChatScreenBridgeTests
     public async Task DiffExtraction_FromMetadata_AndFromOutput()
     {
         const string diff = "--- a/f\n+++ b/f\n@@ -1,1 +1,2 @@\n-old\n+new";
-        var viaMeta = ChatScreenBridge.TryExtractDiff(ToolResult.Success("ok", metadata: diff));
-        var viaOutput = ChatScreenBridge.TryExtractDiff(ToolResult.Success(diff));
-        var none = ChatScreenBridge.TryExtractDiff(ToolResult.Success("plain text output"));
+        var viaMeta = ToolDiffExtractor.TryExtractDiff(ToolResult.Success("ok", metadata: diff));
+        var viaOutput = ToolDiffExtractor.TryExtractDiff(ToolResult.Success(diff));
+        var none = ToolDiffExtractor.TryExtractDiff(ToolResult.Success("plain text output"));
 
         await Assert.That(viaMeta).IsEqualTo(diff);
         await Assert.That(viaOutput).IsEqualTo(diff);

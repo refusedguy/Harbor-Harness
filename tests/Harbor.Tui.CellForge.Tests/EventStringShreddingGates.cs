@@ -150,7 +150,7 @@ public sealed class EventStringShreddingGates
     private static PerfGateLeg DriveToolStartCost(int calls)
     {
         var panel = new ChatTimelinePanel("chat", 20, 4);
-        var tracker = new ToolCardTracker(panel);
+        var tracker = new ToolCardTracker(panel, new InlineImageAdapter(panel));
         JsonElement args = JsonDocument.Parse("""{"cmd":"make build","path":"src/a.cs"}""").RootElement.Clone();
 
         // The ids are built OUTSIDE the measured window: an interpolated
