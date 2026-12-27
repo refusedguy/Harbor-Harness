@@ -159,7 +159,7 @@ public sealed class ApprovalUiStateTests
         editing = editing.BackspaceReason().AppendReason("!");
         editing = editing.Decide(ApprovalChoice.Deny, editing.ReasonInput);
         await Assert.That(editing.Decision).IsEqualTo(ApprovalChoice.Deny);
-        await Assert.That(editing.RejectReason).IsEqualTo("not!");
+        await Assert.That(editing.RejectReason).IsEqualTo("no!");
         await Assert.That(editing.EditingReason).IsFalse();
 
         ApprovalGateState cancelled = gate.BeginReasonEntry().AppendReason("x").CancelReasonEntry();
