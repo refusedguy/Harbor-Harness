@@ -8,6 +8,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.Application.Configuration;
 using Harbor.Application.Observability;
 using Harbor.App.Cli.Hosting;
+using Harbor.Ipc;
 using Harbor.Terminal.Abstractions;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
@@ -419,6 +420,8 @@ internal sealed class ReplRunner
                 PanelSessions = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
                 SettingsClient = _rendererHost.GetService<Harbor.Ipc.IHarborSettingsClient>()
                     ?? _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
+                CatalogClient = _rendererHost.GetService<IHarborClient>()
+                    ?? new ProviderRegistryCatalogClient(_providers, _agentRegistry),
             },
             screens,
             sessionResult.Value,

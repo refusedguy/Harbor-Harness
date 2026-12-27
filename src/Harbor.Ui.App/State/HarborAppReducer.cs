@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
@@ -93,6 +94,10 @@ public static class HarborAppReducer
         HarborAppMsg.SetFileTreeFailed ff => HarborEffects.NoOp(SetFileTree(state, ff.Id, FileTreeSnapshot.Failed(ff.Directory, ff.Error))),
         HarborAppMsg.InvalidateFileTree inv => HarborEffects.NoOp(InvalidateFileTree(state, inv.Id)),
         HarborAppMsg.ToggleFileTreeExpansion ex => HarborEffects.NoOp(ToggleFileTreeExpansion(state, ex.Id, ex.Path)),
+        HarborAppMsg.ModelPicker message => HarborEffects.NoOp(state with
+        {
+            ModelPicker = ModelPickerReducer.Reduce(state.ModelPicker, message.Message),
+        }),
         _ => HarborEffects.NoOp(state)
     };
 

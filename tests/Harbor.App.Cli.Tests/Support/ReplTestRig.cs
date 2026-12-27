@@ -111,6 +111,7 @@ internal sealed class ReplTestRig : IDisposable
                 ClientHost = clientHost,
                 SettingsClient = (Harbor.Ipc.IHarborSettingsClient?)clientHost?.Client
                     ?? new StoreBackedSettingsClient(configStore, authStore, healthCheck),
+                CatalogClient = clientHost?.Client ?? new ProviderRegistryCatalogClient(providerRegistry, agentRegistry),
             },
             new CellForgeScreens(
                 screenSession,

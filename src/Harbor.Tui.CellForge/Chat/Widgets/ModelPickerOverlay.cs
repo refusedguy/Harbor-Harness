@@ -1,17 +1,17 @@
 using System.Globalization;
 using System.Text;
-using CSharpFunctionalExtensions;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.ModelPicker;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
 ///     Unified model picker: provider rail with live counts on the left, a flat
 ///     model table on the right, and a free-only toggle and search in the
-///     header. Global (all providers) is always the first view; provider,
-///     recent and favorite scopes narrow it without hiding the provider
-///     column. Selection + application stay with the host callbacks.
+///     header. The renderer-neutral state and controller live in
+///     <see cref="Harbor.Ui.App.ModelPicker.ModelPickerController" />; this widget
+///     only paints that state, hit-tests the painted regions and forwards keys.
 /// </summary>
 public sealed class ModelPickerOverlay
 {
@@ -27,213 +27,30 @@ public sealed class ModelPickerOverlay
     private const int Padding = 1;
     private static readonly string[] SpinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-    private readonly ModelPickerCatalogState _state = new();
+    private readonly ModelPickerController _controller;
     private readonly List<(Rect Rect, int Index)> _railHits = [];
     private readonly List<(Rect Rect, int Index)> _rowHits = [];
 
     private Rect _lastBox;
     private Rect _freeToggleHit;
 
-    internal ModelPickerCatalogState State => _state;
+    /// <summary>Wrap a renderer-neutral model picker controller.</summary>
+    public ModelPickerOverlay(ModelPickerController controller)
+    {
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
+    }
+
+    /// <summary>Current picker state from the shared store, owned by the controller.</summary>
+    public ModelPickerUiState State => _controller.State;
 
     /// <summary>True while the picker is up.</summary>
-    public bool Visible { get; private set; }
+    public bool Visible => State.IsOpen;
 
     /// <summary>Whether the footer keyboard hints are painted.</summary>
     public bool ShowHints { get; set; } = true;
 
-    /// <summary>Raised after a row is chosen and the picker closes.</summary>
-    public Action<ModelPickerModel> OnSelect { get; set; } = static _ => { };
-
-    /// <summary>Raised when the picker closes without a selection.</summary>
-    public Action OnClose { get; set; } = static () => { };
-
-    /// <summary>Raised from the error state when the user asks to retry.</summary>
-    public Action OnRetry { get; set; } = static () => { };
-
-    /// <summary>Opens the picker in the global view while the catalogue is loading.</summary>
-    public void ShowLoading(
-        IReadOnlyList<ModelPickerProviderInfo>? providers,
-        string currentProviderId = "",
-        string currentModelId = "")
-    {
-        Visible = true;
-        _state.ShowLoading(providers, currentProviderId, currentModelId);
-    }
-
-    /// <summary>Opens the picker in the global view over a loaded catalogue.</summary>
-    public void Show(
-        IReadOnlyList<ModelPickerModel> models,
-        IReadOnlyList<ModelPickerProviderInfo>? providers,
-        string currentProviderId = "",
-        string currentModelId = "")
-    {
-        ArgumentNullException.ThrowIfNull(models);
-        Visible = true;
-        _state.Show(models, providers, currentProviderId, currentModelId);
-    }
-
-    /// <summary>Opens the picker in the global view with a catalogue load error.</summary>
-    public void ShowError(
-        string error,
-        IReadOnlyList<ModelPickerProviderInfo>? providers,
-        string currentProviderId = "",
-        string currentModelId = "")
-    {
-        Visible = true;
-        _state.ShowError(error, providers, currentProviderId, currentModelId);
-    }
-
-    /// <summary>Closes the picker without firing <see cref="OnClose" />.</summary>
-    public void Hide()
-    {
-        Visible = false;
-        _state.Hide();
-        _rowHits.Clear();
-        _railHits.Clear();
-    }
-
-    private void CommitSelected(int? visibleRowIndex = null)
-    {
-        Maybe<ModelPickerModel> chosen = _state.CommitSelected(visibleRowIndex);
-        if (chosen.HasNoValue)
-        {
-            return;
-        }
-
-        Visible = false;
-        _rowHits.Clear();
-        _railHits.Clear();
-        OnSelect(chosen.Value);
-    }
-
-    private void Dismiss()
-    {
-        Hide();
-        OnClose();
-    }
-
-    /// <summary>Routes one key while the picker is visible.</summary>
-    public bool HandleKey(in KeyEvent key)
-    {
-        if (!Visible || key.EventType == KeyEventType.Release)
-        {
-            return false;
-        }
-
-        if (_state.Phase == ModelPickerPhase.Loading)
-        {
-            if (key.Key == KeyCode.Escape)
-            {
-                Dismiss();
-            }
-
-            return true;
-        }
-
-        if (_state.Phase == ModelPickerPhase.Error)
-        {
-            if (key.Key == KeyCode.Escape)
-            {
-                Dismiss();
-                return true;
-            }
-
-            if (key.Key == KeyCode.Enter
-                || (key.Key == KeyCode.Char && key.Character.Value == 'R'))
-            {
-                OnRetry();
-            }
-
-            return true;
-        }
-
-        if (key.Modifiers.IsCommandModifier())
-        {
-            return false;
-        }
-
-        switch (key.Key)
-        {
-            case KeyCode.Escape:
-                if (_state.Query.Length > 0)
-                {
-                    _state.ClearQuery();
-                }
-                else if (_state.FreeOnly)
-                {
-                    _state.ClearFreeOnly();
-                }
-                else if (_state.Scope != ModelPickerScope.All)
-                {
-                    _state.SelectRailAt(0);
-                }
-                else
-                {
-                    Dismiss();
-                }
-
-                return true;
-
-            case KeyCode.Enter:
-                CommitSelected();
-                return true;
-
-            case KeyCode.Up:
-                _state.MoveSelection(-1);
-                return true;
-
-            case KeyCode.Down:
-                _state.MoveSelection(1);
-                return true;
-
-            case KeyCode.PageUp:
-                _state.MoveSelectionPage(-1);
-                return true;
-
-            case KeyCode.PageDown:
-                _state.MoveSelectionPage(1);
-                return true;
-
-            case KeyCode.Home:
-                _state.MoveSelectionTo(0);
-                return true;
-
-            case KeyCode.End:
-                _state.MoveSelectionTo(_state.VisibleCount - 1);
-                return true;
-
-            case KeyCode.Left:
-                _state.MoveRail(-1);
-                return true;
-
-            case KeyCode.Right:
-                _state.MoveRail(1);
-                return true;
-
-            case KeyCode.Backspace:
-                _state.RemoveLastQueryChar();
-                return true;
-
-            case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
-                if (key.Character.Value == 'F')
-                {
-                    _state.ToggleFreeOnly();
-                    return true;
-                }
-
-                if (key.Character.Value < ' ')
-                {
-                    return false;
-                }
-
-                _state.AppendQuery(key.Character);
-                return true;
-
-            default:
-                return false;
-        }
-    }
+    /// <summary>Routes one key while the picker is visible; forwards to the controller.</summary>
+    public bool HandleKey(in KeyEvent key) => _controller.HandleKey(key);
 
     /// <summary>Handles a left click inside the picker (free toggle, rail, or row).</summary>
     public bool TryHandleMouse(int column, int row)
@@ -245,7 +62,7 @@ public sealed class ModelPickerOverlay
 
         if (_freeToggleHit.Width > 0 && _freeToggleHit.Contains(column, row))
         {
-            _state.ToggleFreeOnly();
+            _controller.ActivateFreeToggle();
             return true;
         }
 
@@ -254,9 +71,9 @@ public sealed class ModelPickerOverlay
             if (_railHits[i].Rect.Contains(column, row))
             {
                 int index = _railHits[i].Index;
-                if (index >= 0 && index < _state.RailCount)
+                if (index >= 0 && index < State.RailCount)
                 {
-                    _state.SelectRailAt(index);
+                    _controller.ActivateRail(index);
                 }
 
                 return true;
@@ -267,13 +84,16 @@ public sealed class ModelPickerOverlay
         {
             if (_rowHits[i].Rect.Contains(column, row))
             {
-                CommitSelected(_rowHits[i].Index);
+                _controller.ActivateRow(_rowHits[i].Index);
                 return true;
             }
         }
 
         return true;
     }
+
+    /// <summary>Current state read from the controller/store.</summary>
+    private ModelPickerUiState Current => _controller.State;
 
     /// <summary>Centered modal box, or the full viewport on narrow terminals.</summary>
     public Rect ComputeBox(Rect viewport)
@@ -362,19 +182,19 @@ public sealed class ModelPickerOverlay
 
         buffer.SetText(x, top, PanelChrome.FitOverlayText("PROVIDERS", width), new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Bold));
         int rows = Math.Max(0, footerY - 1 - (top + 1));
-        if (rows <= 0 || _state.RailCount == 0)
+        if (rows <= 0 || Current.RailCount == 0)
         {
             return;
         }
 
-        _state.EnsureRailVisible(rows);
-        int railOffset = _state.RailOffset;
-        for (int i = 0; i < rows && railOffset + i < _state.RailCount; i++)
+        _controller.EnsureRailVisible(rows);
+        int railOffset = Current.RailOffset;
+        for (int i = 0; i < rows && railOffset + i < Current.RailCount; i++)
         {
             int railIndex = railOffset + i;
-            ModelPickerRailItem item = _state.Rail[railIndex];
+            ModelPickerRailItem item = Current.Rail[railIndex];
             int y = top + 1 + i;
-            bool active = railIndex == _state.ActiveRailIndex;
+            bool active = railIndex == Current.ActiveRailIndex;
             string marker = active ? "▌ " : "  ";
             string count = item.Count.ToString(CultureInfo.InvariantCulture);
             int countWidth = Math.Min(4, Math.Max(1, UnicodeWidth.Width(count)));
@@ -394,15 +214,15 @@ public sealed class ModelPickerOverlay
 
     private void PaintHeader(ScreenBuffer buffer, int x, int top, int tableW)
     {
-        string searchText = _state.Query.Length == 0
+        string searchText = Current.Query.Length == 0
             ? "Search models  ❯ ▌"
-            : "Search models  ❯ " + _state.Query + "▌";
-        CellStyle searchStyle = _state.Query.Length == 0
+            : "Search models  ❯ " + Current.Query + "▌";
+        CellStyle searchStyle = Current.Query.Length == 0
             ? ChatPalette.Dim
             : new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
         buffer.SetText(x, top, PanelChrome.FitOverlayText(searchText, tableW), searchStyle);
 
-        string summary = _state.SummaryText;
+        string summary = Current.SummaryText;
         int summaryWidth = UnicodeWidth.Width(summary);
         int searchWidth = UnicodeWidth.Width(PanelChrome.FitOverlayText(searchText, tableW));
         if (summaryWidth > 0 && summaryWidth + 2 < tableW && searchWidth + 2 + summaryWidth <= tableW)
@@ -414,14 +234,14 @@ public sealed class ModelPickerOverlay
         const string filterPrefix = "Filter  ";
         const string toggleChecked = "[x] Free only";
         const string toggleUnchecked = "[ ] Free only";
-        string toggle = _state.FreeOnly ? toggleChecked : toggleUnchecked;
+        string toggle = Current.FreeOnly ? toggleChecked : toggleUnchecked;
         CellStyle prefixStyle = ChatPalette.Dim;
         buffer.SetText(x, filterY, PanelChrome.FitOverlayText(filterPrefix, tableW), prefixStyle);
         int prefixWidth = UnicodeWidth.Width(filterPrefix);
         int toggleWidth = Math.Min(UnicodeWidth.Width(toggle), Math.Max(0, tableW - prefixWidth));
         if (toggleWidth > 0)
         {
-            CellStyle toggleStyle = _state.FreeOnly ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
+            CellStyle toggleStyle = Current.FreeOnly ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
             buffer.SetText(x + prefixWidth, filterY, PanelChrome.FitOverlayText(toggle, toggleWidth), toggleStyle);
             _freeToggleHit = new Rect(x + prefixWidth, filterY, toggleWidth, 1);
         }
@@ -429,7 +249,7 @@ public sealed class ModelPickerOverlay
         int metaX = x + prefixWidth + UnicodeWidth.Width(toggle) + 3;
         if (metaX < x + tableW)
         {
-            string meta = "· click or F  · Provider: " + _state.ScopeLabel;
+            string meta = "· click or F  · Provider: " + Current.ScopeLabel;
             buffer.SetText(metaX, filterY, PanelChrome.FitOverlayText(meta, x + tableW - metaX), ChatPalette.Dim);
         }
     }
@@ -449,19 +269,19 @@ public sealed class ModelPickerOverlay
         buffer.SetText(x, ruleY, new string('─', tableW), PanelChrome.BorderStyle);
 
         int visibleRows = Math.Max(0, listRows);
-        _state.SetViewportRows(visibleRows);
-        if (_state.VisibleCount == 0)
+        _controller.SetViewportRows(visibleRows);
+        _controller.EnsureVisible();
+        if (Current.VisibleCount == 0)
         {
             PaintEmptyState(buffer, x, top, tableW, Math.Max(1, visibleRows));
             return;
         }
 
-        _state.EnsureVisible();
-        int offset = _state.Offset;
-        int selectedIndex = _state.SelectedIndex;
-        IReadOnlyList<ModelPickerEntry> visible = _state.VisibleEntries;
-        string currentProviderId = _state.CurrentProviderId;
-        string currentModelId = _state.CurrentModelId;
+        int offset = Current.Offset;
+        int selectedIndex = Current.SelectedIndex;
+        IReadOnlyList<ModelPickerEntry> visible = Current.VisibleEntries;
+        string currentProviderId = Current.CurrentProviderId;
+        string currentModelId = Current.CurrentModelId;
         int painted = 0;
         for (int i = offset; i < visible.Count && painted < visibleRows; i++, painted++)
         {
@@ -504,13 +324,13 @@ public sealed class ModelPickerOverlay
 
     private void PaintEmptyState(ScreenBuffer buffer, int x, int top, int tableW, int rows)
     {
-        string title = _state.EmptyTitle;
-        string hint = _state.EmptyHint;
+        string title = Current.EmptyTitle;
+        string hint = Current.EmptyHint;
         int y = top + Math.Max(0, Math.Min(2, (rows - 2) / 2));
-        CellStyle titleStyle = _state.Phase == ModelPickerPhase.Error
+        CellStyle titleStyle = Current.Phase == ModelPickerPhase.Error
             ? new CellStyle(ChatPalette.Error, attrs: StyleAttr.Bold)
             : ChatPalette.ToolArgs;
-        if (_state.Phase == ModelPickerPhase.Loading)
+        if (Current.Phase == ModelPickerPhase.Loading)
         {
             string frame = SpinnerFrames[(int)((Environment.TickCount64 / 120) % SpinnerFrames.Length)];
             title = frame + " " + title;
@@ -525,10 +345,10 @@ public sealed class ModelPickerOverlay
 
     private void PaintFooter(ScreenBuffer buffer, int x, int ruleY, int hintsY, int tableW)
     {
-        string position = _state.PositionText;
-        int visibleCount = _state.VisibleCount;
-        int offset = _state.Offset;
-        int lastVisibleRows = _state.LastVisibleRows;
+        string position = Current.PositionText;
+        int visibleCount = Current.VisibleCount;
+        int offset = Current.Offset;
+        int lastVisibleRows = Current.LastVisibleRows;
         if (visibleCount > 0)
         {
             string arrows = (offset > 0 ? "↑ " : "  ") + position + (offset + Math.Max(1, lastVisibleRows) < visibleCount ? " ↓" : "  ");
@@ -554,9 +374,9 @@ public sealed class ModelPickerOverlay
 
         if (ShowHints)
         {
-            string hints = _state.Phase == ModelPickerPhase.Loading
+            string hints = Current.Phase == ModelPickerPhase.Loading
                 ? "Esc close"
-                : _state.Phase == ModelPickerPhase.Error
+                : Current.Phase == ModelPickerPhase.Error
                     ? "Enter or R retry · Esc close"
                     : "↑↓ move · ←→ provider · F free-only · Enter pick · Esc back";
             buffer.SetText(x, hintsY, PanelChrome.FitOverlayText(hints, tableW), ChatPalette.Dim);

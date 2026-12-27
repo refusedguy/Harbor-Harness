@@ -45,7 +45,8 @@ internal sealed class UiDebugHost : IDisposable
     private readonly SettingsWindowLayer _settingsWindowLayer;
     private readonly SessionPickerOverlay _sessionPicker = new();
     private readonly SessionPickerOverlayLayer _sessionPickerLayer;
-    private readonly ModelPickerOverlay _modelPicker = new();
+    private readonly ModelPickerController _modelPickerController;
+    private readonly ModelPickerOverlay _modelPicker;
     private readonly ModelPickerOverlayLayer _modelPickerLayer;
     private readonly ProviderAuthController _providerAuthController;
     private readonly ProviderAuthOverlay _providerAuth;
@@ -125,6 +126,12 @@ internal sealed class UiDebugHost : IDisposable
         _sessionPickerLayer = new SessionPickerOverlayLayer(_sessionPicker);
         _sessionPicker.State.Clock = () => new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
         _sessionPicker.State.CurrentProjectDirectory = "/work/harbor";
+        _modelPickerController = new ModelPickerController(
+            new UiDebugModelPickerCatalog(),
+            new UiDebugModelPickerPort(_scenario),
+            _store,
+            new UiDebugModelPickerPort(_scenario));
+        _modelPicker = new ModelPickerOverlay(_modelPickerController);
         _modelPickerLayer = new ModelPickerOverlayLayer(_modelPicker);
         _providerAuthController = new ProviderAuthController(_store);
         _providerAuth = new ProviderAuthOverlay(_providerAuthController);
@@ -291,6 +298,8 @@ internal sealed class UiDebugHost : IDisposable
     internal SessionPickerOverlay SessionPicker => _sessionPicker;
 
     internal SessionPickerOverlayLayer SessionPickerLayer => _sessionPickerLayer;
+
+    internal ModelPickerController ModelPickerController => _modelPickerController;
 
     internal ModelPickerOverlay ModelPicker => _modelPicker;
 

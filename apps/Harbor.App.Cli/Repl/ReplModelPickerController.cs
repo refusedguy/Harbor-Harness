@@ -5,43 +5,48 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Application.Models;
+using Harbor.Ipc;
+using Harbor.Registries.Providers;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.State;
+
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     Owns the unified model picker: lazy overlay/layer creation, the provider
-///     snapshot and local-provider set, the async load generation guard, and
-///     applying a picked model to config, session, sidebar and agent.
+///     Thin TUI adapter for the unified model picker (ADR-088 S3): constructs the
+///     renderer-neutral <see cref="ModelPickerController" /> over the shared store
+///     and catalog role, and implements the host port that prepares the overlay,
+///     builds provider metadata and applies the picked model to config, session,
+///     sidebar and agent.
 /// </summary>
-internal sealed class ReplModelPickerController(CellForgeReplRunner host)
+internal sealed class ReplModelPickerController :
+    IModelPickerHostPort,
+    IModelPickerCatalogProjector
 {
+    private readonly CellForgeReplRunner _host;
+    private ModelPickerController? _controller;
     private ModelPickerOverlay? _overlay;
     private ModelPickerOverlayLayer? _layer;
-    private IReadOnlyList<ModelPickerProviderInfo> _providers = Array.Empty<ModelPickerProviderInfo>();
-    private HashSet<string> _localProviders = new(StringComparer.OrdinalIgnoreCase);
-    private int _generation;
 
-    /// <summary>Unified model picker (/model, Ctrl+M, later Settings Model row).</summary>
+    internal ReplModelPickerController(CellForgeReplRunner host)
+    {
+        _host = host;
+    }
+
+    /// <summary>Renderer-neutral model picker controller.</summary>
+    internal ModelPickerController Controller => _controller ??= CreateController();
+
+    /// <summary>Unified model picker overlay (paint/hit/key adapter).</summary>
     internal ModelPickerOverlay Overlay => _overlay ??= CreateOverlay();
 
     /// <summary>Overlay layer that paints and hit-tests the model picker.</summary>
     internal ModelPickerOverlayLayer Layer => _layer ??= new ModelPickerOverlayLayer(Overlay);
 
     /// <summary>True while the model picker is open.</summary>
-    internal bool Visible => Overlay.Visible;
+    internal bool Visible => Controller.IsVisible;
 
-    private ModelPickerOverlay CreateOverlay()
-    {
-        var picker = new ModelPickerOverlay { ShowHints = host.SettingsFlow.Current.Hints };
-        picker.OnSelect = selected => TaskFireAndForget.Forget(
-            ApplySelectionAsync(selected),
-            ex => CellForgeReplRunnerLog.ModelPickerSwitchFailed(host.Log, ex));
-        picker.OnRetry = () => TaskFireAndForget.Forget(
-            LoadAsync(CancellationToken.None),
-            ex => CellForgeReplRunnerLog.ModelPickerLoadFailed(host.Log, ex));
-        return picker;
-    }
+    internal Task OpenAsync(CancellationToken ct) => Controller.OpenAsync(ct);
 
     internal void SetShowHints(bool showHints)
     {
@@ -51,50 +56,27 @@ internal sealed class ReplModelPickerController(CellForgeReplRunner host)
         }
     }
 
-    internal async Task OpenAsync(CancellationToken ct)
+    private ModelPickerController CreateController()
     {
-        if (host.Agent.IsRunning())
-        {
-            host.Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
-            host._wake.Writer.TryWrite(null);
-            return;
-        }
-
-        host._palette.Model.Hide();
-        if (host.Overlays.SessionPicker.Visible)
-        {
-            host.Overlays.SessionPicker.Hide();
-        }
-
-        _providers = await BuildProvidersAsync(ct).ConfigureAwait(false);
-        var local = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < _providers.Count; i++)
-        {
-            if (_providers[i].IsLocal)
-            {
-                local.Add(_providers[i].Id);
-            }
-        }
-
-        _localProviders = local;
-        _generation++;
-        Overlay.ShowLoading(_providers, host.SessionModel.ProviderId, host.SessionModel.Model);
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
-        await LoadAsync(ct).ConfigureAwait(false);
+        IHarborCatalogClient catalog = _host.CatalogClient
+            ?? new ProviderRegistryCatalogClient(_host.ProviderRegistry, _host.AgentRegistry);
+        return new ModelPickerController(catalog, this, _host._replStore, this);
     }
+
+    private ModelPickerOverlay CreateOverlay() =>
+        new(Controller) { ShowHints = _host.SettingsFlow.Current.Hints };
 
     private async Task<IReadOnlyList<ModelPickerProviderInfo>> BuildProvidersAsync(CancellationToken ct)
     {
         IReadOnlyDictionary<string, bool> keys;
-        Result<IReadOnlyDictionary<string, bool>> listed = await host.AuthStore.ListApiKeysAsync(ct).ConfigureAwait(false);
+        Result<IReadOnlyDictionary<string, bool>> listed = await _host.AuthStore.ListApiKeysAsync(ct).ConfigureAwait(false);
         if (listed.IsSuccess)
         {
             keys = listed.Value;
         }
         else
         {
-            host.Bridge.AppendSystemLine($"! Could not read provider keys: {listed.Error}");
+            _host.Bridge.AppendSystemLine($"! Could not read provider keys: {listed.Error}");
             keys = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -112,7 +94,7 @@ internal sealed class ReplModelPickerController(CellForgeReplRunner host)
             providers.Add(new ModelPickerProviderInfo(preset.Id, preset.DisplayName, preset.RequiresApiKey, hasKey, local));
         }
 
-        foreach (ProviderId pid in host.ProviderRegistry.GetRegisteredProviderIds())
+        foreach (ProviderId pid in _host.ProviderRegistry.GetRegisteredProviderIds())
         {
             if (string.IsNullOrWhiteSpace(pid.Value) || !seen.Add(pid.Value))
             {
@@ -125,55 +107,13 @@ internal sealed class ReplModelPickerController(CellForgeReplRunner host)
         return providers;
     }
 
-    private async Task LoadAsync(CancellationToken ct)
-    {
-        int generation = _generation;
-        Overlay.ShowLoading(_providers, host.SessionModel.ProviderId, host.SessionModel.Model);
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
-
-        Result<IReadOnlyList<ModelInfo>> loaded =
-            await host.ProviderRegistry.GetAllModelsAsync(ct).ConfigureAwait(false);
-        if (generation != _generation || !Overlay.Visible)
-        {
-            return;
-        }
-
-        if (loaded.IsFailure)
-        {
-            Overlay.ShowError(loaded.Error, _providers, host.SessionModel.ProviderId, host.SessionModel.Model);
-            host._replStore.DamageAll();
-            host._wake.Writer.TryWrite(null);
-            return;
-        }
-
-        var models = new List<ModelPickerModel>(loaded.Value.Count);
-        foreach (ModelInfo model in loaded.Value)
-        {
-            bool local = _localProviders.Contains(model.ProviderId);
-            ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, local);
-            models.Add(new ModelPickerModel(
-                row.ModelId,
-                row.ProviderId,
-                row.DisplayName,
-                row.ContextWindow,
-                row.PriceText,
-                row.IsFree,
-                row.IsLocalProvider));
-        }
-
-        Overlay.Show(models, _providers, host.SessionModel.ProviderId, host.SessionModel.Model);
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
-    }
-
     private async Task ApplySelectionAsync(ModelPickerModel picked)
     {
         string providerId = picked.ProviderId;
         string modelId = picked.ModelId;
         string canonicalModel = picked.CanonicalId;
 
-        Result result = await host.ConfigStore.UpdateAsync(c =>
+        Result result = await _host.ConfigStore.UpdateAsync(c =>
         {
             c.Provider = providerId;
             c.Model = canonicalModel;
@@ -182,37 +122,81 @@ internal sealed class ReplModelPickerController(CellForgeReplRunner host)
 
         if (result.IsSuccess)
         {
-            host.Bridge.AppendSystemLine($"✓ Model switched to {canonicalModel}");
-            host._status.Model = canonicalModel;
-            if (host.Screen.Sidebar is { } sb)
+            _host.Bridge.AppendSystemLine($"✓ Model switched to {canonicalModel}");
+            _host._status.Model = canonicalModel;
+            if (_host.Screen.Sidebar is { } sb)
             {
                 sb.State = sb.State with
                 {
                     Model = canonicalModel,
-                    ContextWindow = await host.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None).ConfigureAwait(false),
+                    ContextWindow = await _host.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None).ConfigureAwait(false),
                 };
             }
 
-            host._selection.Clear();
-            var agentDef = host.AgentRegistry.GetAgent(AgentName.Create(host.SessionModel.Agent));
+            _host._selection.Clear();
+            var agentDef = _host.AgentRegistry.GetAgent(AgentName.Create(_host.SessionModel.Agent));
             if (agentDef.IsSuccess)
             {
-                Session updated = host.SessionModel with { ProviderId = providerId, Model = modelId };
-                host.SessionModel = updated;
-                host.Agent.Initialize(updated, agentDef.Value.WithModel(modelId, providerId));
-                _ = host._replStore.Dispatch(new HarborAppMsg.ConfigureRuntime(updated.Model, providerId, updated.Agent));
+                Session updated = _host.SessionModel with { ProviderId = providerId, Model = modelId };
+                _host.SessionModel = updated;
+                _host.Agent.Initialize(updated, agentDef.Value.WithModel(modelId, providerId));
+                _ = _host._replStore.Dispatch(new HarborAppMsg.ConfigureRuntime(updated.Model, providerId, updated.Agent));
             }
             else
             {
-                host.Bridge.AppendSystemLine($"! Model saved, but active agent rebind failed: {agentDef.Error}");
+                _host.Bridge.AppendSystemLine($"! Model saved, but active agent rebind failed: {agentDef.Error}");
             }
         }
         else
         {
-            host.Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
+            _host.Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
         }
 
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        _host._replStore.DamageAll();
+        _host._wake.Writer.TryWrite(null);
+    }
+
+    bool IModelPickerHostPort.IsAgentRunning => _host.Agent.IsRunning();
+
+    string IModelPickerHostPort.CurrentProviderId => _host.SessionModel.ProviderId;
+
+    string IModelPickerHostPort.CurrentModelId => _host.SessionModel.Model;
+
+    Task<IReadOnlyList<ModelPickerProviderInfo>> IModelPickerHostPort.BuildProvidersAsync(CancellationToken ct) =>
+        BuildProvidersAsync(ct);
+
+    void IModelPickerHostPort.PrepareForOpen()
+    {
+        _host._palette.Model.Hide();
+        if (_host.Overlays.SessionPicker.Visible)
+        {
+            _host.Overlays.SessionPicker.Hide();
+        }
+    }
+
+    Task IModelPickerHostPort.ApplySelectionAsync(ModelPickerModel model, CancellationToken ct) =>
+        ApplySelectionAsync(model);
+
+    void IModelPickerHostPort.AppendSystemLine(string line) => _host.Bridge.AppendSystemLine(line);
+
+    void IModelPickerHostPort.WakeUp() => _host._wake.Writer.TryWrite(null);
+
+    void IModelPickerHostPort.ReportSelectionFailure(Exception error) =>
+        CellForgeReplRunnerLog.ModelPickerSwitchFailed(_host.Log, error);
+
+    void IModelPickerHostPort.ReportLoadFailure(Exception error) =>
+        CellForgeReplRunnerLog.ModelPickerLoadFailed(_host.Log, error);
+
+    ModelPickerModel IModelPickerCatalogProjector.Project(ModelInfo model, bool isLocalProvider)
+    {
+        ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, isLocalProvider);
+        return new ModelPickerModel(
+            row.ModelId,
+            row.ProviderId,
+            row.DisplayName,
+            row.ContextWindow,
+            row.PriceText,
+            row.IsFree,
+            row.IsLocalProvider);
     }
 }

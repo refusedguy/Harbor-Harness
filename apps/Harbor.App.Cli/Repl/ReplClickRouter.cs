@@ -503,9 +503,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         switch (HitSidebarHeader(col, row))
         {
             case SidebarHeader.Model:
-                await new ModelCommand()
-                    .ExecuteAsync(new TuiCommandContext(host, "model"), ct)
-                    .ConfigureAwait(false);
+                await host.Overlays.ModelPicker.OpenAsync(ct).ConfigureAwait(false);
                 return true;
             case SidebarHeader.Sessions:
             case SidebarHeader.Directory:
