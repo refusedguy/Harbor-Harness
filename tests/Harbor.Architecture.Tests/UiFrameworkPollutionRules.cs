@@ -270,8 +270,8 @@ public sealed class UiFrameworkPollutionRules
             sources.Select(s => (s.Path, s.Source)));
         Dictionary<string, string[]> ledger = LedgerByFile();
 
-        await Assert.That(sources.Count).IsGreaterThan(100)
-            .Because($"the Ui.Framework source walk must see >100 files; saw {sources.Count}");
+        await Assert.That(sources.Count).IsGreaterThan(80)
+            .Because($"the Ui.Framework source walk must see the surviving generic source set (>80 files after F5b); saw {sources.Count}");
         await Assert.That(current.Count).IsGreaterThanOrEqualTo(2)
             .Because($"the Harbor-specificity detector must see the frozen debt (2 files today); saw {current.Count}");
         await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(4)

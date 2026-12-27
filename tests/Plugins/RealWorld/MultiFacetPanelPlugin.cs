@@ -2,9 +2,9 @@
 //
 // What it exercises: RwMultiPlugin is an IToolPlugin, an ITuiPanelPlugin and an
 // IAgentPlugin in a single class. The panel half names Harbor.Ui.App.Panels types,
-// which resolve through the declared contract tier (Harbor.Ui.Framework.State by
-// deployment-directory name) rather than through whatever the host happened to have loaded
-// first. The test asserts all three registrations land on the host: the tool executes,
+// which resolve through the declared contract tier (Harbor.Ui.App for the panels and
+// Harbor.Ui.Framework.State for UiKey, both by deployment-directory name) rather than
+// through whatever the host happened to have loaded first. The test asserts all three registrations land on the host: the tool executes,
 // the panel provider is stored, and the agent definition is stored.
 
 using System.Text.Json;
@@ -16,6 +16,7 @@ using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Plugins;
 using Harbor.Abstractions.Tools;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 
 public sealed class RwMultiPlugin : IToolPlugin, ITuiPanelPlugin, IAgentPlugin
