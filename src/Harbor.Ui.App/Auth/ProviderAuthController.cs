@@ -1,3 +1,4 @@
+using System.Text;
 using System.Collections.Concurrent;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Tools;
