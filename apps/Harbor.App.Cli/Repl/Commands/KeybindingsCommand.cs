@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -11,15 +12,17 @@ internal sealed class KeybindingsCommand : ITuiCommand
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Keybindings", "keybindings", KeybindingsCatalog.BuildItems(),
-            OnCommitAsync: (_, _) =>
+        host.Palette.PushFrame(new PaletteFrame(
+            "Keybindings",
+            "keybindings",
+            KeybindingsCatalog.BuildItems(),
+            PreserveOrder: true),
+            onCommitAsync: (_, _) =>
             {
-                host.Palette.Model.Hide();
+                host.Palette.Hide();
                 host.WakeUp();
                 return Task.CompletedTask;
-            },
-            PreserveOrder: true));
+            });
         host.WakeUp();
         return Task.CompletedTask;
     }

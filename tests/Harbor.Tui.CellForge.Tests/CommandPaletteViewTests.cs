@@ -27,7 +27,7 @@ public class CommandPaletteViewTests
     private static CommandPaletteView Open() 
     {
         var palette = new CommandPaletteView();
-        palette.Model.Show(Commands);
+        palette.Controller.Show(Commands);
         return palette;
     }
 
@@ -39,9 +39,9 @@ public class CommandPaletteViewTests
     {
         var palette = Open();
 
-        await Assert.That(palette.Model.Visible).IsTrue();
-        await Assert.That(palette.Model.Results).Count().IsEqualTo(Commands.Length);
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.State.Visible).IsTrue();
+        await Assert.That(palette.State.Results).Count().IsEqualTo(Commands.Length);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
     }
 
     [Test]
@@ -52,9 +52,9 @@ public class CommandPaletteViewTests
         _ = palette.HandleKey(KeyEvent.Char(new Rune('o')));
         _ = palette.HandleKey(KeyEvent.Char(new Rune('r')));
 
-        await Assert.That(palette.Model.Query).IsEqualTo("for");
-        await Assert.That(palette.Model.Results).Count().IsEqualTo(1);
-        await Assert.That(palette.Model.Results[0].Id).IsEqualTo("fork");
+        await Assert.That(palette.State.Query).IsEqualTo("for");
+        await Assert.That(palette.State.Results).Count().IsEqualTo(1);
+        await Assert.That(palette.State.Results[0].Id).IsEqualTo("fork");
     }
 
     [Test]
@@ -63,8 +63,8 @@ public class CommandPaletteViewTests
         var palette = Open();
         _ = palette.HandleKey(Key(KeyCode.Escape));
 
-        await Assert.That(palette.Model.Visible).IsFalse();
-        await Assert.That(palette.Model.Results).Count().IsEqualTo(0);
+        await Assert.That(palette.State.Visible).IsFalse();
+        await Assert.That(palette.State.Results).Count().IsEqualTo(0);
     }
 
     [Test]
@@ -72,42 +72,57 @@ public class CommandPaletteViewTests
     {
         var palette = Open();
         _ = palette.HandleKey(Key(KeyCode.Up)); // clamped at 0
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
 
         _ = palette.HandleKey(Key(KeyCode.Down));
         _ = palette.HandleKey(Key(KeyCode.Down));
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(2);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(2);
 
         _ = palette.HandleKey(Key(KeyCode.PageUp));
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0); // clamped again
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0); // clamped again
     }
 
     [Test]
     public async Task HandleKey_Enter_CommitsSelected_AndHides()
     {
-        var palette = Open();
+        var palette = new CommandPaletteView();
         CommandItem? committed = null;
-        palette.Model.OnCommit = item => committed = item;
+        palette.Controller.PushFrame(
+            new PaletteFrame("Commands", "", Commands, ActionId: CommandPaletteActions.ExecuteItem),
+            onCommitAsync: (item, _) =>
+            {
+                committed = item;
+                palette.Controller.Hide();
+                return Task.CompletedTask;
+            });
 
         _ = palette.HandleKey(Key(KeyCode.Down));
         _ = palette.HandleKey(Key(KeyCode.Enter));
+        _ = await palette.Controller.ExecutePendingAsync(CancellationToken.None);
 
         await Assert.That(committed).IsNotNull();
         await Assert.That(committed!.Id).IsEqualTo("fork");
-        await Assert.That(palette.Model.Visible).IsFalse();
+        await Assert.That(palette.State.Visible).IsFalse();
     }
 
     [Test]
     public async Task HandleKey_Enter_OnEmptyResults_StaysOpenWithoutCommit()
     {
-        var palette = Open();
+        var palette = new CommandPaletteView();
         bool committed = false;
-        palette.Model.OnCommit = _ => committed = true;
+        palette.Controller.PushFrame(
+            new PaletteFrame("Commands", "", Commands, ActionId: CommandPaletteActions.ExecuteItem),
+            onCommitAsync: (_, _) =>
+            {
+                committed = true;
+                return Task.CompletedTask;
+            });
         _ = palette.HandleKey(KeyEvent.Char(new Rune('ж'))); // no match
         _ = palette.HandleKey(Key(KeyCode.Enter));
+        _ = await palette.Controller.ExecutePendingAsync(CancellationToken.None);
 
         await Assert.That(committed).IsFalse();
-        await Assert.That(palette.Model.Visible).IsTrue(); // nothing to run — stay open until Esc
+        await Assert.That(palette.State.Visible).IsTrue(); // nothing to run — stay open until Esc
     }
 
     [Test]
@@ -127,7 +142,7 @@ public class CommandPaletteViewTests
         _ = palette.HandleKey(KeyEvent.Char(new Rune('o')));
         _ = palette.HandleKey(Key(KeyCode.Backspace));
 
-        await Assert.That(palette.Model.Query).IsEqualTo("m");
+        await Assert.That(palette.State.Query).IsEqualTo("m");
     }
 
     [Test]
@@ -180,12 +195,12 @@ public class CommandPaletteViewTests
         _ = palette.HandleKey(Key(KeyCode.Down));
         _ = palette.HandleKey(Key(KeyCode.Down));
 
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(2);
-        await Assert.That(palette.Model.NavState.Selected).IsEqualTo(2);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(2);
+        await Assert.That(palette.State.VisualRowForSelectable(palette.State.SelectedIndex)).IsEqualTo(2);
 
         _ = palette.HandleKey(Key(KeyCode.Up));
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(1);
-        await Assert.That(palette.Model.NavState.Selected).IsEqualTo(1);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(1);
+        await Assert.That(palette.State.VisualRowForSelectable(palette.State.SelectedIndex)).IsEqualTo(1);
     }
 
     [Test]
@@ -193,12 +208,12 @@ public class CommandPaletteViewTests
     {
         var palette = PaletteFixtures.OpenMany(12);
         _ = palette.HandleKey(Key(KeyCode.PageDown));
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(5);
-        await Assert.That(palette.Model.NavState.Selected).IsEqualTo(5);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(5);
+        await Assert.That(palette.State.VisualRowForSelectable(palette.State.SelectedIndex)).IsEqualTo(5);
 
         _ = palette.HandleKey(Key(KeyCode.PageUp));
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
-        await Assert.That(palette.Model.NavState.Selected).IsEqualTo(0);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.State.VisualRowForSelectable(palette.State.SelectedIndex)).IsEqualTo(0);
     }
 
     [Test]
@@ -214,24 +229,24 @@ public class CommandPaletteViewTests
     public async Task HandleKey_Escape_PopsDrillDownFrame()
     {
         var palette = Open();
-        palette.Model.PushFrame(new PaletteFrame("Child", "root/child", [new("leaf", "Leaf")]));
+        palette.Controller.PushFrame(new PaletteFrame("Child", "root/child", [new("leaf", "Leaf")]));
 
         _ = palette.HandleKey(Key(KeyCode.Escape));
 
-        await Assert.That(palette.Model.CurrentBreadcrumb).IsEqualTo(string.Empty);
-        await Assert.That(palette.Model.Visible).IsTrue();
+        await Assert.That(palette.State.CurrentBreadcrumb).IsEqualTo(string.Empty);
+        await Assert.That(palette.State.Visible).IsTrue();
     }
 
     [Test]
     public async Task HandleKey_Backspace_OnEmptyQuery_PopsDrillDownFrame()
     {
         var palette = Open();
-        palette.Model.PushFrame(new PaletteFrame("Child", "root/child", [new("leaf", "Leaf")]));
+        palette.Controller.PushFrame(new PaletteFrame("Child", "root/child", [new("leaf", "Leaf")]));
 
         _ = palette.HandleKey(Key(KeyCode.Backspace));
 
-        await Assert.That(palette.Model.CurrentBreadcrumb).IsEqualTo(string.Empty);
-        await Assert.That(palette.Model.Visible).IsTrue();
+        await Assert.That(palette.State.CurrentBreadcrumb).IsEqualTo(string.Empty);
+        await Assert.That(palette.State.Visible).IsTrue();
     }
 
     [Test]
@@ -243,9 +258,9 @@ public class CommandPaletteViewTests
             _ = palette.HandleKey(KeyEvent.Char(new Rune(c)));
         }
 
-        await Assert.That(palette.Model.Query).IsEqualTo("quit");
-        await Assert.That(palette.Model.Results).Count().IsEqualTo(1);
-        await Assert.That(palette.Model.Results[0].Id).IsEqualTo("quit");
+        await Assert.That(palette.State.Query).IsEqualTo("quit");
+        await Assert.That(palette.State.Results).Count().IsEqualTo(1);
+        await Assert.That(palette.State.Results[0].Id).IsEqualTo("quit");
     }
 
     [Test]
@@ -253,22 +268,22 @@ public class CommandPaletteViewTests
     {
         var palette = Open();
         CommandItem? committed = null;
-        palette.Model.PushFrame(new PaletteFrame(
-            "Child", "root/child", [new("leaf", "Leaf")],
-            OnCommitAsync: (item, _) =>
+        palette.Controller.PushFrame(
+            new PaletteFrame("Child", "root/child", [new("leaf", "Leaf")]),
+            onCommitAsync: (item, _) =>
             {
                 committed = item;
                 return Task.CompletedTask;
-            }));
+            });
 
         _ = palette.HandleKey(Key(KeyCode.Enter));
-        var pending = palette.Model.TakePendingCommit();
+        var pending = palette.Controller.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
-        await Assert.That(pending!.Value.Item.Id).IsEqualTo("leaf");
+        await Assert.That(pending!.Item.Id).IsEqualTo("leaf");
         await Assert.That(committed).IsNull(); // host runs the continuation, not the widget
 
         _ = palette.HandleKey(Key(KeyCode.Escape));
-        await Assert.That(palette.Model.TakePendingCommit()).IsNull(); // dropped with the frame
+        await Assert.That(palette.Controller.TakePendingCommit()).IsNull(); // dropped with the frame
     }
 
     [Test]

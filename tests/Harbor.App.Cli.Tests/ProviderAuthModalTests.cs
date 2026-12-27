@@ -183,12 +183,10 @@ public sealed class ProviderAuthModalTests
         var store = new MemoryAuthConfigStore();
         using var rig = CreateRig(store);
         await RunCommandAsync(new AuthCommand(), (ITuiCommandSurface)rig.Runner, "auth");
-        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
         PaletteKeys.Type(rig.Runner._palette, "set");
         _ = rig.Runner._palette.HandleKey(Enter());
-        var pending = rig.Runner._palette.Model.TakePendingCommit();
-        await Assert.That(pending).IsNotNull();
-        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+        await Assert.That(await rig.Runner._palette.Controller.ExecutePendingAsync(CancellationToken.None)).IsTrue();
         await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsTrue();
     }
 

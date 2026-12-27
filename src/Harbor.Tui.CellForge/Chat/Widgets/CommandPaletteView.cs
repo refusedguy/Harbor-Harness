@@ -1,42 +1,18 @@
 using Harbor.Tui.CellForge.Generic.Widgets;
-using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
-// The global KeyEvent/KeyCode/KeyModifiers aliases point at the legacy Rendering
-// input vocabulary, while KeyContext/KeyGesture live in the engine vocabulary.
-// Name the engine namespace so the two never get mixed up at a call site (#3628).
-using EngineInput = Harbor.Tui.CellForge.Input;
-using KeyContext = Harbor.Tui.CellForge.Input.KeyContext;
-using KeyGesture = Harbor.Tui.CellForge.Input.KeyGesture;
+using Harbor.Ui.App.Palette;
+using Harbor.Ui.App.State;
+
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
-/// Command palette overlay (ctrl+p pattern): fuzzy-filtered command list
-/// with keyboard navigation and suggested defaults. The view is UI-only —
-/// hosts subscribe via <see cref="CommandPaletteModel.OnCommit" /> and keep
-/// command semantics out of the widget. Paint draws a bordered box; the host
-/// decides overlay placement by passing a <see cref="Rect" />.
+///     Command palette overlay (ctrl+p pattern): paints the app-owned
+///     <see cref="CommandPaletteUiState" />, measures its fitted box, syncs the
+///     viewport and forwards keys to <see cref="CommandPaletteController" />.
+///     State, filtering, ranking, navigation and commit/input effects live in
+///     <c>Harbor.Ui.App.Palette</c>; the view owns no callbacks and no palette
+///     state of its own.
 /// </summary>
-/// <remarks>
-///     Items sharing a non-empty <see cref="CommandItem.Group" /> are
-///     rendered under a non-selectable section header in the empty-query
-///     overview and in filtered results; the category is never repeated in a
-///     row's detail. Group headers do not participate in keyboard selection —
-///     <see cref="CommandPaletteModel.SelectedIndex" /> and key navigation
-///     skip them. List scrolling is owned by <see cref="ScrollableViewport" />
-///     with a <see cref="Scrollbar" /> overlay painted over the list rows'
-///     border column.
-///
-///     <see cref="CommandPaletteModel" /> owns content and navigation state
-///     (frames, query, filter/ranking policies, aliases, selection, scroll and
-///     pending continuations); this view paints from that state snapshot and
-///     routes key input into its transitions. Selection + scroll live outside
-///     the widget (#1158, ratatui <c>StatefulWidget</c> analog, same recipe as
-///     <c>FilePickerView</c> #1391): <see cref="CommandPaletteModel.NavState" />
-///     survives frames and owns the selectable axis.
-///     <see cref="Paint(ScreenBuffer, Rect, GenericNavState)" /> renders with
-///     any count-compatible state, so two palettes can share one. The
-///     <see cref="Paint(ScreenBuffer, Rect)" /> path is unchanged.
-/// </remarks>
 public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 {
     private const int MinimumWidth = 24;
@@ -47,90 +23,52 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     private const int CompactMaxHeight = 9;
     private const int CompactMarkerWidth = 2;
 
-    // #3628: the palette is a MODAL key context. Gestures resolve to opaque
-    // action ids owned here, never to ChatKeyMap's global vocabulary. PageUp
-    // and PageDown share one action; direction comes from the key. Arbitrary
-    // runes are the one gesture a KeyGesture cannot express (it matches one
-    // exact rune), so they resolve to TypeAction by fallback in HandleKey.
-    private const string PageAction = "page";
-    private const string TypeAction = "type";
+    private readonly record struct CommandPaletteWindow(
+        bool UseExternal,
+        int SelectedVisualRow,
+        int FirstVisibleRow);
 
-    private static readonly EngineInput.KeyContext PaletteContext = CreatePaletteContext();
-
-    private static EngineInput.KeyContext CreatePaletteContext()
+    /// <summary>Wrap a renderer-neutral command palette controller.</summary>
+    public CommandPaletteView(CommandPaletteController controller)
     {
-        var context = new EngineInput.KeyContext("palette");
-        context.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.Escape), "back");
-        context.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.Enter), "commit");
-        context.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.Up), "move-up");
-        context.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.Down), "move-down");
-        context.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.PageUp), PageAction);
-        context.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.PageDown), PageAction);
-        context.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.Backspace), "backspace");
-        return context;
+        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
     }
 
-    // The widget's public key type is the legacy Rendering KeyEvent; KeyContext
-    // matches the engine's verbatim-identical port. Map by ordinal so the two
-    // vocabularies stay decoupled (no cast between unrelated types at call sites).
-    private static EngineInput.KeyEvent ToEngineKey(in KeyEvent key) => new(
-        (EngineInput.KeyCode)(int)key.Key,
-        key.Character,
-        (EngineInput.KeyModifiers)(int)key.Modifiers,
-        (EngineInput.KeyEventType)(int)key.EventType,
-        key.IsKittyEncoded,
-        key.Codepoint);
-
-    // Local translation of the opaque action ids to a closed set. The gate on
-    // string-dispatched switch STATEMENTS (#1575) keeps those ladders out of
-    // src/; an enum dispatch keeps this one out while the KeyContext stays the
-    // single owner of the gesture -> action vocabulary.
-    private enum PaletteAction : byte
+    /// <summary>Create a view over a fresh store/controller (tests and previews).</summary>
+    public CommandPaletteView()
+        : this(new CommandPaletteController(HarborAppReducer.CreateStore()))
     {
-        None,
-        Back,
-        Commit,
-        MoveUp,
-        MoveDown,
-        Page,
-        Backspace,
-        Type,
     }
 
-    private static PaletteAction ResolveAction(string? action) => action switch
-    {
-        "back" => PaletteAction.Back,
-        "commit" => PaletteAction.Commit,
-        "move-up" => PaletteAction.MoveUp,
-        "move-down" => PaletteAction.MoveDown,
-        PageAction => PaletteAction.Page,
-        "backspace" => PaletteAction.Backspace,
-        TypeAction => PaletteAction.Type,
-        _ => PaletteAction.None,
-    };
+    /// <summary>Renderer-neutral controller/store owner of the palette state.</summary>
+    public CommandPaletteController Controller { get; }
 
-    /// <summary>Content and navigation state painted and driven by this view.</summary>
-    public CommandPaletteModel Model { get; } = new();
+    /// <summary>Current palette state snapshot from the controller/store.</summary>
+    public CommandPaletteUiState State => Controller.State;
+
+    /// <summary>True while the palette is shown.</summary>
+    public bool Visible => State.Visible;
 
     /// <summary>Whether the footer keyboard hints are painted.</summary>
     public bool ShowHints { get; set; } = true;
 
     /// <summary>
-    /// Content-fitted outer width in cells, borders included. Covers the query
-    /// row, every group header and item row (detail plus the reserved shortcut
-    /// column), the empty-result note and the hint footer so hosts can size the
-    /// modal from its content instead of a fixed 56-column box.
+    ///     Content-fitted outer width in cells, borders included. Covers the query
+    ///     row, every group header and item row (detail plus the reserved shortcut
+    ///     column), the empty-result note and the hint footer so hosts can size the
+    ///     modal from its content instead of a fixed 56-column box.
     /// </summary>
     public int PreferredWidth
     {
         get
         {
-            int titleColumn = TitleColumnWidth();
+            CommandPaletteUiState state = State;
+            int titleColumn = TitleColumnWidth(state);
             int rowWidth = 0;
             int shortcutWidth = 0;
-            bool compact = Model.IsCompact;
+            bool compact = state.IsCompact;
             int markerWidth = compact ? CompactMarkerWidth : 0;
-            foreach (var row in Model.Rows)
+            foreach (CommandPaletteRow row in state.Rows)
             {
                 if (row.IsHeader)
                 {
@@ -153,11 +91,11 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 rowWidth = Math.Max(rowWidth, markerWidth + lineWidth);
             }
 
-            string queryText = BuildQueryText(out _);
+            string queryText = BuildQueryText(state, out _);
             int queryWidth = UnicodeWidth.Width(queryText);
-            int footerWidth = Model.Rows.Count == 0
+            int footerWidth = state.Rows.Length == 0
                 ? UnicodeWidth.Width("(no matches)")
-                : UnicodeWidth.Width(BuildHints());
+                : UnicodeWidth.Width(BuildHints(state));
             int withShortcut = shortcutWidth > 0
                 ? rowWidth + ShortcutGap + shortcutWidth
                 : rowWidth;
@@ -171,9 +109,16 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// anchored picker bounds this to 6-9 total rows so it never becomes a
     /// centered modal; the modal presentation keeps the full list height.
     /// </summary>
-    public int PreferredHeight => Model.IsCompact
-        ? Math.Clamp(Model.Rows.Count + 4, CompactMinHeight, CompactMaxHeight)
-        : Model.Rows.Count + 5;
+    public int PreferredHeight
+    {
+        get
+        {
+            CommandPaletteUiState state = State;
+            return state.IsCompact
+                ? Math.Clamp(state.Rows.Length + 4, CompactMinHeight, CompactMaxHeight)
+                : state.Rows.Length + 5;
+        }
+    }
 
     /// <summary>
     /// Returns the content-fitted width capped by the host's available columns.
@@ -193,54 +138,12 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// Handles a key while visible. Returns true when consumed — hosts must
     /// stop routing the event (notably Enter/Escape) to other handlers.
     /// </summary>
-    public bool HandleKey(in KeyEvent key)
-    {
-        if (!Model.Visible || key.EventType == KeyEventType.Release)
-        {
-            return false;
-        }
+    public bool HandleKey(in KeyEvent key) => Controller.HandleKey(key);
 
-        string? action = PaletteContext.TryMatch(ToEngineKey(key), out EngineInput.ContextBinding hit)
-            ? hit.ActionId
-            : key.Key == KeyCode.Char && key.Modifiers.AcceptsTypedChar() ? TypeAction : null;
-
-        switch (ResolveAction(action))
-        {
-            case PaletteAction.Back:
-                Model.Back();
-                return true;
-
-            case PaletteAction.Commit:
-                Model.Commit();
-                return true;
-
-            case PaletteAction.MoveUp:
-                return Model.MoveSelection(up: true);
-
-            case PaletteAction.MoveDown:
-                return Model.MoveSelection(up: false);
-
-            case PaletteAction.Page:
-                return Model.MovePage(key.Key == KeyCode.PageUp);
-
-            case PaletteAction.Backspace:
-                Model.Backspace();
-                return true;
-
-            case PaletteAction.Type:
-                Model.AppendTyped(key.Character);
-                return true;
-
-            case PaletteAction.None:
-            default:
-                return false; // not a palette key — let the host keep routing
-        }
-    }
-
-    private int TitleColumnWidth()
+    private static int TitleColumnWidth(CommandPaletteUiState state)
     {
         int max = 0;
-        foreach (var row in Model.Rows)
+        foreach (CommandPaletteRow row in state.Rows)
         {
             if (!row.IsHeader)
             {
@@ -256,19 +159,14 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// typically a centered box for the modal surface or an anchored box for
     /// a compact frame): border, query prompt, the rows that fit,
     /// a scrollbar overlay when the list overflows, and a hint footer.
-    /// Syncs <see cref="CommandPaletteModel.Viewport" /> to the list geometry
-    /// first, so the selection is always in view.
     /// </summary>
-    /// <remarks>Legacy path: highlights the widget-local selection, scrolled by the model viewport.</remarks>
     public void Paint(ScreenBuffer buffer, Rect rect) => PaintCore(buffer, rect, null);
 
     /// <summary>
     /// Paints with an external navigation state (#1158): when <paramref
-    /// name="navState"/> is count-compatible (<c>Count == selectable count</c>)
+    /// name="navState" /> is count-compatible (<c>Count == selectable count</c>)
     /// the highlight and scroll come from it, so one state object can drive
-    /// two palettes; otherwise falls back to the model-local selection. The
-    /// frame/query/filter axis stays in <see cref="CommandPaletteModel" />. Group
-    /// headers never take the selection — the state counts selectable entries only.
+    /// two palettes; otherwise falls back to the palette selection.
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect, GenericNavState navState)
     {
@@ -276,65 +174,93 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         PaintCore(buffer, rect, navState);
     }
 
-    private string BuildQueryText(out CellStyle queryStyle)
+    private static string BuildQueryText(CommandPaletteUiState state, out CellStyle queryStyle)
     {
         queryStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        if (Model.IsInputFrame)
+        if (state.IsInputFrame)
         {
-            if (Model.Query.Length > 0)
+            if (state.Query.Length > 0)
             {
-                return "> " + Model.Query;
+                return "> " + state.Query;
             }
 
-            if (!string.IsNullOrEmpty(Model.InputPlaceholder))
+            if (!string.IsNullOrEmpty(state.InputPlaceholder))
             {
                 queryStyle = ChatPalette.Dim;
-                return "> " + Model.InputPlaceholder;
+                return "> " + state.InputPlaceholder;
             }
 
             return "> ";
         }
 
-        if (Model.IsCompact && Model.CurrentBreadcrumb == "slash")
+        if (state.IsCompact && state.CurrentBreadcrumb == "slash")
         {
-            return "> /" + Model.Query;
+            return "> /" + state.Query;
         }
 
-        if (!string.IsNullOrEmpty(Model.CurrentBreadcrumb))
+        if (!string.IsNullOrEmpty(state.CurrentBreadcrumb))
         {
-            return "> [" + Model.CurrentBreadcrumb + "] " + Model.Query;
+            return "> [" + state.CurrentBreadcrumb + "] " + state.Query;
         }
 
-        return "> " + Model.Query;
+        return "> " + state.Query;
     }
 
-    private string BuildHints()
+    private string BuildHints(CommandPaletteUiState state)
     {
         if (!ShowHints)
         {
             return string.Empty;
         }
 
-        if (Model.IsInputFrame)
+        if (state.IsInputFrame)
         {
             return "enter submit · esc back";
         }
 
-        if (Model.IsCompact)
+        if (state.IsCompact)
         {
-            return Model.FrameDepth > 1
+            return state.FrameDepth > 1
                 ? "↑↓ move · Enter run · Esc back"
                 : "↑↓ move · Enter run · Esc close";
         }
 
-        return Model.FrameDepth > 1
+        return state.FrameDepth > 1
             ? "↑↓ move · enter run · esc back · ⌫ back"
             : "↑↓ move · enter run · esc close";
     }
 
+    private CommandPaletteWindow ResolveWindow(
+        CommandPaletteUiState state,
+        int availableRows,
+        GenericNavState? navState)
+    {
+        if (navState is not null && state.SelectableCount > 0 && navState.Count == state.SelectableCount)
+        {
+            navState.Sync(Math.Max(1, availableRows));
+            int selIdx = navState.Selected;
+            int pickedVis = state.VisualRowForSelectable(selIdx);
+            int offset = Math.Clamp(navState.Offset, 0, state.SelectableCount - 1);
+            int firstVis = state.VisualRowForSelectable(offset);
+            if (firstVis > 0 && state.Rows[firstVis - 1].IsHeader)
+            {
+                firstVis--;
+            }
+
+            return new CommandPaletteWindow(true, pickedVis, firstVis);
+        }
+
+        Controller.SyncViewport(availableRows);
+        state = State;
+        int selected = state.SelectableCount > 0 ? Math.Min(state.SelectedIndex, state.SelectableCount - 1) : -1;
+        int picked = selected >= 0 ? state.VisualRowForSelectable(selected) : -1;
+        return new CommandPaletteWindow(false, picked, state.ScrollOffset);
+    }
+
     private void PaintCore(ScreenBuffer buffer, Rect rect, GenericNavState? navState)
     {
-        if (!Model.Visible || rect.Width < 8 || rect.Height < 4 || rect.X >= buffer.Cols || rect.Y >= buffer.Rows)
+        CommandPaletteUiState state = State;
+        if (!state.Visible || rect.Width < 8 || rect.Height < 4 || rect.X >= buffer.Cols || rect.Y >= buffer.Rows)
         {
             return;
         }
@@ -342,21 +268,22 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         PanelChrome.PaintBorderBox(buffer, rect);
         int innerW = rect.Width - 2;
 
-        string queryText = BuildQueryText(out CellStyle queryStyle);
+        string queryText = BuildQueryText(state, out CellStyle queryStyle);
         buffer.SetText(rect.X + 1, rect.Y + 1, PanelChrome.FitOverlayText(queryText, innerW), queryStyle);
 
         int listTop = rect.Y + 2;
         int availableRows = rect.Height - 3 - 1; // query row + hint footer
-        CommandPaletteWindow window = Model.ResolveWindow(availableRows, navState);
+        CommandPaletteWindow window = ResolveWindow(state, availableRows, navState);
+        state = State;
         int pickedVis = window.SelectedVisualRow;
         int firstVis = window.FirstVisibleRow;
         bool useExternal = window.UseExternal;
 
-        bool compact = Model.IsCompact;
+        bool compact = state.IsCompact;
         int maxShortcutCells = 0;
         if (!compact)
         {
-            foreach (var row in Model.Rows)
+            foreach (CommandPaletteRow row in state.Rows)
             {
                 if (!row.IsHeader && !string.IsNullOrEmpty(row.Shortcut))
                 {
@@ -371,25 +298,24 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         int markerColumn = compact ? CompactMarkerWidth : 0;
         int contentW = Math.Max(0, innerW - shortcutColumn - markerColumn);
         int contentX = rect.X + 1 + markerColumn;
-        int titleColumn = compact ? 0 : Math.Min(TitleColumnWidth(), contentW);
+        int titleColumn = compact ? 0 : Math.Min(TitleColumnWidth(state), contentW);
         int detailWidth = contentW - titleColumn - 2;
 
         var selectedStyle = PanelChrome.FocusRingStyle;
         var titleStyle = ChatPalette.ToolArgs;
         var detailStyle = ChatPalette.Dim;
         var headerStyle = new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Bold);
-        // Item priority (ordinary title → picked) lives in StylePriority.
         var itemCatalog = new StyleCatalog(titleStyle, Selected: selectedStyle);
         int painted = 0;
-        var rows = Model.Rows;
-        for (int i = firstVis; i < rows.Count && painted < availableRows; i++)
+        var rows = state.Rows;
+        for (int i = firstVis; i < rows.Length && painted < availableRows; i++)
         {
-            var (isHeader, text, detail, shortcut) = rows[i];
+            CommandPaletteRow row = rows[i];
             int y = listTop + painted;
-            if (isHeader)
+            if (row.IsHeader)
             {
                 int headerW = compact ? innerW : contentW;
-                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(text, headerW), headerStyle);
+                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(row.Text, headerW), headerStyle);
             }
             else
             {
@@ -400,41 +326,37 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 }
 
                 string titleText = compact
-                    ? PanelChrome.FitOverlayText(text, contentW)
-                    : PanelChrome.FitOverlayText(text, titleColumn);
-                bool titleCut = !string.Equals(titleText, text, StringComparison.Ordinal);
+                    ? PanelChrome.FitOverlayText(row.Text, contentW)
+                    : PanelChrome.FitOverlayText(row.Text, titleColumn);
+                bool titleCut = !string.Equals(titleText, row.Text, StringComparison.Ordinal);
                 buffer.SetText(contentX, y, titleText,
                     StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
 
-                // Second plan: the item detail (short id, status, …) dimmed
-                // after the title. Compact pickers keep the inline gap; modal
-                // palettes align details in their own column. Both clip to the
-                // content column so they never paint over the shortcut column.
-                if (!string.IsNullOrEmpty(detail) && !titleCut)
+                if (!string.IsNullOrEmpty(row.Detail) && !titleCut)
                 {
                     if (compact)
                     {
                         int titleCells = UnicodeWidth.Width(titleText);
                         if (contentW > titleCells)
                         {
-                            string suffix = PanelChrome.FitOverlayText("  " + detail, contentW - titleCells);
+                            string suffix = PanelChrome.FitOverlayText("  " + row.Detail, contentW - titleCells);
                             buffer.SetText(contentX + titleCells, y, suffix, detailStyle);
                         }
                     }
                     else if (detailWidth > 0)
                     {
-                        string suffix = PanelChrome.FitOverlayText(detail, detailWidth);
+                        string suffix = PanelChrome.FitOverlayText(row.Detail, detailWidth);
                         buffer.SetText(contentX + titleColumn + 2, y, suffix, detailStyle);
                     }
                 }
 
-                if (!compact && !string.IsNullOrEmpty(shortcut) && shortcutColumn > 0)
+                if (!compact && !string.IsNullOrEmpty(row.Shortcut) && shortcutColumn > 0)
                 {
-                    int shortcutCells = UnicodeWidth.Width(shortcut);
+                    int shortcutCells = UnicodeWidth.Width(row.Shortcut);
                     if (shortcutCells > 0 && shortcutCells <= maxShortcutCells)
                     {
                         int shortcutX = (rect.X + 1 + innerW) - shortcutCells;
-                        buffer.SetText(shortcutX, y, PanelChrome.FitOverlayText(shortcut, shortcutCells),
+                        buffer.SetText(shortcutX, y, PanelChrome.FitOverlayText(row.Shortcut, shortcutCells),
                             detailStyle);
                     }
                 }
@@ -445,37 +367,35 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
         if (availableRows > 0)
         {
-            // Scrollbar overlay on the border column of the list rows only —
-            // hidden (buffer untouched) when the content fits, so small
-            // palettes paint byte-identical to before. The stateful path
-            // reports the same visual triple without touching Viewport, so a
-            // stateful paint leaves the legacy scroll alone.
             if (useExternal)
             {
                 _ = Scrollbar.TryPaint(
                     buffer, new Rect(rect.Right - 1, listTop, 1, availableRows),
-                    rows.Count, firstVis, availableRows);
+                    rows.Length, firstVis, availableRows);
             }
             else
             {
-                _ = Scrollbar.TryPaint(buffer, new Rect(rect.Right - 1, listTop, 1, availableRows), Model.Viewport);
+                _ = Scrollbar.TryPaint(
+                    buffer,
+                    new Rect(rect.Right - 1, listTop, 1, availableRows),
+                    rows.Length,
+                    state.ScrollOffset,
+                    Math.Max(0, availableRows));
             }
         }
 
-        int selectableCount = Model.SelectableCount;
-        if (rows.Count == 0 && availableRows > 0)
+        if (rows.Length == 0 && availableRows > 0)
         {
-            // Empty filter result: say so instead of a dead blank box.
             const string empty = "(no matches)";
             buffer.SetText(rect.X + 1, listTop, PanelChrome.FitOverlayText(empty, innerW), ChatPalette.Dim);
         }
-        else if (selectableCount > availableRows)
+        else if (state.SelectableCount > availableRows)
         {
-            var more = $"… +{selectableCount - availableRows}";
+            var more = $"… +{state.SelectableCount - availableRows}";
             buffer.SetText(rect.X + 1, rect.Bottom - 2, PanelChrome.FitOverlayText(more, innerW), detailStyle);
         }
 
-        string hints = BuildHints();
+        string hints = BuildHints(state);
         int hintCells = UnicodeWidth.Width(hints);
         if (hintCells > 0 && innerW >= hintCells)
         {

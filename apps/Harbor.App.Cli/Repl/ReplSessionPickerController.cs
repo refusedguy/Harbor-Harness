@@ -98,28 +98,28 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
 
     internal Task<bool> OpenAsync(CancellationToken ct)
     {
-        host._palette.Model.Hide();
+        host._palette.Controller.Hide();
         SyncHostContext();
         return Controller.OpenAsync(ct);
     }
 
     internal void ShowLoading()
     {
-        host._palette.Model.Hide();
+        host._palette.Controller.Hide();
         SyncHostContext();
         Controller.ShowLoading();
     }
 
     internal void ShowError(string error)
     {
-        host._palette.Model.Hide();
+        host._palette.Controller.Hide();
         SyncHostContext();
         Controller.ShowError(error);
     }
 
     internal void Show(IReadOnlyList<SessionPickerEntry> entries)
     {
-        host._palette.Model.Hide();
+        host._palette.Controller.Hide();
         SyncHostContext();
         Controller.Show(entries);
     }

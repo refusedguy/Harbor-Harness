@@ -116,7 +116,6 @@ public sealed class CellForgeWidgetStateRules
         ["BreadcrumbTrail.Current"] = "content value — null when the trail is empty; the current node of a present trail; Maybe<T> is unavailable in the BCL-only engine",
         ["CellForgeDockPanel.Services"] = "host-wired typed panel dependencies; #63 replaced the IServiceProvider/Store pair",
         ["CellForgeDockPanel.View"] = "host-wired read-only panel snapshot",
-        ["CommandPaletteModel.OnCommit"] = "host callback — nothing to branch on, only to invoke",
         ["ComposerPanel.Placeholder"] = "placeholder text; null draws the default prompt",
         ["FilePickerView.OnCommit"] = "host callback — nothing to branch on, only to invoke",
         ["ImageBlock.Dimensions"] = "detected dimensions of a present image; null = not detected yet",

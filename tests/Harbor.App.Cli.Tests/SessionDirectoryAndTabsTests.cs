@@ -22,6 +22,7 @@ using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
 using Harbor.App.Cli.Configuration;
+using Harbor.Ui.App.Palette;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -191,7 +192,7 @@ public class SessionDirectoryAndTabsTests
             CancellationToken.None);
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsTrue();
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.State.Scope).IsEqualTo(ModelPickerScope.All);
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         rig.Runner.Overlays.ModelPicker.Controller.Hide();
 
         sidebar.Paint(rig.ScreenSession.PaintBuffer);
@@ -204,7 +205,7 @@ public class SessionDirectoryAndTabsTests
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.State.Entries.Count).IsGreaterThanOrEqualTo(1);
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.State.Entries.Any(
             e => e.SessionId == created.Id && e.IsActive)).IsTrue();
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
     }
 
     [Test]
@@ -239,7 +240,7 @@ public class SessionDirectoryAndTabsTests
         await TypeLineAsync(rig, "/settings");
 
         await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsFalse();
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         await Assert.That(SystemLines(rig).Any(l => l.Contains("Ctrl+P", StringComparison.Ordinal))).IsTrue();
     }
 
@@ -248,12 +249,12 @@ public class SessionDirectoryAndTabsTests
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenCommandPalette();
-        CommandItem settings = rig.Runner._palette.Model.Results.Single(i => i.Id == "settings");
+        CommandItem settings = rig.Runner._palette.State.Results.Single(i => i.Id == "settings");
 
         await rig.Runner.Commands.ExecutePaletteItemAsync(settings, CancellationToken.None);
 
         await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
     }
 
     [Test]
@@ -263,7 +264,7 @@ public class SessionDirectoryAndTabsTests
         await TypeLineAsync(rig, "/context");
 
         await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
     }
 
     [Test]
@@ -278,7 +279,7 @@ public class SessionDirectoryAndTabsTests
         using var rig = ReplTestRig.Create(sessionStore: store, session: created);
         await TypeLineAsync(rig, "/undo");
 
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         await Assert.That(SystemLines(rig).Any(l => l.Contains("undone", StringComparison.Ordinal))).IsTrue();
     }
 
@@ -296,7 +297,7 @@ public class SessionDirectoryAndTabsTests
 
             await Assert.That(rig.Runner.SessionModel.Directory)
                 .IsEqualTo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(target)));
-            await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+            await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         }
         finally
         {
@@ -309,13 +310,13 @@ public class SessionDirectoryAndTabsTests
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenSlashPalette();
-        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "settings")).IsFalse();
-        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "cd")).IsTrue();
-        rig.Runner._palette.Model.Hide();
+        await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Id == "settings")).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Id == "cd")).IsTrue();
+        rig.Runner._palette.Controller.Hide();
 
         await TypeLineAsync(rig, "/cd");
-        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Model.CurrentBreadcrumb).IsEqualTo("cd");
+        await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.State.CurrentBreadcrumb).IsEqualTo("cd");
     }
 
     [Test]
@@ -431,7 +432,7 @@ public class SessionDirectoryAndTabsTests
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenCommandPalette();
 
-        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
         string text = PaletteText(rig.Runner._palette);
         await Assert.That(text).Contains("Ctrl+X h");
         await Assert.That(text).DoesNotContain("Ctrl+X n");

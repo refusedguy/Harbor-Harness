@@ -116,8 +116,7 @@ projections (`ShellRowProjection`/`ShellProjectionCache`) and the context
 sidebar projection (`SideBarProjection`), while `ShellSidebarLayout` caches the
 paint/hit plan for the projected rows. `TabStripLayout` owns
 the pure tab-strip fit and overflow plan while `SessionTabStripPanel` paints
-and hit-tests it; `CommandPaletteModel` owns palette frames, filtering,
-policies and aliases while `CommandPaletteView` paints and routes key input.
+and hit-tests it; `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.
 `ToolCallCardState` owns tool-call lifecycle/result state, `ToolCallCardPainter`
 owns card paint and collapse-budget math, and `DiffRenderer` keeps the single
 tool-card diff blitter; `SubAgentCardTracker` owns sub-agent entries, activity

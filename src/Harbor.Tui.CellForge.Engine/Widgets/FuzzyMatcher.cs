@@ -108,7 +108,7 @@ public static class FuzzyMatcher
     // reaching it. Both ranking buffers are [ThreadStatic]: a keystroke never
     // shares storage with another renderer's thread, and a result stays stable
     // until the next Filter call on this thread. Callers that keep a result
-    // across refilters (CommandPaletteModel, FilePickerView) copy it into their
+    // across refilters (CommandPaletteReducer, FilePickerView) copy it into their
     // own list; the cache above is thread-local for the same reason.
     private static class FilterScratch<T>
     {

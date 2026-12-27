@@ -400,7 +400,7 @@ internal sealed partial class UiDebugStepExecutor
                 return ApplyPaletteOpen(step);
 
             case "closepalette":
-                _host.Palette.Model.Hide();
+                _host.PaletteController.Hide();
                 return Result.Success();
 
             case "opentab":
@@ -496,7 +496,7 @@ internal sealed partial class UiDebugStepExecutor
             case "settings":
             case "opensettings":
             case "opensettingswindow":
-                _host.Palette.Model.Hide();
+                _host.PaletteController.Hide();
                 _host.SettingsWindow.Open();
                 return Result.Success();
 
@@ -855,7 +855,7 @@ internal sealed partial class UiDebugStepExecutor
 
     private Result ApplyDialogOpen(UiDebugStep step)
     {
-        _host.Palette.Model.Hide();
+        _host.PaletteController.Hide();
         string title = string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!;
         string message = step.Message ?? step.Text ?? string.Empty;
         string kindName = UiDebugStepParser.Normalize(step.Kind ?? string.Empty);

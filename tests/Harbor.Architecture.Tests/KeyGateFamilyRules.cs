@@ -226,6 +226,7 @@ using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Palette;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.State;
@@ -281,7 +282,7 @@ public class KeyGateFamilyRules
         new("DialogOverlay(legacy)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/DialogOverlay.cs"),
         new("QuestionFormView(custom row)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Widgets/QuestionFormView.cs"),
         new("FilePickerView", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/FilePickerView.cs"),
-        new("CommandPaletteView", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/CommandPaletteView.cs"),
+        new("CommandPaletteKeyRouter", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Palette/CommandPaletteKeyRouter.cs"),
         // Model picker key routing moved to Harbor.Ui.App (ADR-088 S3); the
         // CellForge overlay only forwards keys to the controller.
         new("ModelPickerKeyRouter", KeyGateFamily.Buffer, "src/Harbor.Ui.App/ModelPicker/ModelPickerKeyRouter.cs"),
@@ -1080,7 +1081,7 @@ public class KeyGateFamilyRules
     private static CommandPaletteView OpenPalette()
     {
         var palette = new CommandPaletteView();
-        palette.Model.Show([new CommandItem("help", "Help", "show help")]);
+        palette.Controller.Show([new CommandItem("help", "Help", "show help")]);
         return palette;
     }
 

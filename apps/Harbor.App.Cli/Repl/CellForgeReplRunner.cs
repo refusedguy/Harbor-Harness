@@ -180,7 +180,13 @@ internal sealed class CellForgeReplRunner(
     internal readonly StatusViewModel _status = screens.Screen.Status.Vm;
     internal readonly ComposerController _composer = screens.Screen.Composer.Composer;
     internal readonly VirtualizedChatTimeline _timeline = screens.Screen.Timeline.Timeline;
-    internal readonly CommandPaletteView _palette = new();
+    private Harbor.Ui.App.Palette.CommandPaletteController? _paletteController;
+    private CommandPaletteView? _paletteView;
+    internal Harbor.Ui.App.Palette.CommandPaletteController PaletteController =>
+        _paletteController ??= new Harbor.Ui.App.Palette.CommandPaletteController(
+            _replStore,
+            new Harbor.App.Cli.Repl.Commands.TuiPaletteActionPort(this));
+    internal CommandPaletteView _palette => _paletteView ??= new CommandPaletteView(PaletteController);
     internal readonly LeaderKeyRouter _leader = new();
     /// <summary>
     /// Dedicated leader router for the attached floating terminal (issue #1491).
@@ -254,7 +260,7 @@ internal sealed class CellForgeReplRunner(
     bool ITuiCommandSurface.HasProviderAuthModal => true;
     bool ITuiCommandSurface.HasSettingsOverlay => true;
     bool ITuiCommandSurface.HasModelPicker => true;
-    CommandPaletteView ITuiCommandSurface.Palette => _palette;
+    Harbor.Ui.App.Palette.CommandPaletteController ITuiCommandSurface.Palette => PaletteController;
     StatusViewModel ITuiCommandSurface.Status => _status;
     ChatScreen ITuiCommandSurface.Screen => screens.Screen;
     SelectionEngine ITuiCommandSurface.Selection => _selection;
@@ -282,7 +288,7 @@ internal sealed class CellForgeReplRunner(
         _quitRequested = true;
     }
     Task ITuiCommandSurface.SwitchToSessionAsync(string sessionId, CancellationToken ct) => Sessions.SwitchToSessionAsync(sessionId, ct);
-    Task ITuiCommandSurface.ExecutePaletteItemAsync(CommandItem item, CancellationToken ct) => Commands.ExecutePaletteItemAsync(item, ct);
+    Task ITuiCommandSurface.ExecutePaletteItemAsync(Harbor.Ui.App.Palette.CommandItem item, CancellationToken ct) => Commands.ExecutePaletteItemAsync(item, ct);
     Task ITuiCommandSurface.ExecuteInfoAsync(string text, CancellationToken ct) => Commands.ExecuteInfoCommandAsync(text, ct);
     Task ITuiCommandSurface.SyncSessionsToStoreAsync(CancellationToken ct) => Sessions.SyncSessionsToStoreAsync(ct);
     Task<int> ITuiCommandSurface.ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct)
@@ -632,8 +638,8 @@ internal sealed class CellForgeReplRunner(
             _replStore.DamageAll();
         }
 
-        if (!_palette.Model.Visible
-            || !string.Equals(_palette.Model.CurrentBreadcrumb, "about", StringComparison.Ordinal))
+        if (!PaletteController.State.Visible
+            || !string.Equals(PaletteController.State.CurrentBreadcrumb, "about", StringComparison.Ordinal))
         {
             _aboutSnapshotRevision = -1;
             return;

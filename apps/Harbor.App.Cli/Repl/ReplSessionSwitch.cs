@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.SessionPicker;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl;
 
@@ -24,7 +25,7 @@ internal static class ReplSessionSwitch
         if (store is null)
         {
             host.Bridge.AppendSystemLine("⇄ переключение недоступно: хост без хранилища сессий");
-            host.Palette.Model.Hide();
+            host.Palette.Hide();
             host.WakeUp();
             return true;
         }
@@ -38,7 +39,7 @@ internal static class ReplSessionSwitch
         if (result.IsFailure)
         {
             host.Bridge.AppendSystemLine($"! {result.Error}");
-            host.Palette.Model.Hide();
+            host.Palette.Hide();
             host.WakeUp();
             return true;
         }
@@ -83,9 +84,11 @@ internal static class ReplSessionSwitch
             sessionItems.Add(new CommandItem(s.Id, title, detail, string.Empty, DateBucket(s.UpdatedAt)));
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Switch Session", "sessions / switch", sessionItems,
-            OnCommitAsync: (sessionItem, frameCt) => SwitchAsync(host, sessionItem, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Switch Session",
+            "sessions / switch",
+            sessionItems),
+            onCommitAsync: (sessionItem, frameCt) => SwitchAsync(host, sessionItem, frameCt));
         host.WakeUp();
         return true;
     }
@@ -98,7 +101,7 @@ internal static class ReplSessionSwitch
     private static async Task SwitchAsync(ITuiCommandSurface host, CommandItem sessionItem, CancellationToken ct)
     {
         await host.SwitchToSessionAsync(sessionItem.Id, ct).ConfigureAwait(false);
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }

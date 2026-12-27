@@ -2,6 +2,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Application.Configuration;
 using Harbor.Hosting;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -36,9 +37,11 @@ internal sealed class TuiCommand : ITuiCommand
                 "TUI"));
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Select TUI", "tui", items,
-            OnCommitAsync: (item, frameCt) => ApplyTuiAsync(host, configStore, item, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Select TUI",
+            "tui",
+            items),
+            onCommitAsync: (item, frameCt) => ApplyTuiAsync(host, configStore, item, frameCt));
         host.WakeUp();
     }
 
@@ -88,7 +91,7 @@ internal sealed class TuiCommand : ITuiCommand
         host.Bridge.AppendSystemLine(result.IsSuccess
             ? $"✓ TUI set to {canonicalId} (applies on restart or via /renderer)"
             : $"✗ Failed: {result.Error}");
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }

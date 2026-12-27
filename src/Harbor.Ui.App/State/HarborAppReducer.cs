@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Harbor.Ui.App.ModelPicker;
+using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Shell;
 using Harbor.Ui.Framework.Panels;
@@ -112,6 +113,10 @@ public static class HarborAppReducer
             Dialog = DialogReducer.Reduce(state.Dialog, message.Message),
         }),
         HarborAppMsg.Interaction message => ReduceInteraction(state, message.Message),
+        HarborAppMsg.CommandPalette message => HarborEffects.NoOp(state with
+        {
+            CommandPalette = CommandPaletteReducer.Reduce(state.CommandPalette, message.Message),
+        }),
         _ => HarborEffects.NoOp(state)
     };
 

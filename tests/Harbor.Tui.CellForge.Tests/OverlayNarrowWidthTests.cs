@@ -104,7 +104,7 @@ public sealed class OverlayNarrowWidthTests
             var rect = new Rect(1, 1, cols - 2, 10);
             var buffer = SentinelBuffer(cols, 12);
             var palette = new CommandPaletteView();
-            palette.Model.Show([
+            palette.Controller.Show([
                 new CommandItem("model", "Переключить модель и провайдера очень длинное название", "long detail"),
                 new CommandItem("agent", "Long English command title that overflows the narrow palette width", "detail"),
             ]);

@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -30,7 +31,7 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     </para>
 ///     <para>
 ///         <b>No second fuzzy matcher.</b> Typing filters through
-///         <c>CommandPaletteModel.Refilter</c> → <c>FuzzyMatcher</c>, the same
+///         <c>CommandPaletteReducer.Refilter</c> → <c>FuzzyMatcher</c>, the same
 ///         matcher Ctrl+P uses; the rows are projected as-is. <c>PanelFuzzy</c>
 ///         is deliberately left alone: it is what the <c>SetQuery</c> path of
 ///         the panel models uses, and the palette route never calls
@@ -104,14 +105,16 @@ internal sealed class JumpCommand : ITuiCommand
                 switchable ? "sessions" : "worktrees"));
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Jump", Breadcrumb, items,
-            OnCommitAsync: (selected, frameCt) => SwitchAsync(host, selected, frameCt),
+        host.Palette.PushFrame(new PaletteFrame(
+            "Jump",
+            Breadcrumb,
+            items,
             // Seed order is the merge order (sessions, then unmatched
             // worktrees path-sorted); the default empty-query sort would
             // reshuffle it by group and title, and a worktree list whose rows
             // move when you open it is not a list you can read.
-            PreserveOrder: true));
+            PreserveOrder: true),
+            onCommitAsync: (selected, frameCt) => SwitchAsync(host, selected, frameCt));
         host.WakeUp();
     }
 
@@ -128,7 +131,7 @@ internal sealed class JumpCommand : ITuiCommand
             await host.SwitchToSessionAsync(selected.Id, ct).ConfigureAwait(false);
         }
 
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 

@@ -32,7 +32,7 @@ public class CommandPaletteCompactTests
     private static CommandPaletteView OpenCompact(IReadOnlyList<CommandItem>? items = null)
     {
         var palette = new CommandPaletteView();
-        palette.Model.PushFrame(new PaletteFrame(
+        palette.Controller.PushFrame(new PaletteFrame(
             "Commands",
             "slash",
             items ?? SlashItems,
@@ -49,7 +49,7 @@ public class CommandPaletteCompactTests
         palette.Paint(buffer, new Rect(0, 0, 44, 9));
         string art = TestRender.Art(buffer);
 
-        await Assert.That(palette.Model.IsCompact).IsTrue();
+        await Assert.That(palette.State.IsCompact).IsTrue();
         await Assert.That(palette.PreferredHeight).IsGreaterThanOrEqualTo(6);
         await Assert.That(palette.PreferredHeight).IsLessThanOrEqualTo(9);
         await Assert.That(palette.PreferredWidth).IsGreaterThan(30);
@@ -80,7 +80,14 @@ public class CommandPaletteCompactTests
         };
         var palette = OpenCompact(items);
         CommandItem? committed = null;
-        palette.Model.OnCommit = item => committed = item;
+        palette.Controller.PushFrame(
+            new PaletteFrame("Commands", "slash", items, PreserveOrder: true, Compact: true, ActionId: CommandPaletteActions.ExecuteItem),
+            onCommitAsync: (item, _) =>
+            {
+                committed = item;
+                palette.Controller.Hide();
+                return Task.CompletedTask;
+            });
 
         foreach (char c in "model")
         {
@@ -88,26 +95,32 @@ public class CommandPaletteCompactTests
         }
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = await palette.Controller.ExecutePendingAsync(CancellationToken.None);
         await Assert.That(committed).IsNotNull();
         await Assert.That(committed!.Id).IsEqualTo("model");
-        await Assert.That(palette.Model.Visible).IsFalse();
+        await Assert.That(palette.State.Visible).IsFalse();
 
         // Reopen compact, type a shared prefix, then move with arrows. The
         // earlier "model" history entry must not replace the typed query.
-        palette.Model.PushFrame(new PaletteFrame(
-            "Commands", "slash", items, PreserveOrder: true, Compact: true));
-        palette.Model.OnCommit = item => committed = item;
+        palette.Controller.PushFrame(
+            new PaletteFrame("Commands", "slash", items, PreserveOrder: true, Compact: true, ActionId: CommandPaletteActions.ExecuteItem),
+            onCommitAsync: (item, _) =>
+            {
+                committed = item;
+                palette.Controller.Hide();
+                return Task.CompletedTask;
+            });
         _ = palette.HandleKey(KeyEvent.Char(new Rune('m')));
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Up));
-        await Assert.That(palette.Model.Query).IsEqualTo("m");
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.State.Query).IsEqualTo("m");
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(palette.Model.Query).IsEqualTo("m");
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(1);
-        await Assert.That(palette.Model.Results.Count).IsGreaterThan(1);
-        string expectedId = palette.Model.Results[1].Id;
+        await Assert.That(palette.State.Query).IsEqualTo("m");
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(1);
+        await Assert.That(palette.State.Results.Count).IsGreaterThan(1);
+        string expectedId = palette.State.Results[1].Id;
 
         var buffer = TestRender.Buffer(60, 10);
         palette.Paint(buffer, new Rect(0, 0, 44, 8));
@@ -116,6 +129,7 @@ public class CommandPaletteCompactTests
         await Assert.That(buffer.Get(1, 3).Rune).IsEqualTo((int)'›');
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = await palette.Controller.ExecutePendingAsync(CancellationToken.None);
         await Assert.That(committed).IsNotNull();
         await Assert.That(committed!.Id).IsEqualTo(expectedId);
     }
@@ -127,8 +141,8 @@ public class CommandPaletteCompactTests
         _ = palette.HandleKey(KeyEvent.Char(new Rune('s')));
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Escape));
 
-        await Assert.That(palette.Model.Visible).IsFalse();
-        await Assert.That(palette.Model.IsCompact).IsFalse();
-        await Assert.That(palette.Model.Query).IsEqualTo(string.Empty);
+        await Assert.That(palette.State.Visible).IsFalse();
+        await Assert.That(palette.State.IsCompact).IsFalse();
+        await Assert.That(palette.State.Query).IsEqualTo(string.Empty);
     }
 }

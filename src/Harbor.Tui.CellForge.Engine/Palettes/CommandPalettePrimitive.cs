@@ -1,8 +1,8 @@
 // Issue #2321: domain-free command-palette primitive (k9s / fzf CTRL-R /
 // lazygit / navi pattern, from the TUI primitives research catalog).
 //
-// The chat layer owns CommandPaletteModel (frames, filtering, aliases) and
-// CommandPaletteView (painting, group headers, key routing). They are domain-bound. This type is the primitive underneath it: a command
+// The app layer owns CommandPaletteUiState/CommandPaletteReducer (frames, filtering, aliases)
+// and CommandPaletteView (painting, group headers, key forwarding). They are domain-bound. This type is the primitive underneath it: a command
 // catalog, an alias table, fuzzy ranking and input history with older/newer
 // navigation. It paints nothing, owns no store, imports no chat/session type,
 // and reuses the engine's own FuzzyMatcher. Any host can drive it and render
