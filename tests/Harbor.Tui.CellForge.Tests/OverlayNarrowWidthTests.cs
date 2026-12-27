@@ -3,6 +3,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Overlays;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Overlays;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>In-memory preferences store used by headless UI debug sessions.</summary>

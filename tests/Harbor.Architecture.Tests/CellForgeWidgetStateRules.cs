@@ -117,7 +117,6 @@ public sealed class CellForgeWidgetStateRules
         ["CellForgeDockPanel.Services"] = "host-wired typed panel dependencies; #63 replaced the IServiceProvider/Store pair",
         ["CellForgeDockPanel.View"] = "host-wired read-only panel snapshot",
         ["ComposerPanel.Placeholder"] = "placeholder text; null draws the default prompt",
-        ["FilePickerView.OnCommit"] = "host callback — nothing to branch on, only to invoke",
         ["ImageBlock.Dimensions"] = "detected dimensions of a present image; null = not detected yet",
         ["LeaderKeyRouter.PendingMsg"] = "converted with the TakePendingMsg() method return — a different form",
         ["ListPromptItem.Parent"] = "tree-structure link; null means root node, non-null means child of that group",

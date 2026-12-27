@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Overlays;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -42,16 +43,20 @@ internal sealed class OverlaySeatCoordinator
 
         // Sync lives on OverlayLayerBase<T>, not on the IOverlayLayer seam, so
         // each seat carries its layer's method group alongside the layer itself.
-        _seats =
-        [
-            new(SetupChecklistOverlayLayer.LayerId, setupLayer, setupLayer.Sync),
-            new(DialogOverlayLayer.LayerId, dialogLayer, dialogLayer.Sync),
-            new(ImageViewerOverlayLayer.LayerId, imageLayer, imageLayer.Sync),
-            new(MarkupOverlayLayer.LayerId, markupLayer, markupLayer.Sync),
-            new(SheetOverlayLayer.LayerId, sheetLayer, sheetLayer.Sync),
-            new(FloatingTerminalOverlayLayer.LayerId, floatingLayer, floatingLayer.Sync),
-            new(ToastOverlayLayer.LayerId, toastLayer, toastLayer.Sync),
-        ];
+        // ADR-088 S10: the app-owned OverlayRegistry is the single ordering
+        // contract; the seat list only maps ids to renderer layer instances.
+        _seats = new[]
+        {
+            new Seat(SetupChecklistOverlayLayer.LayerId, setupLayer, setupLayer.Sync),
+            new Seat(DialogOverlayLayer.LayerId, dialogLayer, dialogLayer.Sync),
+            new Seat(ImageViewerOverlayLayer.LayerId, imageLayer, imageLayer.Sync),
+            new Seat(MarkupOverlayLayer.LayerId, markupLayer, markupLayer.Sync),
+            new Seat(SheetOverlayLayer.LayerId, sheetLayer, sheetLayer.Sync),
+            new Seat(FloatingTerminalOverlayLayer.LayerId, floatingLayer, floatingLayer.Sync),
+            new Seat(ToastOverlayLayer.LayerId, toastLayer, toastLayer.Sync),
+        }
+        .OrderBy(static seat => OverlayRegistry.Get(seat.Id)?.Order ?? int.MaxValue)
+        .ToArray();
     }
 
     /// <summary>Modal dialog state (PRIM2c).</summary>
