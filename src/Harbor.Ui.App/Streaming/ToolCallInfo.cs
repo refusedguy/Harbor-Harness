@@ -1,4 +1,4 @@
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Streaming;
 
 /// <summary>
 /// Identity of the call: stable id + display name + truncated args.

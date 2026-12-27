@@ -1,11 +1,11 @@
 using FrameworkStatusMappers = Harbor.Ui.App.ViewModels.StatusMappers;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Streaming;
 
 /// <summary>
-/// Final outcome of a tool execution. <see cref="DiffText"/> carries a unified
-/// diff when the producing tool supplied one — the feed upgrades to a
-/// <c>DiffBlock</c>-style body in that case; otherwise output lines show.
+/// Final outcome of a tool execution (renderer-neutral streaming state).
+/// <see cref="DiffText"/> carries a unified diff when the producing tool
+/// supplied one; otherwise output lines show.
 /// </summary>
 public sealed class ToolResultBody
 {

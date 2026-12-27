@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Streaming;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -20,9 +21,6 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
 
     private readonly record struct RenderedLine(string Text, CellStyle Style);
 
-    private int _selected;
-    private string? _transcriptSessionId;
-    private int _transcriptScroll;
     private Rect? _lastPaintRect;
     private int _lastSkipRows;
     private readonly Dictionary<string, Rect> _rowRects = new(StringComparer.Ordinal);
@@ -30,13 +28,19 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
     /// <summary>Stable card id for timeline routing.</summary>
     public string Id { get; }
 
-    /// <summary>Feed/activity/entry state painted by this card.</summary>
-    internal SubAgentCardTracker Tracker { get; } = new();
+    /// <summary>Canonical feed/activity/entry state painted by this card (owned by Ui.App).</summary>
+    internal SubAgentCardTracker Tracker { get; }
 
     public SubAgentCardBlock(string id = "subagents")
+        : this(id, new SubAgentCardTracker())
+    {
+    }
+
+    /// <summary>Binds the card to a streaming controller's shared sub-agent tracker.</summary>
+    internal SubAgentCardBlock(string id, SubAgentCardTracker tracker)
     {
         Id = string.IsNullOrWhiteSpace(id) ? "subagents" : id;
-        IsExpanded = true;
+        Tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         MaxBodyLines = ICollapsibleChatBlock.DefaultUniversalBodyLines;
     }
 
@@ -48,16 +52,16 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
 
     public int MaxBodyLines { get; set; }
 
-    public bool IsExpanded { get; private set; }
+    public bool IsExpanded => Tracker.View.IsExpanded;
 
     public bool IsTranscriptOpen
     {
-        get { lock (Tracker.Gate) return _transcriptSessionId is not null; }
+        get { lock (Tracker.Gate) return Tracker.View.IsTranscriptOpen; }
     }
 
     public string? OpenTranscriptSessionId
     {
-        get { lock (Tracker.Gate) return _transcriptSessionId; }
+        get { lock (Tracker.Gate) return Tracker.View.TranscriptSessionId; }
     }
 
     public string? SelectedSessionId
@@ -72,9 +76,17 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
         }
     }
 
-    public void SetExpanded(bool expanded) => IsExpanded = expanded;
+    public void SetExpanded(bool expanded)
+    {
+        lock (Tracker.Gate)
+            Tracker.View.SetExpanded(expanded);
+    }
 
-    public void ToggleExpanded() => IsExpanded = !IsExpanded;
+    public void ToggleExpanded()
+    {
+        lock (Tracker.Gate)
+            Tracker.View.ToggleExpanded();
+    }
 
     public bool HasCollapsibleContent(int width)
     {
@@ -104,7 +116,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
             return false;
         lock (Tracker.Gate)
         {
-            if (_transcriptSessionId is not null)
+            if (Tracker.View.TranscriptSessionId is not null)
                 return HandleTranscriptKeyLocked(key);
             int count = Tracker.Entries.Count;
             if (count == 0)
@@ -112,22 +124,22 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
             switch (key.Code)
             {
                 case UiKeyCode.Up:
-                    _selected = Math.Max(0, _selected - 1);
+                    Tracker.View.MoveSelection(-1, count);
                     return true;
                 case UiKeyCode.Down:
-                    _selected = Math.Min(count - 1, _selected + 1);
+                    Tracker.View.MoveSelection(1, count);
                     return true;
                 case UiKeyCode.Enter:
                     OpenTranscriptLocked(SelectedEntryLocked()?.SessionId);
                     return true;
                 case UiKeyCode.Char when key.Character is ' ':
-                    IsExpanded = !IsExpanded;
+                    Tracker.View.ToggleExpanded();
                     return true;
                 case UiKeyCode.Char when key.Character is 'j' or 'J':
-                    _selected = Math.Min(count - 1, _selected + 1);
+                    Tracker.View.MoveSelection(1, count);
                     return true;
                 case UiKeyCode.Char when key.Character is 'k' or 'K':
-                    _selected = Math.Max(0, _selected - 1);
+                    Tracker.View.MoveSelection(-1, count);
                     return true;
                 default:
                     return false;
@@ -143,11 +155,11 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
                 return false;
             if (row == rect.Y && col >= rect.X && col < rect.X + rect.Width)
             {
-                IsExpanded = !IsExpanded;
+                Tracker.View.ToggleExpanded();
                 return true;
             }
 
-            if (_transcriptSessionId is not null)
+            if (Tracker.View.TranscriptSessionId is not null)
                 return false;
             IReadOnlyList<SubAgentEntry> entries = Tracker.Entries;
             for (int i = 0; i < entries.Count; i++)
@@ -157,7 +169,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
                     && col >= hit.X && col < hit.Right
                     && row >= hit.Y && row < hit.Bottom)
                 {
-                    _selected = i;
+                    Tracker.View.SelectIndex(i, entries.Count);
                     OpenTranscriptLocked(sessionId);
                     return true;
                 }
@@ -169,11 +181,11 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
 
     private bool HandleTranscriptKeyLocked(UiKey key)
     {
-        SubAgentEntry? entry = _transcriptSessionId is null ? null : Tracker.FindEntry(_transcriptSessionId);
+        string? openId = Tracker.View.TranscriptSessionId;
+        SubAgentEntry? entry = openId is null ? null : Tracker.FindEntry(openId);
         if (entry is null)
         {
-            _transcriptSessionId = null;
-            _transcriptScroll = 0;
+            Tracker.View.CloseTranscript();
             return true;
         }
 
@@ -181,26 +193,25 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
         switch (key.Code)
         {
             case UiKeyCode.Escape:
-                _transcriptSessionId = null;
-                _transcriptScroll = 0;
+                Tracker.View.CloseTranscript();
                 return true;
             case UiKeyCode.Up:
-                _transcriptScroll = Math.Max(0, _transcriptScroll - 1);
+                Tracker.View.ScrollTranscript(-1, maxStart);
                 return true;
             case UiKeyCode.Down:
-                _transcriptScroll = Math.Min(maxStart, _transcriptScroll + 1);
+                Tracker.View.ScrollTranscript(1, maxStart);
                 return true;
             case UiKeyCode.PageUp:
-                _transcriptScroll = Math.Max(0, _transcriptScroll - TranscriptWindowLines);
+                Tracker.View.ScrollTranscript(-TranscriptWindowLines, maxStart);
                 return true;
             case UiKeyCode.PageDown:
-                _transcriptScroll = Math.Min(maxStart, _transcriptScroll + TranscriptWindowLines);
+                Tracker.View.ScrollTranscript(TranscriptWindowLines, maxStart);
                 return true;
             case UiKeyCode.Char when key.Character is 'k' or 'K':
-                _transcriptScroll = Math.Max(0, _transcriptScroll - 1);
+                Tracker.View.ScrollTranscript(-1, maxStart);
                 return true;
             case UiKeyCode.Char when key.Character is 'j' or 'J':
-                _transcriptScroll = Math.Min(maxStart, _transcriptScroll + 1);
+                Tracker.View.ScrollTranscript(1, maxStart);
                 return true;
             case UiKeyCode.Enter:
                 return true;
@@ -213,9 +224,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
     {
         if (string.IsNullOrEmpty(sessionId) || Tracker.FindEntry(sessionId) is null)
             return;
-        _transcriptSessionId = sessionId;
-        _transcriptScroll = 0;
-        IsExpanded = true;
+        Tracker.View.OpenTranscript(sessionId);
     }
 
     private SubAgentEntry? SelectedEntryLocked()
@@ -223,8 +232,8 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
         IReadOnlyList<SubAgentEntry> entries = Tracker.Entries;
         if (entries.Count == 0)
             return null;
-        _selected = Math.Clamp(_selected, 0, entries.Count - 1);
-        return entries[_selected];
+        Tracker.View.ClampSelection(entries.Count);
+        return entries[Tracker.View.SelectedIndex];
     }
 
     public BlockMeasure Measure(int width)
@@ -274,7 +283,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
     private void PaintLinesLocked(in BlockPaintContext ctx, Rect area, List<RenderedLine> lines)
     {
         int rowRectsIndex = 0;
-        bool showRows = IsExpanded && _transcriptSessionId is null;
+        bool showRows = IsExpanded && Tracker.View.TranscriptSessionId is null;
         IReadOnlyList<SubAgentEntry> entries = Tracker.Entries;
         for (int i = ctx.SkipRows; i < lines.Count; i++)
         {
@@ -304,7 +313,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
         if (!IsExpanded)
             return lines;
 
-        if (_transcriptSessionId is { } openId && Tracker.FindEntry(openId) is { } open)
+        if (Tracker.View.TranscriptSessionId is { } openId && Tracker.FindEntry(openId) is { } open)
         {
             lines.Add(new RenderedLine(
                 $"  transcript · {open.Role} · {open.Model}",
@@ -315,10 +324,10 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
             }
             else
             {
-                _transcriptScroll = Math.Clamp(
-                    _transcriptScroll, 0, Math.Max(0, open.Transcript.Count - TranscriptWindowLines));
-                int end = Math.Min(open.Transcript.Count, _transcriptScroll + TranscriptWindowLines);
-                for (int i = _transcriptScroll; i < end; i++)
+                Tracker.View.ClampTranscriptScroll(Math.Max(0, open.Transcript.Count - TranscriptWindowLines));
+                int start = Tracker.View.TranscriptScroll;
+                int end = Math.Min(open.Transcript.Count, start + TranscriptWindowLines);
+                for (int i = start; i < end; i++)
                     lines.Add(new RenderedLine("  " + open.Transcript[i], ChatPalette.ToolBody));
             }
 
@@ -330,7 +339,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
         for (int i = 0; i < entries.Count; i++)
         {
             SubAgentEntry entry = entries[i];
-            string marker = i == _selected ? "› " : "  ";
+            string marker = i == Tracker.View.SelectedIndex ? "› " : "  ";
             char glyph;
             CellStyle rowStyle;
             switch (entry.Status)

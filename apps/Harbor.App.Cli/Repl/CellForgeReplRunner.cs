@@ -156,13 +156,14 @@ internal sealed class CellForgeReplRunner(
     /// <summary>TEA accumulator (epic C): every agent event is dual-written here
     /// alongside the bridge. Nothing paints from it yet (status does in step 3) —
     /// it only accumulates Lines/Cost/Status so projection has real state later.</summary>
-    internal readonly HarborUiStore _replStore = ReplStore.For(store);
+    internal readonly HarborUiStore _replStore = ReplStore.For(store, screens.Bridge);
 
     private static class ReplStore
     {
-        internal static HarborUiStore For(HarborUiStore? hostStore)
+        internal static HarborUiStore For(HarborUiStore? hostStore, ChatScreenBridge bridge)
         {
             HarborUiStore result = hostStore ?? HarborAppReducer.CreateStore();
+            bridge.StreamingStore = result;
             result.DamageAll(); // cold start paints the whole screen (old flag defaulted true)
             return result;
         }

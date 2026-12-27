@@ -1,5 +1,6 @@
 namespace Harbor.Tui.PerfTests;
 
+using Harbor.Ui.App.Streaming;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;

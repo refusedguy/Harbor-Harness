@@ -2,10 +2,10 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Streaming;
 
 /// <summary>One child tool call recorded on a sub-agent card.</summary>
-internal sealed class SubAgentToolActivity
+public sealed class SubAgentToolActivity
 {
     public string CallId = string.Empty;
     public string Name = string.Empty;
@@ -16,7 +16,7 @@ internal sealed class SubAgentToolActivity
 }
 
 /// <summary>One child sub-agent run recorded on a sub-agent card.</summary>
-internal sealed class SubAgentEntry
+public sealed class SubAgentEntry
 {
     public string SessionId = string.Empty;
     public string Role = "subagent";
@@ -40,30 +40,33 @@ internal sealed class SubAgentEntry
 ///     the monotonic clock. <see cref="SubAgentCardFeed" /> folds events into
 ///     this tracker; <see cref="SubAgentCardBlock" /> paints a locked view of it.
 /// </summary>
-internal sealed class SubAgentCardTracker
+public sealed class SubAgentCardTracker
 {
-    internal const int MaxRecentTools = 3;
-    internal const int MaxTranscriptLines = 200;
+    public const int MaxRecentTools = 3;
+    public const int MaxTranscriptLines = 200;
 
-    internal object Gate { get; } = new();
+    public object Gate { get; } = new();
+
+    /// <summary>Card-level collapse/selection/transcript state painted by the sub-agent card.</summary>
+    public SubAgentCardViewState View { get; } = new();
 
     private readonly List<SubAgentEntry> _entries = new();
     private DateTimeOffset _now;
 
     /// <summary>Entries in arrival order. Read under <see cref="Gate" />.</summary>
-    internal IReadOnlyList<SubAgentEntry> Entries => _entries;
+    public IReadOnlyList<SubAgentEntry> Entries => _entries;
 
     /// <summary>Latest observed clock for elapsed formatting. Read under <see cref="Gate" />.</summary>
-    internal DateTimeOffset Now => _now;
+    public DateTimeOffset Now => _now;
 
     /// <summary>Number of child runs carried by this tracker.</summary>
-    internal int Count
+    public int Count
     {
         get { lock (Gate) return _entries.Count; }
     }
 
     /// <summary>Number of child runs still working.</summary>
-    internal int RunningCount
+    public int RunningCount
     {
         get
         {
@@ -84,7 +87,7 @@ internal sealed class SubAgentCardTracker
     }
 
     /// <summary>Session id when exactly one child is running; null otherwise.</summary>
-    internal string? SingleRunningSessionId
+    public string? SingleRunningSessionId
     {
         get
         {
@@ -105,7 +108,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal string? FirstRunningSessionId
+    public string? FirstRunningSessionId
     {
         get
         {
@@ -122,13 +125,13 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal bool HasSubAgent(string sessionId)
+    public bool HasSubAgent(string sessionId)
     {
         lock (Gate)
             return FindEntryLocked(sessionId) is not null;
     }
 
-    internal int BudgetBytes
+    public int BudgetBytes
     {
         get
         {
@@ -150,7 +153,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void Refresh(DateTimeOffset now)
+    public void Refresh(DateTimeOffset now)
     {
         lock (Gate)
         {
@@ -159,7 +162,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void StartSubAgent(
+    public void StartSubAgent(
         string sessionId,
         string role,
         string model,
@@ -207,7 +210,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void UpdateSubAgentStatus(string sessionId, SessionStatus status, DateTimeOffset? at = null)
+    public void UpdateSubAgentStatus(string sessionId, SessionStatus status, DateTimeOffset? at = null)
     {
         DateTimeOffset timestamp = at ?? DateTimeOffset.UtcNow;
         lock (Gate)
@@ -230,12 +233,12 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void CompleteSubAgent(string sessionId, SessionStatus status, DateTimeOffset? at = null)
+    public void CompleteSubAgent(string sessionId, SessionStatus status, DateTimeOffset? at = null)
     {
         UpdateSubAgentStatus(sessionId, status, at);
     }
 
-    internal void NoteToolStart(
+    public void NoteToolStart(
         string sessionId,
         string toolName,
         string? summary = null,
@@ -275,7 +278,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void NoteToolEnd(
+    public void NoteToolEnd(
         string sessionId,
         string? callId,
         bool isError,
@@ -322,7 +325,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void UpdateUsage(
+    public void UpdateUsage(
         string sessionId,
         int inputTokens,
         int outputTokens,
@@ -345,7 +348,7 @@ internal sealed class SubAgentCardTracker
     /// <summary>Accumulates one provider step's usage for a child session so
     /// the header total spans every step and cannot shrink when a later
     /// cumulative snapshot is smaller.</summary>
-    internal void AddStepUsage(string sessionId, int inputTokens, int outputTokens)
+    public void AddStepUsage(string sessionId, int inputTokens, int outputTokens)
     {
         lock (Gate)
         {
@@ -359,7 +362,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void UpdateStats(string sessionId, SessionMetadata metadata)
+    public void UpdateStats(string sessionId, SessionMetadata metadata)
     {
         lock (Gate)
         {
@@ -388,7 +391,7 @@ internal sealed class SubAgentCardTracker
         return sum >= int.MaxValue ? int.MaxValue : (int)sum;
     }
 
-    internal void AppendTranscriptLine(string sessionId, string line)
+    public void AppendTranscriptLine(string sessionId, string line)
     {
         if (string.IsNullOrWhiteSpace(line))
             return;
@@ -404,7 +407,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal void SetTranscript(string sessionId, IReadOnlyList<string> lines)
+    public void SetTranscript(string sessionId, IReadOnlyList<string> lines)
     {
         Ensure.NotNull(lines);
         lock (Gate)
@@ -422,7 +425,7 @@ internal sealed class SubAgentCardTracker
         }
     }
 
-    internal SubAgentEntry? FindEntry(string? sessionId)
+    public SubAgentEntry? FindEntry(string? sessionId)
     {
         lock (Gate)
             return FindEntryLocked(sessionId);

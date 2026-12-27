@@ -1,5 +1,6 @@
 using System.Text;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Streaming;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -34,7 +35,7 @@ internal static class ToolCallCardPainter
         buffer.Fill(area, in bodyFill);
         var headerFill = Cell.From(new Rune(' '), new CellStyle(bg: headerBg));
         buffer.Fill(new Rect(area.X, area.Y, area.Width, 1), in headerFill);
-        PaintRail(buffer, area, headerBg, surface, state.StatusGlyphStyle);
+        PaintRail(buffer, area, headerBg, surface, ToolCallCardPalette.StatusGlyphStyle(state.Status));
 
         int contentX = area.X + 1;
         int contentWidth = Math.Max(0, area.Width - 1);
@@ -196,7 +197,7 @@ internal static class ToolCallCardPainter
         // state throws there instead of falling through to the running glyph
         // and spinning forever. Running animates via SpinnerStrip on the real
         // frame clock; terminal states keep their static glyph.
-        var glyphStyle = WithBackground(state.StatusGlyphStyle, headerBg);
+        var glyphStyle = WithBackground(ToolCallCardPalette.StatusGlyphStyle(state.Status), headerBg);
         int cursor = x;
         if (state.Status == ToolCallState.Running)
         {
@@ -247,7 +248,7 @@ internal static class ToolCallCardPainter
             // header stays byte-identical (pinned by StreamingTests +
             // screenshot baselines). StatusPill still reports "running" pre-flight.
             // ENG10 #282: transition-cached fragment, span paint, no per-frame $"...".
-            buffer.SetText(cursor, y, state.PillText.AsSpan(), WithBackground(state.PillStyle, headerBg));
+            buffer.SetText(cursor, y, state.PillText.AsSpan(), WithBackground(ToolCallCardPalette.PillStyle(state.Status), headerBg));
             cursor += state.PillText.Length;
 
             string diffAddText = state.DiffAddText;

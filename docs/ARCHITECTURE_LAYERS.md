@@ -497,6 +497,22 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > stay in CellForge. S9's `SideBarProjection`/cache stay the single sidebar
 > projection; no project references or `InternalsVisibleTo` changed.
 
+> **ADR-088 S14 streaming tracker slice (2026-12-27).** `Harbor.Ui.App/Streaming/`
+> owns the renderer-neutral streaming state and transitions: `ToolCardStream`
+> (tool-card lifecycle, task-card child-run tallies/transcript, read-group
+> coalescing and expansion), `ToolCallCardState`/`ToolCallInfo`/`ToolResultBody`,
+> `TaskCardState`, `ReadGroupState`, `ToolArgsShaper`, `ToolDiffExtractor`,
+> `SubAgentCardTracker`/`SubAgentEventFeed`/`SubAgentCardViewState` (child
+> entries, activity, transcript, child-traffic maps and card collapse/selection
+> state) and `AgentEventAdaptationState` (parent session id, error card sequence,
+> child/foreign gates). `StreamingController` publishes the
+> immutable `HarborUiState.Streaming` slice through `HarborAppMsg.Streaming` and
+> `StreamingReducer`, store-backed or standalone. The CellForge bridge, tracker,
+> dispatcher and blocks keep event subscription, timeline blocks, clocks, dirty
+> marking, paint/hit geometry, key/click routing and image/kitty hand-off; the
+> CLI REPL wires the shared store into the bridge's streaming slice. No project
+> references changed and `Harbor.Ui.Framework*` stays Harbor-free.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |

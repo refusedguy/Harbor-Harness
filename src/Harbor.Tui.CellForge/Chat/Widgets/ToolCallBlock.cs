@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Ui.App.Streaming;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -36,15 +37,21 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     private int _lastSkipRows;
 
     public ToolCallBlock(in ToolCallInfo info)
+        : this(new ToolCallCardState(info))
     {
-        Info = info;
-        State = new ToolCallCardState(info);
+    }
+
+    /// <summary>Binds the widget to canonical card state owned by the streaming slice.</summary>
+    internal ToolCallBlock(ToolCallCardState state)
+    {
+        State = state ?? throw new ArgumentNullException(nameof(state));
         MaxBodyLines = ICollapsibleChatBlock.DefaultCollapsedBodyLines;
     }
 
-    public ToolCallInfo Info { get; }
+    /// <summary>Call identity, read through to the canonical card state.</summary>
+    public ToolCallInfo Info => State.Info;
 
-    /// <summary>Lifecycle and result state of this call; mutated by the feed tracker.</summary>
+    /// <summary>Lifecycle, result and expansion state of this call (single owner in Ui.App).</summary>
     public ToolCallCardState State { get; }
 
     /// <summary>
@@ -91,13 +98,13 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     /// expanded adds the full-args row plus the result up to
     /// <see cref="ExpandedBodyLines"/> lines with a <c>…</c> overflow marker.
     /// </summary>
-    public bool IsExpanded { get; private set; }
+    public bool IsExpanded => State.IsExpanded;
 
     /// <summary>Flips <see cref="IsExpanded"/> (feed Enter/click path).</summary>
-    public void ToggleExpanded() => IsExpanded = !IsExpanded;
+    public void ToggleExpanded() => State.ToggleExpanded();
 
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
-    public void SetExpanded(bool expanded) => IsExpanded = expanded;
+    public void SetExpanded(bool expanded) => State.SetExpanded(expanded);
 
     /// <summary>True when the result body (or its diff preview) overflows the
     /// collapsed line/char budget at <paramref name="width"/>.</summary>
@@ -109,11 +116,15 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     /// (<c>↻ read 1/3</c>), or the finished tally (<c>· 3 toolcalls</c>).
     /// Null/empty hides the suffix — non-task cards never set it, so their
     /// header paint stays byte-identical.</summary>
-    public string? LiveSuffix { get; set; }
+    public string? LiveSuffix { get => State.LiveSuffix; set => State.LiveSuffix = value; }
 
     /// <summary>True while <see cref="LiveSuffix"/> reports a retry — painted
     /// in <c>ChatPalette.ToolError</c> (red) instead of dim.</summary>
-    public bool LiveSuffixIsError { get; set; }
+    public bool LiveSuffixIsError
+    {
+        get => State.LiveSuffixIsError;
+        set => State.LiveSuffixIsError = value;
+    }
 
     public string Kind => "tool-call";
 

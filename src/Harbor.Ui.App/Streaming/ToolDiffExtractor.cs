@@ -3,26 +3,26 @@ using System.Text;
 using System.Text.Json;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Rendering.Widgets;
 
-namespace Harbor.Tui.CellForge.Streaming;
+namespace Harbor.Ui.App.Streaming;
 
 /// <summary>
 ///     Typed-ish diff extraction for tool results (widgets §5): tools that
 ///     attach a unified diff in Metadata win; otherwise a raw diff-shaped
 ///     Output is used verbatim, then embedded Edit/Patch diff blocks are
 ///     normalized and Write results synthesize a diff from their args.
-///     Extracted from <see cref="ToolCardTracker"/>.
+///     Owned by the renderer-neutral streaming slice (ADR-088 S14).
 /// </summary>
-internal static class ToolDiffExtractor
+public static class ToolDiffExtractor
 {
     /// <summary>Typed-ish diff extraction (widgets §5): tools that attach a
     /// unified diff in Metadata win; otherwise a raw diff-shaped Output is
     /// used verbatim, then the embedded Edit/Patch diff blocks are normalized.</summary>
-    internal static string? TryExtractDiff(ToolResult result) =>
+    public static string? TryExtractDiff(ToolResult result) =>
         TryExtractDiffParts(result, out _, out string? diff) ? diff : null;
 
-    internal static bool TryExtractDiffParts(ToolResult result, out string? header, out string? diff)
+    public static bool TryExtractDiffParts(ToolResult result, out string? header, out string? diff)
     {
         header = null;
         diff = null;
@@ -157,7 +157,7 @@ internal static class ToolDiffExtractor
         return true;
     }
 
-    internal static bool TrySynthesizeWriteDiff(
+    public static bool TrySynthesizeWriteDiff(
         ToolCallInfo info, string output, out string? header, out string? diff)
     {
         header = null;

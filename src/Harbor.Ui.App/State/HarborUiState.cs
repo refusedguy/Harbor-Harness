@@ -12,6 +12,7 @@ using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Shell;
+using Harbor.Ui.App.Streaming;
 using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -159,26 +160,31 @@ public sealed record HarborUiState
     /// <summary>Command-palette state (frames/query/filter/rows/selection/pending actions).</summary>
     public CommandPaletteUiState CommandPalette { get; init; } = CommandPaletteUiState.Empty;
 
+    /// <summary>Streaming state slice (live tool/task cards, read groups, sub-agent runs, adaptation state).</summary>
+    public StreamingUiState Streaming { get; init; } = StreamingUiState.Empty;
+    /// <summary>Grouped overlay-side slices kept under one reference to keep the hot root copy small.</summary>
+    public OverlaySlicesState OverlaySlices { get; init; } = OverlaySlicesState.Empty;
+
     /// <summary>Semantic overlay stack (active ids, deterministic order, focus).</summary>
-    public OverlayUiState Overlays { get; init; } = OverlayUiState.Empty;
+    public OverlayUiState Overlays => OverlaySlices.Overlays;
 
     /// <summary>Transient toast queue (active strip, pending backlog, lifetime tick).</summary>
-    public ToastUiState Toasts { get; init; } = ToastUiState.Empty;
+    public ToastUiState Toasts => OverlaySlices.Toasts;
 
     /// <summary>Context-window breakdown modal state and snapshot.</summary>
-    public ContextBreakdownUiState ContextBreakdown { get; init; } = ContextBreakdownUiState.Empty;
+    public ContextBreakdownUiState ContextBreakdown => OverlaySlices.ContextBreakdown;
 
     /// <summary>Fullscreen image viewer open/zoom state.</summary>
-    public ImageViewerUiState ImageViewer { get; init; } = ImageViewerUiState.Empty;
+    public ImageViewerUiState ImageViewer => OverlaySlices.ImageViewer;
 
     /// <summary>At-mention file picker state (query, results, selection/scroll).</summary>
-    public FilePickerUiState FilePicker { get; init; } = FilePickerUiState.Empty;
+    public FilePickerUiState FilePicker => OverlaySlices.FilePicker;
 
     /// <summary>Setup-guide checklist visibility and model state.</summary>
-    public SetupChecklistUiState SetupChecklist { get; init; } = SetupChecklistUiState.Empty;
+    public SetupChecklistUiState SetupChecklist => OverlaySlices.SetupChecklist;
 
     /// <summary>Which-key help overlay state (shown, context, leader rows, pending chord).</summary>
-    public WhichKeyUiState WhichKey { get; init; } = WhichKeyUiState.Empty;
+    public WhichKeyUiState WhichKey => OverlaySlices.WhichKey;
 
     /// <summary>Builtin panel view state (filters, detail panes, scroll offsets, expansion flags).</summary>
     public PanelsUiState Panels { get; init; } = PanelsUiState.Empty;

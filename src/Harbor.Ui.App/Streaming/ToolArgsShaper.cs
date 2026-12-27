@@ -1,28 +1,28 @@
 using System.Buffers;
 using System.Text.Json;
 
-namespace Harbor.Tui.CellForge.Streaming;
+namespace Harbor.Ui.App.Streaming;
 
 /// <summary>
 ///     Single-pass args shaping for tool cards: the &lt;=48-char header
-///     summary and the bounded expanded payload. Extracted from
-///     <see cref="ToolCardTracker"/> so the tracker owns only card/task/read
+///     summary and the bounded expanded payload. Owned by the renderer-neutral
+///     streaming slice (ADR-088 S14) so the tracker owns only card/task/read
 ///     state.
 /// </summary>
-internal static class ToolArgsShaper
+public static class ToolArgsShaper
 {
     /// <summary>Args-shape caps (summary line vs expanded payload).</summary>
     private const int SummaryCap = 48;
     private const int FullArgsCap = 2000;
 
-    internal static string Summarize(JsonElement args)
+    public static string Summarize(JsonElement args)
     {
         ShapeArgs(args, out string summary, out _);
         return summary;
     }
 
     /// <summary>Complete single-line args payload for the expanded card row (bounded for eviction accounting).</summary>
-    internal static string FullArgs(JsonElement args)
+    public static string FullArgs(JsonElement args)
     {
         ShapeArgs(args, out _, out string full);
         return full;
@@ -36,7 +36,7 @@ internal static class ToolArgsShaper
     /// is an exact port of the old chain — <c>'\n' → ' '</c>, one
     /// non-overlapping <c>"  " → " "</c> pass for the summary, truncate at
     /// <c>cap - 1</c> plus <c>"…"</c> — so card text is byte-identical.</summary>
-    internal static void ShapeArgs(JsonElement args, out string summary, out string full)
+    public static void ShapeArgs(JsonElement args, out string summary, out string full)
     {
         if (args.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
         {

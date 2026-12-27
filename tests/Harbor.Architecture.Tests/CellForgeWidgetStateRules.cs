@@ -135,7 +135,6 @@ public sealed class CellForgeWidgetStateRules
         ["StatusViewModel.Retry"] = "content value — null when no retry is pending",
         ["StatusViewModel.Tokens"] = "content value — null until a usage feed arrives",
         ["ToolCallBlock.LiveSuffix"] = "settable one-shot status suffix; empty draws nothing",
-        ["ToolResultBody.DiffText"] = "'this tool produced no diff' is data about a present result body",
         ["VirtualizedChatTimeline.InlineImages"] = "host-injected image sink",
         ["WelcomeSplashPanel.CandidateOverride"] = "host-selected 3D candidate override; null falls back to the pack's candidate",
         ["WelcomeSplashPanel.Images"] = "host-injected image sink; null or disabled keeps the hybrid cell fallback",
