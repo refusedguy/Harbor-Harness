@@ -16,6 +16,7 @@ using TUnit.Assertions;
 using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -417,14 +418,14 @@ public class SettingsWindowRuntimeTests
 
         // Disabled panel: absent from Ctrl+P, /panels, and inert on its old hotkey.
         rig.Runner.Commands.OpenCommandPalette();
-        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "panel:diagnostics")).IsFalse();
-        await Assert.That(rig.Runner._palette.Model.Results.Count(i => i.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal)))
+        await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Id == "panel:diagnostics")).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Results.Count(i => i.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal)))
             .IsEqualTo(9);
-        rig.Runner._palette.Model.Hide();
+        rig.Runner._palette.Controller.Hide();
         await new Harbor.App.Cli.Repl.Commands.PanelsCommand().ExecuteAsync(
             new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "diagnostics")).IsFalse();
-        rig.Runner._palette.Model.Hide();
+        await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Id == "diagnostics")).IsFalse();
+        rig.Runner._palette.Controller.Hide();
 
         await rig.Runner.Input.HandleKeyAsync(Key('6', KeyModifiers.Alt), CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.Values.Any(s => s != TuiPanelState.Hidden)).IsFalse();
@@ -447,9 +448,9 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
 
         rig.Runner.Commands.OpenCommandPalette();
-        CommandItem diagnostics = rig.Runner._palette.Model.Results.Single(i => i.Id == "panel:diagnostics");
+        CommandItem diagnostics = rig.Runner._palette.State.Results.Single(i => i.Id == "panel:diagnostics");
         await Assert.That(diagnostics.Shortcut).IsEqualTo("Alt+6");
-        rig.Runner._palette.Model.Hide();
+        rig.Runner._palette.Controller.Hide();
 
         await rig.Runner.Input.HandleKeyAsync(Key('6', KeyModifiers.Alt), CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])

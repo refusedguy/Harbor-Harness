@@ -10,6 +10,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Palette;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
@@ -29,7 +30,7 @@ internal interface ITuiCommandSurface
     Session SessionModel { get; set; }
     ChatScreenBridge Bridge { get; }
     HarborUiStore Store { get; }
-    CommandPaletteView Palette { get; }
+    CommandPaletteController Palette { get; }
     StatusViewModel Status { get; }
     ChatScreen Screen { get; }
     SelectionEngine Selection { get; }

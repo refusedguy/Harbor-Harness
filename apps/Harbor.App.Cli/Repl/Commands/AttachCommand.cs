@@ -2,6 +2,7 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Extensions;
 using Harbor.Application.Attachments;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -52,19 +53,20 @@ internal sealed class AttachCommand : ITuiCommand
             return AttachAsync(host, stash, path, ct);
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Attach image", "attach",
+        host.Palette.PushFrame(new PaletteFrame(
+            "Attach image",
+            "attach",
             [],
             IsInput: true,
-            InputPlaceholder: "path to image...",
-            OnInputSubmitAsync: (value, frameCt) => AttachAsync(host, stash, value, frameCt)));
+            InputPlaceholder: "path to image..."),
+            onInputSubmitAsync: (value, frameCt) => AttachAsync(host, stash, value, frameCt));
         host.WakeUp();
         return Task.CompletedTask;
     }
 
     private async Task AttachAsync(ITuiCommandSurface host, ImageAttachmentStash stash, string path, CancellationToken ct)
     {
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
 
         var read = await _reader
             .ReadAsync(path, host.SessionModel.ProviderId, host.SessionModel.Model, ct)

@@ -121,7 +121,7 @@ internal sealed class DebugPaletteLayer : IOverlayLayer
 
     public Rect Bounds { get; private set; }
 
-    public bool Visible => _palette.Model.Visible && Bounds.Width > 0 && Bounds.Height > 0;
+    public bool Visible => _palette.State.Visible && Bounds.Width > 0 && Bounds.Height > 0;
 
     public bool Opaque => true;
 
@@ -133,7 +133,7 @@ internal sealed class DebugPaletteLayer : IOverlayLayer
     {
         int cols = viewport.Width;
         int rows = viewport.Height;
-        if (!_palette.Model.Visible || cols <= 0 || rows <= 0)
+        if (!_palette.State.Visible || cols <= 0 || rows <= 0)
         {
             Bounds = default;
             return;

@@ -9,6 +9,7 @@ using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Onboarding;
+using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Shell;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -150,6 +151,9 @@ public sealed record HarborUiState
 
     /// <summary>Remote approval/question interaction requests and reply phases.</summary>
     public InteractionUiState Interaction { get; init; } = InteractionUiState.Empty;
+
+    /// <summary>Command-palette state (frames/query/filter/rows/selection/pending actions).</summary>
+    public CommandPaletteUiState CommandPalette { get; init; } = CommandPaletteUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.

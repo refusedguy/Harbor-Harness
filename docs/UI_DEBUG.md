@@ -86,7 +86,7 @@ commands; its collaborators own the harness state:
 - `UiDebugCopyTracker` owns copy hit regions and clipboard state;
   `UiDebugHostSupport` holds the deterministic clock, recording backends,
   null event bus and palette overlay layer. The shared keybinding reference
-  rows live in the renderer's `KeybindingsCatalog` (used by both the Ctrl+P
+  rows live in `Harbor.Ui.App/Palette/KeybindingsCatalog.cs` (used by both the Ctrl+P
   command and the debug palette).
 
 ## Output bundle

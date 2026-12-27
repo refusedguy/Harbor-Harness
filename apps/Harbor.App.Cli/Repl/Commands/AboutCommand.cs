@@ -2,6 +2,7 @@ using System.Globalization;
 using Harbor.Abstractions.Extensions;
 using Harbor.App.Cli.Update;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -31,13 +32,13 @@ internal sealed class AboutCommand : ITuiCommand
             return;
         }
 
-        host.Palette.Model.ClearAliases();
-        host.Palette.Model.PushFrame(new PaletteFrame(
+        host.Palette.ClearAliases();
+        host.Palette.PushFrame(new PaletteFrame(
             "About",
             "about",
             BuildItems(host),
-            OnCommitAsync: (item, frameCt) => HandleCommitAsync(host, item, frameCt),
-            PreserveOrder: true));
+            PreserveOrder: true),
+            onCommitAsync: (item, frameCt) => HandleCommitAsync(host, item, frameCt));
     }
 
     /// <summary>Rebuilds the frame items when the update state changed while the view is open.</summary>
@@ -48,14 +49,14 @@ internal sealed class AboutCommand : ITuiCommand
             return;
         }
 
-        host.Palette.Model.RefreshItems(BuildItems(host));
+        host.Palette.RefreshItems(BuildItems(host));
     }
 
     private static UpdateService UpdateOf(ITuiCommandSurface host) => host.Update;
 
     private static bool IsAboutOpen(ITuiCommandSurface host) =>
-        host.Palette.Model.Visible
-        && string.Equals(host.Palette.Model.CurrentBreadcrumb, "about", StringComparison.Ordinal);
+        host.Palette.State.Visible
+        && string.Equals(host.Palette.State.CurrentBreadcrumb, "about", StringComparison.Ordinal);
 
     internal static IReadOnlyList<CommandItem> BuildItems(ITuiCommandSurface host)
     {
@@ -136,7 +137,7 @@ internal sealed class AboutCommand : ITuiCommand
             UpdateService update = UpdateOf(host);
             await update.CheckNowAsync(ct).ConfigureAwait(false);
             Refresh(host);
-            host.Palette.Model.Hide();
+            host.Palette.Hide();
             Show(host);
             host.WakeUp();
             return;
@@ -147,7 +148,7 @@ internal sealed class AboutCommand : ITuiCommand
             UpdateService update = UpdateOf(host);
             _ = await update.ApplyAvailableAsync(ct).ConfigureAwait(false);
             Refresh(host);
-            host.Palette.Model.Hide();
+            host.Palette.Hide();
             Show(host);
             host.WakeUp();
         }

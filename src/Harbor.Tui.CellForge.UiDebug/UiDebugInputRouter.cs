@@ -68,7 +68,7 @@ internal sealed class UiDebugInputRouter
             return;
         }
 
-        if (_host.Palette.Model.Visible)
+        if (_host.Palette.State.Visible)
         {
             _ = _host.Palette.HandleKey(key);
             return;

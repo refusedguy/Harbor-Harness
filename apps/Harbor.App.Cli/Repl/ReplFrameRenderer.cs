@@ -305,9 +305,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         Rect overlayViewport = OverlayViewport(cols, rows);
         host.Screen.SyncOverlays(overlayViewport);
         host.Overlays.Sync(overlayViewport, new Rect(0, 0, cols, rows));
-        if (host._palette.Model.Visible && host.Screen.Tree.Overlays.TopModal is not null)
+        if (host._palette.State.Visible && host.Screen.Tree.Overlays.TopModal is not null)
         {
-            host._palette.Model.Hide();
+            host._palette.Controller.Hide();
         }
 
         bool welcomeOverlay = host.Overlays.HasNonInputOverlay();
@@ -344,7 +344,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host._selection.Paint(host.ScreenSession.PaintBuffer);
         }
 
-        if (host._palette.Model.Visible)
+        if (host._palette.State.Visible)
         {
             host._palette.Paint(host.ScreenSession.PaintBuffer, PaletteRect(cols, rows));
         }
@@ -528,7 +528,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host.ScreenSession.Damage(host.Screen.Composer.Rect);
         }
 
-        if (host._palette.Model.Visible && rows > 0)
+        if (host._palette.State.Visible && rows > 0)
         {
             host.ScreenSession.Damage(PaletteRect(cols, rows));
         }
@@ -546,7 +546,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         RegisterDamageRegion(tracker, ComposerPanel.DefaultId, host.Screen.Composer.Rect);
         RegisterDamageRegion(tracker, ChatTimelinePanel.DefaultId, host.Screen.Timeline.Rect);
         RegisterDamageRegion(tracker, MascotPanel.DefaultId, mascotRect);
-        if (host._palette.Model.Visible && rows > 0)
+        if (host._palette.State.Visible && rows > 0)
         {
             Rect paletteRect = PaletteRect(cols, rows);
             tracker.Register("palette", new EngineCells.Rect(paletteRect.X, paletteRect.Y, paletteRect.Width, paletteRect.Height));
@@ -583,7 +583,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             return default;
         }
 
-        if (host._palette.Model.IsCompact)
+        if (host._palette.State.IsCompact)
         {
             return CompactPaletteRect(cols, rows);
         }

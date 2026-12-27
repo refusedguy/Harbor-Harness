@@ -76,7 +76,7 @@ public sealed partial class VirtualizedChatTimeline
     /// visible row slice (clamped offset + clipped rows) over the settled
     /// timeline height. Published from <see cref="ScrollY"/> on every layout /
     /// paint pass — <see cref="Paint"/> renders only this window, never the
-    /// whole buffer. Same shape as <see cref="CommandPaletteModel.Viewport"/>.
+    /// whole buffer. Same shape as <c>CommandPaletteUiState.ScrollOffset</c>.
     /// </summary>
     private readonly ScrollableViewport _viewport = new();
     private readonly Dictionary<IChatBlock, long> _entranceStarts = new();
@@ -229,7 +229,7 @@ public sealed partial class VirtualizedChatTimeline
     /// <c>Offset</c> is the top row in timeline space; <c>VisibleSlice</c> is
     /// the clipped <c>[Offset .. min(Total, Offset + ViewportH))</c> rows the
     /// next paint renders. Same shape as
-    /// <see cref="CommandPaletteModel.Viewport"/>.
+    /// <c>CommandPaletteUiState.ScrollOffset</c>.
     /// </summary>
     public ScrollableViewport Viewport => _viewport;
 

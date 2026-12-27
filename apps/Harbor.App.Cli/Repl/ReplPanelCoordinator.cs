@@ -120,17 +120,17 @@ internal sealed class ReplPanelCoordinator(
         _ = _owner.EnsureSeeded(host._replStore, BuildEnabledPanelSet(_owner, settings));
         host.SettingsFlow.RefreshSettingsPanelContext();
 
-        if (host._palette.Model.Visible)
+        if (host._palette.State.Visible)
         {
-            bool panelsPicker = string.Equals(host._palette.Model.CurrentBreadcrumb, "panels", StringComparison.Ordinal);
-            bool root = host._palette.Model.CurrentBreadcrumb.Length == 0;
+            bool panelsPicker = string.Equals(host._palette.State.CurrentBreadcrumb, "panels", StringComparison.Ordinal);
+            bool root = host._palette.State.CurrentBreadcrumb.Length == 0;
             if (panelsPicker)
             {
-                host._palette.Model.RefreshItems(PanelsCommand.BuildItems(host));
+                host._palette.Controller.RefreshItems(PanelsCommand.BuildItems(host));
             }
             else if (root)
             {
-                host._palette.Model.RefreshItems(host.Commands.BuildCommandPaletteItems());
+                host._palette.Controller.RefreshItems(host.Commands.BuildCommandPaletteItems());
             }
         }
 

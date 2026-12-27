@@ -4,6 +4,7 @@ using Harbor.Application.Configuration;
 using Harbor.Registries.Agents;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -47,9 +48,11 @@ internal static class TuiModelPalette
             }
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Select Model", "model", items,
-            OnCommitAsync: (item, frameCt) => ApplyModelAsync(host, item, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Select Model",
+            "model",
+            items),
+            onCommitAsync: (item, frameCt) => ApplyModelAsync(host, item, frameCt));
         host.WakeUp();
     }
 
@@ -95,7 +98,7 @@ internal static class TuiModelPalette
         {
             host.Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
         }
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }

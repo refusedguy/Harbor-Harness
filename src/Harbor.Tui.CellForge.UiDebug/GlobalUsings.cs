@@ -24,3 +24,4 @@ global using UiKeyMods = Harbor.Ui.Framework.Rendering.Input.UiKeyMods;
 global using Harbor.Tui.CellForge.Widgets;
 global using Harbor.Ui.App.ModelPicker;
 global using Harbor.Ui.App.Composer;
+global using Harbor.Ui.App.Palette;

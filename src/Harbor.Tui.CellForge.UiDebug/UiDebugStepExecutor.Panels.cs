@@ -7,6 +7,7 @@ using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Palette;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 internal sealed partial class UiDebugStepExecutor
@@ -201,7 +202,7 @@ internal sealed partial class UiDebugStepExecutor
                     item.Group ?? string.Empty));
             }
 
-            _host.Palette.Model.PushFrame(new PaletteFrame(title, step.Kind ?? string.Empty, commands));
+            _host.PaletteController.PushFrame(new PaletteFrame(title, step.Kind ?? string.Empty, commands));
         }
         else if (step.Options is { Count: > 0 } options)
         {
@@ -211,26 +212,26 @@ internal sealed partial class UiDebugStepExecutor
                 commands.Add(new CommandItem("cmd-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), options[i]));
             }
 
-            _host.Palette.Model.Show(commands);
+            _host.PaletteController.Show(commands);
         }
         else
         {
             string mode = UiDebugStepParser.Normalize(step.Name ?? string.Empty);
             if (mode is "launcher" or "actions")
             {
-                _host.Palette.Model.ShowLauncherDefault();
+                _host.PaletteController.ShowLauncherDefault();
             }
             else if (mode is "panels" or "panel")
             {
-                _host.Palette.Model.PushFrame(new PaletteFrame("Panels", "panels", BuildPanelPaletteItems(), PreserveOrder: true));
+                _host.PaletteController.PushFrame(new PaletteFrame("Panels", "panels", BuildPanelPaletteItems(), PreserveOrder: true));
             }
             else if (mode is "keybindings" or "keys")
             {
-                _host.Palette.Model.PushFrame(new PaletteFrame("Keybindings", "keybindings", KeybindingsCatalog.BuildItems(), PreserveOrder: true));
+                _host.PaletteController.PushFrame(new PaletteFrame("Keybindings", "keybindings", KeybindingsCatalog.BuildItems(), PreserveOrder: true));
             }
             else
             {
-                _host.Palette.Model.ShowDefaultCatalog();
+                _host.PaletteController.ShowDefaultCatalog();
             }
         }
 
@@ -381,7 +382,7 @@ internal sealed partial class UiDebugStepExecutor
         string key = UiDebugStepParser.Normalize(selector);
         if (key is "settings" or "settingswindow")
         {
-            _host.Palette.Model.Hide();
+            _host.PaletteController.Hide();
             _host.SettingsWindow.Open();
             return Result.Success();
         }
@@ -415,7 +416,7 @@ internal sealed partial class UiDebugStepExecutor
 
         if (key is "palette" or "commandpalette")
         {
-            _host.Palette.Model.ShowDefaultCatalog();
+            _host.PaletteController.ShowDefaultCatalog();
             return Result.Success();
         }
 

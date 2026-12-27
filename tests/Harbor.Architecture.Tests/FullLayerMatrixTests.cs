@@ -465,7 +465,6 @@ public class FullLayerMatrixTests
                 "Harbor.Ui.Framework.State",
                 "Harbor.Ui.Framework.Rendering",
                 "Harbor.Ui.Framework.Services",
-                "Harbor.Ui.Framework.ViewModels",
                 "Harbor.Ui.Framework.Abstractions",
                 "Harbor.Ui.App",
                 "Harbor.DesignSystem", "Harbor.Extensions",

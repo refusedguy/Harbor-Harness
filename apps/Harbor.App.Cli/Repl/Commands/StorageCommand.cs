@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -31,9 +32,11 @@ internal sealed class StorageCommand : ITuiCommand
                 "Storage"))
             .ToList();
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Select Storage", "storage", items,
-            OnCommitAsync: (item, frameCt) => ApplyStorageAsync(host, configStore, item, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Select Storage",
+            "storage",
+            items),
+            onCommitAsync: (item, frameCt) => ApplyStorageAsync(host, configStore, item, frameCt));
         host.WakeUp();
     }
 
@@ -48,7 +51,7 @@ internal sealed class StorageCommand : ITuiCommand
         host.Bridge.AppendSystemLine(result.IsSuccess
             ? $"✓ Storage set to {item.Id}"
             : $"✗ Failed: {result.Error}");
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }

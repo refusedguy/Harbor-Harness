@@ -35,3 +35,4 @@ global using Harbor.Tui.CellForge.Widgets;
 global using Harbor.Ui.App.Composer;
 global using Harbor.Ui.App.Settings;
 global using Harbor.Ui.App.ModelPicker;
+global using Harbor.Ui.App.Palette;

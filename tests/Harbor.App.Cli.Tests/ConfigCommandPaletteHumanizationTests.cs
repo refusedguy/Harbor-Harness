@@ -18,6 +18,7 @@ using Harbor.Registries.Providers;
 using TUnit.Assertions;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Palette;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -41,7 +42,7 @@ public class ConfigCommandPaletteHumanizationTests
         public Session SessionModel { get => null!; set { } }
         public ChatScreenBridge Bridge => null!;
         public HarborUiStore Store => null!;
-        public CommandPaletteView Palette { get; } = new();
+        public CommandPaletteController Palette { get; } = new(HarborAppReducer.CreateStore());
         public StatusViewModel Status => null!;
         public ChatScreen Screen => null!;
         public SelectionEngine Selection => null!;
@@ -88,23 +89,21 @@ public class ConfigCommandPaletteHumanizationTests
 
         // Menu frame: view / set / path. Select "Set Option" and commit it to
         // drill into the key list the same way the live palette does.
-        var setRow = host.Palette.Model.Results.Single(r => r.Id == "set");
-        while (host.Palette.Model.Results[host.Palette.Model.SelectedIndex].Id != "set")
+        var setRow = host.Palette.State.Results.Single(r => r.Id == "set");
+        while (host.Palette.State.Results[host.Palette.State.SelectedIndex].Id != "set")
         {
             host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
 
-        await Assert.That(host.Palette.Model.Results[host.Palette.Model.SelectedIndex].Id).IsEqualTo("set");
+        await Assert.That(host.Palette.State.Results[host.Palette.State.SelectedIndex].Id).IsEqualTo("set");
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.Model.TakePendingCommit();
-        await Assert.That(pending).IsNotNull();
-        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+        await Assert.That(await host.Palette.ExecutePendingAsync(CancellationToken.None)).IsTrue();
 
-        var maxSteps = host.Palette.Model.Results.Single(r => r.Id == "maxsteps");
+        var maxSteps = host.Palette.State.Results.Single(r => r.Id == "maxsteps");
         await Assert.That(maxSteps.Title).IsEqualTo("Max Steps");
         await Assert.That(maxSteps.Id).IsEqualTo("maxsteps");
 
-        var costLimit = host.Palette.Model.Results.Single(r => r.Id == "costlimit");
+        var costLimit = host.Palette.State.Results.Single(r => r.Id == "costlimit");
         await Assert.That(costLimit.Title).IsEqualTo("Cost Limit");
         await Assert.That(costLimit.Id).IsEqualTo("costlimit");
     }
@@ -117,17 +116,15 @@ public class ConfigCommandPaletteHumanizationTests
 
         await command.ExecuteAsync(new TuiCommandContext(host, "config"), CancellationToken.None);
 
-        var settingsRow = host.Palette.Model.Results.Single(r => r.Id == "settings");
+        var settingsRow = host.Palette.State.Results.Single(r => r.Id == "settings");
         await Assert.That(settingsRow.Title).IsEqualTo("Settings");
-        while (host.Palette.Model.Results[host.Palette.Model.SelectedIndex].Id != "settings")
+        while (host.Palette.State.Results[host.Palette.State.SelectedIndex].Id != "settings")
         {
             host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
 
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.Model.TakePendingCommit();
-        await Assert.That(pending).IsNotNull();
-        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+        await Assert.That(await host.Palette.ExecutePendingAsync(CancellationToken.None)).IsTrue();
 
         await Assert.That(host.OpenSettingsCalls).IsEqualTo(1);
     }

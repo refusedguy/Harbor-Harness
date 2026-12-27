@@ -12,6 +12,7 @@ using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Palette;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -29,7 +30,7 @@ public class SlashScopeRejectionTests
 
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsFalse();
         await Assert.That(HasSystemLine(rig, "Ctrl+P")).IsTrue();
     }
@@ -41,7 +42,7 @@ public class SlashScopeRejectionTests
 
         await rig.Runner.Pipeline.SubmitSlashAsync("/panels", CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         await Assert.That(HasSystemLine(rig, "Ctrl+P")).IsTrue();
         await Assert.That(HasSystemLine(rig, "panels")).IsTrue();
     }
@@ -53,18 +54,18 @@ public class SlashScopeRejectionTests
         _ = rig.Runner.Panels.Registry;
         rig.Runner.Commands.OpenCommandPalette();
 
-        CommandItem diagnostics = rig.Runner._palette.Model.Results.Single(i => i.Id == "panel:diagnostics");
+        CommandItem diagnostics = rig.Runner._palette.State.Results.Single(i => i.Id == "panel:diagnostics");
         await Assert.That(diagnostics.Detail).Contains("closed");
         await Assert.That(diagnostics.Detail).DoesNotContain("Bottom");
         await Assert.That(diagnostics.Shortcut).IsEqualTo("Alt+6");
 
-        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Title == "Tools")).IsTrue();
-        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Title == "Terminal")).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Title == "Tools")).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Title == "Terminal")).IsTrue();
 
         int target = -1;
-        for (int i = 0; i < rig.Runner._palette.Model.Results.Count; i++)
+        for (int i = 0; i < rig.Runner._palette.State.Results.Length; i++)
         {
-            if (rig.Runner._palette.Model.Results[i].Id == "panel:diagnostics")
+            if (rig.Runner._palette.State.Results[i].Id == "panel:diagnostics")
             {
                 target = i;
                 break;
@@ -77,22 +78,22 @@ public class SlashScopeRejectionTests
             await rig.Runner.Input.HandleKeyAsync(Down(), CancellationToken.None);
         }
 
-        await Assert.That(rig.Runner._palette.Model.SelectedIndex).IsEqualTo(target);
+        await Assert.That(rig.Runner._palette.State.SelectedIndex).IsEqualTo(target);
 
         await rig.Runner.Input.HandleKeyAsync(Space(), CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsNotEqualTo(TuiPanelState.Hidden);
-        await Assert.That(rig.Runner._palette.Model.Results.Single(i => i.Id == "panel:diagnostics").Detail)
+        await Assert.That(rig.Runner._palette.State.Results.Single(i => i.Id == "panel:diagnostics").Detail)
             .Contains("open");
-        await Assert.That(rig.Runner._palette.Model.Results[rig.Runner._palette.Model.SelectedIndex].Id)
+        await Assert.That(rig.Runner._palette.State.Results[rig.Runner._palette.State.SelectedIndex].Id)
             .IsEqualTo("panel:diagnostics");
 
         await rig.Runner.Input.HandleKeyAsync(Space(), CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(rig.Runner._palette.Model.Results.Single(i => i.Id == "panel:diagnostics").Detail)
+        await Assert.That(rig.Runner._palette.State.Results.Single(i => i.Id == "panel:diagnostics").Detail)
             .Contains("closed");
     }
 
@@ -104,9 +105,9 @@ public class SlashScopeRejectionTests
         rig.Runner.Commands.OpenCommandPalette();
 
         int target = -1;
-        for (int i = 0; i < rig.Runner._palette.Model.Results.Count; i++)
+        for (int i = 0; i < rig.Runner._palette.State.Results.Length; i++)
         {
-            if (rig.Runner._palette.Model.Results[i].Id == "panel:diagnostics")
+            if (rig.Runner._palette.State.Results[i].Id == "panel:diagnostics")
             {
                 target = i;
                 break;
@@ -120,7 +121,7 @@ public class SlashScopeRejectionTests
 
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
     }
@@ -132,12 +133,12 @@ public class SlashScopeRejectionTests
         using var rig = ReplTestRig.Create();
         string beforeTheme = rig.Runner.SettingsFlow.Controller.Current.Theme;
         rig.Runner.Commands.OpenCommandPalette();
-        CommandItem theme = rig.Runner._palette.Model.Results.Single(i => i.Id == "theme");
+        CommandItem theme = rig.Runner._palette.State.Results.Single(i => i.Id == "theme");
         await rig.Runner.Commands.ExecutePaletteItemAsync(theme, CancellationToken.None);
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.Theme).IsNotEqualTo(beforeTheme);
 
         rig.Runner.Commands.OpenCommandPalette();
-        CommandItem sidebar = rig.Runner._palette.Model.Results.Single(i => i.Id == "toggle-sidebar");
+        CommandItem sidebar = rig.Runner._palette.State.Results.Single(i => i.Id == "toggle-sidebar");
         await rig.Runner.Commands.ExecutePaletteItemAsync(sidebar, CancellationToken.None);
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.Sidebar).IsEqualTo(SidebarMode.Hidden);
     }

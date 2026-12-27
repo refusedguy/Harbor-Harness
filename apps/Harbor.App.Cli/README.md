@@ -170,6 +170,11 @@ controllers live in `Harbor.Ui.App` (`ApprovalUiState`/`DialogUiState`/
 are thin adapters over the shared `PermissionAskFlow` mapping/description and
 keep the interactive card and fail-closed plain `y/a/n` semantics.
 
+Command-palette state, filtering, catalog projection and commit/input actions live in
+`Harbor.Ui.App/Palette`; `TuiPaletteActionPort` and the `ITuiCommandSurface`
+adapters connect semantic palette actions to the host, while the CellForge
+`CommandPaletteView` paints and forwards keys only.
+
 | Surface / key       | Command                         | Description                                                       |
 |---------------------|---------------------------------|-------------------------------------------------------------------|
 | Slash               | `/model` (`Ctrl+M`)             | Open the unified model picker (global/provider views, `$in/$out` prices, `FREE`/`paid`, `F` free-only; state/controller in `Harbor.Ui.App/ModelPicker`, CellForge `ModelPickerOverlay` paints/hit-tests/forwards keys only). |

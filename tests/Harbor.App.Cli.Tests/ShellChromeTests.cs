@@ -383,12 +383,10 @@ public class ShellChromeTests
         await Assert.That(sidebarState.PanelRows.Count).IsEqualTo(0);
 
         await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
         PaletteKeys.Type(rig.Runner._palette, "diagnostics");
         _ = rig.Runner._palette.HandleKey(RenderKeyEvent.Simple(RenderKeyCode.Enter));
-        var commit = rig.Runner._palette.Model.TakePendingCommit();
-        await Assert.That(commit).IsNotNull();
-        await commit!.Value.Handler(commit.Value.Item, CancellationToken.None);
+        await Assert.That(await rig.Runner._palette.Controller.ExecutePendingAsync(CancellationToken.None)).IsTrue();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
 
@@ -422,20 +420,16 @@ public class ShellChromeTests
             await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Welcome);
 
             await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+            await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
             PaletteKeys.Type(rig.Runner._palette, "panels");
             _ = rig.Runner._palette.HandleKey(RenderKeyEvent.Simple(RenderKeyCode.Enter));
-            var commit = rig.Runner._palette.Model.TakePendingCommit();
-            await Assert.That(commit).IsNotNull();
-            await commit!.Value.Handler(commit.Value.Item, CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+            await Assert.That(await rig.Runner._palette.Controller.ExecutePendingAsync(CancellationToken.None)).IsTrue();
+            await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
 
             PaletteKeys.Type(rig.Runner._palette, "diagnostics");
             _ = rig.Runner._palette.HandleKey(RenderKeyEvent.Simple(RenderKeyCode.Enter));
-            commit = rig.Runner._palette.Model.TakePendingCommit();
-            await Assert.That(commit).IsNotNull();
-            await commit!.Value.Handler(commit.Value.Item, CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+            await Assert.That(await rig.Runner._palette.Controller.ExecutePendingAsync(CancellationToken.None)).IsTrue();
+            await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
             await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
                 .IsEqualTo(TuiPanelState.Focused);
 
@@ -455,9 +449,9 @@ public class ShellChromeTests
             await Assert.That(dock.Width).IsEqualTo(ShellChromeLayout.ResolveDockWidth(cols));
 
             await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+            await Assert.That(rig.Runner._palette.State.Visible).IsTrue();
             await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Escape), CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+            await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
             await rig.Runner.Input.HandleKeyAsync(Key('x'), CancellationToken.None);
             await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("x");
         }

@@ -21,7 +21,7 @@ public class CommandPaletteNavStateTests
     private static CommandPaletteView Open()
     {
         var palette = new CommandPaletteView();
-        palette.Model.Show(Commands);
+        palette.Controller.Show(Commands);
         return palette;
     }
 
@@ -36,22 +36,24 @@ public class CommandPaletteNavStateTests
     public async Task Palette_State_MirrorsSelectableCount()
     {
         var palette = new CommandPaletteView();
-        palette.Model.Show(Commands);
-        await Assert.That(palette.Model.NavState.Count).IsEqualTo(Commands.Length);
-        await Assert.That(palette.Model.NavState.Selected).IsEqualTo(0);
-        palette.Model.Hide();
-        await Assert.That(palette.Model.NavState.Count).IsEqualTo(0);
-        await Assert.That(palette.Model.NavState.Selected).IsEqualTo(-1);
+        palette.Controller.Show(Commands);
+        await Assert.That(palette.State.SelectableCount).IsEqualTo(Commands.Length);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
+        palette.Controller.Hide();
+        await Assert.That(palette.State.SelectableCount).IsEqualTo(0);
+        await Assert.That(palette.State.Results.Length).IsEqualTo(0);
     }
 
     [Test]
     public async Task Palette_ExternalState_DrivesHighlight()
     {
         var palette = Open();
-        palette.Model.NavState.MoveTo(2);
+        var nav = new GenericNavState();
+        nav.SetContent(Commands.Length);
+        nav.MoveTo(2);
 
         var buffer = TestRender.Buffer(60, 12);
-        palette.Paint(buffer, new Rect(0, 0, 60, 12), palette.Model.NavState);
+        palette.Paint(buffer, new Rect(0, 0, 60, 12), nav);
 
         await Assert.That(IsPicked(buffer, 2)).IsFalse();
         await Assert.That(IsPicked(buffer, 3)).IsFalse();
@@ -66,10 +68,12 @@ public class CommandPaletteNavStateTests
         // two palettes and both paint the same selection.
         var left = Open();
         var right = Open();
-        left.Model.NavState.MoveTo(3);
+        var nav = new GenericNavState();
+        nav.SetContent(Commands.Length);
+        nav.MoveTo(3);
 
         var buffer = TestRender.Buffer(60, 12);
-        right.Paint(buffer, new Rect(0, 0, 60, 12), left.Model.NavState);
+        right.Paint(buffer, new Rect(0, 0, 60, 12), nav);
         await Assert.That(IsPicked(buffer, 5)).IsTrue();
         await Assert.That(IsPicked(buffer, 2)).IsFalse();
     }
@@ -78,11 +82,13 @@ public class CommandPaletteNavStateTests
     public async Task Palette_ExternalState_ScrollsToSelection()
     {
         var palette = PaletteFixtures.OpenMany(20);
-        palette.Model.NavState.SelectLast();
+        var nav = new GenericNavState();
+        nav.SetContent(20);
+        nav.SelectLast();
 
         // Height 6 → 2 list rows; selection drags the viewport down.
         var buffer = TestRender.Buffer(60, 6);
-        palette.Paint(buffer, new Rect(0, 0, 60, 6), palette.Model.NavState);
+        palette.Paint(buffer, new Rect(0, 0, 60, 6), nav);
         string art = ScreenFixtures.Art(buffer);
         await Assert.That(art.Contains("Command 19")).IsTrue();
         await Assert.That(art.Contains("Command 00")).IsFalse();
@@ -107,19 +113,21 @@ public class CommandPaletteNavStateTests
     public async Task Palette_LegacyPaint_UnchangedByStatefulPaint()
     {
         var palette = Open();
-        palette.Model.NavState.MoveTo(4);
+        var nav = new GenericNavState();
+        nav.SetContent(Commands.Length);
+        nav.MoveTo(4);
 
         // Stateful paint leaves the legacy selection alone: the legacy path
         // still highlights the first entry.
         var stateful = TestRender.Buffer(60, 12);
-        palette.Paint(stateful, new Rect(0, 0, 60, 12), palette.Model.NavState);
+        palette.Paint(stateful, new Rect(0, 0, 60, 12), nav);
         await Assert.That(IsPicked(stateful, 6)).IsTrue();
 
         var buffer = TestRender.Buffer(60, 12);
         palette.Paint(buffer, new Rect(0, 0, 60, 12));
         await Assert.That(IsPicked(buffer, 2)).IsTrue();
         await Assert.That(IsPicked(buffer, 3)).IsFalse();
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
-        await Assert.That(palette.Model.Viewport.Offset == 0).IsTrue();
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.State.ScrollOffset == 0).IsTrue();
     }
 }
