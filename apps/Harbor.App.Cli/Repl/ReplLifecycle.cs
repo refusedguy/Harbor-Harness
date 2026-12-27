@@ -587,6 +587,21 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     }
 
 
+    private static bool IsRunActive(CellForgeReplRunner host) =>
+        host._replStore.State.Chat.IsAgentRunning
+        || host._replStore.State.Chat.Status == "running"
+        || host.Bridge.IsStreaming
+        || host.Pipeline.IsBusy
+        || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting;
+
+    private static async ValueTask EndInterruptedRunAsync(CellForgeReplRunner host, string notice, CancellationToken ct)
+    {
+        host.Bridge.AppendSystemLine(notice);
+        var ended = new AgentEndEvent([], Cancelled: true);
+        _ = host._replStore.Dispatch(new ChatAppMsg.Agent(ended));
+        await host.Bridge.AcceptAsync(ended, ct).ConfigureAwait(false);
+    }
+
     /// <summary>
     ///     Projects a session switch/create onto the window title through the
     ///     existing <see cref="ScreenSession.SetTerminalTitle" /> seam.
