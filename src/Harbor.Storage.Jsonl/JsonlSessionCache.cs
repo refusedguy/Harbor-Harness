@@ -83,7 +83,7 @@ internal sealed class JsonlSessionCache
     }
 
     /// <summary>Look up a cached parsed read without checking freshness.</summary>
-    internal bool TryGetMessage(string sessionId, [MaybeNullWhen(false)] out SessionCacheEntry? entry) =>
+    internal bool TryGetMessage(string sessionId, [NotNullWhen(true)] out SessionCacheEntry? entry) =>
         _messageCache.TryGetValue(sessionId, out entry);
 
     /// <summary>

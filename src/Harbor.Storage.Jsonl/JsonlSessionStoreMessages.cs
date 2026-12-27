@@ -404,7 +404,7 @@ public sealed partial class JsonlSessionStore
             // FileInfo yields mtime AND length from a single stat, so widening
             // the key past mtime costs nothing.
             var stat = SessionFileStat.Read(sessionFile);
-            if (_cache.TryGetMessage(sessionId, out var cached) && cached.IsFreshFor(stat))
+            if (_cache.TryGetMessage(sessionId, out SessionCacheEntry? cached) && cached is not null && cached.IsFreshFor(stat))
             {
                 // Cache hit — return the cached surface directly. Zero allocations.
                 return Result.Success(new SessionReadResult(cached.Surface, cached.Transcript, cached.Log));

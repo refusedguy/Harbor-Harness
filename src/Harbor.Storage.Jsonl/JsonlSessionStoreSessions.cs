@@ -264,7 +264,7 @@ public sealed partial class JsonlSessionStore
         }
 
         var stat = SessionFileStat.Read(sessionFile);
-        if (_cache.TryGetMessage(sessionId, out SessionCacheEntry? cached) && cached.IsFreshFor(stat))
+        if (_cache.TryGetMessage(sessionId, out SessionCacheEntry? cached) && cached is not null && cached.IsFreshFor(stat))
         {
             return Result.Success(SessionStatsAggregator.Aggregate(cached.Surface));
         }
