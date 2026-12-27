@@ -119,7 +119,12 @@ policies and aliases while `CommandPaletteView` paints and routes key input.
 owns card paint and collapse-budget math, and `DiffRenderer` keeps the single
 tool-card diff blitter; `SubAgentCardTracker` owns sub-agent entries, activity
 and transcripts while `SubAgentCardFeed` folds child events into it and
-`SubAgentCardBlock` paints the card.
+`SubAgentCardBlock` paints the card. `AgentEventVisitor` and `AgentEventDispatcher`
+adapt agent events, `BridgeLlmEventVisitor` adapts LLM deltas, `HistoryReplay`
+owns replay bookkeeping and `HistoryVisitor` replays messages into the timeline,
+and `InlineImageAdapter` owns pending inline-image payloads. `ToolCardTracker`
+owns tool/task/read-group state with `ToolArgsShaper` and `ToolDiffExtractor`
+holding args shaping and diff extraction.
 
 - **Presets**: Left (default 28-column sidebar), Right (same sidebar on the
   right edge, also selectable through `Sidebar side`), Top (single-line strip),
