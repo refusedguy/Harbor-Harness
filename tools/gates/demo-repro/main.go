@@ -11,9 +11,12 @@
 package demorepro
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -266,22 +269,13 @@ func measure(path string) (*measurement, error) {
 // the actual image, and the innermost one is the dither. Thresholding at 24
 // levels ignores the dither entirely while still catching anything actually
 // visible.
-func screenSimilarity(aPGM, bPGM []byte, threshold int) float64 {
-	header := []byte("P5\n")
-	if !strings.HasPrefix(string(aPGM), string(header)) || !strings.HasPrefix(string(bPGM), string(header)) {
-		return 0
-	}
-	aBody, aOk := pgmBody(aPGM)
-	bBody, bOk := pgmBody(bPGM)
-	if !aOk || !bOk {
-		return 0
-	}
-	if len(aBody) != len(bBody) || len(aBody) == 0 {
+func screenSimilarity(a, b []byte, threshold int) float64 {
+	if len(a) != len(b) || len(a) == 0 {
 		return 0
 	}
 	differing := 0
-	for index := range aBody {
-		delta := int(aBody[index]) - int(bBody[index])
+	for index := range a {
+		delta := int(a[index]) - int(b[index])
 		if delta < 0 {
 			delta = -delta
 		}
@@ -289,7 +283,7 @@ func screenSimilarity(aPGM, bPGM []byte, threshold int) float64 {
 			differing++
 		}
 	}
-	return float64(differing) / float64(len(aBody))
+	return float64(differing) / float64(len(a))
 }
 
 // pgmBody is the pixels of a P5 image, past the header.
@@ -465,9 +459,162 @@ func (m *measurement) asJSON() *gifJSON {
 	}
 }
 
+// scheduleFile is the deterministic frame-hold plan written by a storyboard
+// driver: one entry per visual screen, in screen order, giving how many GIF
+// frames that screen occupies.
+type scheduleFile struct {
+	Version int   `json:"version"`
+	FPS     int   `json:"fps,omitempty"`
+	Screens []int `json:"screens"`
+}
+
+func readSchedule(path string) (*scheduleFile, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("demo_repro: could not read schedule %s: %v", path, err)
+	}
+	var doc scheduleFile
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("demo_repro: unreadable schedule %s: %v", path, err)
+	}
+	if doc.Version != 1 {
+		return nil, fmt.Errorf("demo_repro: schedule %s has version %d, expected 1", path, doc.Version)
+	}
+	if len(doc.Screens) == 0 {
+		return nil, fmt.Errorf("demo_repro: schedule %s lists no screens", path)
+	}
+	for index, frames := range doc.Screens {
+		if frames <= 0 {
+			return nil, fmt.Errorf("demo_repro: schedule %s screen %d has %d frames, expected a positive count", path, index, frames)
+		}
+	}
+	return &doc, nil
+}
+
+// walkVisualScreens decodes a GIF to greyscale frames of the pinned raster and
+// visits each *visual* screen once, in order, passing the frame index where it
+// starts and its pixels. Consecutive frames whose pixels differ past the noise
+// floor are one screen; that is the same comparison `compare` uses on two
+// passes, and it collapses the two differently-encoded payloads VHS emits for
+// one painted screen into the one screen a viewer actually sees.
+func walkVisualScreens(gif string, width, height int, visit func(index int, pixels []byte)) (screens int, sourceFrames int, err error) {
+	command := exec.Command(ffmpegPath(), "-loglevel", "error", "-i", gif,
+		"-vf", fmt.Sprintf("scale=%d:%d:flags=neighbor,format=gray", width, height),
+		"-f", "rawvideo", "-")
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		return 0, 0, fmt.Errorf("demo_repro: could not start ffmpeg for %s: %v", gif, err)
+	}
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
+	if err := command.Start(); err != nil {
+		return 0, 0, fmt.Errorf("demo_repro: could not start ffmpeg for %s: %v", gif, err)
+	}
+	frameSize := width * height
+	if frameSize <= 0 {
+		_ = command.Wait()
+		return 0, 0, fmt.Errorf("demo_repro: invalid raster %dx%d for %s", width, height, gif)
+	}
+	first := make([]byte, frameSize)
+	second := make([]byte, frameSize)
+	prev, cur := first, second
+	havePrev := false
+	startIndex := 0
+	frameIndex := 0
+	for {
+		n, readErr := io.ReadFull(stdout, cur)
+		if readErr == io.EOF {
+			break
+		}
+		if readErr == io.ErrUnexpectedEOF {
+			if n == 0 {
+				break
+			}
+			_ = command.Wait()
+			return 0, 0, fmt.Errorf("demo_repro: %s ended with a partial frame (%d/%d bytes)", gif, n, frameSize)
+		}
+		if readErr != nil {
+			_ = command.Wait()
+			return 0, 0, fmt.Errorf("demo_repro: could not decode %s: %v\n%s", gif, readErr, strings.TrimSpace(stderr.String()))
+		}
+		if havePrev {
+			if screenSimilarity(prev, cur, 24) > 0 {
+				if visit != nil {
+					visit(startIndex, prev)
+				}
+				screens++
+				startIndex = frameIndex
+				prev, cur = cur, prev
+			}
+		} else {
+			prev, cur = cur, prev
+			havePrev = true
+		}
+		frameIndex++
+	}
+	if havePrev {
+		if visit != nil {
+			visit(startIndex, prev)
+		}
+		screens++
+	}
+	if waitErr := command.Wait(); waitErr != nil {
+		return 0, 0, fmt.Errorf("demo_repro: could not decode %s: %v\n%s", gif, waitErr, strings.TrimSpace(stderr.String()))
+	}
+	if frameIndex == 0 {
+		return 0, 0, fmt.Errorf("demo_repro: could not decode %s: no frames", gif)
+	}
+	return screens, frameIndex, nil
+}
+
+// visualScreenStarts returns the representative frame index of every visual
+// screen in the capture.
+func visualScreenStarts(gif string, width, height int) ([]int, int, error) {
+	starts := []int{}
+	screens, sourceFrames, err := walkVisualScreens(gif, width, height, func(index int, _ []byte) {
+		starts = append(starts, index)
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	if screens != len(starts) {
+		return nil, 0, fmt.Errorf("demo_repro: internal error: walked %d screens but recorded %d", screens, len(starts))
+	}
+	return starts, sourceFrames, nil
+}
+
+// screenImage is one visual screen carried over a channel by streamScreens.
+type screenImage struct {
+	index  int
+	pixels []byte
+}
+
+// streamScreens walks a GIF in a goroutine and sends each visual screen's
+// pixels so `compare` can compare two passes pairwise without holding every
+// decoded frame in memory.
+func streamScreens(gif string, width, height int) (<-chan screenImage, <-chan error) {
+	frames := make(chan screenImage)
+	errs := make(chan error, 1)
+	go func() {
+		defer close(frames)
+		defer close(errs)
+		_, _, err := walkVisualScreens(gif, width, height, func(index int, pixels []byte) {
+			copied := make([]byte, len(pixels))
+			copy(copied, pixels)
+			frames <- screenImage{index: index, pixels: copied}
+		})
+		if err != nil {
+			errs <- err
+		}
+	}()
+	return frames, errs
+}
+
 // normalize re-emits a capture at the pinned cadence, rebuilding it from its
-// screen sequence.
-func normalize(inputPath, outputPath string, lock map[string]string, dryRun bool) (any, error) {
+// visual screen sequence. When a schedule is supplied, its per-screen frame
+// holds replace the default GIF_STATE_FRAMES/GIF_TAIL_FRAMES pacing and must
+// describe exactly the screens the capture contains.
+func normalize(inputPath, outputPath string, lock map[string]string, dryRun bool, schedulePath string) (any, error) {
 	frames, err := lockInt(lock, "GIF_FRAMES")
 	if err != nil {
 		return nil, err
@@ -497,18 +644,46 @@ func normalize(inputPath, outputPath string, lock map[string]string, dryRun bool
 	if err != nil {
 		return nil, err
 	}
-	runs := collapse(before.digests)
-	states := make([]int, 0, len(runs))
-	for _, run := range runs {
-		states = append(states, run[0])
+	states, sourceFrames, err := visualScreenStarts(inputPath, width, height)
+	if err != nil {
+		return nil, err
 	}
-	needed := len(states)*stateFrames + tailFrames
+	plan := make([]int, len(states))
+	if schedulePath != "" {
+		schedule, err := readSchedule(schedulePath)
+		if err != nil {
+			return nil, err
+		}
+		if schedule.FPS != 0 && schedule.FPS != fps {
+			return nil, fmt.Errorf("demo_repro: schedule %s is %d fps but the toolchain lock pins GIF_FPS=%d", schedulePath, schedule.FPS, fps)
+		}
+		if len(schedule.Screens) != len(states) {
+			return nil, fmt.Errorf(
+				"demo_repro: %s has %d visual screens but the schedule for it lists %d — "+
+					"the recording and its storyboard disagree (a frame was dropped or an unexpected screen entered the capture)",
+				inputPath, len(states), len(schedule.Screens))
+		}
+		copy(plan, schedule.Screens)
+	} else {
+		for index := range plan {
+			plan[index] = stateFrames
+		}
+		if len(plan) > 0 {
+			plan[len(plan)-1] += tailFrames
+		}
+	}
+	needed := 0
+	for _, held := range plan {
+		needed += held
+	}
 	if needed > frames {
+		hint := "raise GIF_FRAMES/GIF_STATE_FRAMES in demo/toolchain.lock, or the scene grew"
+		if schedulePath != "" {
+			hint = "raise GIF_FRAMES in demo/toolchain.lock, or trim the scene schedule"
+		}
 		return nil, fmt.Errorf(
-			"demo_repro: %s has %d distinct screens, which needs %d frames at %d frames/screen "+
-				"but the budget is %d — raise GIF_FRAMES/GIF_STATE_FRAMES in demo/toolchain.lock, "+
-				"or the scene grew",
-			inputPath, len(states), needed, stateFrames, frames)
+			"demo_repro: %s has %d visual screens, which needs %d frames but the budget is %d — %s",
+			inputPath, len(states), needed, frames, hint)
 	}
 	if dryRun {
 		return &normalizeDryRun{
@@ -516,7 +691,7 @@ func normalize(inputPath, outputPath string, lock map[string]string, dryRun bool
 			States:       states,
 			FramesNeeded: needed,
 			Budget:       frames,
-			SourceFrames: before.Frames,
+			SourceFrames: sourceFrames,
 		}, nil
 	}
 
@@ -530,9 +705,9 @@ func normalize(inputPath, outputPath string, lock map[string]string, dryRun bool
 		return nil, err
 	}
 
-	// Materialise the paced frame list: one PNG per distinct screen, then a
-	// hard link per frame that screen is held for. Doing this by hand is what
-	// makes the frame count and duration exact.
+	// Materialise the paced frame list: one PNG per visual screen, then a hard
+	// link per frame that screen is held for. Doing this by hand is what makes
+	// the frame count and duration exact.
 	parts := make([]string, 0, len(states))
 	for _, index := range states {
 		parts = append(parts, fmt.Sprintf("eq(n\\,%d)", index))
@@ -565,11 +740,7 @@ func normalize(inputPath, outputPath string, lock map[string]string, dryRun bool
 
 	position := 0
 	for index, screen := range screens {
-		held := stateFrames
-		if index == len(screens)-1 {
-			held = stateFrames + tailFrames
-		}
-		for count := 0; count < held; count++ {
+		for count := 0; count < plan[index]; count++ {
 			target := filepath.Join(framesDir, fmt.Sprintf("frame-%05d.png", position))
 			if err := os.Link(screen, target); err != nil {
 				return nil, err
@@ -593,15 +764,11 @@ func normalize(inputPath, outputPath string, lock map[string]string, dryRun bool
 	if err != nil {
 		return nil, err
 	}
-	expectedFrames := len(states)*stateFrames + tailFrames
-	// The GIF muxer quantises per-frame delays to centiseconds, so 12 fps lands
-	// on 8.3 cs and the total is only defined to within a frame's worth of
-	// rounding.
+	expectedFrames := needed
 	if result.Frames != expectedFrames {
 		return nil, fmt.Errorf(
-			"demo_repro: %s has %d frames, expected %d (%d screens x %d + %d tail) — "+
-				"the re-pacing is off",
-			outputPath, result.Frames, expectedFrames, len(states), stateFrames, tailFrames)
+			"demo_repro: %s has %d frames, expected %d (%d screens, %d planned frames) — the re-pacing is off",
+			outputPath, result.Frames, expectedFrames, len(states), needed)
 	}
 	if result.Frames > frames {
 		return nil, fmt.Errorf("demo_repro: %s has %d frames, over the %d-frame budget",

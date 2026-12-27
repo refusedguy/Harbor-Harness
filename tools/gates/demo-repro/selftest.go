@@ -140,7 +140,27 @@ func selfTestRun() int {
 		}
 	}
 
-	// 5. The manifest checker names the field a baseline entry is missing.
+	// 5. The schedule reader accepts a well-formed hold plan and refuses the
+	//    two defects that would otherwise silently mispace a recording.
+	schedPath := filepath.Join(root, "schedule.json")
+	os.WriteFile(schedPath, []byte(`{"version":1,"fps":30,"screens":[45,1,2]}`), 0o644)
+	if sched, err := readSchedule(schedPath); err != nil {
+		fail("a valid schedule was refused: " + err.Error())
+	} else if sched.FPS != 30 || len(sched.Screens) != 3 || sched.Screens[0] != 45 || sched.Screens[2] != 2 {
+		fail(fmt.Sprintf("the valid schedule parsed as %+v", sched))
+	}
+	badVersion := filepath.Join(root, "schedule-v2.json")
+	os.WriteFile(badVersion, []byte(`{"version":2,"screens":[1]}`), 0o644)
+	if _, err := readSchedule(badVersion); err == nil {
+		fail("a schedule with an unknown version was accepted")
+	}
+	badHold := filepath.Join(root, "schedule-zero.json")
+	os.WriteFile(badHold, []byte(`{"version":1,"screens":[1,0]}`), 0o644)
+	if _, err := readSchedule(badHold); err == nil {
+		fail("a schedule with a zero-frame screen was accepted")
+	}
+
+	// 6. The manifest checker names the field a baseline entry is missing.
 	manifest := filepath.Join(root, "baseline.json")
 	os.WriteFile(manifest, []byte(
 		`{"gifs": {"hero": {"bytes": 10, "width": 1, "height": 1, "frames": 2, `+
@@ -161,7 +181,7 @@ func selfTestRun() int {
 		return gate.Red
 	}
 	fmt.Println("self-test OK: the tool reads the lock, walks a GIF, refuses a file that " +
-		"is not one, collapses a frame sequence into runs, and names the field a " +
-		"baseline entry is missing")
+		"is not one, collapses a frame sequence into runs, reads a frame schedule, and " +
+		"names the field a baseline entry is missing")
 	return gate.Green
 }

@@ -29,6 +29,7 @@ type compareResult struct {
 func runNormalize(args []string) int {
 	input := ""
 	output := ""
+	schedule := ""
 	dryRun := false
 	for index := 0; index < len(args); index++ {
 		switch args[index] {
@@ -46,6 +47,13 @@ func runNormalize(args []string) int {
 				return gate.Broken
 			}
 			output = args[index]
+		case "--schedule":
+			index++
+			if index >= len(args) {
+				fmt.Fprintln(os.Stderr, "demo_repro: --schedule needs a path")
+				return gate.Broken
+			}
+			schedule = args[index]
 		case "--dry-run":
 			dryRun = true
 		default:
@@ -62,7 +70,7 @@ func runNormalize(args []string) int {
 		fmt.Fprintln(os.Stderr, err.Error())
 		return gate.Red
 	}
-	result, err := normalize(input, output, lock, dryRun)
+	result, err := normalize(input, output, lock, dryRun, schedule)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		return gate.Red
@@ -216,57 +224,76 @@ func compare(a, b *measurement) (bool, []string, []string) {
 		errs = append(errs, fmt.Sprintf("per-frame delays differ: %v vs %v", a.Delays, b.Delays))
 	}
 
-	work, err := os.MkdirTemp("", "demo-compare-")
-	if err != nil {
-		errs = append(errs, err.Error())
-		return false, errs, notes
-	}
-	defer os.RemoveAll(work)
-	screensA, err := decodedScreens(a.Path, work, a.Width, a.Height)
-	if err != nil {
-		errs = append(errs, err.Error())
-		return false, errs, notes
-	}
-	screensB, err := decodedScreens(b.Path, work, b.Width, b.Height)
-	if err != nil {
-		errs = append(errs, err.Error())
-		return false, errs, notes
-	}
-
 	// Screens are compared pairwise in order, with a small tolerance for how
-	// many differing pixels still counts as "the same screen".
+	// many differing pixels still counts as "the same screen". Both passes are
+	// decoded in streaming goroutines so a long motion recording does not hold
+	// every decoded frame in memory at once.
 	tolerance := 0.002
 	if text, ok := os.LookupEnv("DEMO_PIXEL_TOLERANCE"); ok {
 		if value, err := strconv.ParseFloat(strings.TrimSpace(text), 64); err == nil {
 			tolerance = value
 		}
 	}
-	if len(screensA) != len(screensB) {
+	streamA, errA := streamScreens(a.Path, a.Width, a.Height)
+	streamB, errB := streamScreens(b.Path, b.Width, b.Height)
+	var countA, countB int
+	worst := 0.0
+	worstAt := -1
+	var lastA, lastB []byte
+	for {
+		screenA, okA := <-streamA
+		screenB, okB := <-streamB
+		if !okA || !okB {
+			if !okA && okB {
+				countB++
+				lastB = screenB.pixels
+				for range streamB {
+					countB++
+				}
+			}
+			if okA && !okB {
+				countA++
+				lastA = screenA.pixels
+				for range streamA {
+					countA++
+				}
+			}
+			break
+		}
+		countA++
+		countB++
+		delta := screenSimilarity(screenA.pixels, screenB.pixels, 24)
+		if delta > worst {
+			worst, worstAt = delta, countA-1
+		}
+		lastA = screenA.pixels
+		lastB = screenB.pixels
+	}
+	if err := <-errA; err != nil {
+		errs = append(errs, err.Error())
+	}
+	if err := <-errB; err != nil {
+		errs = append(errs, err.Error())
+	}
+
+	if countA != countB {
 		errs = append(errs, fmt.Sprintf(
 			"the two passes show a different number of screens: %d vs %d — the recorded output is not reproducible",
-			len(screensA), len(screensB)))
+			countA, countB))
 	} else {
-		worst := 0.0
-		worstAt := -1
-		for index := range screensA {
-			delta := screenSimilarity(screensA[index], screensB[index], 24)
-			if delta > worst {
-				worst, worstAt = delta, index
-			}
-		}
 		if worst > tolerance {
 			errs = append(errs, fmt.Sprintf(
 				"screen %d/%d differs between the two passes (%.2f%% of pixels beyond the ±24-level "+
 					"noise floor, tolerance %.2f%%) — the recorded output is not reproducible",
-				worstAt+1, len(screensA), worst*100, tolerance*100))
+				worstAt+1, countA, worst*100, tolerance*100))
 		} else {
 			notes = append(notes, fmt.Sprintf("all %d screens match within %.3f%% (dither tolerance)",
-				len(screensA), worst*100))
+				countA, worst*100))
 		}
 	}
 
-	if len(screensA) > 0 && len(screensB) > 0 {
-		finalDelta := screenSimilarity(screensA[len(screensA)-1], screensB[len(screensB)-1], 24)
+	if lastA != nil && lastB != nil {
+		finalDelta := screenSimilarity(lastA, lastB, 24)
 		if finalDelta <= tolerance {
 			notes = append(notes, "settled final screen matches")
 		} else {
@@ -405,9 +432,9 @@ func toolchainProvenance(lock map[string]string) string {
 	}
 	lines = append(lines, fmt.Sprintf("- %s **%s** (sha256 `%s…`)",
 		lock["FONT_FAMILY"], lock["FONT_VERSION"], short(lock["FONT_SHA256"])))
-	lines = append(lines, fmt.Sprintf("- envelope **%s frames/screen @ %s fps**, %s×%s, %s-frame settled tail, %s-frame ceiling",
-		lock["GIF_STATE_FRAMES"], lock["GIF_FPS"], lock["GIF_WIDTH"], lock["GIF_HEIGHT"],
-		lock["GIF_TAIL_FRAMES"], lock["GIF_FRAMES"]))
+	lines = append(lines, fmt.Sprintf("- envelope **%s fps**, %s×%s, scene-scheduled holds (default %s frames/screen, %s-frame settled tail), %s-frame ceiling",
+		lock["GIF_FPS"], lock["GIF_WIDTH"], lock["GIF_HEIGHT"],
+		lock["GIF_STATE_FRAMES"], lock["GIF_TAIL_FRAMES"], lock["GIF_FRAMES"]))
 	return strings.Join(lines, "\n")
 }
 
