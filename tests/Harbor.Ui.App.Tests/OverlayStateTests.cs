@@ -59,7 +59,7 @@ public sealed class OverlayStateTests
         state = OverlayReducer.Reduce(state, new OverlayMsg.Focus("missing-overlay"));
         await Assert.That(state.FocusedId).IsEqualTo(OverlayIds.Dialog);
 
-        state = OverlayReducer.Reduce(state, new OverlayMsg.CloseTop);
+        state = OverlayReducer.Reduce(state, new OverlayMsg.CloseTop());
         await Assert.That(state.IsActive(OverlayIds.WhichKey)).IsFalse();
         await Assert.That(state.TopModalId).IsEqualTo(OverlayIds.Dialog);
         await Assert.That(state.FocusedId).IsEqualTo(OverlayIds.Toast);
@@ -73,7 +73,7 @@ public sealed class OverlayStateTests
         await Assert.That(state.Active.Length).IsEqualTo(2);
         state = OverlayReducer.Reduce(state, new OverlayMsg.Close(OverlayIds.Dialog));
         await Assert.That(state.IsActive(OverlayIds.Dialog)).IsFalse();
-        state = OverlayReducer.Reduce(state, new OverlayMsg.Clear);
+        state = OverlayReducer.Reduce(state, new OverlayMsg.Clear());
         await Assert.That(state.IsEmpty).IsTrue();
     }
 
