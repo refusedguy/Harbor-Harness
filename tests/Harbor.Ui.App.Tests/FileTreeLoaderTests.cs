@@ -490,9 +490,12 @@ public sealed class FileTreeLoaderTests
 
         store.Dispatch(new HarborAppMsg.InvalidateFileTree(PanelId));
         store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
+        var hold = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lister.HoldRoot = hold;
         loader.Request(PanelId, DirA, store);
         FileTreeSnapshot pending = store.State.Workspace.FileTreeFor(PanelId, DirA);
         await Assert.That(pending.Status).IsEqualTo(AsyncStatus.Loading);
+        hold.TrySetResult(true);
         await Settled(loader);
 
         store.Dispatch(new HarborAppMsg.SetFileTreePending(PanelId, DirA));
@@ -552,8 +555,15 @@ public sealed class FileTreeLoaderTests
 
         public int Calls => Volatile.Read(ref _calls);
 
+        public TaskCompletionSource<bool>? HoldRoot { get; set; }
+
         public async Task<Result<DirectoryListing>> ListAsync(string directory, CancellationToken cancellationToken = default)
         {
+            if (directory == DirA && HoldRoot is { } hold)
+            {
+                await hold.Task.WaitAsync(cancellationToken);
+            }
+
             await Task.Yield();
             Interlocked.Increment(ref _calls);
             IReadOnlyList<DirectoryEntry> entries = directory switch
