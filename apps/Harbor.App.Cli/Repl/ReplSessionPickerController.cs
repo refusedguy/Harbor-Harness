@@ -1,5 +1,7 @@
+using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Ipc;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.SessionPicker;
@@ -31,7 +33,8 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
 
     private SessionPickerController CreateController()
     {
-        IHarborSessionClient? client = host.SessionStore is { } store
+        ISessionStore? store = ((ITuiCommandSurface)host).SessionStore;
+        IHarborSessionClient? client = store is not null
             ? new SessionStoreHarborSessionClient(store)
             : null;
         return new SessionPickerController(
