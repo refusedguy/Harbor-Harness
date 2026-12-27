@@ -1,7 +1,7 @@
 using System.Text;
-using Harbor.Tui.CellForge.Onboarding;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.Tests;
@@ -163,8 +163,8 @@ public sealed class OverlayModalBarrierTests
         await Assert.That(setup.HandleKey(Esc())).IsTrue();
         await Assert.That(setup.Visible).IsFalse();
 
-        var flow = new OnboardingFlow([new OnboardingProvider("local", "Local", "m", false, null)]);
-        flow.Start();
+        var flow = new OnboardingController(HarborAppReducer.CreateStore());
+        flow.Start([new OnboardingProvider("local", "Local", "m", false, null)]);
         await Assert.That(flow.HandleKey(Esc())).IsTrue();
         await Assert.That(flow.IsComplete).IsTrue();
         await Assert.That(flow.Dialog.Visible).IsFalse();

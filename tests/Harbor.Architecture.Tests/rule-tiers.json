@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 86,
     "test_attributes": 954,
-    "tree_lines": 99063,
+    "tree_lines": 99042,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -2665,7 +2665,7 @@
       "kind": "guard",
       "note": null,
       "tests": 3,
-      "file_lines": 388,
+      "file_lines": 367,
       "subject": "Raw secret-shaped fields never enter HarborUiState, slice records, snapshots or debug artifacts.",
       "checks": "Source-scans future Harbor.Ui.App*, UiDebug *Snapshot* files and the auth/onboarding debt files for Key/ApiKey/Secret/Password/Token-shaped members; compares findings with the five-row shrink-only debt ledger; sentinel helper controls cover state snapshot, manifest, frame, trace and log text.",
       "defect_signal": "A new raw API key or secret field appears in immutable UI state, an onboarding/auth result or a snapshot artifact, or an old raw-key debt row survives after the field moves.",

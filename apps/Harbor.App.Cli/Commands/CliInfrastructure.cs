@@ -175,6 +175,8 @@ internal static class CliInfrastructure
     {
         TurnChanges = services.GetService<Harbor.Application.Observability.TurnChangeOracle>(),
         UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
+        SettingsClient = services.GetService<Harbor.Ipc.IHarborSettingsClient>()
+            ?? services.GetService<Harbor.Ipc.IHarborClient>(),
     };
 
     /// <summary>

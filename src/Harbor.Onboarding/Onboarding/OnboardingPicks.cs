@@ -13,7 +13,7 @@ namespace Harbor.Application.Configuration;
 ///     </para>
 ///     <para>
 ///         Lives next to <see cref="OnboardingWizard" /> so both call sites stay
-///         in one place; the CellForge <c>OnboardingFlow</c> copies keep their own
+///         in one place; the Ui.App <c>OnboardingReducer</c> copy keeps its own
 ///         sites until a seam visible outside <c>Harbor.Application</c> exists
 ///         (#1577 records the follow-up).
 ///     </para>

@@ -465,6 +465,37 @@ public sealed partial class DialogOverlay
     /// one, so every key the flow consumes is followed by this copy. Field copy,
     /// not a <c>Show*</c> call — input text and button focus survive it.
     /// </summary>
+    /// <summary>
+    ///     Copies the renderer-neutral onboarding dialog slice (ADR-088 S5) onto
+    ///     this overlay so the host paints the app-owned dialog state. The slice
+    ///     carries no raw secrets; the auth step passes masked bullets only.
+    /// </summary>
+    public void SyncFrom(Harbor.Ui.App.Onboarding.OnboardingDialogState source)
+    {
+        Harbor.Abstractions.Extensions.Ensure.NotNull(source);
+        if (!source.Visible)
+        {
+            Dismiss();
+            return;
+        }
+
+        _kind = source.Kind == Harbor.Ui.App.Onboarding.OnboardingDialogKind.Prompt
+            ? DialogKind.Prompt
+            : DialogKind.Alert;
+        _title = source.Title;
+        _message = source.Message;
+        _input = source.Input;
+        _buttons.Clear();
+        for (int i = 0; i < source.Buttons.Length; i++)
+        {
+            _buttons.Add(new DialogButton(source.Buttons[i].Label, source.Buttons[i].Id));
+        }
+        _focusedButton = _buttons.Count == 0
+            ? 0
+            : Math.Clamp(source.FocusedButtonIndex, 0, _buttons.Count - 1);
+        Visible = true;
+    }
+
     public void SyncFrom(DialogOverlay source)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(source);

@@ -1,5 +1,6 @@
 using System.Text;
 using CSharpFunctionalExtensions;
+using Harbor.Ui.App.Auth;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -32,10 +33,10 @@ public sealed class ProviderAuthOverlay
         public Result Launch(string url) => Result.Failure("no browser launcher is configured");
     }
 
-    private readonly ProviderAuthStateMachine _state;
+    private readonly ProviderAuthController _controller;
     private readonly List<(Rect Rect, int ProviderIndex)> _providerHits = new();
 
-    private ProviderAuthFocusTarget _focus = ProviderAuthFocusTarget.KeyField;
+    private ProviderAuthFocusTarget Focus => State.Focus;
     private int _listScroll;
     private Rect _lastBox;
     private Rect _searchHit;
@@ -51,16 +52,19 @@ public sealed class ProviderAuthOverlay
     private Rect _confirmReplaceHit;
     private Rect _confirmRemoveHit;
 
-    /// <summary>Creates the provider auth modal.</summary>
-    public ProviderAuthOverlay()
+    /// <summary>Creates the provider auth modal over the shared app controller.</summary>
+    public ProviderAuthOverlay(ProviderAuthController controller)
     {
-        _state = new ProviderAuthStateMachine(target => _focus = target);
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
     }
 
-    internal ProviderAuthStateMachine StateMachine => _state;
+    internal ProviderAuthController Controller => _controller;
+
+    /// <summary>Masked auth state projected from the store.</summary>
+    internal ProviderAuthUiState State => _controller.State;
 
     /// <summary>True while the modal is visible.</summary>
-    public bool Visible { get; private set; }
+    public bool Visible => State.Visible;
 
     /// <summary>Whether the footer keyboard hints are painted.</summary>
     public bool ShowHints { get; set; } = true;
@@ -69,7 +73,7 @@ public sealed class ProviderAuthOverlay
     public ProviderAuthMethod Method { get; set; } = ProviderAuthMethod.ApiKey;
 
     /// <summary>Current keyboard focus target.</summary>
-    public ProviderAuthFocusTarget FocusTarget => _focus;
+    public ProviderAuthFocusTarget FocusTarget => Focus;
 
     /// <summary>Host-supplied browser launcher.</summary>
     public IUrlLauncher UrlLauncher { get; set; } = new NoUrlLauncher();
@@ -82,15 +86,13 @@ public sealed class ProviderAuthOverlay
     {
         ArgumentNullException.ThrowIfNull(providers);
         _listScroll = 0;
-        Visible = true;
-        _state.Show(providers, initialProviderId);
+        _controller.Show(providers, initialProviderId);
     }
 
     /// <summary>Closes the modal and clears transient key state.</summary>
     public void Hide()
     {
-        Visible = false;
-        _state.Hide();
+        _controller.Hide();
     }
 
     /// <summary>Routes one decoded key while visible.</summary>
@@ -107,7 +109,7 @@ public sealed class ProviderAuthOverlay
             return true;
         }
 
-        if (_state.State == ProviderAuthState.Saving)
+        if (State.State == ProviderAuthState.Saving)
         {
             return true;
         }
@@ -136,20 +138,20 @@ public sealed class ProviderAuthOverlay
                 HandleBackspace();
                 return true;
 
-            case KeyCode.Up when _focus == ProviderAuthFocusTarget.ProviderList:
-                _state.MoveSelection(-1);
+            case KeyCode.Up when Focus == ProviderAuthFocusTarget.ProviderList:
+                _controller.MoveSelection(-1);
                 return true;
 
-            case KeyCode.Down when _focus == ProviderAuthFocusTarget.ProviderList:
-                _state.MoveSelection(1);
+            case KeyCode.Down when Focus == ProviderAuthFocusTarget.ProviderList:
+                _controller.MoveSelection(1);
                 return true;
 
-            case KeyCode.Home when _focus == ProviderAuthFocusTarget.ProviderList:
-                _state.MoveSelection(int.MinValue);
+            case KeyCode.Home when Focus == ProviderAuthFocusTarget.ProviderList:
+                _controller.MoveSelection(int.MinValue);
                 return true;
 
-            case KeyCode.End when _focus == ProviderAuthFocusTarget.ProviderList:
-                _state.MoveSelection(int.MaxValue);
+            case KeyCode.End when Focus == ProviderAuthFocusTarget.ProviderList:
+                _controller.MoveSelection(int.MaxValue);
                 return true;
 
             case KeyCode.Char:
@@ -169,7 +171,7 @@ public sealed class ProviderAuthOverlay
             return false;
         }
 
-        _state.PasteKey(text);
+        _controller.PasteKey(text);
         return true;
     }
 
@@ -181,7 +183,7 @@ public sealed class ProviderAuthOverlay
             return false;
         }
 
-        if (_state.State == ProviderAuthState.Saving)
+        if (State.State == ProviderAuthState.Saving)
         {
             return _lastBox.Contains(column, row);
         }
@@ -190,21 +192,21 @@ public sealed class ProviderAuthOverlay
         {
             if (_providerHits[i].Rect.Contains(column, row))
             {
-                _focus = ProviderAuthFocusTarget.ProviderList;
-                _state.SelectFiltered(_providerHits[i].ProviderIndex, focusKeyField: true, clearKey: true);
+                _controller.SetFocus(ProviderAuthFocusTarget.ProviderList);
+                _controller.SelectFiltered(_providerHits[i].ProviderIndex, focusKeyField: true, clearKey: true);
                 return true;
             }
         }
 
         if (_searchHit.Contains(column, row))
         {
-            _focus = ProviderAuthFocusTarget.ProviderList;
+            _controller.SetFocus(ProviderAuthFocusTarget.ProviderList);
             return true;
         }
 
-        if (_keyFieldHit.Contains(column, row) && _state.IsKeyEntryState)
+        if (_keyFieldHit.Contains(column, row) && State.IsKeyEntryState)
         {
-            _focus = ProviderAuthFocusTarget.KeyField;
+            _controller.SetFocus(ProviderAuthFocusTarget.KeyField);
             return true;
         }
 
@@ -220,9 +222,9 @@ public sealed class ProviderAuthOverlay
             return true;
         }
 
-        if (_state.State == ProviderAuthState.Saved)
+        if (State.State == ProviderAuthState.Saved)
         {
-            if (_state.Confirmation == ProviderAuthConfirm.None)
+            if (State.Confirmation == ProviderAuthConfirm.None)
             {
                 if (_doneHit.Contains(column, row))
                 {
@@ -232,46 +234,46 @@ public sealed class ProviderAuthOverlay
 
                 if (_replaceHit.Contains(column, row))
                 {
-                    _state.BeginConfirmReplace();
+                    _controller.BeginConfirmReplace();
                     return true;
                 }
 
                 if (_removeHit.Contains(column, row))
                 {
-                    _state.BeginConfirmRemove();
+                    _controller.BeginConfirmRemove();
                     return true;
                 }
             }
-            else if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
+            else if (State.Confirmation == ProviderAuthConfirm.ReplaceKey)
             {
                 if (_confirmReplaceHit.Contains(column, row))
                 {
-                    _state.ApplyConfirmReplace();
+                    _controller.ApplyConfirmReplace();
                     return true;
                 }
 
                 if (_cancelHit.Contains(column, row))
                 {
-                    _state.CancelConfirmation();
+                    _controller.CancelConfirmation();
                     return true;
                 }
             }
-            else if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
+            else if (State.Confirmation == ProviderAuthConfirm.RemoveKey)
             {
                 if (_confirmRemoveHit.Contains(column, row))
                 {
-                    _state.ApplyConfirmRemove();
+                    _controller.ApplyConfirmRemove();
                     return true;
                 }
 
                 if (_cancelHit.Contains(column, row))
                 {
-                    _state.CancelConfirmation();
+                    _controller.CancelConfirmation();
                     return true;
                 }
             }
         }
-        else if (_state.State == ProviderAuthState.Error)
+        else if (State.State == ProviderAuthState.Error)
         {
             if (_retryHit.Contains(column, row))
             {
@@ -387,17 +389,17 @@ public sealed class ProviderAuthOverlay
         int listWidth = LeftWidth - 1;
         int countWidth = Math.Max(0, listWidth - 9);
         buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText("PROVIDERS", listWidth), PanelChrome.TitleStyle);
-        int filteredCount = _state.FilteredCount;
-        int providerCount = _state.Providers.Count;
+        int filteredCount = State.FilteredCount;
+        int providerCount = State.Providers.Length;
         string countText = $"{filteredCount} of {providerCount}";
         if (countWidth > 0 && UnicodeWidth.Width(countText) <= countWidth)
         {
             buffer.SetText(contentX + listWidth - UnicodeWidth.Width(countText), contentY, countText, MutedStyle);
         }
 
-        string query = _state.Query;
+        string query = State.Query;
         string search = string.IsNullOrEmpty(query) ? "Search providers…" : query;
-        CellStyle searchStyle = _focus == ProviderAuthFocusTarget.ProviderList
+        CellStyle searchStyle = Focus == ProviderAuthFocusTarget.ProviderList
             ? PanelChrome.FocusRingStyle
             : ChatPalette.Dim;
         buffer.SetText(contentX, contentY + 1, PanelChrome.FitOverlayText(search, listWidth), searchStyle);
@@ -406,7 +408,7 @@ public sealed class ProviderAuthOverlay
 
         int listTop = contentY + 3;
         int listRows = Math.Max(0, contentBottom - listTop + 1);
-        int selectedIndex = _state.SelectedIndex;
+        int selectedIndex = State.SelectedIndex;
         if (listRows <= 0 || filteredCount == 0)
         {
             if (filteredCount == 0)
@@ -430,7 +432,7 @@ public sealed class ProviderAuthOverlay
         int painted = 0;
         for (int i = _listScroll; i < filteredCount && painted < listRows; i++, painted++)
         {
-            ProviderAuthProvider provider = _state.FilteredProviderAt(i);
+            ProviderAuthProvider provider = State.FilteredProviderAt(i);
             bool selected = i == selectedIndex;
             string marker = selected ? "▌ " : "  ";
             string statusLabel = StatusLabel(provider.Status);
@@ -454,7 +456,7 @@ public sealed class ProviderAuthOverlay
 
     private void PaintForm(ScreenBuffer buffer, int x, int contentY, int contentBottom, int width)
     {
-        ProviderAuthProvider? selected = _state.SelectedProvider;
+        ProviderAuthProvider? selected = State.SelectedProvider;
         if (selected is null)
         {
             buffer.SetText(x, contentY, PanelChrome.FitOverlayText("Select a provider", width), MutedStyle);
@@ -468,7 +470,7 @@ public sealed class ProviderAuthOverlay
             new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
         buffer.SetText(x + Math.Max(0, width - headerStatusW), contentY, headerStatus, StatusStyle(selected.Status));
 
-        string countText = $"{_state.FilteredCount} of {_state.Providers.Count}";
+        string countText = $"{State.FilteredCount} of {State.Providers.Length}";
         int countStatusW = UnicodeWidth.Width(countText);
         if (nameRoom > countStatusW + 2)
         {
@@ -492,7 +494,7 @@ public sealed class ProviderAuthOverlay
             return;
         }
 
-        switch (_state.State)
+        switch (State.State)
         {
             case ProviderAuthState.Entry:
                 PaintEntry(buffer, selected, x, y, contentBottom, width);
@@ -519,7 +521,7 @@ public sealed class ProviderAuthOverlay
 
         int rowY = y + 3;
         PaintUrlRow(buffer, x, rowY, width);
-        string notice = _state.InlineNotice;
+        string notice = State.InlineNotice;
         if (contentBottom - 1 > rowY && notice.Length > 0)
         {
             buffer.SetText(x, rowY + 1, PanelChrome.FitOverlayText(notice, width), MutedStyle);
@@ -532,7 +534,7 @@ public sealed class ProviderAuthOverlay
     {
         buffer.SetText(x, y, PanelChrome.FitOverlayText("API key", width),
             new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
-        PaintKeyField(buffer, x, y + 1, width, focused: _focus == ProviderAuthFocusTarget.KeyField);
+        PaintKeyField(buffer, x, y + 1, width, focused: Focus == ProviderAuthFocusTarget.KeyField);
 
         int actionY = y + 2;
         PaintUrlRow(buffer, x, actionY, width);
@@ -542,13 +544,13 @@ public sealed class ProviderAuthOverlay
             ? "No key page URL configured for this provider"
             : selected.ResolvedKeyPageUrl;
         PaintLineIf(buffer, x, row++, contentBottom, width, $"{urlText}  ·  URL stays visible for SSH / headless", MutedStyle);
-        string errorMessage = _state.ErrorMessage;
+        string errorMessage = State.ErrorMessage;
         if (errorMessage.Length > 0)
         {
             PaintLineIf(buffer, x, row++, contentBottom, width, errorMessage, ErrorStyle);
         }
 
-        string notice = _state.InlineNotice;
+        string notice = State.InlineNotice;
         if (notice.Length > 0)
         {
             PaintLineIf(buffer, x, row++, contentBottom, width, notice, WarningStyle);
@@ -558,7 +560,7 @@ public sealed class ProviderAuthOverlay
         PaintLineIf(buffer, x, row++, contentBottom, width,
             "Paste is captured here — never sent to the session composer.", MutedStyle);
         PaintLineIf(buffer, x, row++, contentBottom, width,
-            $"Stored by AuthStore {ProviderAuthStateMachine.StoragePathArrow} {ProviderAuthStateMachine.StoragePathBase} · apiKeys.{selected.Id}", MutedStyle);
+            $"Stored by AuthStore {ProviderAuthUiState.StoragePathArrow} {ProviderAuthUiState.StoragePathBase} · apiKeys.{selected.Id}", MutedStyle);
         PaintLineIf(buffer, x, row++, contentBottom, width,
             "Save: non-empty → AuthStore → ✓ saved / error keeps field", MutedStyle);
         PaintLineIf(buffer, x, row, contentBottom, width,
@@ -573,7 +575,7 @@ public sealed class ProviderAuthOverlay
         buffer.SetText(x, y, PanelChrome.FitOverlayText("API key", width),
             new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
         PaintKeyField(buffer, x, y + 1, width, focused: false);
-        string label = _state.IsRemovingKey
+        string label = State.IsRemovingKey
             ? $"Removing key for {selected.DisplayName}…"
             : "Saving key…";
         buffer.SetText(x, y + 3, PanelChrome.FitOverlayText(label, width), WarningStyle);
@@ -602,7 +604,7 @@ public sealed class ProviderAuthOverlay
         }
 
         PaintLineIf(buffer, x, row++, contentBottom, width,
-            $"stored: {ProviderAuthStateMachine.StoragePathBase} {ProviderAuthStateMachine.StoragePathArrow} apiKeys.{selected.Id}", MutedStyle);
+            $"stored: {ProviderAuthUiState.StoragePathBase} {ProviderAuthUiState.StoragePathArrow} apiKeys.{selected.Id}", MutedStyle);
 
         if (!string.IsNullOrWhiteSpace(selected.LiveCheck))
         {
@@ -617,7 +619,7 @@ public sealed class ProviderAuthOverlay
         }
 
         row++;
-        if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
+        if (State.Confirmation == ProviderAuthConfirm.ReplaceKey)
         {
             PaintLineIf(buffer, x, row++, contentBottom, width,
                 $"Replace the stored key for {selected.DisplayName}? The old key stays active until the new one saves.",
@@ -627,7 +629,7 @@ public sealed class ProviderAuthOverlay
             return;
         }
 
-        if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
+        if (State.Confirmation == ProviderAuthConfirm.RemoveKey)
         {
             PaintLineIf(buffer, x, row++, contentBottom, width,
                 $"Remove the stored key for {selected.DisplayName}? It will be removed from config.json.",
@@ -638,9 +640,9 @@ public sealed class ProviderAuthOverlay
         }
 
         int cursor = x;
-        _doneHit = PaintButton(buffer, ref cursor, row, "Done", _focus == ProviderAuthFocusTarget.Done);
-        _replaceHit = PaintButton(buffer, ref cursor, row, "Replace key", _focus == ProviderAuthFocusTarget.ReplaceKey);
-        _removeHit = PaintButton(buffer, ref cursor, row, "Remove key", _focus == ProviderAuthFocusTarget.RemoveKey);
+        _doneHit = PaintButton(buffer, ref cursor, row, "Done", Focus == ProviderAuthFocusTarget.Done);
+        _replaceHit = PaintButton(buffer, ref cursor, row, "Replace key", Focus == ProviderAuthFocusTarget.ReplaceKey);
+        _removeHit = PaintButton(buffer, ref cursor, row, "Remove key", Focus == ProviderAuthFocusTarget.RemoveKey);
         row++;
         PaintLineIf(buffer, x, row++, contentBottom, width,
             "Replace / Remove ask for confirm · Esc closes", MutedStyle);
@@ -660,25 +662,25 @@ public sealed class ProviderAuthOverlay
         if (isReplace)
         {
             PaintButton(buffer, ref cursor, row, "Confirm replace",
-                _focus == ProviderAuthFocusTarget.ConfirmReplace, ref _confirmReplaceHit);
+                Focus == ProviderAuthFocusTarget.ConfirmReplace, ref _confirmReplaceHit);
         }
         else
         {
             PaintButton(buffer, ref cursor, row, "Confirm remove",
-                _focus == ProviderAuthFocusTarget.ConfirmRemove, ref _confirmRemoveHit);
+                Focus == ProviderAuthFocusTarget.ConfirmRemove, ref _confirmRemoveHit);
         }
 
         PaintButton(buffer, ref cursor, row, "Cancel",
-            _focus == ProviderAuthFocusTarget.Cancel, ref _cancelHit);
+            Focus == ProviderAuthFocusTarget.Cancel, ref _cancelHit);
     }
 
     private void PaintError(ScreenBuffer buffer, ProviderAuthProvider selected, int x, int y, int contentBottom, int width)
     {
         buffer.SetText(x, y, PanelChrome.FitOverlayText("API key", width),
             new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
-        PaintKeyField(buffer, x, y + 1, width, focused: _focus == ProviderAuthFocusTarget.KeyField);
+        PaintKeyField(buffer, x, y + 1, width, focused: Focus == ProviderAuthFocusTarget.KeyField);
         buffer.SetText(x, y + 3, PanelChrome.FitOverlayText("✗ Couldn't save key", width), ErrorStyle);
-        PaintLineIf(buffer, x, y + 4, contentBottom, width, _state.ErrorMessage, ErrorStyle);
+        PaintLineIf(buffer, x, y + 4, contentBottom, width, State.ErrorMessage, ErrorStyle);
         PaintLineIf(buffer, x, y + 5, contentBottom, width,
             "Nothing changed. The key stays in this field so you can retry.", MutedStyle);
         PaintLineIf(buffer, x, y + 6, contentBottom, width,
@@ -688,14 +690,14 @@ public sealed class ProviderAuthOverlay
         if (actionY <= contentBottom)
         {
             int cursor = x;
-            _retryHit = PaintButton(buffer, ref cursor, actionY, "Retry save", _focus == ProviderAuthFocusTarget.RetrySave);
-            _copyErrorHit = PaintButton(buffer, ref cursor, actionY, "Copy error", _focus == ProviderAuthFocusTarget.CopyError);
-            _cancelHit = PaintButton(buffer, ref cursor, actionY, "Cancel", _focus == ProviderAuthFocusTarget.Cancel);
+            _retryHit = PaintButton(buffer, ref cursor, actionY, "Retry save", Focus == ProviderAuthFocusTarget.RetrySave);
+            _copyErrorHit = PaintButton(buffer, ref cursor, actionY, "Copy error", Focus == ProviderAuthFocusTarget.CopyError);
+            _cancelHit = PaintButton(buffer, ref cursor, actionY, "Cancel", Focus == ProviderAuthFocusTarget.Cancel);
         }
 
         if (actionY + 1 <= contentBottom)
         {
-            PaintLineIf(buffer, x, actionY + 1, contentBottom, width, _state.InlineNotice, WarningStyle);
+            PaintLineIf(buffer, x, actionY + 1, contentBottom, width, State.InlineNotice, WarningStyle);
         }
 
         if (actionY + 2 <= contentBottom)
@@ -718,7 +720,7 @@ public sealed class ProviderAuthOverlay
 
         string prefix = "  ❯ ";
         int fieldRoom = Math.Max(0, width - prefix.Length);
-        int keyLength = _state.KeyLength;
+        int keyLength = State.KeyLength;
         string bullets = keyLength == 0 && !focused
             ? string.Empty
             : new string('•', Math.Min(keyLength, fieldRoom));
@@ -734,9 +736,9 @@ public sealed class ProviderAuthOverlay
     {
         int cursor = x;
         PaintButton(buffer, ref cursor, y, "↗ Open key page",
-            _focus == ProviderAuthFocusTarget.OpenKeyPage, ref _openKeyPageHit);
+            Focus == ProviderAuthFocusTarget.OpenKeyPage, ref _openKeyPageHit);
         PaintButton(buffer, ref cursor, y, "copy URL",
-            _focus == ProviderAuthFocusTarget.CopyUrl, ref _copyUrlHit);
+            Focus == ProviderAuthFocusTarget.CopyUrl, ref _copyUrlHit);
         if (ShowHints && cursor < x + width)
         {
             buffer.SetText(cursor, y, PanelChrome.FitOverlayText("Tab → action", x + width - cursor), MutedStyle);
@@ -781,15 +783,15 @@ public sealed class ProviderAuthOverlay
 
     private void HandleEscape()
     {
-        if (_state.State == ProviderAuthState.Error)
+        if (State.State == ProviderAuthState.Error)
         {
-            _state.CancelError();
+            _controller.CancelError();
             return;
         }
 
-        if (_state.State == ProviderAuthState.Saved && _state.Confirmation != ProviderAuthConfirm.None)
+        if (State.State == ProviderAuthState.Saved && State.Confirmation != ProviderAuthConfirm.None)
         {
-            _state.CancelConfirmation();
+            _controller.CancelConfirmation();
             return;
         }
 
@@ -804,42 +806,42 @@ public sealed class ProviderAuthOverlay
             return;
         }
 
-        int index = cycle.IndexOf(_focus);
+        int index = cycle.IndexOf(Focus);
         if (index < 0)
         {
             index = backward ? 0 : -1;
         }
 
         index = backward ? (index - 1 + cycle.Count) % cycle.Count : (index + 1) % cycle.Count;
-        _focus = cycle[index];
+        _controller.SetFocus(cycle[index]);
     }
 
     private List<ProviderAuthFocusTarget> BuildFocusCycle()
     {
-        if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
+        if (State.Confirmation == ProviderAuthConfirm.ReplaceKey)
         {
             return [ProviderAuthFocusTarget.ConfirmReplace, ProviderAuthFocusTarget.Cancel];
         }
 
-        if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
+        if (State.Confirmation == ProviderAuthConfirm.RemoveKey)
         {
             return [ProviderAuthFocusTarget.ConfirmRemove, ProviderAuthFocusTarget.Cancel];
         }
 
-        if (_state.State == ProviderAuthState.Saved)
+        if (State.State == ProviderAuthState.Saved)
         {
             return [ProviderAuthFocusTarget.Done, ProviderAuthFocusTarget.ReplaceKey,
                 ProviderAuthFocusTarget.RemoveKey, ProviderAuthFocusTarget.ProviderList];
         }
 
-        if (_state.State == ProviderAuthState.Error)
+        if (State.State == ProviderAuthState.Error)
         {
             return [ProviderAuthFocusTarget.KeyField, ProviderAuthFocusTarget.RetrySave,
                 ProviderAuthFocusTarget.CopyError, ProviderAuthFocusTarget.Cancel,
                 ProviderAuthFocusTarget.ProviderList];
         }
 
-        ProviderAuthProvider? selected = _state.SelectedProvider;
+        ProviderAuthProvider? selected = State.SelectedProvider;
         bool keyed = selected is { RequiresApiKey: true, IsAvailable: true };
         if (keyed)
         {
@@ -853,61 +855,61 @@ public sealed class ProviderAuthOverlay
 
     private void ActivateEnter()
     {
-        if (_state.Confirmation == ProviderAuthConfirm.ReplaceKey)
+        if (State.Confirmation == ProviderAuthConfirm.ReplaceKey)
         {
-            if (_focus == ProviderAuthFocusTarget.Cancel)
+            if (Focus == ProviderAuthFocusTarget.Cancel)
             {
-                _state.CancelConfirmation();
+                _controller.CancelConfirmation();
             }
             else
             {
-                _state.ApplyConfirmReplace();
+                _controller.ApplyConfirmReplace();
             }
 
             return;
         }
 
-        if (_state.Confirmation == ProviderAuthConfirm.RemoveKey)
+        if (State.Confirmation == ProviderAuthConfirm.RemoveKey)
         {
-            if (_focus == ProviderAuthFocusTarget.Cancel)
+            if (Focus == ProviderAuthFocusTarget.Cancel)
             {
-                _state.CancelConfirmation();
+                _controller.CancelConfirmation();
             }
             else
             {
-                _state.ApplyConfirmRemove();
+                _controller.ApplyConfirmRemove();
             }
 
             return;
         }
 
-        switch (_state.State)
+        switch (State.State)
         {
             case ProviderAuthState.Saved:
-                switch (_focus)
+                switch (Focus)
                 {
                     case ProviderAuthFocusTarget.Done:
                         Hide();
                         break;
                     case ProviderAuthFocusTarget.ReplaceKey:
-                        _state.BeginConfirmReplace();
+                        _controller.BeginConfirmReplace();
                         break;
                     case ProviderAuthFocusTarget.RemoveKey:
-                        _state.BeginConfirmRemove();
+                        _controller.BeginConfirmRemove();
                         break;
                 }
 
                 return;
 
             case ProviderAuthState.Error:
-                ActivateErrorAction(_focus);
+                ActivateErrorAction(Focus);
                 return;
 
             case ProviderAuthState.Entry:
-                switch (_focus)
+                switch (Focus)
                 {
                     case ProviderAuthFocusTarget.KeyField:
-                        _state.AttemptSave();
+                        _controller.AttemptSave();
                         break;
                     case ProviderAuthFocusTarget.OpenKeyPage:
                         TryOpenKeyPage();
@@ -916,14 +918,9 @@ public sealed class ProviderAuthOverlay
                         TryCopyUrl();
                         break;
                     case ProviderAuthFocusTarget.ProviderList:
-                        if (_state.SelectedProvider is { RequiresApiKey: true, IsAvailable: true })
-                        {
-                            _focus = ProviderAuthFocusTarget.KeyField;
-                        }
-                        else
-                        {
-                            _focus = ProviderAuthFocusTarget.OpenKeyPage;
-                        }
+                        _controller.SetFocus(State.SelectedProvider is { RequiresApiKey: true, IsAvailable: true }
+                            ? ProviderAuthFocusTarget.KeyField
+                            : ProviderAuthFocusTarget.OpenKeyPage);
 
                         break;
                 }
@@ -938,34 +935,34 @@ public sealed class ProviderAuthOverlay
         {
             case ProviderAuthFocusTarget.KeyField:
             case ProviderAuthFocusTarget.RetrySave:
-                _state.RetrySaveOrRemove();
+                _controller.RetrySaveOrRemove();
                 return;
             case ProviderAuthFocusTarget.CopyError:
                 TryCopyError();
                 return;
             case ProviderAuthFocusTarget.Cancel:
-                _state.CancelError();
+                _controller.CancelError();
                 return;
         }
     }
 
     private void HandleBackspace()
     {
-        if (_focus == ProviderAuthFocusTarget.KeyField && _state.IsKeyEntryState)
+        if (Focus == ProviderAuthFocusTarget.KeyField && State.IsKeyEntryState)
         {
-            _state.RemoveLastKeyChar();
+            _controller.RemoveLastKeyChar();
             return;
         }
 
-        if (_focus == ProviderAuthFocusTarget.ProviderList)
+        if (Focus == ProviderAuthFocusTarget.ProviderList)
         {
-            _state.RemoveLastQueryChar();
+            _controller.RemoveLastQueryChar();
         }
     }
 
     private void HandleChar(in KeyEvent key)
     {
-        if (_focus == ProviderAuthFocusTarget.KeyField && _state.IsKeyEntryState)
+        if (Focus == ProviderAuthFocusTarget.KeyField && State.IsKeyEntryState)
         {
             if (!key.Modifiers.AcceptsTypedChar())
             {
@@ -978,11 +975,11 @@ public sealed class ProviderAuthOverlay
                 return;
             }
 
-            _state.AppendKeyChar(rune);
+            _controller.AppendKeyChar(rune);
             return;
         }
 
-        if (_focus == ProviderAuthFocusTarget.ProviderList && key.Modifiers.AcceptsTypedChar())
+        if (Focus == ProviderAuthFocusTarget.ProviderList && key.Modifiers.AcceptsTypedChar())
         {
             Rune rune = key.Character;
             if (rune.Value is '\r' or '\n' || Rune.IsControl(rune))
@@ -990,17 +987,17 @@ public sealed class ProviderAuthOverlay
                 return;
             }
 
-            _state.AppendQueryChar(rune);
+            _controller.AppendQueryChar(rune);
         }
     }
 
     private void TryOpenKeyPage()
     {
-        ProviderAuthProvider? selected = _state.SelectedProvider;
+        ProviderAuthProvider? selected = State.SelectedProvider;
         string url = selected?.ResolvedKeyPageUrl ?? string.Empty;
         if (string.IsNullOrWhiteSpace(url))
         {
-            _state.SetNotice("No key page URL configured for this provider.");
+            _controller.SetNotice("No key page URL configured for this provider.");
             RestoreInputFocus();
             return;
         }
@@ -1008,56 +1005,56 @@ public sealed class ProviderAuthOverlay
         Result launched = UrlLauncher.Launch(url);
         if (launched.IsFailure)
         {
-            _state.SetNotice($"Couldn't open browser: {launched.Error}. Copy the URL or open it manually.");
+            _controller.SetNotice($"Couldn't open browser: {launched.Error}. Copy the URL or open it manually.");
             RestoreInputFocus();
             return;
         }
 
-        _state.SetNotice($"Opening {url} in your browser…");
+        _controller.SetNotice($"Opening {url} in your browser…");
         RestoreInputFocus();
     }
 
     private void TryCopyUrl()
     {
-        ProviderAuthProvider? selected = _state.SelectedProvider;
+        ProviderAuthProvider? selected = State.SelectedProvider;
         string url = selected?.ResolvedKeyPageUrl ?? string.Empty;
         if (string.IsNullOrWhiteSpace(url))
         {
-            _state.SetNotice("No key page URL to copy.");
+            _controller.SetNotice("No key page URL to copy.");
             return;
         }
 
         CopyRequested(url);
-        _state.SetNotice("URL copied.");
+        _controller.SetNotice("URL copied.");
     }
 
     private void TryCopyError()
     {
-        string errorMessage = _state.ErrorMessage;
+        string errorMessage = State.ErrorMessage;
         if (string.IsNullOrWhiteSpace(errorMessage))
         {
             return;
         }
 
         CopyRequested(errorMessage);
-        _state.SetNotice("Error copied.");
+        _controller.SetNotice("Error copied.");
     }
 
     private void RestoreInputFocus()
     {
-        ProviderAuthProvider? selected = _state.SelectedProvider;
-        if (_state.State is ProviderAuthState.Entry or ProviderAuthState.Error
+        ProviderAuthProvider? selected = State.SelectedProvider;
+        if (State.State is ProviderAuthState.Entry or ProviderAuthState.Error
             && selected is { RequiresApiKey: true, IsAvailable: true })
         {
-            _focus = ProviderAuthFocusTarget.KeyField;
+            _controller.SetFocus(ProviderAuthFocusTarget.KeyField);
         }
-        else if (_state.State == ProviderAuthState.Saved)
+        else if (State.State == ProviderAuthState.Saved)
         {
-            _focus = ProviderAuthFocusTarget.Done;
+            _controller.SetFocus(ProviderAuthFocusTarget.Done);
         }
-        else if (_focus is ProviderAuthFocusTarget.OpenKeyPage or ProviderAuthFocusTarget.CopyUrl)
+        else if (Focus is ProviderAuthFocusTarget.OpenKeyPage or ProviderAuthFocusTarget.CopyUrl)
         {
-            _focus = ProviderAuthFocusTarget.ProviderList;
+            _controller.SetFocus(ProviderAuthFocusTarget.ProviderList);
         }
     }
 

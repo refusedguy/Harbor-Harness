@@ -1,14 +1,15 @@
-using Harbor.Tui.CellForge.Onboarding;
-using Harbor.Tui.CellForge.Widgets;
+using Harbor.TestKit;
+using Harbor.Ui.App.Onboarding;
+using Harbor.Ui.App.State;
 using TUnit.Core;
 
-namespace Harbor.Tui.CellForge.Tests;
+namespace Harbor.Ui.App.Tests;
 
 /// <summary>
-/// First-run onboarding flow ([UX8]): step machine over DialogOverlay
+/// First-run onboarding flow ([UX8]): step machine over OnboardingDialogState
 /// primitives. Pure state transitions — no painting, no backends.
 /// </summary>
-public class OnboardingFlowTests
+public class OnboardingControllerTests
 {
     private static readonly OnboardingProvider Kilo =
         new("kilocode", "Kilo Code Gateway", "tencent/hy3:free", true, "Get a free key at https://kilo.ai");
@@ -26,17 +27,28 @@ public class OnboardingFlowTests
     private static readonly ConsoleKeyInfo EscKey = new('\x1b', ConsoleKey.Escape, false, false, false);
     private static readonly ConsoleKeyInfo TabKey = new('\t', ConsoleKey.Tab, false, false, false);
 
-    private static OnboardingFlow NewFlow(
+    private static OnboardingController NewFlow(
         IReadOnlyCollection<string>? configured = null,
         IReadOnlyDictionary<string, IReadOnlyList<string>>? liveModels = null,
-        IReadOnlyList<OnboardingAgent>? agents = null) =>
-        new([Kilo, Ollama, Anthropic], configured, liveModels, agents ?? [Code, Plan]);
+        IReadOnlyList<OnboardingAgent>? agents = null)
+    {
+        var controller = new OnboardingController(HarborAppReducer.CreateStore());
+        controller.Start([Kilo, Ollama, Anthropic], configured, liveModels, agents ?? [Code, Plan]);
+        return controller;
+    }
 
-    // DialogOverlay prompt editing only inspects Key for Enter/Backspace —
+    private static OnboardingController NewEmptyFlow()
+    {
+        var controller = new OnboardingController(HarborAppReducer.CreateStore());
+        controller.Start([]);
+        return controller;
+    }
+
+    // OnboardingDialogState prompt editing only inspects Key for Enter/Backspace —
     // any other Key value types KeyChar verbatim.
     private static ConsoleKeyInfo CharKey(char c) => new(c, ConsoleKey.A, false, false, false);
 
-    private static void Type(OnboardingFlow flow, string text)
+    private static void Type(OnboardingController flow, string text)
     {
         foreach (char c in text)
         {
@@ -44,9 +56,8 @@ public class OnboardingFlowTests
         }
     }
 
-    private static void AdvanceToProvider(OnboardingFlow flow)
+    private static void AdvanceToProvider(OnboardingController flow)
     {
-        flow.Start();
         flow.HandleKey(EnterKey);
     }
 
@@ -54,11 +65,10 @@ public class OnboardingFlowTests
     public async Task Start_ShowsWelcomeAlert()
     {
         var flow = NewFlow();
-        flow.Start();
 
         await Assert.That(flow.Step).IsEqualTo(OnboardingStep.Welcome);
         await Assert.That(flow.Dialog.Visible).IsTrue();
-        await Assert.That(flow.Dialog.Kind).IsEqualTo(DialogKind.Alert);
+        await Assert.That(flow.Dialog.Kind).IsEqualTo(OnboardingDialogKind.Alert);
         await Assert.That(flow.Dialog.Title).IsEqualTo("Welcome to Harbor");
         await Assert.That(flow.IsComplete).IsFalse();
         await Assert.That(flow.Result.HasNoValue).IsTrue();
@@ -71,7 +81,7 @@ public class OnboardingFlowTests
         AdvanceToProvider(flow);
 
         await Assert.That(flow.Step).IsEqualTo(OnboardingStep.Provider);
-        await Assert.That(flow.Dialog.Kind).IsEqualTo(DialogKind.Prompt);
+        await Assert.That(flow.Dialog.Kind).IsEqualTo(OnboardingDialogKind.Prompt);
         await Assert.That(flow.Dialog.Message.Contains("kilocode")).IsTrue();
         await Assert.That(flow.Dialog.Message.Contains("ollama")).IsTrue();
     }
@@ -175,7 +185,6 @@ public class OnboardingFlowTests
 
         await Assert.That(flow.IsComplete).IsTrue();
         await Assert.That(flow.Result.Value.KeyAlreadyConfigured).IsTrue();
-        await Assert.That(flow.Result.Value.ApiKey).IsNull();
         await Assert.That(flow.Result.Value.Model).IsEqualTo("anthropic/claude-sonnet-4-20250514");
         await Assert.That(flow.Result.Value.Agent).IsEqualTo("code");
     }
@@ -196,7 +205,7 @@ public class OnboardingFlowTests
         flow.HandleKey(EnterKey); // accept default agent → done
 
         await Assert.That(flow.Step).IsEqualTo(OnboardingStep.Done);
-        await Assert.That(flow.Dialog.Kind).IsEqualTo(DialogKind.Alert);
+        await Assert.That(flow.Dialog.Kind).IsEqualTo(OnboardingDialogKind.Alert);
         await Assert.That(flow.Dialog.Message.Contains("Agent: code")).IsTrue();
         flow.HandleKey(EnterKey);
 
@@ -205,7 +214,6 @@ public class OnboardingFlowTests
         await Assert.That(flow.Result.Value.Completed).IsTrue();
         await Assert.That(flow.Result.Value.ProviderId).IsEqualTo("ollama");
         await Assert.That(flow.Result.Value.Model).IsEqualTo("ollama/llama3.2");
-        await Assert.That(flow.Result.Value.ApiKey).IsNull();
         await Assert.That(flow.Result.Value.KeyAlreadyConfigured).IsFalse();
         await Assert.That(flow.Result.Value.Agent).IsEqualTo("code");
     }
@@ -229,7 +237,7 @@ public class OnboardingFlowTests
         await Assert.That(flow.Result.Value.Completed).IsTrue();
         await Assert.That(flow.Result.Value.ProviderId).IsEqualTo("kilocode");
         await Assert.That(flow.Result.Value.Model).IsEqualTo("kilocode/my-model");
-        await Assert.That(flow.Result.Value.ApiKey).IsEqualTo("klo_123");
+        await Assert.That(flow.Buffer.Length).IsEqualTo("klo_123".Length);
         await Assert.That(flow.Result.Value.Agent).IsEqualTo("plan");
     }
 
@@ -347,7 +355,6 @@ public class OnboardingFlowTests
     public async Task Esc_Cancels_FromWelcome()
     {
         var flow = NewFlow();
-        flow.Start();
         flow.HandleKey(EscKey);
 
         await Assert.That(flow.IsComplete).IsTrue();
@@ -403,7 +410,6 @@ public class OnboardingFlowTests
     public async Task HandleKey_AfterFinish_ReturnsFalse()
     {
         var flow = NewFlow();
-        flow.Start();
         flow.HandleKey(EscKey);
 
         await Assert.That(flow.HandleKey(EnterKey)).IsFalse();
@@ -412,8 +418,7 @@ public class OnboardingFlowTests
     [Test]
     public async Task Start_EmptyCatalogue_FinishesCancelled()
     {
-        var flow = new OnboardingFlow([]);
-        flow.Start();
+        var flow = NewEmptyFlow();
 
         await Assert.That(flow.IsComplete).IsTrue();
         await Assert.That(flow.Result.Value.Completed).IsFalse();
@@ -427,8 +432,9 @@ public class OnboardingFlowTests
         var providers = new List<OnboardingProvider>();
         for (int i = 0; i < 12; i++)
             providers.Add(new($"p{i:00}", $"Provider {i:00}", "m", false, null));
-        var flow = new OnboardingFlow(providers, null, null, [Code, Plan]);
-        flow.Start();
+        var controller = new OnboardingController(HarborAppReducer.CreateStore());
+        controller.Start(providers, null, null, [Code, Plan]);
+        var flow = controller;
         flow.HandleKey(EnterKey);
 
         await Assert.That(flow.Dialog.Message.Contains("[10] p09")).IsTrue();
@@ -445,7 +451,7 @@ public class OnboardingFlowTests
         // pooled, on purpose: Harbor.Extensions is not on this assembly's
         // matrix row, so Presentation renders without the Application-layer
         // pool. Scoped to this file: TableBlock keeps its own slice.
-        string path = RepoPaths.FindFile(Path.Combine("src", "Harbor.Tui.CellForge", "Chat", "Onboarding", "OnboardingFlow.cs"));
+        string path = RepoPaths.FindFile(Path.Combine("src", "Harbor.Ui.App", "Onboarding", "OnboardingReducer.cs"));
         string source = await File.ReadAllTextAsync(path);
         await Assert.That(source.Contains("new StringBuilder")).IsFalse();
     }

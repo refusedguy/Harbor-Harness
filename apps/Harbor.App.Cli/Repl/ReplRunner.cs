@@ -417,6 +417,8 @@ internal sealed class ReplRunner
                 FileTrees = _rendererHost.GetService<Harbor.Ui.App.Panels.IFileTreeLoader>(),
                 Diagnostics = _rendererHost.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
                 PanelSessions = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
+                SettingsClient = _rendererHost.GetService<Harbor.Ipc.IHarborSettingsClient>()
+                    ?? _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
             },
             screens,
             sessionResult.Value,

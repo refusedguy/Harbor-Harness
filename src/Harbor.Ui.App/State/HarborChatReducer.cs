@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Ui.App.Auth;
+using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
 
@@ -222,6 +224,14 @@ public static class HarborChatReducer
             new HarborUiState { Chat = ChatDomainState.Empty with { TabStrip = state.Chat.TabStrip } }),
 
         HarborAppMsg.KeyInput k => OnKeyInput(state, k),
+        HarborAppMsg.ProviderAuth pa => HarborEffects.NoOp(state with
+        {
+            ProviderAuth = ProviderAuthReducer.Reduce(state.ProviderAuth, pa.Message)
+        }),
+        HarborAppMsg.Onboarding on => HarborEffects.NoOp(state with
+        {
+            Onboarding = OnboardingReducer.Reduce(state.Onboarding, on.Message)
+        }),
         _ => null
     };
 

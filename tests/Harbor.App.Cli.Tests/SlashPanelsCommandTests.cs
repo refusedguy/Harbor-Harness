@@ -27,6 +27,8 @@ using FakeSessionStoreBase = Harbor.TestKit.Generated.FakeSessionStore; // #1769
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Commands.Handlers;
 using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Tests;
 
@@ -101,6 +103,21 @@ public class SlashPanelsCommandTests
         public void ToggleSettings() { }
         public bool HasModelPicker => false;
         public Task OpenModelPickerAsync(CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private static Task RunProvidersCommandAsync(ITuiCommandSurface host)
+    {
+        var context = new CommandContext(
+            line =>
+            {
+                host.Bridge.AppendSystemLine(line);
+                host.WakeUp();
+            },
+            Reader: null,
+            host.Store,
+            new Harbor.App.Cli.Repl.Commands.TuiCommandPorts(host),
+            "providers");
+        return new ProvidersCommand().ExecuteAsync(context, CancellationToken.None);
     }
 
     private static Session Make(string id, string title, DateTimeOffset at, string? parent = null) =>
@@ -349,7 +366,7 @@ public class SlashPanelsCommandTests
         store.Add(current);
         var host = new FakeHost(current, store, new AuthStore(new JsonConfigStore()));
 
-        await new ProvidersCommand().ExecuteAsync(new TuiCommandContext(host, "providers"), CancellationToken.None);
+        await RunProvidersCommandAsync(host);
 
         await Assert.That(host.Palette.Model.Visible).IsTrue();
         await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(ProviderPresets.All.Count);
@@ -373,7 +390,7 @@ public class SlashPanelsCommandTests
         store.Add(current);
         var host = new FakeHost(current, store, new AuthStore(new JsonConfigStore()));
 
-        await new ProvidersCommand().ExecuteAsync(new TuiCommandContext(host, "providers"), CancellationToken.None);
+        await RunProvidersCommandAsync(host);
 
         // Local providers probe straight away; with no health service the
         // panel just closes (wizard parity) — no prompt, no writes.

@@ -108,7 +108,7 @@ public sealed class ModelRefSingleParserTests
     /// </remarks>
     private static readonly string[] OwnedFiles =
     [
-        "src/Harbor.Tui.CellForge/Chat/Onboarding/OnboardingFlow.cs",
+        "src/Harbor.Ui.App/Onboarding/OnboardingReducer.cs",
     ];
 
     /// <summary>

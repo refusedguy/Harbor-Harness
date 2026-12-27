@@ -9,6 +9,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
@@ -46,7 +47,8 @@ internal sealed class UiDebugHost : IDisposable
     private readonly SessionPickerOverlayLayer _sessionPickerLayer;
     private readonly ModelPickerOverlay _modelPicker = new();
     private readonly ModelPickerOverlayLayer _modelPickerLayer;
-    private readonly ProviderAuthOverlay _providerAuth = new();
+    private readonly ProviderAuthController _providerAuthController;
+    private readonly ProviderAuthOverlay _providerAuth;
     private readonly ProviderAuthOverlayLayer _providerAuthLayer;
     private readonly ContextBreakdownOverlay _contextBreakdown = new();
     private readonly ContextBreakdownLayer _contextBreakdownLayer;
@@ -124,6 +126,8 @@ internal sealed class UiDebugHost : IDisposable
         _sessionPicker.State.Clock = () => new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
         _sessionPicker.State.CurrentProjectDirectory = "/work/harbor";
         _modelPickerLayer = new ModelPickerOverlayLayer(_modelPicker);
+        _providerAuthController = new ProviderAuthController(_store);
+        _providerAuth = new ProviderAuthOverlay(_providerAuthController);
         _providerAuthLayer = new ProviderAuthOverlayLayer(_providerAuth);
         _contextBreakdownLayer = new ContextBreakdownLayer(_contextBreakdown);
         _filePickerLayer = new FilePickerOverlayLayer(_filePicker);
@@ -293,6 +297,8 @@ internal sealed class UiDebugHost : IDisposable
     internal ModelPickerOverlayLayer ModelPickerLayer => _modelPickerLayer;
 
     internal ProviderAuthOverlay ProviderAuth => _providerAuth;
+
+    internal ProviderAuthController ProviderAuthController => _providerAuthController;
 
     internal ProviderAuthOverlayLayer ProviderAuthLayer => _providerAuthLayer;
 

@@ -359,15 +359,15 @@ internal sealed partial class UiDebugStepExecutor
         _host.ProviderAuth.Show(UiDebugFixtures.ProviderAuthProviders, providerId);
         if (state == "saved")
         {
-            _host.ProviderAuth.StateMachine.CompleteSave(providerId, "sk-demo-1234567890abcdef");
+            _host.ProviderAuthController.CompleteSave(providerId, Harbor.Ui.App.Auth.ProviderKeyFingerprint.FromKey("sk-demo-1234567890abcdef"));
         }
         else if (state is "error" or "failed")
         {
-            _host.ProviderAuth.StateMachine.FailSave(string.IsNullOrWhiteSpace(step.Text) ? "invalid API key (401)" : step.Text!);
+            _host.ProviderAuthController.FailSave(string.IsNullOrWhiteSpace(step.Text) ? "invalid API key (401)" : step.Text!);
         }
         else if (state == "removeerror")
         {
-            _host.ProviderAuth.StateMachine.FailRemove(providerId, string.IsNullOrWhiteSpace(step.Text) ? "could not remove stored key" : step.Text!);
+            _host.ProviderAuthController.FailRemove(providerId, string.IsNullOrWhiteSpace(step.Text) ? "could not remove stored key" : step.Text!);
         }
 
         return Result.Success();

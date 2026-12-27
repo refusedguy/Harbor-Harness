@@ -91,12 +91,13 @@ internal sealed class ReplTestRig : IDisposable
                 new OnboardingWizard(configStore, new AuthStore(configStore)),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
 
+        var authStore = new AuthStore(configStore);
         Runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore,
                 providerRegistry,
                 agentRegistry,
-                new AuthStore(configStore),
+                authStore,
                 bus,
                 agent,
                 slashes,
@@ -108,6 +109,8 @@ internal sealed class ReplTestRig : IDisposable
                 Diagnostics = diagnostics,
                 PanelSessions = panelSessions,
                 ClientHost = clientHost,
+                SettingsClient = (Harbor.Ipc.IHarborSettingsClient?)clientHost?.Client
+                    ?? new StoreBackedSettingsClient(configStore, authStore, healthCheck),
             },
             new CellForgeScreens(
                 screenSession,
