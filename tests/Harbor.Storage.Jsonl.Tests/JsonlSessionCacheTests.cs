@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Sessions;
 using Harbor.TestKit;
 
 namespace Harbor.Storage.Jsonl.Tests;
