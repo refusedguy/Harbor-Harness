@@ -283,18 +283,16 @@ public class ContextOverflowRecovery1755Tests
             CancellationToken ct = default)
         {
             Calls++;
-            string? firstKeptId = messages.Count > 0 ? messages[^1].Id : null;
             string summaryText = new('s', 1_200 - (Calls * 200));
             var summary = TestMessages.Assistant(
                 summaryText,
                 sessionId: sessionId,
                 model: model.Id,
-                isSummary: true,
-                summaryFirstKeptId: firstKeptId);
+                isSummary: true);
 
             return Task.FromResult(Result.Success(new CompactionResult(
                 summaryText,
-                Math.Max(0, messages.Count - 1),
+                messages.Count,
                 1_000,
                 TimeSpan.Zero,
                 summary)));
