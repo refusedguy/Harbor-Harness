@@ -402,8 +402,10 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > handlers. The CellForge `CommandPaletteView` keeps paint, measurement, viewport
 > sync and key forwarding only; `CommandPaletteModel`, `CommandPaletteModels`,
 > `PaletteCatalogs` and the CellForge `KeybindingsCatalog` are deleted, and the
-> CLI wires `TuiPaletteActionPort` through `ITuiCommandSurface`. No project
-> references changed.
+> CLI wires `TuiPaletteActionPort` through `ITuiCommandSurface`. The stale
+> `Harbor.Tui.CellForge -> Harbor.Ui.Framework.ViewModels` project edge was
+> removed: its last user, `CommandPalettePolicies`, moved with the palette to
+> `Harbor.Ui.App`; the matrix row and CellForge dependency list were updated.
 > **ADR-088 S3 model-picker slice (2026-12-27).** `Harbor.Ui.App/ModelPicker/`
 > owns `ModelPickerUiState`, `ModelPickerMsg`, `ModelPickerReducer`,
 > `ModelPickerKeyRouter`, `ModelPickerController`, `IModelPickerHostPort` and

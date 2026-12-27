@@ -215,7 +215,7 @@ Golden-фикстуры: `tests/fixtures/celldiff/*.golden.txt`.
 | `Harbor.Tui.CellForge.Syntax` | tokenizer, language registry and theme loading |
 | `Harbor.Tui.CellForge.Prompts` | list/form prompt engines |
 | `Harbor.Abstractions`, `Harbor.Extensions` | contracts and guard helpers used by the chat shell |
-| `Harbor.Ui.Framework.Rendering` / `.State` / `.Services` / `.ViewModels` / `.Abstractions` | shared TEA store, rendering and panel surfaces |
+| `Harbor.Ui.Framework.Rendering` / `.State` / `.Services` / `.Abstractions` | shared TEA store, rendering and panel surfaces |
 | `Harbor.Ui.App` | Harbor projection, palettes, services and session orchestration (ADR-088 F2/F3) |
 | `Harbor.Terminal.Abstractions` | `ITuiRenderer` adapter contract |
 | `Harbor.DesignSystem` | HDS v1 token catalog and `ChatPalette` |
