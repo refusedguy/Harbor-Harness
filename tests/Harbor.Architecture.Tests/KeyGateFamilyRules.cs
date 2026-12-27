@@ -295,7 +295,7 @@ public class KeyGateFamilyRules
         new("ReplInputLoop(slash)", KeyGateFamily.Buffer, "apps/Harbor.App.Cli/Repl/ReplInputLoop.cs"),
         // Headless debug driver: feeds the same key stream as ReplInputLoop
         // into the real composer/palette/tab-strip widgets.
-        new("UiDebugSession", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.cs"),
+        new("UiDebugInputRouter", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/UiDebug/UiDebugInputRouter.cs"),
         // GenericTextField (#1225, epic #1195): the neutral single-line input.
         // A rune reaches the buffer via Insert; AcceptsTypedChar admits Shift
         // (capitals) and refuses Ctrl/Alt/Meta chords — the buffer gate.

@@ -7,65 +7,76 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.Services;
 
+using System.Diagnostics;
+using System.Text.Json;
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Generic.Widgets;
+using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Panels;
+using Harbor.Tui.CellForge.Raster;
+using Harbor.Tui.CellForge.Raster.Welcome;
+using Harbor.Tui.CellForge.Streaming;
+using Harbor.Tui.CellForge.Welcome;
+using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.Rendering.Input;
+using Harbor.Ui.Framework.State;
+using EngineCells = Harbor.Tui.CellForge.Rendering;
 namespace Harbor.Tui.CellForge.UiDebug;
 
-public sealed partial class UiDebugSession
+/// <summary>Builds the ownership tree and optional cell grid for one UI debug snapshot.</summary>
+internal sealed class UiDebugTreeBuilder
 {
-    private UiDebugNode CaptureTree(
+    private readonly ChatScreen _screen;
+    private readonly int _cols;
+    private readonly int _rows;
+    private readonly ScreenBuffer _buffer;
+    private readonly UiDebugDamage _damage;
+    private readonly UiDebugTimelineView _timeline;
+    private readonly UiDebugStatus _status;
+    private readonly UiDebugCopyTracker _copy;
+    private readonly Rect _viewport;
+    private readonly string?[] _owner;
+
+    public UiDebugTreeBuilder(
+        ChatScreen screen,
+        int cols,
+        int rows,
+        ScreenBuffer buffer,
         UiDebugDamage damage,
         UiDebugTimelineView timeline,
         UiDebugStatus status,
-        UiDebugSidebar sidebar,
-        UiDebugComposer composer,
-        out IReadOnlyList<UiDebugCell>? cellGrid)
+        UiDebugCopyTracker copy)
     {
-        _ = sidebar;
-        _ = composer;
-        var builder = new DebugTreeBuilder(this, _session.PaintBuffer, damage, timeline, status);
-        UiDebugNode root = builder.Build();
-        cellGrid = _scenario.CellGrid ? builder.BuildCellGrid() : null;
-        return root;
+        _screen = screen;
+        _cols = cols;
+        _rows = rows;
+        _buffer = buffer;
+        _damage = damage;
+        _timeline = timeline;
+        _status = status;
+        _copy = copy;
+        _viewport = new Rect(0, 0, cols, rows);
+        _owner = new string?[Math.Max(0, cols * rows)];
     }
-
-    private sealed class DebugTreeBuilder
-    {
-        private readonly UiDebugSession _session;
-        private readonly ScreenBuffer _buffer;
-        private readonly UiDebugDamage _damage;
-        private readonly UiDebugTimelineView _timeline;
-        private readonly UiDebugStatus _status;
-        private readonly Rect _viewport;
-        private readonly string?[] _owner;
-
-        public DebugTreeBuilder(
-            UiDebugSession session,
-            ScreenBuffer buffer,
-            UiDebugDamage damage,
-            UiDebugTimelineView timeline,
-            UiDebugStatus status)
-        {
-            _session = session;
-            _buffer = buffer;
-            _damage = damage;
-            _timeline = timeline;
-            _status = status;
-            _viewport = new Rect(0, 0, session._cols, session._rows);
-            _owner = new string?[Math.Max(0, session._cols * session._rows)];
-        }
 
         public UiDebugNode Build()
         {
             var children = new List<UiDebugNode>();
             SetOwner(_viewport, "/");
             int zOrder = 0;
-            foreach (Panel panel in _session._screen.Tree.Panels)
+            foreach (Panel panel in _screen.Tree.Panels)
             {
                 children.Add(BuildPanel(panel, zOrder));
                 zOrder++;
             }
 
             int overlayZ = 1000;
-            foreach (IOverlayLayer layer in _session._screen.Tree.Overlays.Layers)
+            foreach (IOverlayLayer layer in _screen.Tree.Overlays.Layers)
             {
                 children.Add(BuildOverlay(layer, overlayZ));
                 overlayZ++;
@@ -92,10 +103,10 @@ public sealed partial class UiDebugSession
 
         public IReadOnlyList<UiDebugCell> BuildCellGrid()
         {
-            var cells = new List<UiDebugCell>(Math.Max(0, _session._cols * _session._rows));
-            for (int y = 0; y < _session._rows; y++)
+            var cells = new List<UiDebugCell>(Math.Max(0, _cols * _rows));
+            for (int y = 0; y < _rows; y++)
             {
-                for (int x = 0; x < _session._cols; x++)
+                for (int x = 0; x < _cols; x++)
                 {
                     Cell cell = _buffer.Get(x, y);
                     CellStyle style = cell.Style;
@@ -108,7 +119,7 @@ public sealed partial class UiDebugSession
                         FormatColor(style.Bg),
                         FormatAttrs(style.Attrs),
                         RoleOf(style),
-                        _owner[(y * _session._cols) + x] ?? "/"));
+                        _owner[(y * _cols) + x] ?? "/"));
                 }
             }
 
@@ -207,10 +218,10 @@ public sealed partial class UiDebugSession
                     contentRect: rect,
                     addChildren: (blockArea, blockChildren, blockCoverage) =>
                     {
-                        if (UiDebugSession.TryFindText(_buffer, blockArea, "[copy]", out Rect copyRect))
+                        if (UiDebugCaptureHelpers.TryFindText(_buffer, blockArea, "[copy]", out Rect copyRect))
                         {
                             string copyId = "timeline.block." + index.ToString(CultureInfo.InvariantCulture) + ".copy";
-                            _session.RegisterCopyHit(index, copyRect);
+                            _copy.RegisterHit(index, copyRect);
                             UiDebugNode copyHit = BuildNode(
                                 copyId,
                                 blockPath + "/copy",
@@ -253,7 +264,7 @@ public sealed partial class UiDebugSession
 
             if (_timeline.Scroll.ScrollbarVisible)
             {
-                Rect timelineRect = _session._screen.Timeline.Rect;
+                Rect timelineRect = _screen.Timeline.Rect;
                 int x = timelineRect.Right - 1;
                 var thumbRect = new Rect(
                     x,
@@ -286,14 +297,14 @@ public sealed partial class UiDebugSession
             string path,
             int zOrder)
         {
-            StatusPanel panel = _session._screen.Status;
+            StatusPanel panel = _screen.Status;
             Rect panelRect = panel.Rect;
             if (panelRect.Width <= 0 || panelRect.Height <= 0)
             {
                 return;
             }
 
-            string rowText = ReadText(_buffer, new Rect(panelRect.X, panelRect.Y, panelRect.Width, 1));
+            string rowText = UiDebugCaptureHelpers.ReadText(_buffer, new Rect(panelRect.X, panelRect.Y, panelRect.Width, 1));
             int cursor = 0;
             int index = 0;
             foreach (UiDebugStatusSegment segment in _status.Segments)
@@ -337,7 +348,7 @@ public sealed partial class UiDebugSession
             string path,
             int zOrder)
         {
-            SideBarPanel? sidebar = _session._screen.Sidebar;
+            SideBarPanel? sidebar = _screen.Sidebar;
             if (sidebar is null)
             {
                 return;
@@ -364,7 +375,7 @@ public sealed partial class UiDebugSession
 
             int sectionStart = -1;
             int sectionIndex = 0;
-            int yEnd = Math.Min(panelRect.Bottom, _session._rows);
+            int yEnd = Math.Min(panelRect.Bottom, _rows);
             for (int y = Math.Max(panelRect.Y + 1, 0); y < yEnd; y++)
             {
                 int dotX = panelRect.X + 2;
@@ -448,7 +459,7 @@ public sealed partial class UiDebugSession
                     hitRegion: "tab." + cell.Index.ToString(CultureInfo.InvariantCulture),
                     addChildren: (tabArea, tabChildren, tabCoverage) =>
                     {
-                        if (UiDebugSession.TryFindGlyph(_buffer, tabArea, '×', '✕', out Rect closeRect))
+                        if (UiDebugCaptureHelpers.TryFindGlyph(_buffer, tabArea, '×', '✕', out Rect closeRect))
                         {
                             string closeId = "tab." + cell.Index.ToString(CultureInfo.InvariantCulture) + ".close";
                             UiDebugNode closeHit = BuildNode(
@@ -493,12 +504,12 @@ public sealed partial class UiDebugSession
             string path,
             int zOrder)
         {
-            ComposerPanel panel = _session._screen.Composer;
+            ComposerPanel panel = _screen.Composer;
             Rect content = panel.ContentRect;
             int top = Math.Max(0, content.Y);
-            int bottom = Math.Min(Math.Min(_session._rows, _buffer.Rows), content.Bottom);
+            int bottom = Math.Min(Math.Min(_rows, _buffer.Rows), content.Bottom);
             int left = Math.Max(0, content.X);
-            int right = Math.Min(Math.Min(_session._cols, _buffer.Cols), content.Right);
+            int right = Math.Min(Math.Min(_cols, _buffer.Cols), content.Right);
             for (int y = top; y < bottom; y++)
             {
                 for (int x = left; x < right; x++)
@@ -542,11 +553,11 @@ public sealed partial class UiDebugSession
                     ? "toast-overlay"
                     : layer.Id == SettingsWindowLayer.LayerId
                         ? "settings"
-                        : layer.Id == UiDebugSession.DebugPaletteLayer.LayerId
+                        : layer.Id == DebugPaletteLayer.LayerId
                             ? "palette"
                             : "overlay";
-            string role = layer.Id == DialogOverlayLayer.LayerId && _session._screen.Dialog.Visible
-                ? _session._screen.Dialog.Kind.ToString()
+            string role = layer.Id == DialogOverlayLayer.LayerId && _screen.Dialog.Visible
+                ? _screen.Dialog.Kind.ToString()
                 : layer.Id;
             string path = "/overlay/" + layer.Id;
             return BuildNode(
@@ -583,7 +594,7 @@ public sealed partial class UiDebugSession
             string path,
             int zOrder)
         {
-            ToastOverlay toasts = _session._screen.Toasts;
+            ToastOverlay toasts = _screen.Toasts;
             Rect bounds = toasts.ComputeBounds(_viewport);
             int count = Math.Min(toasts.Active.Count, 4);
             for (int i = 0; i < count; i++)
@@ -611,7 +622,7 @@ public sealed partial class UiDebugSession
             string path,
             int zOrder)
         {
-            DialogOverlay dialog = _session._screen.Dialog;
+            DialogOverlay dialog = _screen.Dialog;
             if (!dialog.Visible)
             {
                 return;
@@ -771,7 +782,7 @@ public sealed partial class UiDebugSession
             string? text = null;
             if (visible && rect.Width > 0 && rect.Height == 1)
             {
-                string value = ReadText(_buffer, rect);
+                string value = UiDebugCaptureHelpers.ReadText(_buffer, rect);
                 if (value.Length > 0)
                 {
                     text = value;
@@ -783,9 +794,9 @@ public sealed partial class UiDebugSession
                 path,
                 kind,
                 role,
-                UiDebugSession.ToDebugRect(rect),
-                visible ? UiDebugSession.ToDebugRect(clip) : null,
-                contentRect is { } cr ? UiDebugSession.ToDebugRect(cr) : null,
+                UiDebugCaptureHelpers.ToDebugRect(rect),
+                visible ? UiDebugCaptureHelpers.ToDebugRect(clip) : null,
+                contentRect is { } cr ? UiDebugCaptureHelpers.ToDebugRect(cr) : null,
                 visible,
                 focused,
                 zOrder,
@@ -884,7 +895,7 @@ public sealed partial class UiDebugSession
 
                         var spanRect = new Rect(sx, y, ex - sx, 1);
                         string spanPath = rowPath + "/span/" + spanIndex.ToString(CultureInfo.InvariantCulture);
-                        string text = ReadText(_buffer, spanRect);
+                        string text = UiDebugCaptureHelpers.ReadText(_buffer, spanRect);
                         CellStyle style = firstCell.Style;
                         if (text.Length > 0 || !style.IsPlain)
                         {
@@ -966,7 +977,7 @@ public sealed partial class UiDebugSession
             Rect c = ClipRect(rect, _viewport);
             for (int y = c.Y; y < c.Bottom; y++)
             {
-                int row = y * _session._cols;
+                int row = y * _cols;
                 for (int x = c.X; x < c.Right; x++)
                 {
                     _owner[row + x] = path;
@@ -1054,52 +1065,6 @@ public sealed partial class UiDebugSession
             CellForgeDockPanel => "dock",
             _ => "panel",
         };
-
-        private static string ReadText(ScreenBuffer buffer, Rect rect)
-        {
-            if (rect.Width <= 0 || rect.Height <= 0)
-            {
-                return string.Empty;
-            }
-
-            int left = Math.Max(0, rect.X);
-            int right = Math.Min(buffer.Cols, rect.Right);
-            int top = Math.Max(0, rect.Y);
-            int bottom = Math.Min(buffer.Rows, rect.Bottom);
-            if (left >= right || top >= bottom)
-            {
-                return string.Empty;
-            }
-
-            var builder = new StringBuilder();
-            for (int y = top; y < bottom; y++)
-            {
-                if (y > top)
-                {
-                    builder.Append('\n');
-                }
-
-                for (int x = left; x < right; x++)
-                {
-                    Cell cell = buffer.Get(x, y);
-                    if (cell.Width == Cell.WSkip)
-                    {
-                        continue;
-                    }
-
-                    if (Rune.IsValid(cell.Rune))
-                    {
-                        builder.Append(new Rune(cell.Rune).ToString());
-                    }
-                    else
-                    {
-                        builder.Append(' ');
-                    }
-                }
-            }
-
-            return builder.ToString().TrimEnd();
-        }
 
         private static UiDebugStyle StyleOf(Cell cell)
         {
@@ -1237,5 +1202,4 @@ public sealed partial class UiDebugSession
                 }
             }
         }
-    }
 }
