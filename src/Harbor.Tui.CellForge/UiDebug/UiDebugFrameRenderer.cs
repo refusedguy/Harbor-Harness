@@ -70,6 +70,11 @@ internal sealed class UiDebugFrameRenderer
         screen.Status.ProjectedRetry = null;
 
         bool welcomeEmpty = screen.Timeline.Timeline.Count == 0 && screen.Timeline.Welcome.Enabled;
+        if (screen.Shell.SupportsShell)
+        {
+            screen.Shell.SetMode(welcomeEmpty ? ChatScreenMode.Welcome : ChatScreenMode.Workspace);
+        }
+
         screen.Shell.SetWelcomeSidebarHidden(welcomeEmpty);
         _host.SyncPanelDock();
         screen.Shell.ApplyLayout(_host.Cols, _host.Rows);

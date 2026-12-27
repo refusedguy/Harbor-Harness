@@ -877,24 +877,29 @@ internal sealed partial class UiDebugStepExecutor
             return Result.Success();
         }
 
-        switch (kind)
+        if (kind is "select" or "radio")
         {
-            case "select":
-            case "radio":
-                return Result.Failure(kind + " dialog requires 'options'");
-            case "alert":
-                _host.Screen.Dialog.ShowAlert(title, message);
-                return Result.Success();
-            case "prompt":
-                _host.Screen.Dialog.ShowPrompt(title, message, step.Detail ?? string.Empty);
-                return Result.Success();
-            case "multiline":
-                _host.Screen.Dialog.ShowMultiline(title, message, step.Detail ?? string.Empty);
-                return Result.Success();
-            default:
-                _host.Screen.Dialog.ShowConfirm(title, message);
-                return Result.Success();
+            return Result.Failure(kind + " dialog requires 'options'");
         }
+
+        if (kind == "alert")
+        {
+            _host.Screen.Dialog.ShowAlert(title, message);
+        }
+        else if (kind == "prompt")
+        {
+            _host.Screen.Dialog.ShowPrompt(title, message, step.Detail ?? string.Empty);
+        }
+        else if (kind == "multiline")
+        {
+            _host.Screen.Dialog.ShowMultiline(title, message, step.Detail ?? string.Empty);
+        }
+        else
+        {
+            _host.Screen.Dialog.ShowConfirm(title, message);
+        }
+
+        return Result.Success();
     }
 
     private void HandleAgentStart(

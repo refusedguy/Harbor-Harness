@@ -6,8 +6,9 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <summary>
 /// Unified editable Settings window: categories on the left, search in the
 /// header, inline controls on the right and a detail line for the selected row.
-/// Every edit autosaves through <see cref="SettingsController"/>; Esc closes
-/// and keeps committed changes. Model, provider and agent edits go through
+/// Every edit autosaves through <see cref="SettingsController"/>; Esc cancels
+/// active edits/previews, then returns from controls to the category list, then
+/// closes on the next Esc while keeping committed changes. Model, provider and agent edits go through
 /// <see cref="SettingsContext"/> so they also update the live runtime.
 /// </summary>
 public sealed class SettingsWindow

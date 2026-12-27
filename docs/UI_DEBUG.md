@@ -135,22 +135,51 @@ settings category or regression state is missing. Current coverage:
 
 | Group | What it renders |
 |---|---|
-| `welcome` | legacy welcome splash and full welcome stage across every welcome scene, backdrop, effect setting, mascot candidate, reduced motion, narrow and wide sizes, plus legacy quip/mascot overlap checks |
-| `mascot` | all 21 mascot visual states, all art styles, footer mode and disabled mode |
-| `workspace` | empty, conversation, streaming, thinking, tool running/done/error, approval and decision, agent error, high context, cache jackpot, compacting, reconnecting, info/success/warning/error toasts, copy toast, markdown table, inline diff, code block, long scrolled history, system notices, dialog, narrow and ultrawide layouts |
-| `settings` | every `SettingsCatalog.CategoryTitles` category (General, Appearance, Panels, Models, Providers, Keys, Advanced), search, editing, panels page preview, full-page narrow layout and live sidebar preset change flow |
+| `welcome` | legacy welcome splash and full welcome stage across every welcome scene, backdrop, effect setting, mascot candidate, reduced motion, narrow/108/140/180 sizes, legacy and stage Kitty scenarios, plus legacy quip/mascot overlap checks; shell welcome frames hide the left sessions sidebar and context sidebar until the first prompt |
+| `mascot` | all 21 mascot visual states docked in the expanded context sidebar, all art styles, footer, compact, disabled and Kitty workspace modes |
+| `workspace` | empty, conversation, streaming, thinking, tool running/done/error, approval and decision, agent error, high context, cache jackpot, compacting/compacted, reconnecting, info/success/warning/error toasts, copy toast, GFM markdown tables (regular, wide aligned, long collapsed and expand-all expanded), markdown inline formatting, headings/lists, code block, collapsed and expanded inline edit diff, long scrolled history, system notices, confirm/select/approval dialogs, narrow and ultrawide layouts |
+| `settings` | every `SettingsCatalog.CategoryTitles` category (General, Appearance, Panels, Models, Providers, Keys, Advanced), search and no-match, editing (value and number), theme preview, reset confirmation, shortcut capture, panels dock and page preview, full-page narrow layout and live sidebar preset change flow |
 | `palette` | Ctrl+P launcher, default catalog, grouped root catalog (Panels/Workspace/App), search, no matches, panels picker and filter, keybindings and filter, narrow |
-| `panels` | every registered builtin panel in the right dock and as a full page, with data-driven panel setup; scenarios are generated from `CellForgePanelRegistry.CreateDefault()` so a panel added or removed (the sessions panel was removed in #4381) follows the registry without leaving a stale assertion |
-| `overlays` | model picker (ready, loading, error, empty, search, narrow), sessions picker (ready, loading, error, empty, all projects, preview, rename flow, narrow), provider auth (entry, saved, error, local, unavailable, save flow, narrow), context breakdown, file picker, dialog |
-| `layout` | all five shell presets (left, right, top, rail, off) at 140x40, 108x34 and 80x24; context sidebar expanded and collapsed; panel dock and full page; tabs multi/dirty/pinned/error/many/narrow; legacy split layout |
+| `panels` | every registered builtin panel in the right dock, as a full page, and as a narrow 80x24 page, with data-driven panel setup; scenarios are generated from `CellForgePanelRegistry.CreateDefault()` so a panel added or removed (the sessions panel was removed in #4381) follows the registry without leaving a stale assertion; Diff Preview detail covers dock/full-page/split widths |
+| `overlays` | model picker (ready, loading, error, empty, search, narrow), sessions picker (ready, loading, error, empty, all projects, preview, rename flow, narrow), provider auth (entry, saved, error, local, unavailable, save flow, narrow), context breakdown, file picker, confirm/select/alert/prompt/approval dialogs and narrow dialog |
+| `layout` | all five shell presets (left, right, top, rail, off) at 140x40, 108x34 and 80x24; context sidebar expanded, collapsed rail, rail preset combinations and hidden narrow; panel dock and full page; tabs multi/dirty/pinned/error/many/narrow; legacy split layout |
 | `themes` | harbor-dark, harbor-light, harbor-warm, harbor-cool, plus reduced-motion workspace |
 | `sizes` | 80x24, 108x34, 140x40 and 180x48 |
-| `interactions` | welcome to workspace, Ctrl+P search and commit, panel open/resize/close, panel page open/close, todo filter, logs filter/detail, diff detail, file tree navigation, diagnostics filter/detail, tools detail/filter, subagents transcript, sessions panel, tabs open/switch/close and pin/activate, subagent card transcript, context open/close, dialog open/close, copy toast expiry, panel close/reopen |
-| `regression` | owner-reported states: mascot/welcome overlap (wide and narrow), sidebars squeezing the welcome stage, panel dock/page layouts, settings category naming, narrow layout presets |
+| `interactions` | welcome to workspace, Ctrl+P search and commit, panel open/resize/close, panel page open/close, todo filter, logs filter/detail, diff detail and inline expand, file tree navigation, diagnostics filter/detail, tools detail/filter, subagents transcript, sessions panel, tabs open/switch/close and pin/activate, subagent card transcript, context open/close, dialog open/close, copy toast expiry, panel close/reopen, settings layered Esc back flow |
+| `regression` | owner-reported states: mascot/welcome overlap (wide and narrow), welcome hiding sessions and context sidebars, sidebars squeezing the welcome stage, panel dock/page layouts, settings category naming, narrow layout presets |
+
+The gallery prepends deterministic demo sessions and an active session tab to
+fixtures unless a scenario tests tab behavior itself, so ordinary workspace,
+panel, settings and overlay frames show realistic session rows instead of the
+empty `(no sessions)` shell. Mascot fixtures default to the 3D product default
+(with explicit footer/compact/off/Kitty variants). Shell welcome frames hide
+both the left sessions sidebar and the right context sidebar until the first
+prompt; `panel-diagnostics-page` and other shell scenarios keep the context
+sidebar mascot dock visible at sizes where the sidebar fits.
 
 Panel scenarios are data-driven from the panel registry: each scenario sets up
 session history, tool calls, diagnostics, file tree data, logs, stats or demo
 sessions as needed, then opens the panel through the real panel dock.
+
+## Kitty / hi-res debug capture
+
+A scenario with `"kitty": true` (and normally `"mascot": "kitty"`) enables the
+real Kitty inline-image protocol in the headless host instead of the probed
+environment fallback. The host wraps `ScreenSession.Images` in a deterministic
+debug sink that records the raw PNG bytes from every Kitty placement and the
+placement cell rectangle. Legacy welcome mascots, workspace mascot docks and
+full welcome-stage Kitty tiles all use this path. Snapshots carry the captured
+placements (`images[].pngBase64`) and the PNG rasterizer decodes and composites
+them into `screenshots/<id>-fNN.png` and contact sheets over the painted cell
+grid, so a Kitty scenario is visibly hi-res rather than cell fallback labeled
+Kitty. The path is deterministic (same scenario produces byte-identical
+placements and PNGs).
+
+tmux blocks Kitty graphics passthrough, and the Ghostty/Xvfb `ui-artifacts`
+capture runs inside tmux, so real-terminal artifacts cannot display Kitty
+placements; use the headless `kitty: true` scenarios for the deterministic
+Kitty gallery evidence and a direct non-multiplexer Ghostty/Kitty window for
+manual checks.
 
 ## Scenario JSON extensions
 
@@ -166,6 +195,7 @@ Scenario files accept the original fields plus:
 | `panel` | open and focus a registered panel id at startup |
 | `overlay` | open an overlay at startup: `settings`, `modelpicker`, `sessionpicker`, `providerauth`, `context`, `filepicker`, `palette` |
 | `welcomeStage` | paint the full W15/W16 welcome stage instead of the legacy splash |
+| `kitty` | force the real Kitty inline-image protocol with deterministic PNG capture/compositing for kitty scenarios |
 
 New scripted ops include `openpanel`, `closepanel`, `resizepanel`,
 `paneldir`, `demosessions`, `diagnostics`, `settingscategory`, `settingssearch`,
@@ -175,10 +205,24 @@ New scripted ops include `openpanel`, `closepanel`, `resizepanel`,
 (alias `damageall`, forces a full-scan frame so synthetic animation and
 wall-clock present mode cannot hide changes behind stale damage hints), and
 palette variants via `palette`/`openpalette` with `name` (`launcher`,
-`default`, `panels`, `keybindings`) or structured `paletteItems`. Existing ops
-such as `frame`, `key`, `text`, `mouse`, `resize`, `history`, `toolstart`,
-`toolend`, `approval`, `stats`, `subagent*`, `mascot*`, `settings` and tabs
-remain.
+`default`, `panels`, `keybindings`) or structured `paletteItems`. `opendialog`
+defaults to a confirm dialog (`OK`/`Cancel`, no duplicate option row); pass
+`options` for a real select list, or `kind` (`alert`, `prompt`, `multiline`,
+`select`, `approval`) with `tool`, `args` (file path), `message` and `output`
+(unified diff) for the approval modal. Existing ops such as
+`frame`, `key`, `text`, `mouse`, `resize`, `history`, `toolstart`, `toolend`,
+`approval`, `stats`, `subagent*`, `mascot*`, `settings` and tabs remain.
+
+Settings keyboard behavior is layered: `Esc` first cancels an inline edit,
+search, reset confirmation, shortcut capture or staged theme preview; then it
+returns focus from controls to the category list; a further `Esc` from the
+category list closes the Settings window. `Tab` and `Backspace` keep toggling
+/ returning to categories, and the header shows a `SETTINGS › <category>`
+breadcrumb with control/category footer hints.
+Gallery scenarios also prepend deterministic demo sessions and an active
+session tab unless a scenario tests tab behavior itself, seed the default 3D
+mascot unless a mode variant overrides it, and hide shell/context sidebars on
+empty welcome frames.
 
 `ui-debug <scenario> --present` paints the scenario live into the terminal.
 A `frame` step may carry `ms` to override its wall-clock hold for that frame
@@ -198,9 +242,10 @@ README GIF scenes on this path.
    contain at least one `frame` step.
 2. Tag each scenario with the matrix dimensions it covers, using
    `<dimension>:<value>` tags (`theme`, `size`, `shell`, `panel`, `settings`,
-   `welcome-scene`, `welcome-backdrop`, `welcome-effects`,
-   `mascot-candidate`, `mascot-state`, `palette`, `overlay`, `panels-placement`,
-   `regression`, `flow`, ...). New dimensions must be added to
+   `welcome-scene`, `welcome-backdrop`, `welcome-effects`, `welcome-stage`,
+   `mascot-candidate`, `mascot-state`, `mascot-mode`, `kitty`, `context`,
+   `markdown`, `diff`, `dialog`, `palette`, `overlay`, `panels-placement`,
+   `panel-size`, `regression`, `flow`, ...). New dimensions must be added to
    `UiDebugGallery.Validate` with their required values.
 3. Run `harbor ui-debug --validate` (or let CI run the gallery tests) and
    inspect `manifest.json` plus `index.html`; never accept a scenario that
@@ -236,3 +281,13 @@ job and its artifact gallery as the real-terminal evidence for the PR.
   with an explicit `mascotPackFile` for custom mascot packs.
 - `--present` paints through the terminal backend and is meant for manual or
   Ghostty/Xvfb runs; artifact generation uses the in-memory cell grid.
+- Kitty hi-res rendering is captured deterministically only when a scenario
+  sets `"kitty": true`; otherwise the host probes the environment as a real
+  run would and may fall back to cells. The PNG composite scales the decoded
+  Kitty PNG into the placement cell rectangle over the painted cells; it is
+  a truthful file-level capture, not a live terminal screenshot.
+- Compaction markers in the session picker/preview/header are not part of the
+  persisted `SessionMetadata` (only `TimeCompacting` is stored, not the last
+  compaction time or tokens saved); the transcript compaction notice is
+  covered by `workspace-compacted` and the live event line, and picker header
+  metadata would need a separate persistence field.

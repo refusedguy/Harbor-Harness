@@ -72,6 +72,22 @@ public class UiReducerRegressionTests
     }
 
     [Test]
+    public async Task PanelLifecycle_StaysInUiStateAndNeverAddsTranscriptLines()
+    {
+        var store = new UiStore();
+        int linesBefore = store.State.Chat.Lines.Length;
+        _ = store.Dispatch(new AppMsg.TogglePanel("help"));
+        _ = store.Dispatch(new AppMsg.FocusPanel("help"));
+        _ = store.Dispatch(new AppMsg.FocusPanel(null));
+        _ = store.Dispatch(new AppMsg.TogglePanel("help"));
+
+        await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(linesBefore);
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(store.State.Ui.FocusedPanelId).IsNull();
+        await Assert.That(store.State.Chat.Lines.Any(line => line.Role == ChatRole.System)).IsFalse();
+    }
+
+    [Test]
     public async Task SubmitEcho_NormalPath_AddsLineOnce()
     {
         // Common order: local echo first, AgentStart replay skipped wholesale

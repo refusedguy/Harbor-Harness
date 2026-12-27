@@ -364,9 +364,10 @@ public class SettingsWindowEditingTests
         await Assert.That(providerStyle.Fg).IsEqualTo(ChatPalette.ToolArgs.Fg);
         await Assert.That((int)(providerStyle.Attrs & StyleAttr.Dim)).IsEqualTo(0);
 
-        // Footer hints are right-aligned on the bottom inner row.
-        await Assert.That(TestRender.Art(buffer).Split('\n')[box.Bottom - 2]).Contains("Esc close");
-        await Assert.That((char)buffer.Get(box.Right - 3, box.Bottom - 2).Rune).IsEqualTo('e');
+        // Footer hints are right-aligned on the bottom inner row; controls show
+        // the layered Esc back hint.
+        await Assert.That(TestRender.Art(buffer).Split('\n')[box.Bottom - 2]).Contains("Esc back");
+        await Assert.That((char)buffer.Get(box.Right - 3, box.Bottom - 2).Rune).IsEqualTo('k');
         await Assert.That(buffer.Get(box.Right - 3, box.Bottom - 2).Style.Fg).IsEqualTo(ChatPalette.Dim.Fg);
 
         // Controller save failures appear in the footer while the window stays open.

@@ -180,6 +180,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         if (welcomeActive)
         {
             host.Screen.Shell.SetMode(ChatScreenMode.Welcome);
+            host.Screen.Shell.SetWelcomeSidebarHidden(true);
         }
         else
         {

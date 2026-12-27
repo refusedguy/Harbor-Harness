@@ -137,6 +137,42 @@ public class ShellLayoutContractTests
     }
 
     [Test]
+    public async Task L1_Welcome_HidesLeftSessionsSidebarAndContextUntilFirstPrompt()
+    {
+        MascotModeEnv.SetOverrideForTests(MascotMode.Panel);
+        try
+        {
+            ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace, MascotMode.Panel);
+            screen.Timeline.Welcome.Enabled = true;
+            screen.Shell.SetMode(ChatScreenMode.Welcome);
+            screen.Shell.SetWelcomeSidebarHidden(true);
+            screen.Shell.ApplyLayout(140, 40);
+            screen.Tree.Solve(140, 40);
+
+            await Assert.That(screen.ShellSidebar!.Rect.Width).IsEqualTo(0);
+            await Assert.That(screen.Sidebar!.IsVisible).IsFalse();
+            await Assert.That(screen.Mascot!.IsVisible).IsFalse();
+            await Assert.That(screen.Shell.ChatRect.X).IsEqualTo(0);
+            await Assert.That(screen.Shell.ChatRect.Width).IsEqualTo(140);
+
+            screen.Timeline.Timeline.Append(new UserBlock("first"));
+            screen.Shell.SetMode(ChatScreenMode.Workspace);
+            screen.Shell.SetWelcomeSidebarHidden(false);
+            screen.Shell.ApplyLayout(140, 40);
+            screen.Tree.Solve(140, 40);
+
+            await Assert.That(screen.ShellSidebar.Rect.Width).IsEqualTo(28);
+            await Assert.That(screen.Sidebar.IsVisible).IsTrue();
+            await Assert.That(screen.Mascot.IsVisible).IsTrue();
+            await Assert.That(screen.Shell.ChatRect.X).IsEqualTo(28);
+        }
+        finally
+        {
+            MascotModeEnv.SetOverrideForTests(null);
+        }
+    }
+
+    [Test]
     public async Task L1_PanelPlacement_DefaultRightDock_At80_108_140_ParkedWelcomeNeverOverlaps()
     {
         // Default placement is an explicit right dock at every width: no page

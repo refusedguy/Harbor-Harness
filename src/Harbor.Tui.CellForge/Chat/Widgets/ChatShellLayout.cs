@@ -115,16 +115,19 @@ internal sealed class ChatShellLayout
     /// <summary>
     ///     Hides the sidebar and its embedded mascot while the empty Welcome
     ///     Splash owns the screen, so the splash shows one centered mascot and
-    ///     no dead sidebar chrome. Restores both panels after the first prompt.
+    ///     no dead sidebar chrome. In shell mode this also hides the left
+    ///     sessions sidebar (and keeps the welcome stage full-width); the
+    ///     context sidebar is already hidden by Welcome mode. Restores the
+    ///     panels after the first prompt.
     /// </summary>
     public void SetWelcomeSidebarHidden(bool hidden)
     {
+        _welcomeSidebarHidden = hidden;
         if (SupportsShell)
         {
+            ApplyLayout(_shellCols, _shellRows);
             return;
         }
-
-        _welcomeSidebarHidden = hidden;
 
         if (_screen.Sidebar is { })
         {
@@ -281,7 +284,8 @@ internal sealed class ChatShellLayout
             }
         }
 
-        bool showSidebar = ShellChromeLayout.ShouldShowSidebar(config, cols, _screen.ShellSidebar is not null);
+        bool showSidebar = !_welcomeSidebarHidden
+            && ShellChromeLayout.ShouldShowSidebar(config, cols, _screen.ShellSidebar is not null);
         _shellSidebarWidth = 0;
         if (_screen.ShellSidebar is { } sidebar)
         {

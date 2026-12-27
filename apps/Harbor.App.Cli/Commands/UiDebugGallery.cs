@@ -40,6 +40,16 @@ internal static class UiDebugGallery
     private static readonly string[] RequiredThemes = ["harbor-dark", "harbor-light", "harbor-warm", "harbor-cool"];
     private static readonly string[] RequiredSizes = ["80x24", "108x34", "140x40", "180x48"];
     private static readonly string[] RequiredPanelPlacements = ["dock", "page"];
+    private static readonly string[] RequiredPanelSizes = ["dock", "page", "narrow"];
+    private static readonly string[] RequiredContexts = ["expanded", "collapsed", "rail", "hidden"];
+    private static readonly string[] RequiredMascotModes = ["panel", "footer", "compact", "off", "kitty"];
+    private static readonly string[] RequiredKitty = ["true"];
+    private static readonly string[] RequiredWelcomeStages = ["legacy", "stage"];
+    private static readonly string[] RequiredMarkdown =
+        ["table", "table-wide", "table-long", "inline", "code", "headings", "lists"];
+    private static readonly string[] RequiredDiff =
+        ["inline-collapsed", "inline-expanded", "panel-list", "panel-detail", "panel-page", "panel-split", "approval-dialog"];
+    private static readonly string[] RequiredDialogs = ["confirm", "select", "alert", "prompt", "approval"];
     private static readonly string[] RequiredPaletteModes =
         ["launcher", "default", "root", "panels", "keybindings", "search", "no-matches"];
     private static readonly string[] RequiredOverlays =
@@ -96,17 +106,38 @@ internal static class UiDebugGallery
         RequireValues(errors, tags, "size", RequiredSizes);
         RequireValues(errors, tags, "shell", UiSettings.ShellPresetChoices);
         RequireValues(errors, tags, "panels-placement", RequiredPanelPlacements);
+        RequireValues(errors, tags, "panel-size", RequiredPanelSizes);
+        RequireValues(errors, tags, "context", RequiredContexts);
+        RequireValues(errors, tags, "welcome-stage", RequiredWelcomeStages);
         RequireValues(errors, tags, "welcome-scene", UiSettings.WelcomeSceneChoices);
         RequireValues(errors, tags, "welcome-backdrop", UiSettings.WelcomeBackdropChoices);
         RequireValues(errors, tags, "welcome-effects", UiSettings.WelcomeEffectsChoices);
         RequireValues(errors, tags, "mascot-candidate", UiSettings.MascotCandidateChoices);
         RequireValues(errors, tags, "mascot-state", MascotStateNames);
+        RequireValues(errors, tags, "mascot-mode", RequiredMascotModes);
+        RequireValues(errors, tags, "kitty", RequiredKitty);
+        RequireValues(errors, tags, "markdown", RequiredMarkdown);
+        RequireValues(errors, tags, "diff", RequiredDiff);
+        RequireValues(errors, tags, "dialog", RequiredDialogs);
         RequireValues(errors, tags, "palette", RequiredPaletteModes);
         RequireValues(errors, tags, "overlay", RequiredOverlays);
         RequireValues(errors, tags, "settings", SettingsCatalog.CategoryTitles.Select(static c => c.ToLowerInvariant()));
 
         CellForgePanelRegistry preview = CellForgePanelRegistry.CreateDefault();
         RequireValues(errors, tags, "panel", preview.Registry.All.Select(static p => p.Id));
+        foreach (IPanelProvider provider in preview.Registry.All)
+        {
+            foreach (string panelSize in RequiredPanelSizes)
+            {
+                bool covered = scenarios.Any(entry =>
+                    entry.Tags.Contains("panel:" + provider.Id, StringComparer.OrdinalIgnoreCase)
+                    && entry.Tags.Contains("panel-size:" + panelSize, StringComparer.OrdinalIgnoreCase));
+                if (!covered)
+                {
+                    errors.Add($"matrix gap: panel:{provider.Id}:{panelSize}");
+                }
+            }
+        }
         foreach (UiDebugGalleryScenario entry in scenarios)
         {
             if (entry.Group.Length == 0)
@@ -197,10 +228,37 @@ internal static class UiDebugGallery
             Name = id,
             Grid = true,
             CellGrid = true,
-            Steps = scenario.StepList.Count > 0 ? scenario.StepList : DefaultFrameStep,
+            Steps = PrepareSteps(scenario),
         };
         list.Add(new UiDebugGalleryScenario(id, group, title, description, tags, renderable));
     }
+
+    private static IReadOnlyList<UiDebugStep> PrepareSteps(UiDebugScenario scenario)
+    {
+        IReadOnlyList<UiDebugStep> source = scenario.StepList.Count > 0 ? scenario.StepList : DefaultFrameStep;
+        var steps = new List<UiDebugStep>(source.Count + 2);
+        bool hasSessions = source.Any(static step => string.Equals(step.Op, "demosessions", StringComparison.OrdinalIgnoreCase));
+        bool hasTabOps = source.Any(static step => IsTabOp(step.Op));
+        if (!hasSessions)
+        {
+            steps.Add(new UiDebugStep("demosessions"));
+        }
+
+        bool legacyWelcome = scenario.Welcome && string.IsNullOrEmpty(scenario.ShellPreset);
+        if (!hasTabOps && !legacyWelcome)
+        {
+            steps.Add(new UiDebugStep("opentab", SessionId: scenario.SessionId, Title: "Fix overlay z-order", Active: true));
+        }
+
+        steps.AddRange(source);
+        return steps;
+    }
+
+    private static bool IsTabOp(string op) =>
+        string.Equals(op, "opentab", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(op, "closetab", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(op, "activatetab", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(op, "selecttab", StringComparison.OrdinalIgnoreCase);
 
     private static void AddWelcome(List<UiDebugGalleryScenario> list)
     {
@@ -219,8 +277,8 @@ internal static class UiDebugGallery
         foreach (string scene in UiSettings.WelcomeSceneChoices)
         {
             Add(list, "welcome-scene-" + Slug(scene), "welcome", "Welcome stage scene: " + scene,
-                "Full welcome stage scene rendering with left shell chrome.",
-                ["welcome", "welcome-stage:stage", "welcome-scene:" + scene, "welcome-effects:full", "welcome-backdrop:swirl", "shell:left", "size:140x40"],
+                "Full welcome stage scene rendering with the shell welcome layout (sessions and context sidebars hidden).",
+                ["welcome", "welcome-stage:stage", "welcome-scene:" + scene, "welcome-effects:full", "welcome-backdrop:swirl", "shell:left", "context:hidden", "size:140x40"],
                 Make(shell: "left", welcome: true, welcomeStage: true, welcomeScene: scene, welcomeEffects: "full",
                     welcomeBackdrop: "swirl", welcomeTimeMs: 1500, steps: [Frame()]));
         }
@@ -231,13 +289,19 @@ internal static class UiDebugGallery
                 "Legacy welcome splash with the selected animated backdrop.",
                 ["welcome", "welcome-stage:legacy", "welcome-backdrop:" + backdrop, "welcome-effects:full", "size:140x40"],
                 Make(welcome: true, welcomeBackdrop: backdrop, mascot: "3d", mascotCandidate: "portopus", welcomeTimeMs: 1000, mascotTick: 1000));
+
+            Add(list, "welcome-stage-backdrop-" + Slug(backdrop), "welcome", "Welcome stage backdrop: " + backdrop,
+                "Full welcome stage with the selected backdrop and shell welcome layout.",
+                ["welcome", "welcome-stage:stage", "welcome-backdrop:" + backdrop, "welcome-effects:full", "welcome-scene:auto", "shell:left", "context:hidden", "size:140x40"],
+                Make(shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto", welcomeEffects: "full",
+                    welcomeBackdrop: backdrop, welcomeTimeMs: 1500));
         }
 
         foreach (string effects in UiSettings.WelcomeEffectsChoices)
         {
             Add(list, "welcome-effects-" + Slug(effects), "welcome", "Welcome effects: " + effects,
                 "Welcome stage with the selected effect intensity.",
-                ["welcome", "welcome-stage:stage", "welcome-effects:" + effects, "welcome-scene:auto", "shell:left", "size:140x40"],
+                ["welcome", "welcome-stage:stage", "welcome-effects:" + effects, "welcome-scene:auto", "welcome-backdrop:swirl", "shell:left", "context:hidden", "size:140x40"],
                 Make(shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto", welcomeEffects: effects, welcomeTimeMs: 1500));
         }
 
@@ -247,13 +311,50 @@ internal static class UiDebugGallery
                 "Legacy 3D welcome splash with the selected mascot candidate.",
                 ["welcome", "welcome-stage:legacy", "mascot-candidate:" + candidate, "welcome-backdrop:swirl", "size:140x40"],
                 Make(welcome: true, mascot: "3d", mascotCandidate: candidate, quips: "en", quipLocale: "en", welcomeTimeMs: 1000, mascotTick: 1000));
+
+            Add(list, "welcome-stage-mascot-" + Slug(candidate), "welcome", "Welcome stage mascot candidate: " + candidate,
+                "Full welcome stage with the selected mascot candidate and shell welcome layout.",
+                ["welcome", "welcome-stage:stage", "welcome-scene:auto", "welcome-effects:full", "welcome-backdrop:swirl", "mascot-candidate:" + candidate, "shell:left", "context:hidden", "size:140x40"],
+                Make(shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto", welcomeEffects: "full",
+                    welcomeBackdrop: "swirl", mascot: "3d", mascotCandidate: candidate, welcomeTimeMs: 1500));
         }
 
         Add(list, "welcome-reduced-motion", "welcome", "Welcome reduced motion",
             "Welcome stage with reduced motion and full effects requested.",
-            ["welcome", "welcome-stage:stage", "reduced-motion", "welcome-effects:full", "welcome-scene:auto", "shell:left"],
+            ["welcome", "welcome-stage:stage", "reduced-motion", "welcome-effects:full", "welcome-scene:auto", "welcome-backdrop:swirl", "shell:left", "context:hidden", "size:140x40"],
             Make(shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto", welcomeEffects: "full",
                 reducedMotion: true, welcomeTimeMs: 1500));
+
+        Add(list, "welcome-stage-80x24", "welcome", "Welcome stage narrow 80x24",
+            "Full welcome stage on an 80x24 terminal with compact header and no sessions sidebar.",
+            ["welcome", "welcome-stage:stage", "welcome-scene:auto", "welcome-effects:full", "welcome-backdrop:swirl", "shell:left", "context:hidden", "size:80x24", "state:narrow"],
+            Make(cols: 80, rows: 24, shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto",
+                welcomeEffects: "full", welcomeBackdrop: "swirl", welcomeTimeMs: 1500));
+
+        Add(list, "welcome-stage-108x34", "welcome", "Welcome stage 108x34",
+            "Full welcome stage on a 108x34 terminal with shell welcome layout.",
+            ["welcome", "welcome-stage:stage", "welcome-scene:auto", "welcome-effects:full", "welcome-backdrop:swirl", "shell:left", "context:hidden", "size:108x34"],
+            Make(cols: 108, rows: 34, shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto",
+                welcomeEffects: "full", welcomeBackdrop: "swirl", welcomeTimeMs: 1500));
+
+        Add(list, "welcome-stage-180x48", "welcome", "Welcome stage ultrawide 180x48",
+            "Full welcome stage on a 180x48 terminal with shell welcome layout.",
+            ["welcome", "welcome-stage:stage", "welcome-scene:auto", "welcome-effects:full", "welcome-backdrop:swirl", "shell:left", "context:hidden", "size:180x48"],
+            Make(cols: 180, rows: 48, shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto",
+                welcomeEffects: "full", welcomeBackdrop: "swirl", welcomeTimeMs: 1500));
+
+        Add(list, "welcome-kitty-legacy", "welcome", "Welcome Kitty mascot (legacy splash)",
+            "Legacy welcome splash painting the 3D mascot through a real Kitty inline-image placement.",
+            ["welcome", "welcome-stage:legacy", "mascot-mode:kitty", "kitty:true", "mascot-candidate:portopus", "welcome-backdrop:swirl", "welcome-effects:full", "shell:left", "context:hidden", "size:140x40"],
+            Make(shell: "left", welcome: true, welcomeStage: false, mascot: "kitty", kitty: true, mascotCandidate: "portopus",
+                quips: "en", quipLocale: "en", welcomeTimeMs: 1000, mascotTick: 1000));
+
+        Add(list, "welcome-kitty-stage", "welcome", "Welcome Kitty scene tiles",
+            "Full welcome stage painting the scene through real Kitty inline-image tiles with composited PNG capture.",
+            ["welcome", "welcome-stage:stage", "mascot-mode:kitty", "kitty:true", "mascot-candidate:portopus", "welcome-scene:auto", "welcome-effects:full", "welcome-backdrop:swirl", "reduced-motion", "shell:left", "context:hidden", "size:80x24"],
+            Make(cols: 80, rows: 24, shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto",
+                welcomeEffects: "full", welcomeBackdrop: "swirl", mascot: "kitty", kitty: true,
+                mascotCandidate: "portopus", reducedMotion: true, welcomeTimeMs: 1500, mascotTick: 1000));
     }
 
     private static void AddMascot(List<UiDebugGalleryScenario> list)
@@ -261,8 +362,8 @@ internal static class UiDebugGallery
         foreach (string state in MascotStateNames)
         {
             Add(list, "mascot-state-" + Slug(state), "mascot", "Mascot state: " + state,
-                "Workspace with the 3D mascot pinned to the selected visual state.",
-                ["mascot", "mascot-state:" + state, "mascot-candidate:portopus", "shell:left", "size:140x40"],
+                "Workspace with the 3D mascot docked in the context sidebar and pinned to the selected visual state.",
+                ["mascot", "mascot-state:" + state, "mascot-mode:panel", "mascot-candidate:portopus", "context:expanded", "shell:left", "size:140x40"],
                 Make(shell: "left", mascot: "3d", mascotCandidate: "portopus", mascotState: state, mascotTick: 1000,
                     steps: [History(), Frame()]));
         }
@@ -271,31 +372,42 @@ internal static class UiDebugGallery
         {
             Add(list, "mascot-style-" + Slug(style), "mascot", "Mascot art style: " + style,
                 "Welcome splash with the selected mascot art direction.",
-                ["mascot", "mascot-style:" + style, "welcome", "mascot-candidate:portopus", "welcome-backdrop:swirl"],
+                ["mascot", "mascot-style:" + style, "welcome", "mascot-mode:panel", "mascot-candidate:portopus", "welcome-stage:legacy", "welcome-backdrop:swirl", "size:140x40"],
                 Make(welcome: true, mascot: "3d", mascotCandidate: "portopus", mascotStyle: style, welcomeTimeMs: 1000, mascotTick: 1000));
         }
 
         Add(list, "mascot-footer-mode", "mascot", "Mascot footer mode",
             "Footer mascot fallback with a live conversation and compact status.",
-            ["mascot", "mascot-mode:footer", "shell:left"],
+            ["mascot", "mascot-mode:footer", "shell:left", "size:140x40"],
             Make(shell: "left", mascot: "footer", steps: [History(), Frame()]));
+
+        Add(list, "mascot-compact-mode", "mascot", "Mascot compact mode",
+            "Compact footer glyph mascot with a live conversation.",
+            ["mascot", "mascot-mode:compact", "shell:left", "size:140x40"],
+            Make(shell: "left", mascot: "compact", steps: [History(), Frame()]));
 
         Add(list, "mascot-off-mode", "mascot", "Mascot disabled",
             "Workspace with the mascot removed from all chrome.",
-            ["mascot", "mascot-mode:off", "shell:left"],
+            ["mascot", "mascot-mode:off", "shell:left", "size:140x40"],
             Make(shell: "left", mascot: "off", steps: [History(), Frame()]));
+
+        Add(list, "mascot-kitty-workspace", "mascot", "Kitty hi-res mascot (workspace)",
+            "Workspace with the 3D mascot docked in the context sidebar and painted by a real Kitty inline placement; PNG screenshots composite the decoded image.",
+            ["mascot", "mascot-mode:kitty", "kitty:true", "mascot-state:idle", "mascot-candidate:portopus", "context:expanded", "shell:left", "size:140x40", "state:conversation"],
+            Make(shell: "left", mascot: "kitty", kitty: true, mascotCandidate: "portopus", mascotState: "idle", mascotTick: 1000,
+                steps: [History(), Frame()]));
     }
 
     private static void AddWorkspace(List<UiDebugGalleryScenario> list)
     {
         Add(list, "workspace-empty", "workspace", "Empty workspace",
-            "Empty workspace with shell chrome and composer.",
-            ["workspace", "state:empty", "shell:left", "size:140x40"],
+            "Empty workspace with shell chrome, seeded sessions, context sidebar mascot and composer.",
+            ["workspace", "state:empty", "context:expanded", "shell:left", "size:140x40"],
             Make(shell: "left"));
 
         Add(list, "workspace-conversation", "workspace", "Workspace conversation",
-            "User and assistant messages with markdown, code and shell chrome.",
-            ["workspace", "state:conversation", "shell:left", "size:140x40"],
+            "User and assistant messages with markdown, code, seeded sessions and shell chrome.",
+            ["workspace", "state:conversation", "context:expanded", "shell:left", "size:140x40"],
             Make(shell: "left", steps: [History(), Frame()]));
 
         Add(list, "workspace-streaming", "workspace", "Workspace streaming",
@@ -413,6 +525,16 @@ internal static class UiDebugGallery
                 Frame(),
             ]));
 
+        Add(list, "workspace-compacted", "workspace", "Compaction result notice",
+            "Transcript showing the system notice emitted after a completed compaction with pruned messages and tokens saved.",
+            ["workspace", "state:compacted", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep("system", Text: "compacted: pruned 18 msgs, saved ~4200 tokens"),
+                Frame(),
+            ]));
+
         Add(list, "workspace-reconnecting", "workspace", "Reconnecting",
             "Connection lost notice with reconnect status.",
             ["workspace", "state:reconnecting", "shell:left"],
@@ -458,8 +580,8 @@ internal static class UiDebugGallery
             ]));
 
         Add(list, "workspace-markdown-table", "workspace", "Markdown table",
-            "Assistant message containing a GFM table.",
-            ["workspace", "state:table", "shell:left"],
+            "Assistant message containing a GFM table with Unicode borders and column alignment.",
+            ["workspace", "state:table", "markdown:table", "shell:left", "size:140x40"],
             Make(shell: "left", steps:
             [
                 new UiDebugStep("history", Messages:
@@ -470,14 +592,98 @@ internal static class UiDebugGallery
                 Frame(),
             ]));
 
-        Add(list, "workspace-inline-diff", "workspace", "Inline diff block",
-            "Unified diff rendered inline in the transcript.",
-            ["workspace", "state:diff", "shell:left"],
+        Add(list, "workspace-markdown-table-wide", "workspace", "Markdown wide table",
+            "Four-column aligned GFM table with long cells truncated inside the chat column.",
+            ["workspace", "state:table", "markdown:table", "markdown:table-wide", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("history", Messages:
+                [
+                    new UiDebugMessage("user", "summarize the matrix", "u1"),
+                    new UiDebugMessage("assistant",
+                        "| Surface | Status | Owner | Notes |\n| :--- | :---: | ---: | :--- |\n| Welcome stage | ready | CLI | shell welcome hides the sessions sidebar and context chrome |\n| Panels dock | ready | TUI | unified/split preview follows the available width |\n| Settings | ready | TUI | layered Esc returns to categories before closing |\n| Kitty capture | ready | TUI | decoded inline PNG placements composite into screenshots |",
+                        "a1"),
+                ]),
+                Frame(),
+            ]));
+
+        Add(list, "workspace-markdown-table-long", "workspace", "Markdown long table collapsed",
+            "Twelve-row GFM table inside a collapsed assistant markdown block.",
+            ["workspace", "state:table", "markdown:table", "markdown:table-long", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("history", Messages:
+                [
+                    new UiDebugMessage("user", "list every row", "u1"),
+                    new UiDebugMessage("assistant", LongMarkdownTable(12), "a1"),
+                ]),
+                Frame(),
+            ]));
+
+        Add(list, "workspace-markdown-table-long-expanded", "workspace", "Markdown long table expanded",
+            "Twelve-row GFM table with the assistant markdown block expanded via expand-all.",
+            ["workspace", "state:table", "markdown:table", "markdown:table-long", "flow:markdown-expand", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("history", Messages:
+                [
+                    new UiDebugMessage("user", "list every row", "u1"),
+                    new UiDebugMessage("assistant", LongMarkdownTable(12), "a1"),
+                ]),
+                Frame(),
+                new UiDebugStep("expandall"),
+                Frame(),
+            ]));
+
+        Add(list, "workspace-markdown-inline", "workspace", "Markdown inline formatting",
+            "Assistant markdown with bold, italic, inline code and a blockquote.",
+            ["workspace", "state:markdown", "markdown:inline", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("history", Messages:
+                [
+                    new UiDebugMessage("user", "explain the fix", "u1"),
+                    new UiDebugMessage("assistant",
+                        "The parser now keeps **bold** and *italic* spans, renders `inline code` with the code palette, and preserves > quoted lines in blockquotes.",
+                        "a1"),
+                ]),
+                Frame(),
+            ]));
+
+        Add(list, "workspace-markdown-headings-lists", "workspace", "Markdown headings and lists",
+            "Assistant markdown with three heading levels and bullet/numbered lists.",
+            ["workspace", "state:markdown", "markdown:headings", "markdown:lists", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("history", Messages:
+                [
+                    new UiDebugMessage("user", "show markdown structure", "u1"),
+                    new UiDebugMessage("assistant",
+                        "# Release checklist\n\n## Verification\n- run the ui-debug matrix\n- inspect the gallery frames\n- verify Kitty screenshots composite images\n\n### Next steps\n1. review the PR diff\n2. wait for CI green\n3. regenerate the gallery after install",
+                        "a1"),
+                ]),
+                Frame(),
+            ]));
+
+        Add(list, "workspace-inline-diff", "workspace", "Inline edit diff (expanded)",
+            "Completed edit tool card expanded to show the full unified diff in the transcript.",
+            ["workspace", "state:diff", "diff:inline-expanded", "flow:inline-diff-expand", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                EditTool("tc-diff", "src/Harbor.App.Cli/Program.cs"),
+                EditToolEnd("tc-diff", "src/Harbor.App.Cli/Program.cs"),
+                new UiDebugStep("toggletool", Id: "tc-diff"),
+                Frame(),
+            ]));
+
+        Add(list, "workspace-inline-diff-collapsed", "workspace", "Inline edit diff (collapsed preview)",
+            "Completed edit tool card collapsed to its preview budget with the hidden-lines marker.",
+            ["workspace", "state:diff", "diff:inline-collapsed", "shell:left", "size:140x40"],
             Make(shell: "left", steps: [EditTool("tc-diff", "src/Harbor.App.Cli/Program.cs"), EditToolEnd("tc-diff", "src/Harbor.App.Cli/Program.cs"), Frame()]));
 
         Add(list, "workspace-code-block", "workspace", "Code block",
-            "Assistant markdown answer with a highlighted code block.",
-            ["workspace", "state:code", "shell:left"],
+            "Assistant markdown answer with a highlighted code block and copy button.",
+            ["workspace", "state:code", "markdown:code", "shell:left", "size:140x40"],
             Make(shell: "left", steps:
             [
                 new UiDebugStep("history", Messages:
@@ -509,8 +715,22 @@ internal static class UiDebugGallery
             ]));
 
         Add(list, "workspace-dialog-select", "workspace", "Select dialog",
-            "Modal select dialog above the workspace.",
-            ["overlay:dialog", "state:modal", "shell:left"],
+            "Modal select dialog above the workspace with real selectable options and OK/Cancel buttons.",
+            ["overlay:dialog", "dialog:select", "state:modal", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep(
+                    "opendialog",
+                    Title: "Switch branch",
+                    Message: "Choose the branch to check out:",
+                    Options: ["main", "feature/ui-debug", "release/0.10"]),
+                Frame(),
+            ]));
+
+        Add(list, "workspace-dialog-confirm", "workspace", "Confirm dialog",
+            "Modal confirm dialog above the workspace with a single OK/Cancel button row.",
+            ["overlay:dialog", "dialog:confirm", "state:modal", "shell:left", "size:140x40"],
             Make(shell: "left", steps:
             [
                 History(),
@@ -518,9 +738,25 @@ internal static class UiDebugGallery
                 Frame(),
             ]));
 
+        Add(list, "workspace-dialog-approval-diff", "workspace", "Approval dialog with diff",
+            "Approval dialog showing the unified diff preview, choice row and reject-reason field.",
+            ["overlay:dialog", "dialog:approval", "diff:approval-dialog", "state:modal", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep(
+                    "opendialog",
+                    Kind: "approval",
+                    Tool: "edit",
+                    Args: "src/Harbor.App.Cli/Program.cs",
+                    Message: "Apply patch to Program.cs?",
+                    Output: "--- a/src/Harbor.App.Cli/Program.cs\n+++ b/src/Harbor.App.Cli/Program.cs\n@@ -1,4 +1,5 @@\n+// gallery entry\n using Harbor.App.Cli;\n-var x = 1;\n+var x = 2;\n return;"),
+                Frame(),
+            ]));
+
         Add(list, "workspace-empty-narrow", "workspace", "Empty workspace narrow",
-            "Empty workspace at 80x24.",
-            ["workspace", "state:empty", "size:80x24"],
+            "Empty workspace with seeded sessions at 80x24.",
+            ["workspace", "state:empty", "size:80x24", "shell:left"],
             Make(cols: 80, rows: 24, shell: "left"));
 
         Add(list, "workspace-error-narrow", "workspace", "Error state narrow",
@@ -613,6 +849,88 @@ internal static class UiDebugGallery
                 new UiDebugStep("key", Key: "right"),
                 Frame(),
             ]));
+
+        Add(list, "settings-panels-dock", "settings", "Settings panels dock preview",
+            "Settings Panels category with panels placement set to the right dock and live preview.",
+            ["overlay:settings", "settings:panels", "panels-placement:dock", "state:preview", "shell:left", "size:140x40"],
+            Make(shell: "left", panelsPlacement: "dock", steps:
+            [
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingscategory", Name: "Panels"),
+                Frame(),
+            ]));
+
+        Add(list, "settings-search-nomatch", "settings", "Settings search no matches",
+            "Settings search showing the empty-filter state.",
+            ["overlay:settings", "settings:general", "state:search", "state:empty", "flow:settings-search", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingssearch", Text: "zzzz-no-setting"),
+                Frame(),
+            ]));
+
+        Add(list, "settings-theme-preview", "settings", "Settings theme preview",
+            "Settings Appearance controls with a staged theme preview before Enter applies.",
+            ["overlay:settings", "settings:appearance", "state:preview", "flow:settings-preview", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingscategory", Name: "Appearance"),
+                new UiDebugStep("key", Key: "tab"),
+                new UiDebugStep("key", Key: "right"),
+                Frame(),
+            ]));
+
+        Add(list, "settings-reset-confirm", "settings", "Settings reset confirmation",
+            "Settings control with the reset confirmation armed before the second r resets it.",
+            ["overlay:settings", "settings:appearance", "state:reset", "flow:settings-reset", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingscategory", Name: "Appearance"),
+                new UiDebugStep("key", Key: "tab"),
+                new UiDebugStep("key", Key: "down"),
+                new UiDebugStep("key", Key: "down"),
+                new UiDebugStep("key", Key: "r"),
+                Frame(),
+            ]));
+
+        Add(list, "settings-shortcut-capture", "settings", "Settings shortcut capture",
+            "Settings Panels category waiting for a Ctrl/Alt shortcut chord.",
+            ["overlay:settings", "settings:panels", "state:capture", "flow:settings-shortcut", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingscategory", Name: "Panels"),
+                new UiDebugStep("key", Key: "tab"),
+                .. Enumerable.Repeat(new UiDebugStep("key", Key: "down"), 13),
+                new UiDebugStep("key", Key: "enter"),
+                Frame(),
+            ]));
+
+        Add(list, "settings-editing-value", "settings", "Settings inline value editor",
+            "Settings General model value editor open with filtered suggestions.",
+            ["overlay:settings", "settings:general", "state:editing", "flow:settings-edit", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingscategory", Name: "General"),
+                new UiDebugStep("key", Key: "tab"),
+                new UiDebugStep("key", Key: "enter"),
+                Frame(),
+            ]));
+
+        Add(list, "settings-narrow-editing", "settings", "Settings narrow inline edit",
+            "Settings promoted to a full page at 80x24 with controls focused.",
+            ["overlay:settings", "settings:appearance", "size:80x24", "state:narrow", "state:editing", "shell:left"],
+            Make(cols: 80, rows: 24, shell: "left", steps:
+            [
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingscategory", Name: "Appearance"),
+                new UiDebugStep("key", Key: "tab"),
+                Frame(),
+            ]));
     }
 
     private static void AddPalette(List<UiDebugGalleryScenario> list)
@@ -691,22 +1009,65 @@ internal static class UiDebugGallery
             List<UiDebugStep> steps = [.. PanelSetupSteps(provider.Id), new UiDebugStep("openpanel", Name: provider.Id), Frame()];
             Add(list, "panel-" + Slug(provider.Id), "panels", "Panel dock: " + provider.Title,
                 "Builtin " + provider.Title + " panel opened in the right dock.",
-                ["panel:" + provider.Id, "panels-placement:dock", "shell:left", "size:140x40", "overlay:panel"],
+                ["panel:" + provider.Id, "panels-placement:dock", "panel-size:dock", "shell:left", "size:140x40", "overlay:panel"],
                 Make(shell: "left", panelsPlacement: "dock", steps: steps));
 
             List<UiDebugStep> pageSteps = [.. PanelSetupSteps(provider.Id), new UiDebugStep("openpanel", Name: provider.Id), Frame()];
             Add(list, "panel-" + Slug(provider.Id) + "-page", "panels", "Panel page: " + provider.Title,
                 "Builtin " + provider.Title + " panel opened as a full page.",
-                ["panel:" + provider.Id, "panels-placement:page", "shell:left", "size:140x40", "overlay:panel"],
+                ["panel:" + provider.Id, "panels-placement:page", "panel-size:page", "shell:left", "size:140x40", "overlay:panel"],
                 Make(shell: "left", panelsPlacement: "page", steps: pageSteps));
+
+            if (!string.Equals(provider.Id, "help", StringComparison.OrdinalIgnoreCase))
+            {
+                List<UiDebugStep> narrowSteps = [.. PanelSetupSteps(provider.Id), new UiDebugStep("openpanel", Name: provider.Id), Frame()];
+                Add(list, "panel-" + Slug(provider.Id) + "-narrow", "panels", "Panel narrow: " + provider.Title,
+                    "Builtin " + provider.Title + " panel opened as a full page on an 80x24 terminal.",
+                    ["panel:" + provider.Id, "panels-placement:page", "panel-size:narrow", "size:80x24", "state:narrow", "overlay:panel"],
+                    Make(cols: 80, rows: 24, shell: "left", panelsPlacement: "page", steps: narrowSteps));
+            }
         }
 
         Add(list, "panel-narrow-help", "panels", "Help panel narrow",
             "Help panel opened on an 80x24 terminal.",
-            ["panel:help", "panels-placement:page", "size:80x24"],
+            ["panel:help", "panels-placement:page", "panel-size:narrow", "size:80x24", "state:narrow"],
             Make(cols: 80, rows: 24, shell: "left", panelsPlacement: "page", steps:
             [
                 new UiDebugStep("openpanel", Name: "help"),
+                Frame(),
+            ]));
+
+        Add(list, "diff-preview-dock-detail", "panels", "Diff Preview detail (dock)",
+            "Diff Preview panel in the right dock with the selected change opened as the full scrollable diff detail.",
+            ["panel:diff-preview", "panels-placement:dock", "panel-size:dock", "diff:panel-list", "diff:panel-detail", "flow:panel-diff-detail", "shell:left", "size:140x40"],
+            Make(shell: "left", panelsPlacement: "dock", steps:
+            [
+                .. PanelSetupSteps("diff-preview"),
+                new UiDebugStep("openpanel", Name: "diff-preview"),
+                Frame(),
+                new UiDebugStep("key", Key: "enter"),
+                Frame(),
+            ]));
+
+        Add(list, "diff-preview-page-detail", "panels", "Diff Preview detail (full page)",
+            "Diff Preview panel as a full page with the full diff detail open.",
+            ["panel:diff-preview", "panels-placement:page", "panel-size:page", "diff:panel-list", "diff:panel-detail", "diff:panel-page", "flow:panel-diff-detail", "shell:left", "size:140x40"],
+            Make(shell: "left", panelsPlacement: "page", steps:
+            [
+                .. PanelSetupSteps("diff-preview"),
+                new UiDebugStep("openpanel", Name: "diff-preview"),
+                Frame(),
+                new UiDebugStep("key", Key: "enter"),
+                Frame(),
+            ]));
+
+        Add(list, "diff-preview-page-split", "panels", "Diff Preview split width (180x48)",
+            "Diff Preview full page on a wide 180x48 terminal where the panel prefers the split hunk renderer.",
+            ["panel:diff-preview", "panels-placement:page", "panel-size:page", "diff:panel-split", "shell:off", "size:180x48"],
+            Make(cols: 180, rows: 48, shell: "off", panelsPlacement: "page", steps:
+            [
+                .. PanelSetupSteps("diff-preview"),
+                new UiDebugStep("openpanel", Name: "diff-preview"),
                 Frame(),
             ]));
     }
@@ -925,9 +1286,74 @@ internal static class UiDebugGallery
             ["overlay:file-picker", "size:80x24"],
             Make(cols: 80, rows: 24, steps: [new UiDebugStep("openfilepicker"), Frame()]));
 
-        Add(list, "overlay-dialog-narrow", "overlays", "Dialog narrow",
-            "Select dialog on an 80x24 terminal.",
-            ["overlay:dialog", "size:80x24"],
+        Add(list, "overlay-dialog-confirm", "overlays", "Confirm dialog",
+            "Confirm dialog with OK/Cancel buttons and no duplicate option row.",
+            ["overlay:dialog", "dialog:confirm", "state:modal", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep("opendialog", Title: "Confirm", Message: "Discard unsaved changes?"),
+                Frame(),
+            ]));
+
+        Add(list, "overlay-dialog-select", "overlays", "Select dialog",
+            "Select dialog with real options, a highlighted selection row and OK/Cancel buttons.",
+            ["overlay:dialog", "dialog:select", "state:modal", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep(
+                    "opendialog",
+                    Title: "Pick target",
+                    Message: "Choose an environment:",
+                    Options: ["local", "staging", "production"]),
+                Frame(),
+            ]));
+
+        Add(list, "overlay-dialog-alert", "overlays", "Alert dialog",
+            "Alert dialog with a single OK button.",
+            ["overlay:dialog", "dialog:alert", "state:modal", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep("opendialog", Kind: "alert", Title: "Notice", Message: "Session archived."),
+                Frame(),
+            ]));
+
+        Add(list, "overlay-dialog-prompt", "overlays", "Prompt dialog",
+            "Prompt dialog with a prefilled text field and OK/Cancel buttons.",
+            ["overlay:dialog", "dialog:prompt", "state:modal", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep(
+                    "opendialog",
+                    Kind: "prompt",
+                    Title: "Rename session",
+                    Message: "New session title:",
+                    Detail: "Fix overlay z-order"),
+                Frame(),
+            ]));
+
+        Add(list, "overlay-dialog-approval-diff", "overlays", "Approval dialog diff",
+            "Approval dialog with radio choices, reject-reason editor and unified diff preview.",
+            ["overlay:dialog", "dialog:approval", "diff:approval-dialog", "state:modal", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep(
+                    "opendialog",
+                    Kind: "approval",
+                    Tool: "edit",
+                    Args: "src/Harbor.App.Cli/Commands/UiDebugVerb.cs",
+                    Message: "Allow edit?",
+                    Output: "--- a/src/Harbor.App.Cli/Commands/UiDebugVerb.cs\n+++ b/src/Harbor.App.Cli/Commands/UiDebugVerb.cs\n@@ -10,3 +10,4 @@\n+// gallery variant\n internal static class CafUiDebugCommands\n-// old comment\n+// new comment"),
+                Frame(),
+            ]));
+
+        Add(list, "overlay-dialog-narrow", "overlays", "Confirm dialog narrow",
+            "Confirm dialog on an 80x24 terminal.",
+            ["overlay:dialog", "dialog:confirm", "size:80x24", "state:modal"],
             Make(cols: 80, rows: 24, steps:
             [
                 new UiDebugStep("opendialog", Title: "Confirm", Message: "Discard unsaved changes?"),
@@ -958,22 +1384,32 @@ internal static class UiDebugGallery
 
         Add(list, "layout-context-collapsed", "layout", "Context sidebar collapsed",
             "Right context sidebar collapsed to its compact rail.",
-            ["layout:context", "shell:left", "context:collapsed", "size:140x40"],
+            ["layout:context", "shell:left", "context:collapsed", "context:rail", "size:140x40"],
             Make(shell: "left", contextWidth: 36, contextCollapsed: true, steps: [History(), Frame()]));
 
         Add(list, "layout-context-rail-108", "layout", "Context sidebar with rail preset",
-            "Context sidebar beside a 5-column left rail at 108x34.",
+            "Expanded context sidebar beside a 5-column left rail at 108x34.",
             ["layout:context", "shell:rail", "context:expanded", "size:108x34"],
             Make(cols: 108, rows: 34, shell: "rail", contextWidth: 36, contextCollapsed: false, steps: [History(), Frame()]));
 
+        Add(list, "layout-context-rail-collapsed-108", "layout", "Context rail with rail preset",
+            "Right context sidebar mirrored to a context rail beside a rail shell at 108x34.",
+            ["layout:context", "shell:rail", "context:rail", "context:collapsed", "size:108x34"],
+            Make(cols: 108, rows: 34, shell: "rail", contextWidth: 36, contextCollapsed: true, steps: [History(), Frame()]));
+
         Add(list, "layout-context-narrow-80", "layout", "Context sidebar narrow",
-            "Context sidebar collapsed on an 80x24 terminal.",
-            ["layout:context", "shell:left", "size:80x24"],
+            "Context sidebar collapsed to its rail on an 80x24 terminal.",
+            ["layout:context", "shell:left", "context:rail", "context:collapsed", "size:80x24", "state:narrow"],
             Make(cols: 80, rows: 24, shell: "left", contextCollapsed: true, steps: [History(), Frame()]));
+
+        Add(list, "layout-context-hidden-narrow", "layout", "Context sidebar hidden narrow",
+            "Shell off at 80x24 hides the context sidebar to keep the 60-column chat floor.",
+            ["layout:context", "shell:off", "context:hidden", "size:80x24", "state:narrow"],
+            Make(cols: 80, rows: 24, shell: "off", contextWidth: 36, contextCollapsed: false, steps: [History(), Frame()]));
 
         Add(list, "layout-panel-dock", "layout", "Panel right dock",
             "Diagnostics panel docked right while the conversation stays visible.",
-            ["layout:panel", "panels-placement:dock", "panel:diagnostics", "shell:left"],
+            ["layout:panel", "panels-placement:dock", "panel-size:dock", "panel:diagnostics", "context:hidden", "shell:left", "size:140x40"],
             Make(shell: "left", panelsPlacement: "dock", steps:
             [
                 History(),
@@ -983,8 +1419,8 @@ internal static class UiDebugGallery
             ]));
 
         Add(list, "layout-panel-page", "layout", "Panel full page",
-            "Diagnostics panel replacing the main area as a full page.",
-            ["layout:panel", "panels-placement:page", "panel:diagnostics", "shell:left"],
+            "Diagnostics panel replacing the main area as a full page while the context sidebar stays beside it.",
+            ["layout:panel", "panels-placement:page", "panel-size:page", "panel:diagnostics", "context:expanded", "shell:left", "size:140x40"],
             Make(shell: "left", panelsPlacement: "page", steps:
             [
                 History(),
@@ -1309,8 +1745,8 @@ internal static class UiDebugGallery
             ]));
 
         Add(list, "flow-dialog-open-close", "interactions", "Dialog open close flow",
-            "Open a select dialog and dismiss it.",
-            ["flow:dialog", "overlay:dialog", "shell:left"],
+            "Open a confirm dialog and dismiss it with Escape.",
+            ["flow:dialog", "overlay:dialog", "dialog:confirm", "shell:left"],
             Make(shell: "left", steps:
             [
                 History(),
@@ -1349,6 +1785,37 @@ internal static class UiDebugGallery
                 new UiDebugStep("closepanel", Name: "logs"),
                 Frame(),
             ]));
+
+        Add(list, "flow-settings-esc-back", "interactions", "Settings layered Esc back flow",
+            "Settings controls focused, Esc returns to the category list and a second Esc closes the window.",
+            ["flow:settings-esc-back", "overlay:settings", "settings:appearance", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                History(),
+                new UiDebugStep("opensettings"),
+                new UiDebugStep("settingscategory", Name: "Appearance"),
+                new UiDebugStep("key", Key: "tab"),
+                new UiDebugStep("key", Key: "down"),
+                new UiDebugStep("key", Key: "down"),
+                new UiDebugStep("key", Key: "right"),
+                Frame(),
+                new UiDebugStep("key", Key: "escape"),
+                Frame(),
+                new UiDebugStep("key", Key: "escape"),
+                Frame(),
+            ]));
+
+        Add(list, "flow-inline-diff-expand", "interactions", "Inline diff expand flow",
+            "Completed edit tool card starts collapsed and toggles to the full inline diff.",
+            ["flow:inline-diff-expand", "diff:inline-collapsed", "diff:inline-expanded", "shell:left", "size:140x40"],
+            Make(shell: "left", steps:
+            [
+                EditTool("tc-flow-diff", "src/Harbor.App.Cli/Program.cs"),
+                EditToolEnd("tc-flow-diff", "src/Harbor.App.Cli/Program.cs"),
+                Frame(),
+                new UiDebugStep("toggletool", Id: "tc-flow-diff"),
+                Frame(),
+            ]));
     }
 
     private static void AddRegressions(List<UiDebugGalleryScenario> list)
@@ -1366,16 +1833,22 @@ internal static class UiDebugGallery
                 welcomeTimeMs: 1000, mascotTick: 1000));
 
         Add(list, "regression-sidebars-stage-140", "regression", "Regression: sidebars squeezing welcome stage",
-            "Welcome stage with left sidebar and expanded context sidebar at 140x40.",
-            ["regression:sidebars-squeezing-stage", "welcome", "welcome-stage:stage", "shell:left", "context:expanded", "size:140x40"],
+            "Welcome stage with shell left and expanded context settings at 140x40; welcome hides both sidebars so the stage stays full-width.",
+            ["regression:sidebars-squeezing-stage", "regression:welcome-no-sidebar", "welcome", "welcome-stage:stage", "shell:left", "context:hidden", "size:140x40"],
             Make(shell: "left", contextWidth: 36, contextCollapsed: false, welcome: true, welcomeStage: true,
                 welcomeScene: "auto", welcomeEffects: "full", welcomeTimeMs: 1500));
 
         Add(list, "regression-sidebars-stage-108", "regression", "Regression: sidebars squeezing welcome stage 108",
-            "Welcome stage with left sidebar at 108x34.",
-            ["regression:sidebars-squeezing-stage", "welcome", "welcome-stage:stage", "shell:left", "size:108x34"],
+            "Welcome stage with shell left at 108x34; sessions and context sidebars stay hidden on welcome.",
+            ["regression:sidebars-squeezing-stage", "regression:welcome-no-sidebar", "welcome", "welcome-stage:stage", "shell:left", "context:hidden", "size:108x34"],
             Make(cols: 108, rows: 34, shell: "left", welcome: true, welcomeStage: true,
                 welcomeScene: "auto", welcomeEffects: "full", welcomeTimeMs: 1500));
+
+        Add(list, "regression-welcome-no-sidebar", "regression", "Regression: welcome hides sessions sidebar",
+            "Shell welcome stage with seeded sessions must hide the left sessions sidebar and context sidebar until the first prompt.",
+            ["regression:welcome-no-sidebar", "welcome", "welcome-stage:stage", "shell:left", "context:hidden", "size:140x40"],
+            Make(shell: "left", welcome: true, welcomeStage: true, welcomeScene: "auto", welcomeEffects: "full",
+                welcomeTimeMs: 1500));
 
         Add(list, "regression-panel-layout-dock", "regression", "Regression: panel dock layout",
             "Panel dock beside chat with context sidebar hidden by the dock.",
@@ -1427,7 +1900,7 @@ internal static class UiDebugGallery
         string welcomeBackdrop = "swirl",
         string welcomeScene = "auto",
         string welcomeEffects = "full",
-        string mascot = "off",
+        string mascot = "3d",
         string mascotCandidate = "portopus",
         string mascotState = "",
         string mascotStyle = "mix",
@@ -1449,7 +1922,8 @@ internal static class UiDebugGallery
         string model = "test/model",
         string provider = "kilocode",
         string agent = "code",
-        string sessionId = "s1") =>
+        string sessionId = "s1",
+        bool kitty = false) =>
         new(
             Name: "gallery",
             Cols: cols,
@@ -1466,6 +1940,7 @@ internal static class UiDebugGallery
             Provider: provider,
             Agent: agent,
             SessionId: sessionId,
+            SessionTitle: "Fix overlay z-order",
             Steps: steps ?? DefaultFrameStep,
             Welcome: welcome,
             Quips: quips,
@@ -1486,7 +1961,8 @@ internal static class UiDebugGallery
             PanelsPlacement: panelsPlacement,
             Panel: panel,
             Overlay: overlay,
-            WelcomeStage: welcomeStage);
+            WelcomeStage: welcomeStage,
+            Kitty: kitty);
 
     private static UiDebugStep Frame() => new("frame");
 
@@ -1498,6 +1974,21 @@ internal static class UiDebugGallery
     private static UiDebugStep EditToolEnd(string id, string path) =>
         new("toolend", Id: id, Output:
             "--- a/" + path + "\n+++ b/" + path + "\n@@ -1,3 +1,4 @@\n+// gallery\n context\n-old\n+new");
+
+    private static string LongMarkdownTable(int rows)
+    {
+        var builder = new StringBuilder("| order | item | owner | status |\n| ---: | :--- | :--- | :---: |\n");
+        for (int i = 1; i <= rows; i++)
+        {
+            builder.Append("| ")
+                .Append(i.ToString(CultureInfo.InvariantCulture))
+                .Append(" | task ")
+                .Append(i.ToString(CultureInfo.InvariantCulture))
+                .Append(" | cli | ready |\n");
+        }
+
+        return builder.ToString().TrimEnd();
+    }
 
     private static UiDebugMessage[] ConversationMessages() =>
     [

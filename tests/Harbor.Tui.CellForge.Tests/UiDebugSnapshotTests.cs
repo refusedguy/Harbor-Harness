@@ -172,6 +172,37 @@ public sealed class UiDebugSnapshotTests
     }
 
     [Test]
+    public async Task PanelLifecycle_DoesNotAppendTranscriptOrPersistUiNotices()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 120,
+            Rows: 32,
+            IncludeSidebar: false,
+            Steps:
+            [
+                new UiDebugStep(
+                    "history",
+                    Messages:
+                    [
+                        new UiDebugMessage("user", "hello", "u1"),
+                        new UiDebugMessage("assistant", "world", "a1"),
+                    ]),
+                new UiDebugStep("openpanel", Name: "help"),
+                new UiDebugStep("closepanel", Name: "help"),
+                new UiDebugStep("frame"),
+                new UiDebugStep("system", Text: "panel notice"),
+                new UiDebugStep("frame"),
+            ]);
+
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        await Assert.That(frames[0].Timeline.Count).IsEqualTo(2);
+        await Assert.That(frames[0].Timeline.Blocks.Select(b => b.Kind).ToArray())
+            .IsEquivalentTo(new[] { "user", "assistant" });
+        await Assert.That(GridText(frames[0])).DoesNotContain("panel notice");
+        await Assert.That(frames[1].Timeline.Blocks.Any(b => b.Kind == "system")).IsTrue();
+    }
+
+    [Test]
     public async Task DialogStep_DefaultIsConfirmWithoutDuplicateOptionRow()
     {
         var scenario = new UiDebugScenario(
