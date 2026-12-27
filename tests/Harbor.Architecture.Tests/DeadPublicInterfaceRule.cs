@@ -225,6 +225,7 @@ internal static class DeadPublicInterfaceProbe
         "src/Harbor.Ui.App/Services",
         "src/Harbor.Ui.App/Sessions",
         "src/Harbor.Ui.App/Strings",
+        "src/Harbor.Ui.App/ViewModels",
         "src/Harbor.Diagnostics.Abstractions",
     ];
 

@@ -48,7 +48,7 @@
 //   inverted a stripper and blanked 845 lines). `ChatViewState.cs` declared
 //   `Harbor.Ui.Framework.State.ChatLineViewModel` and
 //   `Harbor.Ui.Framework.State.ToolCallViewModel` — same simple names as the
-//   LIVE `Harbor.Ui.Framework.ViewModels` pair that every consumer actually
+//   LIVE `Harbor.Ui.App.ViewModels` pair that every consumer actually
 //   binds to. Measured on this branch: 8 files use `ChatLineViewModel` and 12 use
 //   `ToolCallViewModel`, and every one of them reaches the ViewModels copy via
 //   an alias, a `using`-narrowing, or full qualification. Zero bind to the State
@@ -338,7 +338,7 @@ internal static partial class LegacyFlatTeaBranchProbe
     ///     types. Every entry is matched by (name, namespace), never by name alone:
     ///     <c>AppReducer</c> and both <c>*ViewModel</c> names are ALSO the live
     ///     names, in <c>Harbor.Ui.Framework.State</c> and
-    ///     <c>Harbor.Ui.Framework.ViewModels</c> respectively.
+    ///     <c>Harbor.Ui.App.ViewModels</c> respectively.
     /// </summary>
     internal static bool IsBannedDeclaration(string typeName, string declaringNamespace) =>
         (typeName, declaringNamespace) switch
@@ -358,7 +358,7 @@ internal static partial class LegacyFlatTeaBranchProbe
             ("SessionsViewState", "Harbor.Ui.Framework.State") => true,
 
             // ── #597: the two State-namespace view-model SHADOWS. The LIVE copies
-            //    are in Harbor.Ui.Framework.ViewModels and are what every consumer
+            //    are in Harbor.Ui.App.ViewModels and are what every consumer
             //    binds to; a name-keyed rule would condemn those and pass these.
             ("ChatLineViewModel", "Harbor.Ui.Framework.State") => true,
             ("ToolCallViewModel", "Harbor.Ui.Framework.State") => true,
@@ -377,8 +377,8 @@ internal static partial class LegacyFlatTeaBranchProbe
     /// </remarks>
     internal static readonly (string TypeName, string Namespace)[] LiveShadowTwins =
     [
-        ("ChatLineViewModel", "Harbor.Ui.Framework.ViewModels"),
-        ("ToolCallViewModel", "Harbor.Ui.Framework.ViewModels"),
+        ("ChatLineViewModel", "Harbor.Ui.App.ViewModels"),
+        ("ToolCallViewModel", "Harbor.Ui.App.ViewModels"),
     ];
 
     /// <summary>Whether a repo-relative path is one of the rule-4 live files.</summary>
@@ -565,7 +565,7 @@ public sealed class LegacyFlatTeaBranchRule
     ///     claimed every renderer funnelled through it; no composition root ever
     ///     constructed it. #597 removed what it left behind: four
     ///     producer-less flat records and two same-named view-model shadows whose
-    ///     live twins are in <c>Harbor.Ui.Framework.ViewModels</c>.
+    ///     live twins are in <c>Harbor.Ui.App.ViewModels</c>.
     /// </summary>
     [Test]
     public async Task LegacyFlatProjectionBranch_IsNotInTheTree()
@@ -820,17 +820,17 @@ public sealed class LegacyFlatTeaBranchRule
             // to. A rule keyed on the name alone condemns the working pair — the
             // #558 mistake again, and the reason IsBannedDeclaration is keyed on
             // (name, namespace).
-            ("src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatLineViewModel.cs",
+            ("src/Harbor.Ui.App/ViewModels/ChatLineViewModel.cs",
             [
-                "namespace Harbor.Ui.Framework.ViewModels;",
+                "namespace Harbor.Ui.App.ViewModels;",
                 string.Empty,
                 "public sealed record ChatLineViewModel(ChatRole Role, string Text)",
                 "{",
                 "}",
             ]),
-            ("src/Harbor.Ui.Framework.ViewModels/ViewModels/ToolCallViewModel.cs",
+            ("src/Harbor.Ui.App/ViewModels/ToolCallViewModel.cs",
             [
-                "namespace Harbor.Ui.Framework.ViewModels;",
+                "namespace Harbor.Ui.App.ViewModels;",
                 string.Empty,
                 "public sealed partial class ToolCallViewModel : ObservableObject",
                 "{",
@@ -924,7 +924,7 @@ public sealed class LegacyFlatTeaBranchRule
         foreach ((string typeName, string twinNamespace) in LegacyFlatTeaBranchProbe.LiveShadowTwins)
         {
             LegacyBranchReport report = LegacyFlatTeaBranchProbe.ScanFiles(
-                [("src/Harbor.Ui.Framework.ViewModels/ViewModels/" + typeName + ".cs",
+                [("src/Harbor.Ui.App/ViewModels/" + typeName + ".cs",
                     [
                         "namespace " + twinNamespace + ";",
                         string.Empty,

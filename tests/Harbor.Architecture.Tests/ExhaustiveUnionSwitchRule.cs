@@ -659,11 +659,11 @@ public sealed class ExhaustiveUnionSwitchRule
         // the four chat-band rows below are gone. The rows that remain are the
         // OTHER ChatRole switches #556 has not collapsed yet — a different
         // vocabulary in each — still owned by #556.
-        [new("src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatLineViewModel.cs", "ChatRole")] =
+        [new("src/Harbor.Ui.App/ViewModels/ChatLineViewModel.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
         [new("src/Harbor.Ui.Framework.State/ToolCallKey.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
-        [new("src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs", "ChatRole")] =
+        [new("src/Harbor.Ui.App/ViewModels/ChatViewModelBase.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
         [new("src/Harbor.Storage.Jsonl/JsonlLineParser.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",

@@ -192,14 +192,14 @@ public sealed class CostUnpricedBitRules
     private static readonly FileHome[] Homes =
     [
         new FileHome(
-            "src/Harbor.Ui.Framework.ViewModels/Converters/StatusMappers.cs",
+            "src/Harbor.Ui.App/ViewModels/StatusMappers.cs",
             "A pure adapter: `CostToUsd(decimal) => StatusBarText.CostToUsd(costUsd)`. It "
             + "writes no glyph and no decimals of its own, and it is the bridge the "
             + "Avalonia tree reaches StatusBarText through. Its callers supply the bit, or "
             + "they do not; this file cannot.",
             HomeKind.RendersMoney),
         new FileHome(
-            "src/Harbor.Ui.Framework.ViewModels/Animation/CostAnimator.cs",
+            "src/Harbor.Ui.App/ViewModels/CostAnimator.cs",
             "Interpolates between two values THE CORE already reported (`Report(decimal)`), "
             + "on the #676 ruling that the readout may only ever show a number the core "
             + "produced. It never consults a session snapshot, so there is no bit here to "

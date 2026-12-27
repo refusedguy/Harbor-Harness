@@ -154,7 +154,7 @@ public class UiConfigDefaultsRule
     /// <summary>The two files issue #677 named; the discovery test asserts both are scanned.</summary>
     private static readonly string[] FilesTheIssueNamed =
     [
-        "src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs",
+        "src/Harbor.Ui.App/ViewModels/ChatViewModelBase.cs",
         "src/Harbor.Ui.Framework.ViewModels/ViewModels/StoreSubscriberViewModel.cs",
     ];
 
@@ -274,7 +274,7 @@ public class UiConfigDefaultsRule
         MinHits = 10,
         MustContain =
         [
-            "src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs",
+            "src/Harbor.Ui.App/ViewModels/ChatViewModelBase.cs",
             "src/Harbor.Ui.Framework.ViewModels/ViewModels/StoreSubscriberViewModel.cs",
         ],
         CustomParse = ParseViewModelDefaults,
