@@ -165,7 +165,7 @@ public sealed class StreamingStateTests
         // Reducer contract: Replace folds, Reset clears, unknown message is a no-op.
         var reduced = StreamingReducer.Reduce(StreamingUiState.Empty, new StreamingMsg.Replace(slice));
         await Assert.That(reduced.ToolCards.Length).IsEqualTo(2);
-        await Assert.That(StreamingReducer.Reduce(reduced, new StreamingMsg.Reset).ToolCards.IsEmpty).IsTrue();
+        await Assert.That(StreamingReducer.Reduce(reduced, new StreamingMsg.Reset()).ToolCards.IsEmpty).IsTrue();
 
         // Standalone controller keeps the same snapshot locally.
         var local = new StreamingController();
