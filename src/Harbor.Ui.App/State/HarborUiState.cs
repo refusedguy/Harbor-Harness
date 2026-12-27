@@ -134,6 +134,7 @@ public sealed record HarborUiState
 
     /// <summary>Unified model-picker state (open/filter/selection/rail/loading phases).</summary>
     public ModelPickerUiState ModelPicker { get; init; } = ModelPickerUiState.Empty;
+
     /// <summary>Composer/prompt state slice (draft snapshot, history, queue, vim, dictation).</summary>
     public ComposerUiState Composer { get; init; } = ComposerUiState.Empty;
 

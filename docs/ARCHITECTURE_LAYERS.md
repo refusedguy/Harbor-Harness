@@ -391,6 +391,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > and key forwarding only. `ModelCommand` moved to
 > `Harbor.Ui.App.Commands.Handlers`; the CLI keeps the `ReplModelPickerController`
 > host adapter and a fallback palette adapter. No project references changed.
+
 > **ADR-088 S7 composer slice (2026-12-27).** `Harbor.Ui.App/Composer/` owns
 > `ComposerUiState`/`ComposerMsg`/`ComposerReducer`, `ComposerStateController`,
 > `PromptBuffer`/`PromptHistoryState`/`DictationUiState`/`MarkdownEditOps`,
