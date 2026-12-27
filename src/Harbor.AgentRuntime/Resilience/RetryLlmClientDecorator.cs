@@ -41,7 +41,7 @@
 // that looks like one response. Therefore the retry window is exactly the
 // preflight: MoveNextAsync #1 of the inner stream. Mid-stream failures pass
 // through untouched; whether those get retried remains the decision of the
-// caller above (the agent turn path does so in TurnRunner, #270/C7).
+// caller above (the agent turn path does so in TurnStreamExecutor, #270/C7).
 
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -87,7 +87,7 @@ namespace Harbor.Application.Resilience;
 ///     </para>
 ///     <para>
 ///         <b>Not a second budget:</b> callers that already wrap the whole
-///         stream consumption in <see cref="IRetryPolicy" /> (TurnRunner's
+///         stream consumption in <see cref="IRetryPolicy" /> (TurnStreamExecutor's
 ///         C7 budget, CompactionService's #1106 budget) keep doing so — the
 ///         decorator only shortens the blast radius of a transient connect
 ///         failure to the provider seam; the outer budgets continue to own

@@ -38,7 +38,7 @@ public sealed class CompactionService(
         Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
 
     // #1106 (no-retry summary): the summarization stream rides the same retry
-    // budget as the main-loop turn stream (TurnRunner.StreamRetryOptions) —
+    // budget as the main-loop turn stream (TurnStreamExecutor) —
     // general transients on a seconds budget, 429s on a separate minutes-scale
     // budget honoring server Retry-After (#270). Without it any transient 429
     // during summarization fell straight through to destructive truncation,
@@ -374,7 +374,7 @@ public sealed class CompactionService(
 
     // #472: the history-shaping policy is NOT here any more. TruncateToFit,
     // TruncateToFitStrict and MaterializeCompactedView moved to CompactionPolicy
-    // because the two callers that use them — src/Harbor.AgentRuntime/Agents/TurnRunner.cs:144 and
+    // because the two callers that use them — src/Harbor.AgentRuntime/Agents/TurnRunner.cs::BuildTurnRequestAsync and
     // src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:114 — are not ICompactionService consumers: they reached
     // into this DI-registered implementation for its statics. CompactionBehavior
     // even holds an ICompactionService and still called the static. What remains in

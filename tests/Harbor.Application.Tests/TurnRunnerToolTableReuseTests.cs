@@ -201,7 +201,11 @@ public class TurnRunnerToolTableReuseTests
     private static TestSessionContext NewSession() => new(
         Session.Create("/tmp/harbor-turnrunner-tooltable-tests", "code", "test", "test-model"));
 
-    private static AgentLoop NewLoop(ScriptedLlmClient client, StableToolRegistry tools, AgentDefinition agent)
+    private static AgentLoop NewLoop(
+        ScriptedLlmClient client,
+        StableToolRegistry tools,
+        AgentDefinition agent,
+        ToolExposureSettings? toolExposure = null)
     {
         var agents = new FakeAgentRegistry(agent);
         return new AgentLoop(
@@ -215,7 +219,8 @@ public class TurnRunnerToolTableReuseTests
             new FakeEventBus(),
             new PermissionService(agents, NullLogger<PermissionService>.Instance),
             new MessageConverter(),
-            NullLogger<AgentLoop>.Instance);
+            NullLogger<AgentLoop>.Instance,
+            toolExposure: toolExposure);
     }
 
     private static ScriptedLlmClient ThreeTurnClient() => new(
@@ -290,6 +295,61 @@ public class TurnRunnerToolTableReuseTests
             .Because("the rebuilt table must carry the post-freeze set (noop + extra), not the stale 1-tool table.");
         await Assert.That(ReferenceEquals(client.Requests[0].Tools, client.Requests[1].Tools)).IsFalse()
             .Because("a new resolved reference must rebuild, never share the previous run's array.");
+    }
+
+    [Test]
+    public async Task RunAsync_DefaultToolTableCache_IsSharedAcrossFreshLoops()
+    {
+        var registry = new StableToolRegistry(new NoopTool("noop"));
+        var agent = ToolAgent(maxSteps: 5);
+        var firstClient = TextOnlyClient();
+        Result first = await NewLoop(firstClient, registry, agent).RunAsync(NewSession(), agent);
+        await Assert.That(first).IsSuccessful();
+
+        var secondClient = TextOnlyClient();
+        Result second = await NewLoop(secondClient, registry, agent).RunAsync(NewSession(), agent);
+        await Assert.That(second).IsSuccessful();
+
+        await Assert.That(ReferenceEquals(firstClient.Requests[0].Tools, secondClient.Requests[0].Tools)).IsTrue()
+            .Because("the default exposure table is cached process-wide by the resolved set, so a fresh loop over the same frozen descriptors reuses the built definitions");
+    }
+
+    [Test]
+    public async Task RunAsync_CustomToolExposure_UsesConfiguredCap()
+    {
+        var registry = new StableToolRegistry(
+            new NoopTool("read"), new NoopTool("mcp_alpha"), new NoopTool("mcp_beta"));
+        var client = TextOnlyClient();
+        var agent = ToolAgent(maxSteps: 5);
+        var exposure = new ToolExposureSettings { MaxSpecializedTools = 1 };
+
+        Result result = await NewLoop(client, registry, agent, exposure).RunAsync(NewSession(), agent);
+
+        await Assert.That(result).IsSuccessful();
+        await Assert.That(client.Requests.Count).IsEqualTo(1);
+        string[] names = client.Requests[0].Tools.Select(t => t.Name).ToArray();
+        await Assert.That(names).Contains("read");
+        await Assert.That(names).Contains("mcp_alpha");
+        await Assert.That(names).DoesNotContain("mcp_beta");
+        await Assert.That(names.Length).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task RunAsync_CustomToolExposure_ReusesTableAcrossTurns()
+    {
+        var registry = new StableToolRegistry(new NoopTool("noop"));
+        var client = ThreeTurnClient();
+        var agent = ToolAgent(maxSteps: 10);
+        var exposure = new ToolExposureSettings { MaxSpecializedTools = 1 };
+        var loop = NewLoop(client, registry, agent, exposure);
+
+        Result result = await loop.RunAsync(NewSession(), agent);
+
+        await Assert.That(result).IsSuccessful();
+        await Assert.That(client.Requests.Count).IsEqualTo(3);
+        await Assert.That(ReferenceEquals(client.Requests[0].Tools, client.Requests[1].Tools)).IsTrue()
+            .Because("a custom exposure cache reuses its built table while the resolved descriptor reference is unchanged");
+        await Assert.That(ReferenceEquals(client.Requests[1].Tools, client.Requests[2].Tools)).IsTrue();
     }
 
     private static NoopTool[] NumberedTools(int count)

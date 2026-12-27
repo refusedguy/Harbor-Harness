@@ -52,7 +52,7 @@ public sealed class CompactionBehavior(
     // check would let two sessions crossing the lead band start two warm-ups
     // (duplicate billed LLM calls). Every read/write of _precomputeTask happens
     // under the gate; the forget/continuation stays outside it. This mirrors
-    // TurnRunner._toolTableGate — the analogous guard on shared mutable state
+    // TurnToolTableCache._toolTableGate — the analogous guard on shared mutable state
     // held by the same singleton. The field is NOT a one-shot memo: once the
     // tracked task completes the next call may start a fresh warm-up, which is
     // what lets a later session get its own summary.

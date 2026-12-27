@@ -64,6 +64,7 @@ public sealed class AgentLoop : IAgentLoop
     private readonly AgentPipeline _pipeline;
     private readonly CompactionBehavior _compactionBehavior;
     private readonly SteeringDrainBehavior _steering;
+    private readonly TurnModelResolver _modelResolver;
     private readonly TurnRunner _turnRunner;
     private readonly BackgroundDrain _backgroundDrain;
     private readonly IMcpRegistry? _mcpRegistry;
@@ -155,7 +156,7 @@ public sealed class AgentLoop : IAgentLoop
         // so every direct-construction caller keeps compiling unchanged; null
         // keeps the shipped default (UpdateFlushPolicy.Default — the numbers
         // are stated in ONE place so the docs, the tests and the runtime
-        // cannot drift). Forwarded to the turn runner below.
+        // cannot drift). Forwarded to the turn stream executor below.
         UpdateFlushPolicy? updateFlushPolicy = null,
         // #1735: the skill registry. Optional so every direct-construction
         // caller keeps compiling unchanged; null keeps the workspace
@@ -165,7 +166,7 @@ public sealed class AgentLoop : IAgentLoop
         // #1736: the scope-aware provider resolver. Optional so every
         // direct-construction caller keeps compiling unchanged; null keeps the
         // process-wide provider registry, which is what the product resolved
-        // before scopes existed. Forwarded to the turn runner below, which
+        // before scopes existed. Forwarded to the model resolver below, which
         // resolves the client a run uses.
         IScopedProviderResolver? scopedProviders = null,
         // #1761: the session store, for the GOAL axis. Optional so every
@@ -241,11 +242,15 @@ public sealed class AgentLoop : IAgentLoop
         // in collaborators; the loop keeps run lifecycle. Collaborators share
         // the loop's logger so log categories stay identical to pre-extraction.
         _backgroundDrain = new BackgroundDrain(backgroundTasks, tokenTracker, logger);
+        _modelResolver = new TurnModelResolver(providers, scopedProviders);
+        var toolTableCache = new TurnToolTableCache(toolExposure);
+        var streamExecutor = new TurnStreamExecutor(
+            logger, eventBus, retryPolicy, _compactionBehavior, updateFlushPolicy, _clock);
         _turnRunner = new TurnRunner(
-            providers, tools, _promptBuilder, messageConverter, eventBus, logger,
-            _metrics, tokenTracker, retryPolicy, _toolDispatcher, mcpRegistry,
-            _compactionBehavior, _steering, _backgroundDrain, view,
-            updateFlushPolicy, _clock, skillRegistry, scopedProviders, _hardStopOnLoop, toolExposure);
+            tools, _promptBuilder, messageConverter, eventBus, logger,
+            _metrics, tokenTracker, _toolDispatcher, mcpRegistry,
+            _compactionBehavior, _steering, _backgroundDrain,
+            toolTableCache, streamExecutor, view, skillRegistry, _hardStopOnLoop);
         // #1761: the goal axis is a SEPARATE seam from the session store
         // itself — only a durable backend implements it — so the driver is
         // built from the store's goal view, and from nothing at all when the
@@ -353,8 +358,8 @@ public sealed class AgentLoop : IAgentLoop
             // ROP-C П.1-П.3/П.7: the TryCreate → GetClient → catalog chain rides
             // one Bind railway with a single failure exit; the TTL-cached catalog
             // lives in the shared provider registry, not per-loop.
-            // ([G4]: resolution owned by TurnRunner; the loop keeps the single failure exit.)
-            var resolved = await _turnRunner.ResolveModelAsync(agent, ct).ConfigureAwait(false);
+            // ([G4]: resolution owned by TurnModelResolver; the loop keeps the single failure exit.)
+            var resolved = await _modelResolver.ResolveModelAsync(agent, ct).ConfigureAwait(false);
             if (resolved.IsFailure) // §4.6-ok: единственный выход Bind-рельсы setup'а (rop-final-mile L1).
                 return resolved.ConvertFailure();
 

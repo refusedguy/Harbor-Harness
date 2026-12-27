@@ -24,7 +24,11 @@ rename-only (file contents + namespaces verbatim, only the assembly changed):
 
 ```csharp
 public sealed class AgentLoop : IAgentLoop;        // Agents/ — the turn loop
-internal sealed class TurnRunner;                  // Agents/ — one LLM turn: stream, coalesce, flush
+internal sealed class TurnRunner;                  // Agents/ — one LLM turn: orchestrate + persist
+internal sealed class TurnModelResolver;           // Agents/ — provider/client/catalog/model resolution
+internal sealed class TurnToolTableCache;          // Agents/ — per-turn tool exposure table cache
+internal sealed class TurnStreamExecutor;          // Agents/ — stream retries, overflow recovery, coalescing
+internal sealed class TurnDiagnostics;             // Agents/ — turn/stream diagnostic snapshots and tags
 public sealed class ToolDispatcher : IToolDispatcher;  // Agents/ — permission guard → execute → hook gates
 public sealed class DefaultAgent : IAgent;         // Agents/ — the agent record the loop runs
 public sealed class SubAgentRunner;                // Agents/ — task tool sub-agent fan-out
