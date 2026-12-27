@@ -6,7 +6,7 @@
 // painting every panel. Two of those panels rebuilt a snapshot of their own
 // state on EVERY frame, whether or not anything had changed:
 //
-//   * `SessionTabStripPanel.Layout` derived the WHOLE tab-strip plan again
+//   * `TabStripLayout.Plan` derived the WHOLE tab-strip plan again
 //     for every painted frame: two scratch `int[]` arrays, an
 //     `ImmutableArray<TabCell>` builder, a cell array, and a cleaned +
 //     truncated title string per visible tab. `TabStripState` is an immutable
