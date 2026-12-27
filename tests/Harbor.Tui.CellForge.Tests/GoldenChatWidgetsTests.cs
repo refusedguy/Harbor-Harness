@@ -76,7 +76,7 @@ public class GoldenChatWidgetsTests
         var doneInfo = new ToolCallInfo("tc2", "edit", "{\"path\":\"b.cs\"}");
         var running = new ToolCallBlock(runningInfo);
         var done = new ToolCallBlock(doneInfo);
-        done.Complete(new ToolResultBody("patched 3 lines", isError: false, duration: TimeSpan.FromMilliseconds(120)));
+        done.State.Complete(new ToolResultBody("patched 3 lines", isError: false, duration: TimeSpan.FromMilliseconds(120)));
 
         const int w = 48;
         int h1 = running.Measure(w).MinLines;

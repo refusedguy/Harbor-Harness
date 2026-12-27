@@ -73,7 +73,7 @@ public sealed partial class VirtualizedChatTimeline
             if (block is ToolCallBlock toolBlock)
             {
                 toolName = toolBlock.Info.ToolName;
-                toolStatus = toolBlock.StatusPill;
+                toolStatus = toolBlock.State.StatusPill;
             }
             else if (block is ApprovalGateView gate)
             {

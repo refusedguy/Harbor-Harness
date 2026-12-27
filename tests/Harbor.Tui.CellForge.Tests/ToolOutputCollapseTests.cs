@@ -78,7 +78,7 @@ public class ToolOutputCollapseTests
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "bash", "make"));
         string output = string.Join("\n", Enumerable.Range(1, 10).Select(i => $"line-{i:00}"));
-        block.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
+        block.State.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
 
         await Assert.That(block.UsesShellTailAtWidth(60)).IsTrue();
         await Assert.That(block.HasOverflowAtWidth(60)).IsTrue();
@@ -96,7 +96,7 @@ public class ToolOutputCollapseTests
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "f.cs")) { MaxBodyLines = 4 };
         string output = string.Join("\n", Enumerable.Range(1, 10).Select(i => $"line-{i:00}"));
-        block.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
+        block.State.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
 
         await Assert.That(block.UsesShellTailAtWidth(60)).IsFalse();
 
@@ -112,12 +112,12 @@ public class ToolOutputCollapseTests
     public async Task ShortOutputs_HaveNoOverflow_TailOrHeadUntouched()
     {
         var bash = new ToolCallBlock(new ToolCallInfo("b1", "bash", "make"));
-        bash.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(1)));
+        bash.State.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(1)));
         await Assert.That(bash.HasOverflowAtWidth(60)).IsFalse();
         await Assert.That(bash.UsesShellTailAtWidth(60)).IsFalse();
 
         var read = new ToolCallBlock(new ToolCallInfo("r1", "read", "f.cs"));
-        read.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(1)));
+        read.State.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(1)));
         await Assert.That(read.HasOverflowAtWidth(60)).IsFalse();
     }
 
@@ -126,7 +126,7 @@ public class ToolOutputCollapseTests
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "bash", "make"));
         string output = string.Join("\n", Enumerable.Range(1, 10).Select(i => $"line-{i:00}"));
-        block.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
+        block.State.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
         block.SetExpanded(true);
 
         var buffer = TestRender.Buffer(60, block.Measure(60).MinLines);

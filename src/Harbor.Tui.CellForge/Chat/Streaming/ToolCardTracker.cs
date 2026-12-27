@@ -212,7 +212,7 @@ internal sealed class ToolCardTracker
             return;
         }
 
-        card.Block.Complete(new ToolResultBody(output, true, TimeSpan.Zero));
+        card.Block.State.Complete(new ToolResultBody(output, true, TimeSpan.Zero));
         // PRIM1d #294: error cards collapse through the ICollapsibleChatBlock
         // mixin (default budget) — Enter/click expands the full text.
         ICollapsibleChatBlock errorCard = card.Block;
@@ -238,12 +238,12 @@ internal sealed class ToolCardTracker
         int stopped = 0;
         foreach (var (id, card) in _cards)
         {
-            if (card.Block.Status.IsTerminal())
+            if (card.Block.State.Status.IsTerminal())
             {
                 continue;
             }
 
-            card.Block.Stop(terminal, reason);
+            card.Block.State.Stop(terminal, reason);
             stopped++;
             // #1137: a stopped card is not necessarily the tail — re-measure
             // its own slot (heights), the viewport-wide pass below repaints.
@@ -293,7 +293,7 @@ internal sealed class ToolCardTracker
             // Write has no diff in its output; the args carry the new content.
         }
 
-        card.Block.Complete(new ToolResultBody(
+        card.Block.State.Complete(new ToolResultBody(
             e.Result.Output,
             e.Result.IsError,
             TimeSpan.FromMilliseconds(durationMs),
@@ -516,7 +516,7 @@ internal sealed class ToolCardTracker
         string body = ts.Transcript.Length > 0
             ? ts.Transcript.ToString().TrimEnd('\n') + TranscriptSeparator + output
             : output;
-        card.Block.Complete(new ToolResultBody(body, isError, elapsed, diffText));
+        card.Block.State.Complete(new ToolResultBody(body, isError, elapsed, diffText));
         card.Block.LiveSuffix = ts.CompletedChildCalls > 0
             ? $"· {ts.CompletedChildCalls} toolcall{(ts.CompletedChildCalls == 1 ? string.Empty : "s")}"
             : null;

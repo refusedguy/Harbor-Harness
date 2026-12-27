@@ -184,12 +184,12 @@ public sealed class ChatScreenBridge : IDisposable
         _lastAcceptedEventWasChild = _currentEventIsChild;
         if (_mascotPanel is not null)
         {
-            _mascotPanel.ActiveSubagents = _subAgentCard.RunningCount;
+            _mascotPanel.ActiveSubagents = _subAgentCard.Tracker.RunningCount;
         }
 
         if (evt is AgentStartEvent { Kind: SessionKind.Subagent })
         {
-            _ = Quips.OnSubagents(_subAgentCard.Count);
+            _ = Quips.OnSubagents(_subAgentCard.Tracker.Count);
         }
 
         if (_subAgentCardAttached && _currentEventIsChild)
@@ -702,7 +702,7 @@ public sealed class ChatScreenBridge : IDisposable
     private bool IsChildSession(string? sessionId) =>
         sessionId is not null
         && !string.Equals(sessionId, _parentSessionId, StringComparison.Ordinal)
-        && _subAgentCard.HasSubAgent(sessionId);
+        && _subAgentCard.Tracker.HasSubAgent(sessionId);
 
     /// <summary>[UX5] #265: true for traffic from a non-parent session while a
     /// <c>task</c> card runs or a known sub-agent owns the session. Gated on a
@@ -711,7 +711,7 @@ public sealed class ChatScreenBridge : IDisposable
     private bool IsForeignChild(string? sessionId) =>
         sessionId is not null
         && !string.Equals(sessionId, _parentSessionId, StringComparison.Ordinal)
-        && (_subAgentCard.HasSubAgent(sessionId)
+        && (_subAgentCard.Tracker.HasSubAgent(sessionId)
             || (_parentSessionId is not null && _cards.TryGetRunningTask(out _)));
 
     private bool IsForeignTurn(TurnEndEvent turnEnd) =>
@@ -740,7 +740,7 @@ public sealed class ChatScreenBridge : IDisposable
 
         foreach (var message in agentEnd.NewMessages)
         {
-            if (_subAgentCard.HasSubAgent(message.SessionId))
+            if (_subAgentCard.Tracker.HasSubAgent(message.SessionId))
             {
                 return true;
             }
@@ -1106,7 +1106,7 @@ public sealed class ChatScreenBridge : IDisposable
     /// <summary>Routes Enter/Esc/navigation keys to the sub-agent card.</summary>
     public bool TryRouteSubAgentCardKey(in KeyEvent key)
     {
-        if (!_subAgentCardAttached || _subAgentCard.Count == 0)
+        if (!_subAgentCardAttached || _subAgentCard.Tracker.Count == 0)
         {
             return false;
         }
@@ -1129,7 +1129,7 @@ public sealed class ChatScreenBridge : IDisposable
     /// <summary>Routes a left click on the sub-agent card header or child row.</summary>
     public bool TryRouteSubAgentCardClick(in Input.MouseEvent mouse)
     {
-        if (!_subAgentCardAttached || _subAgentCard.Count == 0)
+        if (!_subAgentCardAttached || _subAgentCard.Tracker.Count == 0)
         {
             return false;
         }
@@ -1233,7 +1233,7 @@ public sealed class ChatScreenBridge : IDisposable
         _statusPanel = status;
         if (panel is not null)
         {
-            panel.ActiveSubagents = _subAgentCard.RunningCount;
+            panel.ActiveSubagents = _subAgentCard.Tracker.RunningCount;
         }
     }
 

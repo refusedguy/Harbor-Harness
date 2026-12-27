@@ -43,8 +43,8 @@ public class ChatScreenBridgeTests
         await Assert.That(kinds[3]).IsEqualTo("tool-call");
 
         var card = (ToolCallBlock)tl.BlockAt(3);
-        await Assert.That(card.Status).IsEqualTo(ToolCallState.Success);
-        await Assert.That(card.Body.Value.Output).IsEqualTo("file body");
+        await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Success);
+        await Assert.That(card.State.Body.Value.Output).IsEqualTo("file body");
         await Assert.That(status.Mode).IsEqualTo(StatusBarMode.Idle);
     }
 
@@ -258,8 +258,8 @@ public class ChatScreenBridgeTests
 
         var tl = panel.Timeline;
         var card = (ToolCallBlock)tl.BlockAt(tl.Count - 1);
-        await Assert.That(card.Status).IsEqualTo(ToolCallState.Error);
-        await Assert.That(card.Body.Value.Duration).IsEqualTo(TimeSpan.FromMilliseconds(50));
+        await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Error);
+        await Assert.That(card.State.Body.Value.Duration).IsEqualTo(TimeSpan.FromMilliseconds(50));
     }
 
     // #567: a cancelled run publishes AgentEndEvent(Cancelled: true) and never a
@@ -280,16 +280,16 @@ public class ChatScreenBridgeTests
 
         var tl = panel.Timeline;
         var card = (ToolCallBlock)tl.BlockAt(tl.Count - 1);
-        await Assert.That(card.Status).IsEqualTo(ToolCallState.Running);
-        await Assert.That(card.Status.IsTerminal()).IsFalse();
+        await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Running);
+        await Assert.That(card.State.Status.IsTerminal()).IsFalse();
 
         await bus.PublishAsync(TestEvents.AgentEnd(cancelled: true));
 
-        await Assert.That(card.Status).IsEqualTo(ToolCallState.Cancelled);
-        await Assert.That(card.Status.IsTerminal()).IsTrue();
-        await Assert.That(card.StatusPill).IsEqualTo("cancelled");
-        await Assert.That(card.StatusPill).IsNotEqualTo("running");
-        await Assert.That(card.StatusBrushKey).IsNotEqualTo("MochaYellow");
+        await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Cancelled);
+        await Assert.That(card.State.Status.IsTerminal()).IsTrue();
+        await Assert.That(card.State.StatusPill).IsEqualTo("cancelled");
+        await Assert.That(card.State.StatusPill).IsNotEqualTo("running");
+        await Assert.That(card.State.StatusBrushKey).IsNotEqualTo("MochaYellow");
         await Assert.That(card.RawText()).DoesNotContain("⚙");
     }
 
@@ -311,9 +311,9 @@ public class ChatScreenBridgeTests
         var done = (ToolCallBlock)tl.BlockAt(tl.Count - 2);
         var live = (ToolCallBlock)tl.BlockAt(tl.Count - 1);
 
-        await Assert.That(done.Status).IsEqualTo(ToolCallState.Success);
-        await Assert.That(done.StatusPill).IsEqualTo("ok");
-        await Assert.That(live.Status).IsEqualTo(ToolCallState.Cancelled);
+        await Assert.That(done.State.Status).IsEqualTo(ToolCallState.Success);
+        await Assert.That(done.State.StatusPill).IsEqualTo("ok");
+        await Assert.That(live.State.Status).IsEqualTo(ToolCallState.Cancelled);
     }
 
     [Test]
@@ -329,13 +329,13 @@ public class ChatScreenBridgeTests
 
         var tl = panel.Timeline;
         var card = (ToolCallBlock)tl.BlockAt(tl.Count - 1);
-        await Assert.That(card.Status).IsEqualTo(ToolCallState.Error);
+        await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Error);
         await Assert.That(card.IsExpanded).IsFalse();
-        await Assert.That(card.Body.Value.Output).IsEqualTo(blob);
+        await Assert.That(card.State.Body.Value.Output).IsEqualTo(blob);
 
         card.ToggleExpanded();
         await Assert.That(card.IsExpanded).IsTrue();
-        await Assert.That(card.Body.Value.Output).IsEqualTo(blob);
+        await Assert.That(card.State.Body.Value.Output).IsEqualTo(blob);
     }
 
     // ── CE-4 З.2: живой REPL ──────────────────────────────────────────────

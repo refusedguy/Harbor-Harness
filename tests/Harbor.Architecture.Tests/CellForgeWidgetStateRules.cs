@@ -6,7 +6,7 @@
 // running vs completed, closed vs open, no selection, no theme applied yet. Those
 // were all spelled `T?`, so a `null` in a public signature meant "one of several
 // things" and nothing made any consumer decide which. Five such properties became
-// `Maybe<T>` in this wave: `ToolCallBlock.Body`, `WhichKeyHelpOverlay.Context`,
+// `Maybe<T>` in this wave: `ToolCallBlock.State.Body`, `WhichKeyHelpOverlay.Context`,
 // `ImageViewerOverlay.Source`, `FilePickerView.SelectedItem`,
 // `ThemeFileWatcher.LastApplied`, plus `OnboardingFlow.Result` /
 // `OnboardingFlow.SelectedProvider`.
@@ -181,7 +181,7 @@ public sealed class CellForgeWidgetStateRules
         await Assert.That(unclassified).IsEmpty()
             .Because(
                 "A nullable public property on a widget is either widget STATE — in which case it must be " +
-                "Maybe<T> so every consumer has to decide, as ToolCallBlock.Body now is — or a host-supplied " +
+                "Maybe<T> so every consumer has to decide, as ToolCallBlock.State.Body now is — or a host-supplied " +
                 "hook with a working default, in which case it belongs in AllowedNullableProperties with a " +
                 "reason. Silence is not one of the two options (#592).");
     }

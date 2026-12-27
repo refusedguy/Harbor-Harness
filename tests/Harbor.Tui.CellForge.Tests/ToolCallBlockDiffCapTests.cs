@@ -24,7 +24,7 @@ public class ToolCallBlockDiffCapTests
     private static string PaintCard(string diffText, out int measuredLines, int width = 40)
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "edit", "big.cs"));
-        block.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(3), diffText));
+        block.State.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(3), diffText));
         measuredLines = block.Measure(width).MinLines;
         var buffer = TestRender.Buffer(width, measuredLines);
         block.Paint(TestRender.Ctx(buffer));
@@ -70,7 +70,7 @@ public class ToolCallBlockDiffCapTests
             "Edited /tmp/workspace/very/deep/alpha.txt: 1 replacement(s) in 1 edit step(s) "
             + "[file-version: sha256:b6a98d9ce9a2d914]";
         var block = new ToolCallBlock(new ToolCallInfo("t1", "edit", "alpha.txt"));
-        block.Complete(new ToolResultBody(
+        block.State.Complete(new ToolResultBody(
             "ok",
             isError: false,
             TimeSpan.Zero,
@@ -94,7 +94,7 @@ public class ToolCallBlockDiffCapTests
     {
         string line = new string('x', 120) + " END";
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "big.txt"));
-        block.Complete(new ToolResultBody(line, isError: false, TimeSpan.Zero));
+        block.State.Complete(new ToolResultBody(line, isError: false, TimeSpan.Zero));
         const int width = 32;
         int height = block.Measure(width).MinLines;
         var buffer = TestRender.Buffer(width, height);
@@ -126,7 +126,7 @@ public class ToolCallBlockDiffCapTests
                    + "budget the tool card's DiffRenderer is compiled against; a silent change here "
                    + "would move the card's height without moving anything the user reads");
 #pragma warning restore TUnitAssertions0005
-        await Assert.That(card.HasDiffText).IsFalse()
+        await Assert.That(card.State.HasDiffText).IsFalse()
             .Because("a card built from ToolCallInfo alone carries no result body yet, so the diff "
                    + "surface is empty rather than absent — the guard is about the cap, and this "
                    + "asserts the card it is measured on is the real one");

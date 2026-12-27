@@ -80,7 +80,7 @@ public class TaskCardTests
             await bus.PublishAsync(TestEvents.ToolExecutionEnd("task1", ToolResult.Success("[sub-agent 'explore' finished — session s-child, 2 message(s)]\n\nfound it")));
 
             var card = (ToolCallBlock)panel.Timeline.BlockAt(panel.Timeline.Count - 1);
-            await Assert.That(card.Status).IsEqualTo(ToolCallState.Success);
+            await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Success);
             await Assert.That(card.IsExpanded).IsFalse();
             await Assert.That(card.LiveSuffix).IsEqualTo("· 2 toolcalls");
 
@@ -94,9 +94,9 @@ public class TaskCardTests
 
             // Expand reveals the full child transcript + final answer.
             card.SetExpanded(true);
-            await Assert.That(card.Body.Value.Output.Contains("⚙ read")).IsTrue();
-            await Assert.That(card.Body.Value.Output.Contains("⚙ grep")).IsTrue();
-            await Assert.That(card.Body.Value.Output.Contains("found it")).IsTrue();
+            await Assert.That(card.State.Body.Value.Output.Contains("⚙ read")).IsTrue();
+            await Assert.That(card.State.Body.Value.Output.Contains("⚙ grep")).IsTrue();
+            await Assert.That(card.State.Body.Value.Output.Contains("found it")).IsTrue();
         }
     }
 
@@ -190,7 +190,7 @@ public class TaskCardTests
             await bus.PublishAsync(TestEvents.ToolExecutionEnd(result: ToolResult.Success("file body")));
 
             var card = (ToolCallBlock)panel.Timeline.BlockAt(0);
-            await Assert.That(card.Status).IsEqualTo(ToolCallState.Success);
+            await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Success);
             await Assert.That(card.LiveSuffix).IsNull();
             await Assert.That(card.MaxBodyLines).IsEqualTo(4);
         }
