@@ -137,6 +137,8 @@ public sealed class SessionAgentResolutionTests
     ///     this specific project.
     /// </summary>
     private const string SessionsProjectDir = "Harbor.Ui.App";
+    private const string LegacySessionsProjectDir = "Harbor.Ui.Framework.Sessions";
+    private const string SessionsSliceDir = SessionsProjectDir + "/Sessions";
 
     /// <summary>
     ///     The one file allowed to read <c>IAgentRegistry.GetAllAgents()</c>. It is the file
@@ -412,8 +414,10 @@ public sealed class SessionAgentResolutionTests
         string root = RequireRepoRoot();
         return
         [
-            .. RepoPaths.EnumerateCsFiles(SessionsProjectDir)
+            .. RepoPaths.EnumerateCsFiles(SessionsSliceDir)
+                .Concat(RepoPaths.EnumerateCsFiles(LegacySessionsProjectDir))
                 .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/'))
+                .Distinct(StringComparer.Ordinal)
                 .OrderBy(p => p, StringComparer.Ordinal)
         ];
     }

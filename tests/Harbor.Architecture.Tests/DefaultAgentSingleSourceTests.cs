@@ -100,6 +100,8 @@ public sealed class DefaultAgentSingleSourceTests
     ///     this specific project.
     /// </summary>
     private const string SessionsProjectDir = "Harbor.Ui.App";
+    private const string LegacySessionsProjectDir = "Harbor.Ui.Framework.Sessions";
+    private const string SessionsSliceDir = SessionsProjectDir + "/Sessions";
 
     /// <summary>
     ///     The file that owns <see cref="AgentName" />, and therefore the one place the
@@ -225,7 +227,7 @@ public sealed class DefaultAgentSingleSourceTests
     private static ScanRule BuildRule(string fallbackAgent) => new()
     {
         Id = "DefaultAgentSingleSource",
-        Trees = ["src/" + SessionsProjectDir],
+        Trees = ["src/" + SessionsSliceDir, "src/" + LegacySessionsProjectDir],
         Forbidden =
         [
             new ScanForbidden(
@@ -263,8 +265,8 @@ public sealed class DefaultAgentSingleSourceTests
         MinHits = 6,
         MustContain =
         [
-            "src/" + SessionsProjectDir + "/Sessions/SessionFactory.cs",
-            "src/" + SessionsProjectDir + "/Sessions/SessionLifecycleService.cs",
+            "src/" + SessionsSliceDir + "/SessionFactory.cs",
+            "src/" + SessionsSliceDir + "/SessionLifecycleService.cs",
         ],
         CustomParse = (displayPath, rawSource) => ParseAgentLiterals(displayPath, rawSource, fallbackAgent),
     };
@@ -301,7 +303,11 @@ public sealed class DefaultAgentSingleSourceTests
         // MECHANISM note above).
         List<string> illegal = ScanRunner.Evaluate(BuildRule(fallback));
 
-        IReadOnlyList<string> files = EnumerateProjectCsFiles(root, SessionsProjectDir);
+        IReadOnlyList<string> files =
+        [
+            .. EnumerateProjectCsFiles(root, SessionsSliceDir),
+            .. EnumerateProjectCsFiles(root, LegacySessionsProjectDir),
+        ];
         List<string> sites = [];
         foreach (string relative in files)
         {
