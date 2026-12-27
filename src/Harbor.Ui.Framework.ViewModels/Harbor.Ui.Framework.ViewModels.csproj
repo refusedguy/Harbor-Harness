@@ -6,6 +6,8 @@
     <IsPackable>false</IsPackable>
     <PackageId>Harbor.Ui.Framework.ViewModels</PackageId>
     <Description>Harbor UI Framework — generic view-model base, diff view-models, query history, and command-palette policies.</Description>
+    <!-- IStateSource<TState> is a generic state stream; TState is intentionally not EventArgs. -->
+    <NoWarn>$(NoWarn);MA0046</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
