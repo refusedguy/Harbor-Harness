@@ -86,6 +86,9 @@ internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
 
     public void HidePalette() => host.Palette.Model.Hide();
 
+    public Task<bool> OpenSessionPickerAsync(CancellationToken ct) =>
+        ReplSessionSwitch.ShowSwitchListAsync(host, ct);
+
     public bool HasSettingsOverlay => host.HasSettingsOverlay;
 
     public void OpenSettings() => host.OpenSettings();

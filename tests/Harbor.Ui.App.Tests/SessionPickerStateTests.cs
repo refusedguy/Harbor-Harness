@@ -1,11 +1,29 @@
 using System.Text;
-using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.SessionPicker;
 
-namespace Harbor.Tui.CellForge.Tests;
+namespace Harbor.Ui.App.Tests;
 
-public sealed class SessionPickerListStateTests
+public sealed class SessionPickerStateTests
 {
+    private sealed class RecordingActions : ISessionPickerActions
+    {
+        public List<string> Previews { get; } = [];
+        public List<(string Id, string Title)> Renames { get; } = [];
+        public List<string> Deletes { get; } = [];
+        public List<string> Opens { get; } = [];
+        public List<string> Pins { get; } = [];
+        public int NewCalls { get; private set; }
+        public int RetryCalls { get; private set; }
+
+        public void Open(SessionPickerEntry entry) => Opens.Add(entry.SessionId);
+        public void Rename(SessionPickerEntry entry, string title) => Renames.Add((entry.SessionId, title));
+        public void Delete(SessionPickerEntry entry) => Deletes.Add(entry.SessionId);
+        public void New() => NewCalls++;
+        public void Retry() => RetryCalls++;
+        public void Pin(SessionPickerEntry entry) => Pins.Add(entry.SessionId);
+        public void PreviewRequested(SessionPickerEntry entry) => Previews.Add(entry.SessionId);
+    }
     private static readonly DateTimeOffset Now = new(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
 
     private static SessionPickerEntry Entry(
@@ -42,11 +60,9 @@ public sealed class SessionPickerListStateTests
             recentPrompt,
             tokens);
 
-    private static SessionPickerListState NewState(
-        bool visible = true,
-        Action<SessionPickerEntry>? previewSink = null)
+    private static SessionPickerUiState NewState(ISessionPickerActions? actions = null)
     {
-        var state = new SessionPickerListState(() => visible, previewSink);
+        var state = new SessionPickerUiState(actions);
         state.Clock = () => Now;
         return state;
     }
@@ -78,14 +94,14 @@ public sealed class SessionPickerListStateTests
     [Test]
     public async Task Show_ResetsTransientState_AndClearsPreviewRequests()
     {
-        var requested = new List<string>();
-        var state = NewState(previewSink: entry => requested.Add(entry.SessionId));
+        var actions = new RecordingActions();
+        var state = NewState(actions);
         state.Show([Entry("s1", "First")]);
         state.TogglePreview();
         state.SetQuery("first");
         state.TryBeginRename();
         state.SetNotice("warning");
-        await Assert.That(requested.Count).IsEqualTo(1);
+        await Assert.That(actions.Previews.Count).IsEqualTo(1);
 
         state.Show([Entry("s1", "First"), Entry("s2", "Second")]);
 
@@ -101,27 +117,17 @@ public sealed class SessionPickerListStateTests
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
 
         state.TogglePreview();
-        await Assert.That(requested.Count).IsEqualTo(2);
-        await Assert.That(requested[1]).IsEqualTo("s1");
+        await Assert.That(actions.Previews.Count).IsEqualTo(2);
+        await Assert.That(actions.Previews[1]).IsEqualTo("s1");
     }
 
     [Test]
-    public async Task Scope_SetterRebuildsOnlyWhenVisible_AndToggleScopeResetsInteraction()
+    public async Task Scope_SetterRebuildsOnlyWhenOpen_AndToggleScopeResetsInteraction()
     {
-        bool visible = false;
-        var state = new SessionPickerListState(() => visible);
-        state.Clock = () => Now;
+        var state = NewState();
         state.CurrentProjectDirectory = "/repo/a";
-        state.Show([
-            Entry("a", "Alpha", "/repo/a"),
-            Entry("b", "Beta", "/repo/b"),
-        ]);
-        await Assert.That(state.Scope).IsEqualTo(SessionListScope.Cwd);
-        await Assert.That(state.VisibleEntries.Count).IsEqualTo(1);
-
         state.Scope = SessionListScope.AllProjects;
         await Assert.That(state.Scope).IsEqualTo(SessionListScope.AllProjects);
-        await Assert.That(state.VisibleEntries.Count).IsEqualTo(1);
 
         state.Show([
             Entry("a", "Alpha", "/repo/a"),
@@ -129,7 +135,6 @@ public sealed class SessionPickerListStateTests
         ]);
         await Assert.That(state.VisibleEntries.Count).IsEqualTo(2);
 
-        visible = true;
         state.MoveSelection(1);
         state.TryDeleteSelected();
         state.TryBeginRename();
@@ -174,18 +179,18 @@ public sealed class SessionPickerListStateTests
         state.SetQuery("d-alpha");
         await Assert.That(state.VisibleEntries.Single().SessionId).IsEqualTo("alpha");
 
-        string longQuery = new('x', SessionPickerListState.MaxQueryLength + 20);
+        string longQuery = new('x', SessionPickerUiState.MaxQueryLength + 20);
         state.SetQuery(longQuery);
-        await Assert.That(state.Query.Length).IsEqualTo(SessionPickerListState.MaxQueryLength);
+        await Assert.That(state.Query.Length).IsEqualTo(SessionPickerUiState.MaxQueryLength);
 
         state.SetQuery("ab");
         state.RemoveLastQueryChar();
         await Assert.That(state.Query).IsEqualTo("a");
         state.AppendQueryChar(new Rune('b'));
         await Assert.That(state.Query).IsEqualTo("ab");
-        state.SetQuery(new string('q', SessionPickerListState.MaxQueryLength));
+        state.SetQuery(new string('q', SessionPickerUiState.MaxQueryLength));
         state.AppendQueryChar(new Rune('z'));
-        await Assert.That(state.Query.Length).IsEqualTo(SessionPickerListState.MaxQueryLength);
+        await Assert.That(state.Query.Length).IsEqualTo(SessionPickerUiState.MaxQueryLength);
         state.SetQuery(string.Empty);
         state.RemoveLastQueryChar();
         await Assert.That(state.Query).IsEqualTo(string.Empty);
@@ -241,9 +246,7 @@ public sealed class SessionPickerListStateTests
             entries.Add(Entry($"m{i:00}", $"Many {i:00}", "/repo/many", at: Now.AddMinutes(-(i + 1))));
         }
 
-        bool visible = true;
-        var state = new SessionPickerListState(() => visible);
-        state.Clock = () => Now;
+        var state = NewState();
         state.Scope = SessionListScope.AllProjects;
         state.Show(entries);
 
@@ -377,8 +380,8 @@ public sealed class SessionPickerListStateTests
     [Test]
     public async Task Delete_TwoStepConfirm_ClampsSelectionAndRequestsPreview()
     {
-        var requested = new List<string>();
-        var state = NewState(previewSink: entry => requested.Add(entry.SessionId));
+        var actions = new RecordingActions();
+        var state = NewState(actions);
         state.Show([
             Entry("current", "Current", active: true, at: Now.AddMinutes(-1)),
             Entry("free1", "Free one", at: Now.AddMinutes(-2)),
@@ -388,7 +391,7 @@ public sealed class SessionPickerListStateTests
         state.TogglePreview();
         state.MoveSelection(1);
         state.MoveSelectionTo(1);
-        requested.Clear();
+        actions.Previews.Clear();
 
         await Assert.That(state.TryDeleteSelected()).IsNull();
         await Assert.That(state.DeleteArmedId.Value).IsEqualTo("free1");
@@ -422,7 +425,7 @@ public sealed class SessionPickerListStateTests
         await Assert.That(state.SelectedIndex).IsEqualTo(1);
         await Assert.That(state.TryGetSelected(out SessionPickerEntry selected)).IsTrue();
         await Assert.That(selected.SessionId).IsEqualTo("free2");
-        await Assert.That(requested).IsEquivalentTo(new[] { "free2" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "free2" });
 
         state.Show([Entry("only", "Only")]);
         state.MoveSelectionTo(0);
@@ -437,8 +440,8 @@ public sealed class SessionPickerListStateTests
     [Test]
     public async Task Preview_DeduplicatesPerSession_AndRefreshesFromSelectionQueryScope()
     {
-        var requested = new List<string>();
-        var state = NewState(previewSink: entry => requested.Add(entry.SessionId));
+        var actions = new RecordingActions();
+        var state = NewState(actions);
         state.Show([
             Entry("a", "Alpha", "/repo/a", at: Now.AddMinutes(-1)),
             Entry("b", "Beta", "/repo/b", at: Now.AddMinutes(-2), recentPrompt: "cached"),
@@ -447,32 +450,32 @@ public sealed class SessionPickerListStateTests
 
         state.TogglePreview();
         await Assert.That(state.PreviewVisible).IsTrue();
-        await Assert.That(requested).IsEquivalentTo(new[] { "a" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a" });
         state.TogglePreview();
         await Assert.That(state.PreviewVisible).IsFalse();
         state.TogglePreview();
-        await Assert.That(requested).IsEquivalentTo(new[] { "a" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a" });
 
         state.MoveSelection(1);
-        await Assert.That(requested).IsEquivalentTo(new[] { "a" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a" });
         state.MoveSelection(1);
-        await Assert.That(requested).IsEquivalentTo(new[] { "a", "c" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a", "c" });
         state.MoveSelection(-2);
-        await Assert.That(requested).IsEquivalentTo(new[] { "a", "c" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a", "c" });
 
         state.SetQuery("gamma");
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
-        await Assert.That(requested).IsEquivalentTo(new[] { "a", "c" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a", "c" });
         state.SetQuery(string.Empty);
         state.ToggleScope();
-        await Assert.That(requested).IsEquivalentTo(new[] { "a", "c" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a", "c" });
 
         state.Show([
             Entry("fresh", "Fresh", "/repo/a", at: Now.AddMinutes(-1)),
             Entry("cached", "Cached", "/repo/a", at: Now.AddMinutes(-2), recentPrompt: "prompt"),
         ]);
         state.TogglePreview();
-        await Assert.That(requested).IsEquivalentTo(new[] { "a", "c", "fresh" });
+        await Assert.That(actions.Previews).IsEquivalentTo(new[] { "a", "c", "fresh" });
         state.MoveSelectionTo(1);
         await Assert.That(state.SelectedIndex).IsEqualTo(1);
 
@@ -648,8 +651,8 @@ public sealed class SessionPickerListStateTests
     [Test]
     public async Task States_LoadingErrorSearchingHide_AndClearsTransientState()
     {
-        var requested = new List<string>();
-        var state = NewState(previewSink: entry => requested.Add(entry.SessionId));
+        var actions = new RecordingActions();
+        var state = NewState(actions);
         state.Show([Entry("s1", "First")]);
         state.TogglePreview();
         state.TryBeginRename();

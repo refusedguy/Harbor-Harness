@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.SessionPicker;
 using TUnit.Assertions;
 
 namespace Harbor.Tui.CellForge.Tests;
@@ -8,6 +9,25 @@ namespace Harbor.Tui.CellForge.Tests;
 public class SessionPickerOverlayTests
 {
     private static readonly DateTimeOffset Now = new(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
+
+    private sealed class RecordingActions : ISessionPickerActions
+    {
+        public List<string> Previews { get; } = [];
+        public List<(string Id, string Title)> Renames { get; } = [];
+        public List<string> Deletes { get; } = [];
+        public List<string> Opens { get; } = [];
+        public List<string> Pins { get; } = [];
+        public int NewCalls { get; private set; }
+        public int RetryCalls { get; private set; }
+
+        public void Open(SessionPickerEntry entry) => Opens.Add(entry.SessionId);
+        public void Rename(SessionPickerEntry entry, string title) => Renames.Add((entry.SessionId, title));
+        public void Delete(SessionPickerEntry entry) => Deletes.Add(entry.SessionId);
+        public void New() => NewCalls++;
+        public void Retry() => RetryCalls++;
+        public void Pin(SessionPickerEntry entry) => Pins.Add(entry.SessionId);
+        public void PreviewRequested(SessionPickerEntry entry) => Previews.Add(entry.SessionId);
+    }
 
     private static SessionPickerEntry Entry(
         string id,
@@ -41,18 +61,22 @@ public class SessionPickerOverlayTests
     private static SessionPickerOverlay Picker(
         DateTimeOffset? now = null,
         string? directory = null,
-        SessionListScope? scope = null)
+        SessionListScope? scope = null,
+        ISessionPickerActions? actions = null)
     {
-        var picker = new SessionPickerOverlay();
-        picker.State.Clock = () => now ?? Now;
+        var state = new SessionPickerUiState(actions)
+        {
+            Clock = () => now ?? Now,
+        };
+        var picker = new SessionPickerOverlay(state);
         if (directory is not null)
         {
-            picker.State.CurrentProjectDirectory = directory;
+            state.CurrentProjectDirectory = directory;
         }
 
         if (scope is not null)
         {
-            picker.State.Scope = scope.Value;
+            state.Scope = scope.Value;
         }
 
         return picker;
@@ -132,9 +156,8 @@ public class SessionPickerOverlayTests
     [Test]
     public async Task Preview_SpaceRequestsDataAndShowsMetadataAndRecentPrompt()
     {
-        var picker = Picker();
-        var requested = new List<string>();
-        picker.OnPreviewRequested = entry => requested.Add(entry.SessionId);
+        var actions = new RecordingActions();
+        var picker = Picker(actions: actions);
         picker.Show([
             Entry("s1", "Fix login", "/repo/alpha", active: true, at: Now.AddMinutes(-1), status: SessionPickerStatus.Running, messages: 12),
             Entry("s2", "Write docs", "/repo/beta", at: Now.AddMinutes(-2)),
@@ -142,8 +165,8 @@ public class SessionPickerOverlayTests
 
         _ = picker.HandleKey(KeyEvent.Char(new Rune(' ')));
         await Assert.That(picker.State.PreviewVisible).IsTrue();
-        await Assert.That(requested.Count).IsEqualTo(1);
-        await Assert.That(requested[0]).IsEqualTo("s1");
+        await Assert.That(actions.Previews.Count).IsEqualTo(1);
+        await Assert.That(actions.Previews[0]).IsEqualTo("s1");
 
         string withoutPrompt = Paint(picker);
         await Assert.That(withoutPrompt).Contains("kilocode/hy3");
@@ -163,9 +186,8 @@ public class SessionPickerOverlayTests
     [Test]
     public async Task Rename_CtrlR_CommitsInline_AndEscCancels()
     {
-        var picker = Picker();
-        var renames = new List<(string Id, string Title)>();
-        picker.OnRename = (entry, title) => renames.Add((entry.SessionId, title));
+        var actions = new RecordingActions();
+        var picker = Picker(actions: actions);
         picker.Show([Entry("s1", "Old")]);
 
         _ = picker.HandleKey(Ctrl('r'));
@@ -191,9 +213,9 @@ public class SessionPickerOverlayTests
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(picker.State.IsRenaming).IsFalse();
-        await Assert.That(renames.Count).IsEqualTo(1);
-        await Assert.That(renames[0].Id).IsEqualTo("s1");
-        await Assert.That(renames[0].Title).IsEqualTo("New");
+        await Assert.That(actions.Renames.Count).IsEqualTo(1);
+        await Assert.That(actions.Renames[0].Id).IsEqualTo("s1");
+        await Assert.That(actions.Renames[0].Title).IsEqualTo("New");
         await Assert.That(picker.State.Entries[0].Title).IsEqualTo("New");
         await Assert.That(Paint(picker)).Contains("New");
 
@@ -206,15 +228,14 @@ public class SessionPickerOverlayTests
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(picker.State.IsRenaming).IsTrue();
         await Assert.That(picker.State.Notice).Contains("empty");
-        await Assert.That(renames.Count).IsEqualTo(1);
+        await Assert.That(actions.Renames.Count).IsEqualTo(1);
     }
 
     [Test]
     public async Task Delete_TwoStepConfirm_MovingSelectionResetsConfirm()
     {
-        var picker = Picker();
-        var deleted = new List<string>();
-        picker.OnDelete = entry => deleted.Add(entry.SessionId);
+        var actions = new RecordingActions();
+        var picker = Picker(actions: actions);
         picker.Show([
             Entry("s1", "First", at: Now.AddMinutes(-1)),
             Entry("s2", "Second", at: Now.AddMinutes(-2)),
@@ -224,7 +245,7 @@ public class SessionPickerOverlayTests
         await Assert.That(picker.State.DeleteArmedId.HasValue).IsTrue();
         await Assert.That(picker.State.DeleteArmedId.Value).IsEqualTo("s1");
         await Assert.That(Paint(picker)).Contains("Press Del again");
-        await Assert.That(deleted.Count).IsEqualTo(0);
+        await Assert.That(actions.Deletes.Count).IsEqualTo(0);
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
         await Assert.That(picker.State.DeleteArmedId.HasNoValue).IsTrue();
@@ -233,8 +254,8 @@ public class SessionPickerOverlayTests
         await Assert.That(picker.State.DeleteArmedId.HasValue).IsTrue();
         await Assert.That(picker.State.DeleteArmedId.Value).IsEqualTo("s2");
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Delete));
-        await Assert.That(deleted.Count).IsEqualTo(1);
-        await Assert.That(deleted[0]).IsEqualTo("s2");
+        await Assert.That(actions.Deletes.Count).IsEqualTo(1);
+        await Assert.That(actions.Deletes[0]).IsEqualTo("s2");
         await Assert.That(picker.State.Entries.Count).IsEqualTo(1);
         await Assert.That(picker.State.Entries[0].SessionId).IsEqualTo("s1");
     }
@@ -242,11 +263,8 @@ public class SessionPickerOverlayTests
     [Test]
     public async Task BusyAndCurrentGuard_BlocksDeleteAndRename()
     {
-        var picker = Picker();
-        var deleted = new List<string>();
-        var renames = new List<string>();
-        picker.OnDelete = entry => deleted.Add(entry.SessionId);
-        picker.OnRename = (entry, _) => renames.Add(entry.SessionId);
+        var actions = new RecordingActions();
+        var picker = Picker(actions: actions);
         picker.Show([
             Entry("current", "Current running", active: true, status: SessionPickerStatus.Running, at: Now.AddMinutes(-1)),
             Entry("busy", "Busy other", busy: true, at: Now.AddMinutes(-2)),
@@ -269,32 +287,32 @@ public class SessionPickerOverlayTests
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = picker.HandleKey(Ctrl('r'));
         await Assert.That(picker.State.IsRenaming).IsTrue();
-        await Assert.That(deleted.Count).IsEqualTo(0);
-        await Assert.That(renames.Count).IsEqualTo(0);
+        await Assert.That(actions.Deletes.Count).IsEqualTo(0);
+        await Assert.That(actions.Renames.Count).IsEqualTo(0);
     }
 
     [Test]
     public async Task New_CtrlN_RespectsBusyGuard()
     {
-        var picker = Picker();
-        int newCalls = 0;
-        picker.OnNew = () => newCalls++;
+        var actions = new RecordingActions();
+        var picker = Picker(actions: actions);
         picker.Show([Entry("s1", "First")]);
 
         picker.State.AgentBusy = true;
         _ = picker.HandleKey(Ctrl('n'));
-        await Assert.That(newCalls).IsEqualTo(0);
+        await Assert.That(actions.NewCalls).IsEqualTo(0);
         await Assert.That(picker.State.Notice).Contains("busy");
 
         picker.State.AgentBusy = false;
         _ = picker.HandleKey(Ctrl('n'));
-        await Assert.That(newCalls).IsEqualTo(1);
+        await Assert.That(actions.NewCalls).IsEqualTo(1);
     }
 
     [Test]
     public async Task States_Loading_Searching_Empty_AndErrorRetry()
     {
-        var picker = Picker();
+        var actions = new RecordingActions();
+        var picker = Picker(actions: actions);
         picker.ShowLoading();
         await Assert.That(Paint(picker)).Contains("Loading sessions");
 
@@ -302,10 +320,8 @@ public class SessionPickerOverlayTests
         string errorArt = Paint(picker);
         await Assert.That(errorArt).Contains("Could not load sessions: disk gone");
         await Assert.That(errorArt).Contains("Enter retry");
-        int retries = 0;
-        picker.OnRetry = () => retries++;
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(retries).IsEqualTo(1);
+        await Assert.That(actions.RetryCalls).IsEqualTo(1);
 
         picker.State.SetQuery("");
         picker.Show(Array.Empty<SessionPickerEntry>());

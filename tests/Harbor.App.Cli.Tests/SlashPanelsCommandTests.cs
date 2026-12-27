@@ -342,7 +342,7 @@ public class SlashPanelsCommandTests
         await store.UpdateAsync(other);
         var host = new FakeHost(current, store, new AuthStore(new JsonConfigStore()));
 
-        await SessionsCommand.ShowSwitchListAsync(host, CancellationToken.None);
+        await ReplSessionSwitch.ShowSwitchListAsync(host, CancellationToken.None);
 
         await Assert.That(host.Palette.Model.Visible).IsTrue();
         CommandItem currentItem = host.Palette.Model.Results.Single(i => i.Id == current.Id);

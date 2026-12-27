@@ -5,6 +5,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
@@ -618,7 +619,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
                 Hint = "Sessions picker";
                 if (!await host.Sessions.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
                 {
-                    await SessionsCommand.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
+                    await ReplSessionSwitch.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
                 }
 
                 host._wake.Writer.TryWrite(null);
@@ -693,7 +694,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
                     running,
                     awaiting,
                     unread);
-                sessions.Add(SessionRowProjection.CreateShellRow(
+                sessions.Add(ShellSidebarProjection.CreateShellRow(
                     session,
                     active,
                     host.Overlays.SessionPicker.IsPinned(session.Id),

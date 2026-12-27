@@ -7,6 +7,7 @@ using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.UiDebug;

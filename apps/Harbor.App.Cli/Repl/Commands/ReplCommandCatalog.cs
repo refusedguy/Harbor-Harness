@@ -93,7 +93,7 @@ internal sealed class ReplCommandCatalog
         catalog.Register("vim", new VimCommand());
         catalog.Register("model", new ModelCommand());
         catalog.Register("agent", new AgentCommand());
-        catalog.Register("sessions", new SessionsCommand());
+        catalog.Register("sessions", new Harbor.Ui.App.Commands.Handlers.SessionsCommand());
         catalog.Register("tree", new SessionTreeCommand());
         catalog.Register("jump", new JumpCommand());
         catalog.Register("providers", new ProvidersCommand());

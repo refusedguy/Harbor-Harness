@@ -1,7 +1,7 @@
 using System.Globalization;
 using Harbor.Abstractions.Models;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.SessionPicker;
 
 /// <summary>
 ///     Shared projection from stored sessions to the large picker rows and the
@@ -172,28 +172,6 @@ public static class SessionRowProjection
             session.GitBranch ?? string.Empty,
             string.Empty,
             tokens);
-    }
-
-    /// <summary>Builds the compact shell sidebar row for a stored session.</summary>
-    public static ShellSessionRow CreateShellRow(
-        Session session,
-        bool isActive,
-        bool isPinned,
-        SessionPickerStatus status,
-        DateTimeOffset now,
-        bool isOpenTab = false)
-    {
-        string title = string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title.Trim();
-        return new ShellSessionRow(
-            session.Id,
-            title,
-            FormatCompactAge(session.UpdatedAt, now),
-            string.Empty,
-            isActive,
-            isPinned,
-            session.GitIsDirty,
-            status,
-            isOpenTab);
     }
 
     private static bool Contains(string? value, string query) =>

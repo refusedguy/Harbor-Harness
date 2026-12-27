@@ -661,7 +661,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && (key.Modifiers == KeyModifiers.Ctrl
                 || key.Modifiers == (KeyModifiers.Ctrl | KeyModifiers.Shift)))
         {
-            await SessionsCommand.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
+            await ReplSessionSwitch.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
             host._wake.Writer.TryWrite(null);
             return;
         }

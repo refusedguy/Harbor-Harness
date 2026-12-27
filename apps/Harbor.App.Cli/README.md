@@ -245,6 +245,8 @@ apps/Harbor.App.Cli/
 ├── Repl/
 │   ├── ReplRunner.cs           # Interactive + ask driver (delegates rendering to the active TUI)
 │   ├── CellForgeReplRunner.cs  # Event-driven frame-loop runner when CellForge is active
+│   ├── ReplSessionPickerController.cs # Thin picker adapter over Ui.App SessionPickerController
+│   ├── SessionStoreHarborSessionClient.cs # Local ISessionStore -> IHarborSessionClient adapter
 │   └── SlashCommandDispatcher.cs # /help, /model, /agent, ... dispatch
 ├── Commands/                   # Top-level ICommand impls: daemon, status, logs, config, auth
 ├── Configuration/

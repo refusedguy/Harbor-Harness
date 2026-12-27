@@ -3,6 +3,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
