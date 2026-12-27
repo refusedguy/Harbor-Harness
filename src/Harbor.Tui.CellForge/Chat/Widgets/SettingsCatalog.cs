@@ -42,7 +42,8 @@ internal readonly record struct SettingsRow(SettingsRowKind Kind, int ControlInd
 /// </summary>
 internal sealed class SettingsCatalog
 {
-    internal const string NormalHints = "↑↓ move · ←→ change · Enter open · / search · r reset · Esc close";
+    internal const string NormalHints = "↑↓ category · →/Enter controls · / search · Esc close";
+    internal const string ControlHints = "↑↓ move · ←→ change · Enter open · / search · r reset · Tab/Esc back";
     internal const string SearchHints = "type to search · ↑↓ move · Enter open · Esc clear";
     internal const string EditHints = "type · ↑↓ select · Enter save · Esc cancel";
     internal const string CaptureHints = "press Ctrl/Alt chord · Esc cancel";
@@ -300,12 +301,14 @@ internal sealed class SettingsCatalog
         return compatible.Count > 0 ? compatible : all;
     }
 
-    internal static string FooterHints(bool searchActive, bool capturing, bool editing) =>
+    internal static string FooterHints(bool searchActive, bool capturing, bool editing, bool focusControls = false) =>
         searchActive
             ? SearchHints
             : capturing
                 ? CaptureHints
-                : editing ? EditHints : NormalHints;
+                : editing
+                    ? EditHints
+                    : focusControls ? ControlHints : NormalHints;
 
     internal static string DefaultWireValue(string id)
     {

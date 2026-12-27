@@ -465,6 +465,15 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // tokenDetail
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // compact -> detailed
         await Assert.That(controller.Current.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+        window.Paint(buffer, viewport);
+        string controlArt = TestRender.Art(buffer);
+        await Assert.That(controlArt).Contains("SETTINGS › Appearance");
+        await Assert.That(controlArt).Contains("Esc back");
+
+        // First Esc leaves the controls for the category list; second closes.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
         await Assert.That(controller.Current.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
@@ -497,9 +506,18 @@ public class SettingsWindowEditingTests
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("preview harbor-dark");
 
+        // Esc cancels only the staged preview first.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo(string.Empty);
+        await Assert.That(controller.Current.Theme).IsEqualTo("system");
+        await Assert.That(store.Saves).IsEqualTo(0);
+        // A second Esc returns to the category list; a third closes.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
-        await Assert.That(controller.Current.Theme).IsEqualTo("system");
         await Assert.That(store.Saves).IsEqualTo(0);
 
         window.Open();
@@ -599,6 +617,11 @@ public class SettingsWindowEditingTests
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("No settings match \"zzzz\"");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.IsSearching).IsFalse();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
         await Assert.That(store.Saves).IsEqualTo(0);

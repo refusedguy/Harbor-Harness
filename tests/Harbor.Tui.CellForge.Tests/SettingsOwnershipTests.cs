@@ -116,6 +116,9 @@ public class SettingsOwnershipTests
         await Assert.That(SettingsCatalog.DefaultWireValue("theme")).IsEqualTo(UiSettings.Default.Theme);
         await Assert.That(SettingsCatalog.FooterHints(searchActive: false, capturing: false, editing: false))
             .IsEqualTo(SettingsCatalog.NormalHints);
+        await Assert.That(SettingsCatalog.FooterHints(searchActive: false, capturing: false, editing: false, focusControls: true))
+            .IsEqualTo(SettingsCatalog.ControlHints);
+        await Assert.That(SettingsCatalog.ControlHints).Contains("Esc back");
         await Assert.That(SettingsCatalog.FooterHints(searchActive: true, capturing: true, editing: true))
             .IsEqualTo(SettingsCatalog.SearchHints);
         await Assert.That(SettingsCatalog.FooterHints(searchActive: false, capturing: true, editing: true))
@@ -200,6 +203,12 @@ public class SettingsOwnershipTests
         await Assert.That(clearSearch.CloseWindow).IsFalse();
         await Assert.That(editor.IsSearching).IsFalse();
         await Assert.That(editor.SearchQuery).IsEqualTo(string.Empty);
+        await Assert.That(editor.CategoryTitle).IsEqualTo("Appearance");
+
+        SettingsKeyOutcome back = editor.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(back.Handled).IsTrue();
+        await Assert.That(back.CloseWindow).IsFalse();
+        await Assert.That(editor.FocusOnControls).IsFalse();
         await Assert.That(editor.CategoryTitle).IsEqualTo("Appearance");
 
         SettingsKeyOutcome close = editor.HandleKey(KeyEvent.Simple(KeyCode.Escape));

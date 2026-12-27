@@ -333,14 +333,19 @@ public sealed class SettingsWindow
 
         string hints = !_editor.Controller.Current.Hints
             ? string.Empty
-            : SettingsCatalog.FooterHints(_editor.IsSearching, _editor.IsCapturingShortcut, _editor.IsEditing);
+            : SettingsCatalog.FooterHints(
+                _editor.IsSearching,
+                _editor.IsCapturingShortcut,
+                _editor.IsEditing,
+                _editor.FocusOnControls);
         PaintFooter(buffer, contentX, contentBottom, innerW, _editor.CurrentError, hints);
     }
 
     private void PaintHeader(ScreenBuffer buffer, Rect box, int contentX, int contentY, int innerW)
     {
-        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText("SETTINGS", innerW), PanelChrome.TitleStyle);
-        int titleWidth = UnicodeWidth.Width("SETTINGS");
+        string heading = "SETTINGS › " + _editor.CategoryTitle;
+        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText(heading, innerW), PanelChrome.TitleStyle);
+        int titleWidth = UnicodeWidth.Width(heading);
         int searchX = contentX + titleWidth + 2;
         string status = "● autosaved";
         int statusWidth = UnicodeWidth.Width(status);

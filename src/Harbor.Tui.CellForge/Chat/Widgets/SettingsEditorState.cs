@@ -201,6 +201,18 @@ internal sealed class SettingsEditorState
                     return SettingsKeyOutcome.HandledResult;
                 }
 
+                if (_themePreview is not null)
+                {
+                    CancelThemePreview();
+                    return SettingsKeyOutcome.HandledResult;
+                }
+
+                if (_focusControls)
+                {
+                    _focusControls = false;
+                    return SettingsKeyOutcome.HandledResult;
+                }
+
                 return SettingsKeyOutcome.CloseRequested;
 
             case KeyCode.Tab:
