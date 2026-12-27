@@ -60,6 +60,28 @@ harbor ui-debug scenario.json --out /tmp/ui-one
 CellForge terminal backend; `--out DIR` writes the full deterministic artifact
 bundle. An external editor or test can still call `CafUiDebugCommands.Run`.
 
+## Internal owners
+
+`UiDebugSession` is the composition entrypoint used by the gallery and CLI
+commands; its collaborators own the harness state:
+
+- `UiDebugHost` wires the real screen/session stack, overlays, panel services,
+  settings and mascot pack updates, and owns theme/motion/mascot overrides and
+  resize/context/session state.
+- `UiDebugStepExecutor` (with `UiDebugStepExecutor.Panels`) applies scenario
+  steps and owns stream ids and sub-agent sequence state; `UiDebugInputRouter`
+  routes keys, text, mouse and scroll; `UiDebugStepParser` parses and
+  normalizes the scenario DSL.
+- `UiDebugFrameRenderer` owns the frame counter, damage tracker, viewport
+  scratch buffers and renderer statistics; `UiDebugSnapshotCapturer` and
+  `UiDebugTreeBuilder` capture snapshots, panels, damage and the ownership
+  tree; `UiDebugCaptureHelpers` holds shared text matching and geometry
+  helpers.
+- `UiDebugCopyTracker` owns copy hit regions and clipboard state;
+  `UiDebugHostSupport` holds the deterministic clock, recording backends,
+  null event bus and palette overlay layer; `UiDebugKeybindings` holds the
+  shared keybinding reference rows.
+
 ## Output bundle
 
 The output directory contains:
