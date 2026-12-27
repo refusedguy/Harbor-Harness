@@ -104,7 +104,7 @@
         "tests/Harbor.Tui.CellForge.Tests/ProjectionCoalescingAllocationTests.cs",
         "tests/Harbor.Tui.CellForge.Tests/RendererMoatPerfTests.cs",
         "tests/Harbor.Tui.CellForge.Tests/StreamCoalescerScanTests.cs",
-        "tests/Harbor.Ui.Framework.Tests/StoreDispatchAllocTests.cs"
+        "tests/Harbor.Ui.App.Tests/StoreDispatchAllocTests.cs"
       ],
       "pattern": "Console\\s*\\.\\s*(?:Out\\s*\\.\\s*)?Write(?:Line|Error)?\\s*\\(",
       "minFiles": 20,

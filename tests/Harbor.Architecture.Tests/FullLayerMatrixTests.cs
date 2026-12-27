@@ -319,10 +319,11 @@ public class FullLayerMatrixTests
         // declared-but-unbound. An earlier attempt to keep the entry, on the
         // theory that the SDK-generated AssemblyInfo forces the reference, was
         // wrong — the compiled reference list is the authority.
-        // ADR-088 F1: the Harbor-specific ports, strings, slash commands and
-        // overlay ids moved to Harbor.Ui.App. The remaining generic contracts
-        // bind only the Harbor.Extensions Ensure helper and BCL/logging.
-        ["Harbor.Ui.Framework.Abstractions"] = new(Layer.Domain, ["Harbor.Extensions"]),
+        // ADR-088 F1/F7: the Harbor-specific ports, strings, slash commands and
+        // overlay ids moved to Harbor.Ui.App; LogRow now uses the BCL guard and
+        // ToolCallState moved to Harbor.Ui.App.State, so the generic contracts
+        // close over BCL/logging only.
+        ["Harbor.Ui.Framework.Abstractions"] = new(Layer.Domain, []),
 
         // ---- Presentation -------------------------------------------------
         // #450: "Harbor.Ui.Framework" was permitted here but never used. The

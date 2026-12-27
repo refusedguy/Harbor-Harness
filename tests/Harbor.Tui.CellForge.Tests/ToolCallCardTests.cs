@@ -6,7 +6,7 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework;
+using Harbor.Ui.App.State;
 using TUnit.Core;
 using Harbor.TestKit;
 

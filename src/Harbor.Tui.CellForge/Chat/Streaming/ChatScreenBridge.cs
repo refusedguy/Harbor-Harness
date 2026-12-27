@@ -6,7 +6,6 @@ using Harbor.Terminal.Abstractions.Renderers;
 using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework;
 using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Streaming;
 

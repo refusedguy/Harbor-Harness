@@ -130,11 +130,11 @@ consumes it via `KeyEventAdapter`; the old `Rendering → Projection → State`
 chain was never realised, and the projection layer now lives in `Harbor.Ui.App`
 (ADR-088 F3).
 
-The assembly exposes `InternalsVisibleTo` to `Harbor.Tui.CellForge`,
-`Harbor.Tui.CellForge.Engine` and `Harbor.Tui.CellForge.Tests` — the CellForge
-class renderers consume the zero-alloc fast paths (`ScreenBuffer` row-hash
-internals, `BlockMath`, `StreamingMarkdownRenderer.RenderRange`) across the
-assembly boundary **by design**.
+The assembly exposes `InternalsVisibleTo` to `Harbor.Tui.CellForge` and
+`Harbor.Tui.CellForge.Tests` — the CellForge renderer and its tests consume
+the zero-alloc fast paths (`ScreenBuffer` row-hash internals, `BlockMath`,
+`SegmentBar` width helpers, `StreamingMarkdownRenderer.RenderRange`,
+`MarkdownBlockParser`) across the assembly boundary **by design**.
 
 ## Usage
 
@@ -183,8 +183,9 @@ IReadOnlyList<MdLine> lines = md.GetLines();
 | `Harbor.DesignSystem` | colour/style tokens and motion primitives (`ChatPalette`, `PanelFx`) |
 | `Harbor.Extensions` | `Ensure` guards and the canonical `UnicodeDisplayWidth` width helper |
 
-Referenced by `Harbor.Ui.Framework.State`, `Harbor.Tui.CellForge`,
-`Harbor.Tui.CellForge.Engine`, and the UI test/benchmark projects. Per CF-A-001
+Referenced by `Harbor.Ui.Framework.State`, `Harbor.Ui.Framework.ViewModels`,
+`Harbor.Ui.App` and `Harbor.Tui.CellForge`; the engine carries its own
+BCL-only copy since #436. Per CF-A-001
 (precedent #75) these are **direct** references, not transitive ones; the edge
 set is pinned by `tests/Harbor.Architecture.Tests`.
 

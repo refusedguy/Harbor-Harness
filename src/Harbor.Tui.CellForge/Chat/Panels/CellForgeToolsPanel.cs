@@ -1,4 +1,3 @@
-using Harbor.Ui.Framework;
 using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.App.Projection;

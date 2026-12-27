@@ -4,7 +4,6 @@ using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
-using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
@@ -257,6 +256,41 @@ public class GenericUiStoreTests
         await Assert.That(storePer - reducerPer).IsLessThanOrEqualTo(24L)
             .Because($"generic store overhead is {storePer - reducerPer} B per dispatch; "
                 + "the store must not allocate a second state copy or a revision envelope.");
+    }
+
+
+    private sealed class FakeStateSource<TState> : IStateSource<TState>
+    {
+        public event EventHandler<TState>? StateChanged;
+
+        public void Publish(TState state) => StateChanged?.Invoke(this, state);
+    }
+
+    private sealed class CounterSubscriber : StoreSubscriberViewModel<CounterState>
+    {
+        public List<int> Observed { get; } = [];
+
+        public CounterSubscriber(IStateSource<CounterState> source)
+            : base(source, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance)
+        {
+            Select(s => s.Count, value => Observed.Add(value));
+        }
+
+        protected override void OnStoreChanged(CounterState state) => ApplySelectors(state);
+    }
+
+    [Test]
+    public async Task GenericSubscriber_ConsumesFakeStateSourceWithoutHarborTypes()
+    {
+        var source = new FakeStateSource<CounterState>();
+        using var subscriber = new CounterSubscriber(source);
+
+        source.Publish(new CounterState(4));
+        source.Publish(new CounterState(4));
+        source.Publish(new CounterState(9));
+
+        await Assert.That(subscriber.Observed.SequenceEqual([4, 9])).IsTrue()
+            .Because("the generic subscriber applies its selector once per distinct slice: " + string.Join(", ", subscriber.Observed));
     }
 
     private static long Measure(Action work)

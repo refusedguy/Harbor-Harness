@@ -419,6 +419,7 @@ jobs:
               - 'src/Harbor.DesignSystem/**'
               - 'tests/Harbor.Tui*/**'
               - 'tests/Harbor.Ui.Framework*/**'
+              - 'tests/Harbor.Ui.App*/**'
               - 'tests/Harbor.Terminal.*/**'
               - 'tests/Harbor.DesignSystem.Tests/**'
             # The interactive UI artifact job (real Ghostty under Xvfb):
@@ -2735,6 +2736,10 @@ jobs:
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Ui.App.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Ui.App.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Ui.App.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Ui.App.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             tests/Harbor.Tui.Tests/bin/Release/net11.0/*.*
             tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -3349,6 +3354,7 @@ jobs:
               Harbor.E2E.Framework.Tests
               Harbor.Tui.PerfTests
               Harbor.Ui.Framework.Tests
+              Harbor.Ui.App.Tests
               Harbor.Tui.Tests
               Harbor.Tui.RendererTests
               Harbor.Terminal.Abstractions.Tests

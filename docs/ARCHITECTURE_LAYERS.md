@@ -327,10 +327,26 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `QuestionFormView`) out of generic `Harbor.Ui.Framework.Rendering` into the CellForge
 > widget layer (`Harbor.Tui.CellForge/Widgets`) and moves `UnicodeDisplayWidth` to
 > `Harbor.Extensions`, dropping `Harbor.Abstractions.Contracts` from
-> `Harbor.Ui.Framework.Rendering` (the CellForge host stays a future row). The Phase 0 guardrails
+> `Harbor.Ui.Framework.Rendering` (the CellForge host stays a future row); F7 moves the
+> tool-call lifecycle vocabulary to `Harbor.Ui.App.State`, trims stale package/IVT
+> metadata and splits renderer-free `Harbor.Ui.Framework.Tests` from `Harbor.Ui.App.Tests`.
+> The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
 > `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
 > enforced.
+
+> **ADR-088 F7 packaging note (2026-12-27).** `Harbor.Ui.Framework` is the generic
+> meta-package over `Abstractions`, `State`, `ViewModels` and `Services`;
+> `Harbor.Ui.Framework.Rendering` is the separate packable renderer-primitives leaf.
+> Removing Harbor product types and the tool-call lifecycle vocabulary from the two
+> packages is a breaking package change, so the release plan records the major or
+> minor version bump and migration note. `Harbor.Ui.App`, `Harbor.Tui.CellForge.*`
+> (including `UiDebug`) stay non-packable, and `contrib/desktop-avalonia` is
+> explicitly outside package source compatibility (it stays in `contrib/` and is not
+> revived or built by CI). The generic modules declare no `InternalsVisibleTo`
+> friends; `Rendering` keeps only the documented CellForge and CellForge.Tests
+> fast-path friends. Generic framework tests live in the renderer-free
+> `Harbor.Ui.Framework.Tests`; Harbor product UI tests live in `Harbor.Ui.App.Tests`.
 
 ### Why so many projects in the Domain layer?
 
@@ -339,7 +355,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 | `Harbor.Abstractions` | Pure contract surface for the agent harness (LLM, tools, sessions, events, permissions, plugins). A headless consumer (CLI script, MCP bridge, test harness) can reference just this. | Contracts only — `Harbor.Abstractions.Contracts` and the BCL, no I/O. |
 | `Harbor.Abstractions.Contracts` | Holds the concrete model types (`Session`, `ContentPart`, `ToolResult`, `Usage`, etc.). They declare `namespace Harbor.Abstractions.Models` so consumers don't need a second `using`. Бывший `Harbor.Domain.dll` — переименован в F1 decoupling (ADR-007, commit fa8d3ae, 2026-08-24). | Pure data + formatters — no I/O. |
 | `Harbor.Ipc.Abstractions` | IPC contracts for the daemon/remote transport, so a client can be referenced without `Harbor.Ipc.Server` / `Harbor.Ipc.Client`. | Contracts only — `Harbor.Abstractions`, no I/O. |
-| `Harbor.Ui.Framework.Abstractions` | Generic UI contracts: diagnostics, shell chrome, navigation hosts, locale/string interfaces and tool-call state. ADR-088 F1 moved the Harbor-specific ports, strings, slash commands and overlay ids to `Harbor.Ui.App`. | Contracts only, no I/O. |
+| `Harbor.Ui.Framework.Abstractions` | Generic UI contracts: diagnostics, shell chrome, navigation hosts and locale/string interfaces. ADR-088 F1 moved the Harbor-specific ports, strings, slash commands and overlay ids to `Harbor.Ui.App`; F7 moved the tool-call lifecycle vocabulary to `Harbor.Ui.App.State` and removed the last Domain helper edge. | Contracts only, no I/O. |
 | `Harbor.Diagnostics.Abstractions`, `Harbor.Extensions` | Telemetry contracts (`ITracer`, `IMetrics`, `CorrelationContext`) and small cross-cutting helpers. | Zero Harbor references — leaves over BCL. |
 
 Projects named `-Abstractions` that are **not** in this layer: `Harbor.Terminal.Abstractions`
@@ -504,8 +520,7 @@ Corrected in #751 — see the note under the ASCII diagram above.
 inner layers never reference outer layers. The Domain layer has no inbound
 arrows from outside itself — only outbound to BCL / third-party NuGet packages, plus
 Domain-to-Domain edges *within* the layer (`Harbor.Abstractions` →
-`Harbor.Abstractions.Contracts`, `Harbor.Ipc.Abstractions` → `Harbor.Abstractions`,
-`Harbor.Ui.Framework.Abstractions` → `Harbor.Extensions`).
+`Harbor.Abstractions.Contracts`, `Harbor.Ipc.Abstractions` → `Harbor.Abstractions`).
 
 
 ### Why so many projects in the Domain layer? (the split, not the count)

@@ -22,20 +22,4 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
     <PackageReference Include="CSharpFunctionalExtensions"/>
   </ItemGroup>
-
-  <ItemGroup>
-    <InternalsVisibleTo Include="Harbor.App.Avalonia"/>
-    <InternalsVisibleTo Include="Harbor.App.Wpf"/>
-    <InternalsVisibleTo Include="Harbor.App.Maui"/>
-    <InternalsVisibleTo Include="Harbor.App.Blazor"/>
-    <InternalsVisibleTo Include="Harbor.App.Cli"/>
-    <InternalsVisibleTo Include="Harbor.Tui.Termina"/>
-    <InternalsVisibleTo Include="Harbor.Tui.TerminalGui"/>
-    <InternalsVisibleTo Include="Harbor.Tui.RazorConsole"/>
-    <InternalsVisibleTo Include="Harbor.Tui.SpectreTui"/>
-    <InternalsVisibleTo Include="Harbor.Tui.Tests"/>
-    <InternalsVisibleTo Include="Harbor.App.Avalonia.Tests"/>
-    <InternalsVisibleTo Include="Harbor.E2E.App.Avalonia"/>
-  </ItemGroup>
-
 </Project>

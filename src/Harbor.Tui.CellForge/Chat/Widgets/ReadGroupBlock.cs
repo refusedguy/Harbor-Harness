@@ -5,7 +5,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Widgets;
 

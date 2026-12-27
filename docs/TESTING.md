@@ -117,6 +117,12 @@ suite, and the skipped-tests report in CI names it.
 
 ## UI tests in CI
 
+Generic, renderer-independent framework tests live in `tests/Harbor.Ui.Framework.Tests`
+(its closure holds only the generic `Harbor.Ui.Framework*` modules and the
+contract-only TestKit support, never `Harbor.Ui.App`, CellForge/TUI or Terminal).
+Harbor product UI layer tests live in `tests/Harbor.Ui.App.Tests`; both run in the
+e2e shard.
+
 Normalized commands, one per surface:
 
 ```bash

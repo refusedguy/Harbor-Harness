@@ -97,7 +97,6 @@ public class ReadmeCoverageTests
         // gained must leave this list.
         ("Harbor.Terminal.Abstractions", new[] { "wiring" }),
         ("Harbor.Tools.Builtin", new[] { "what", "wiring" }),
-        ("Harbor.Ui.Framework", new[] { "wiring" }),
     ];
 
     /// <summary>

@@ -306,8 +306,8 @@
     },
     "15ef6855aa709aad62a8c35b0d64d6b9829102c7": {
       "members": [
-        "tests/Harbor.Ui.Framework.Tests/FileTreeLoaderTests.cs::StartedFor#0",
-        "tests/Harbor.Ui.Framework.Tests/FileTreeLoaderTests.cs::StartedFor#1"
+        "tests/Harbor.Ui.App.Tests/FileTreeLoaderTests.cs::StartedFor#0",
+        "tests/Harbor.Ui.App.Tests/FileTreeLoaderTests.cs::StartedFor#1"
       ],
       "count": 2,
       "lines": 10,
@@ -732,8 +732,8 @@
     },
     "4ce741607a4bdd97acf10101bf957841b2a79718": {
       "members": [
-        "tests/Harbor.Ui.Framework.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_ExtractsFilePaths#0",
-        "tests/Harbor.Ui.Framework.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_NonObjectJson_FallsBackToUnknown#0"
+        "tests/Harbor.Ui.App.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_ExtractsFilePaths#0",
+        "tests/Harbor.Ui.App.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_NonObjectJson_FallsBackToUnknown#0"
       ],
       "count": 2,
       "lines": 9,
@@ -1019,8 +1019,8 @@
     },
     "81ab454a4b2cf6135b84f78cdc7817507e7ceb73": {
       "members": [
-        "tests/Harbor.Ui.Framework.Tests/TabModelKeyBindingTests.cs::StoreWithTabs#0",
-        "tests/Harbor.Ui.Framework.Tests/TabStripKeyBindingTests.cs::StoreWithTabs#0"
+        "tests/Harbor.Ui.App.Tests/TabModelKeyBindingTests.cs::StoreWithTabs#0",
+        "tests/Harbor.Ui.App.Tests/TabStripKeyBindingTests.cs::StoreWithTabs#0"
       ],
       "count": 2,
       "lines": 6,
@@ -1898,8 +1898,8 @@
     },
     "f6e891c1d0cd1a3ca3f4a4ce939959452b7b49a8": {
       "members": [
-        "tests/Harbor.Ui.Framework.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_ToolTextWithTrailingWhitespace_ParsesPath#0",
-        "tests/Harbor.Ui.Framework.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_UsesUnknownWhenPathMissing#0"
+        "tests/Harbor.Ui.App.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_ToolTextWithTrailingWhitespace_ParsesPath#0",
+        "tests/Harbor.Ui.App.Tests/PanelExtractorsTests.cs::ExtractRecentChanges_UsesUnknownWhenPathMissing#0"
       ],
       "count": 2,
       "lines": 8,
@@ -1980,9 +1980,10 @@
   "exemptions": [
     {
       "paths": [
-        "tests/Harbor.Ui.Framework.Tests/**"
+        "tests/Harbor.Ui.Framework.Tests/**",
+        "tests/Harbor.Ui.App.Tests/**"
       ],
-      "reason": "#1549 owns the fixture migration in this project; #1778 says the gate reports this zone and does not block it until that ticket lands",
+      "reason": "#1549 owns the fixture migration in the UI test projects; #1778 says the gate reports this zone and does not block it until that ticket lands. ADR-088 F7 split the Harbor product tests into Harbor.Ui.App.Tests under the same exemption",
       "expires": "2026-12-31"
     },
     {

@@ -25,7 +25,7 @@
 // table to the canonical Harbor.Abstractions.Extensions.UnicodeDisplayWidth
 // (issue #2646), while the engine keeps its own independent BCL-only table.
 // It stays in the two-home inventory table, and its behavioral parity is
-// pinned by tests/Harbor.Ui.Framework.Tests/UnicodeDisplayWidthParityTests.cs
+// pinned by tests/Harbor.Tui.CellForge.Tests/UnicodeDisplayWidthParityTests.cs
 // over every BMP scalar and astral boundary samples.
 //
 // WHY THE ENGINE IS THE SOURCE OF TRUTH, AND NOT THE OTHER WAY ROUND

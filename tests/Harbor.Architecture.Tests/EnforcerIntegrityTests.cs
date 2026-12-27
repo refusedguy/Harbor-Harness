@@ -97,10 +97,10 @@ public sealed class EnforcerIntegrityTests
         // (ViewModels → Abstractions) a few lines below.
         // #567: the (ViewModels → Abstractions) exemption that sat here is GONE —
         // ToolCallViewModel.Status is a ToolCallState (the single tool-call
-        // lifecycle enum, Ui.Framework.Abstractions), so the edge was bound in
-        // IL. ADR-088 F4 moved ToolCallViewModel out of ViewModels to
-        // Harbor.Ui.App; the ViewModels ProjectReference to Harbor.Abstractions
-        // went with it, so the row is gone too.
+        // lifecycle enum, now Harbor.Ui.App.State after ADR-088 F7), so the edge
+        // was bound in IL. ADR-088 F4 moved ToolCallViewModel out of ViewModels
+        // to Harbor.Ui.App; the ViewModels ProjectReference to
+        // Harbor.Abstractions went with it, so the row is gone too.
         // ADR-088 F5c: the (Terminal.Abstractions -> Ui.App) carrier edge is GONE.
         // The plugin assemblies reference Harbor.Ui.App directly for the panel
         // contracts, so Terminal.Abstractions no longer carries it.
