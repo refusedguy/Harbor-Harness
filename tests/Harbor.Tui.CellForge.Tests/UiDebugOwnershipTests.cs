@@ -25,7 +25,7 @@ public sealed class UiDebugOwnershipTests
         await Assert.That(UiDebugStepParser.ParseMascot("3d")).IsEqualTo(MascotMode.Panel);
         await Assert.That(UiDebugStepParser.ParseQuips("ru-memes")).IsEqualTo(MascotQuipMode.RuMemes);
         await Assert.That(UiDebugStepParser.TryParseMascotState("cache-jackpot", out MascotVisualState state)).IsTrue();
-        await Assert.That(state).IsEqualTo(MascotVisualState.Success);
+        await Assert.That(state).IsEqualTo(MascotVisualState.CacheJackpot);
         await Assert.That(UiDebugStepParser.ParseMouseType("wheel-up")).IsEqualTo(MouseEventType.WheelUp);
         await Assert.That(UiDebugStepParser.ParseMouseButton("right")).IsEqualTo(MouseButton.Right);
         await Assert.That(UiDebugStepParser.ParseToastKind("warning")).IsEqualTo(ToastKind.Warning);
