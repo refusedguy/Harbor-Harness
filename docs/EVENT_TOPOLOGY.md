@@ -175,7 +175,7 @@ is the subscriber's business, and the live branches are:
   `State/ChatAppReducer.cs` + `State/UiStore.cs` to still be present, so the
   rule cannot be satisfied by deleting the *live* fold instead. It also fails on
   the two view-model *shadows* `ChatViewState.cs` used to declare, matched by
-  (name, namespace) so the live `Harbor.Ui.Framework.ViewModels` copies are
+  (name, namespace) so the live `Harbor.Ui.App.ViewModels` copies are
   never condemned.
 - **Session persistence** is a separate claim: `ISessionStore` implementations
   (Jsonl/Memory/Sqlite) are written on the agent path, **not** via bus
