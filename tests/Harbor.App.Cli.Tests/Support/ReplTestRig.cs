@@ -218,7 +218,7 @@ internal sealed class ReplTestRig : IDisposable
             input,
             sessionStore,
             updateService,
-            fileTrees,
+            panelData,
             diagnostics,
             panelSessions,
             panelRegistry,
