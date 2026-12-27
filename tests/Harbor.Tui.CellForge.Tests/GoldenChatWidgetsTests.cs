@@ -5,6 +5,7 @@ using Harbor.Ui.Framework.Services;
 using TUnit.Core;
 
 using Harbor.Ui.App.Shell;
+using Harbor.Ui.App.Overlays;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

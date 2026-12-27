@@ -3,6 +3,7 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Core;
+using Harbor.Ui.App.Overlays;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -91,9 +92,9 @@ public class FilePickerViewTests
     [Test]
     public async Task HandleKey_Enter_CommitsSelected_AndHides()
     {
-        var picker = Open();
         FilePickerItem? committed = null;
-        picker.OnCommit = item => committed = item;
+        var picker = new FilePickerView(new FilePickerController(commit: item => committed = item));
+        picker.Show(Files);
 
         _ = picker.HandleKey(Key(KeyCode.Down));
         _ = picker.HandleKey(Key(KeyCode.Enter));
@@ -106,9 +107,9 @@ public class FilePickerViewTests
     [Test]
     public async Task HandleKey_Enter_OnEmptyResults_StaysOpenWithoutCommit()
     {
-        var picker = Open();
         bool committed = false;
-        picker.OnCommit = _ => committed = true;
+        var picker = new FilePickerView(new FilePickerController(commit: _ => committed = true));
+        picker.Show(Files);
         _ = picker.HandleKey(KeyEvent.Char(new Rune('ж')));
         _ = picker.HandleKey(KeyEvent.Char(new Rune('щ')));
         _ = picker.HandleKey(Key(KeyCode.Enter));
@@ -140,7 +141,9 @@ public class FilePickerViewTests
     [Test]
     public async Task SelectedPreview_FollowsSelection_AndProviderFallback()
     {
-        var picker = Open();
+        var picker = new FilePickerView(new FilePickerController(
+            preview: static item => item.Path.EndsWith("ROADMAP.md") ? ["# Roadmap"] : null));
+        picker.Show(Files);
         await Assert.That(picker.SelectedPreview.Count).IsGreaterThan(0);
         await Assert.That(picker.SelectedPreview[0]).Contains("AgentLoop");
 
@@ -150,7 +153,6 @@ public class FilePickerViewTests
         await Assert.That(picker.SelectedPreview[0]).IsEqualTo("# Harbor");
 
         // docs/ROADMAP.md has no inline preview → provider fallback.
-        picker.PreviewProvider = static item => item.Path.EndsWith("ROADMAP.md") ? ["# Roadmap"] : null;
         _ = picker.HandleKey(Key(KeyCode.Down));
         await Assert.That(picker.SelectedItem.Value.Path).IsEqualTo("docs/ROADMAP.md");
         await Assert.That(picker.SelectedPreview[0]).IsEqualTo("# Roadmap");

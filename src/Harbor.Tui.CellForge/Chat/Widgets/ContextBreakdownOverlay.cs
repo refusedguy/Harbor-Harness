@@ -2,25 +2,16 @@ using System.Globalization;
 using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
-/// <summary>Snapshot shown by the <c>/context</c> modal.</summary>
-public sealed record ContextBreakdownData(
-    int ContextTokensUsed = 0,
-    int ContextWindow = 0,
-    long TokensIn = 0,
-    long TokensOut = 0,
-    long CacheRead = 0,
-    long CacheWrite = 0,
-    decimal CostUsd = 0m,
-    int MessageCount = 0,
-    bool IsCostUnpriced = false);
-
 /// <summary>
 /// Modal context-window breakdown opened by <c>/context</c> or a click on the
-/// footer/sidebar <c>ctx NN%</c> segment. Pure state + paint; the host feeds
-/// the snapshot from the live status/store.
+/// footer/sidebar <c>ctx NN%</c> segment. Visibility and snapshot live in the
+/// renderer-neutral <see cref="ContextBreakdownUiState" /> (ADR-088 S10); this
+/// overlay paints and forwards keys only.
 /// </summary>
 public sealed class ContextBreakdownOverlay
 {
@@ -32,17 +23,44 @@ public sealed class ContextBreakdownOverlay
 
     private const int Padding = 1;
 
-    public bool Visible { get; private set; }
+    private readonly HarborUiStore? _store;
+    private ContextBreakdownUiState _state = ContextBreakdownUiState.Empty;
 
-    public ContextBreakdownData Data { get; private set; } = new();
+    public ContextBreakdownOverlay()
+    {
+    }
+
+    /// <summary>Store-backed overlay over the shared context-breakdown slice.</summary>
+    public ContextBreakdownOverlay(HarborUiStore store)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+    }
+
+    private ContextBreakdownUiState State => _store?.State.ContextBreakdown ?? _state;
+
+    private void Apply(ContextBreakdownMsg message)
+    {
+        if (_store is not null)
+        {
+            _ = _store.Dispatch(new HarborAppMsg.ContextBreakdown(message));
+        }
+        else
+        {
+            _state = ContextBreakdownReducer.Reduce(_state, message);
+        }
+    }
+
+    public bool Visible => State.Visible;
+
+    public ContextBreakdownData Data => State.Data;
 
     public void Show(ContextBreakdownData data)
     {
-        Data = data ?? throw new ArgumentNullException(nameof(data));
-        Visible = true;
+        ArgumentNullException.ThrowIfNull(data);
+        Apply(new ContextBreakdownMsg.Show(data));
     }
 
-    public void Hide() => Visible = false;
+    public void Hide() => Apply(new ContextBreakdownMsg.Hide());
 
     /// <summary>Esc / q / Enter closes the modal; every key is swallowed while open.</summary>
     public bool HandleKey(in KeyEvent key)

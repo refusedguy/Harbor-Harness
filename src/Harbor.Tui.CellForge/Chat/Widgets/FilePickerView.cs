@@ -1,111 +1,85 @@
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Overlays;
 
 using CSharpFunctionalExtensions;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
-/// One file entry of the file picker: display path plus optional detail,
-/// directory flag, and inline preview lines supplied by the host.
-/// </summary>
-public sealed record FilePickerItem(
-    string Path,
-    string Detail = "",
-    bool IsDirectory = false,
-    IReadOnlyList<string>? PreviewLines = null);
-
-/// <summary>
 /// Fuzzy file picker overlay (bubbles filepicker pattern): fuzzy-filtered
-/// file list with a side preview of the selected entry. Needed by
-/// @-mentions/pickers. The view is UI-only — the host supplies
-/// <see cref="FilePickerItem" />s (including preview lines) and subscribes
-/// via <see cref="OnCommit" />; file-system access stays out of the widget.
-/// Paint draws a bordered box; the host decides overlay placement by passing
-/// a <see cref="Rect" />. When the box is wide enough the right pane shows
-/// the selected entry preview, otherwise the list takes the full width.
-///
-/// Selection + scroll live outside the widget (#1158, ratatui
-/// <c>StatefulWidget</c> analog, same recipe as <c>GenericTable</c> #1371):
-/// <see cref="State"/> survives frames and owns the result-list axis, while
-/// this type owns content (files, query, filter) and geometry.
-/// <see cref="Paint(ScreenBuffer, Rect, GenericNavState)"/> renders with any
-/// count-compatible state, so two pickers can share one. The legacy
-/// selection API + <see cref="Paint(ScreenBuffer, Rect)"/> path is unchanged.
+/// file list with a side preview of the selected entry. State, catalog
+/// filtering, selection and preview resolution live in the renderer-neutral
+/// <see cref="FilePickerController" /> / <see cref="FilePickerUiState" />
+/// (ADR-088 S10); this widget decodes keys, owns paint and keeps the optional
+/// external <see cref="GenericNavState" /> highlight/scroll cache.
 /// </summary>
 public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
 {
-    private const int PageRows = 5;
-
     /// <summary>Max preview body lines kept per item (host may supply more; extras are clipped).</summary>
-    public const int MaxPreviewLines = 32;
+    public const int MaxPreviewLines = FilePickerUiState.MaxPreviewLines;
 
-    private IReadOnlyList<FilePickerItem> _files = [];
-    private List<FilePickerItem> _results = [];
-    private string _query = string.Empty;
-    private int _selected;
-    private int _offset;
-
-    /// <summary>Rows the last Paint actually showed — drives list scrolling on move.</summary>
+    private readonly FilePickerController _controller;
     private int _lastRows = 8;
     private readonly GenericNavState _navState = new();
 
+    public FilePickerView()
+        : this(new FilePickerController(filter: FilterWithEngine))
+    {
+    }
+
+    /// <summary>Adapter over an app-owned picker controller.</summary>
+    public FilePickerView(FilePickerController controller)
+    {
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
+    }
+
+    /// <summary>Exact engine fuzzy matcher kept as the CellForge adapter filter.</summary>
+    public static IReadOnlyList<FilePickerItem> FilterWithEngine(
+        string query,
+        IReadOnlyList<FilePickerItem> files) =>
+        FuzzyMatcher.Filter(query, files, static f => f.Path + " " + f.Detail);
+
+    /// <summary>App-owned controller painted and forwarded by this widget.</summary>
+    public FilePickerController Controller => _controller;
+
     /// <summary>
     /// External navigation state (selection + scroll), count-synced with
-    /// <see cref="Results"/> on every <see cref="Refilter"/>/<see cref="Show"/>/<see cref="Hide"/>.
-    /// Mutating it directly (e.g. <see cref="GenericNavState.SelectNext"/>) drives
-    /// the <see cref="Paint(ScreenBuffer, Rect, GenericNavState)"/> overload.
+    /// <see cref="Results"/> on every refilter/show/hide.
     /// </summary>
     public GenericNavState State => _navState;
 
-    /// <summary>Invoked with the chosen file on Enter; the picker hides itself first.</summary>
-    public Action<FilePickerItem>? OnCommit { get; set; }
+    public bool Visible => _controller.Visible;
 
-    /// <summary>Lazy preview fallback when the selected item carries no inline lines.</summary>
-    public Func<FilePickerItem, IReadOnlyList<string>?>? PreviewProvider { get; set; }
-
-    public bool Visible { get; private set; }
-
-    public string Query => _query;
+    public string Query => _controller.Query;
 
     /// <summary>Current filtered+ranked result set (all files when the query is empty).</summary>
-    public IReadOnlyList<FilePickerItem> Results => _results;
+    public IReadOnlyList<FilePickerItem> Results => _controller.Results;
 
     /// <summary>Index into <see cref="Results" />.</summary>
-    public int SelectedIndex => _selected;
+    public int SelectedIndex => _controller.SelectedIndex;
 
     /// <summary>
     ///     Currently selected entry, or <see cref="Maybe{T}.None" /> when the result set is
     ///     empty. An empty set is not a missing value, it is a state the picker is in
     ///     (#592).
     /// </summary>
-    public Maybe<FilePickerItem> SelectedItem =>
-        _results.Count == 0
-            ? Maybe<FilePickerItem>.None
-            : Maybe.From(_results[Math.Min(_selected, _results.Count - 1)]);
+    public Maybe<FilePickerItem> SelectedItem => _controller.SelectedItem;
 
     /// <summary>Preview lines for the selected entry (provider fallback, clipped to <see cref="MaxPreviewLines" />).</summary>
-    public IReadOnlyList<string> SelectedPreview => ResolvePreview(SelectedItem);
+    public IReadOnlyList<string> SelectedPreview => _controller.SelectedPreview;
 
     public void Show(IReadOnlyList<FilePickerItem> files)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(files);
-        _files = files;
-        _query = string.Empty;
-        _selected = 0;
-        _offset = 0;
-        Visible = true;
-        Refilter();
+        _controller.Show(files);
+        SyncNavState();
     }
 
     public void Hide()
     {
-        Visible = false;
-        _results = [];
-        _query = string.Empty;
-        _selected = 0;
-        _offset = 0;
+        _controller.Hide();
         _navState.SetContent(0);
     }
 
@@ -127,51 +101,50 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
                 return true;
 
             case KeyCode.Enter:
-                if (_results.Count > 0)
+                _ = _controller.CommitSelected();
+                if (!Visible)
                 {
-                    var chosen = _results[Math.Min(_selected, _results.Count - 1)];
-                    Hide();
-                    OnCommit?.Invoke(chosen);
+                    _navState.SetContent(0);
                 }
 
                 return true;
 
-            case KeyCode.Up when _results.Count > 0:
+            case KeyCode.Up when Results.Count > 0:
                 Move(-1);
                 return true;
 
-            case KeyCode.Down when _results.Count > 0:
+            case KeyCode.Down when Results.Count > 0:
                 Move(1);
                 return true;
 
-            case KeyCode.PageUp when _results.Count > 0:
-                Move(-PageRows);
+            case KeyCode.PageUp when Results.Count > 0:
+                Move(-FilePickerUiState.PageRows);
                 return true;
 
-            case KeyCode.PageDown when _results.Count > 0:
-                Move(PageRows);
+            case KeyCode.PageDown when Results.Count > 0:
+                Move(FilePickerUiState.PageRows);
                 return true;
 
-            case KeyCode.Home when _results.Count > 0:
+            case KeyCode.Home when Results.Count > 0:
                 MoveTo(0);
                 return true;
 
-            case KeyCode.End when _results.Count > 0:
-                MoveTo(_results.Count - 1);
+            case KeyCode.End when Results.Count > 0:
+                MoveTo(Results.Count - 1);
                 return true;
 
             case KeyCode.Backspace:
-                if (_query.Length > 0)
+                if (Query.Length > 0)
                 {
-                    _query = _query[..^1];
-                    Refilter();
+                    _controller.Backspace();
+                    SyncNavState();
                 }
 
                 return true;
 
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
-                _query += key.Character.ToString();
-                Refilter();
+                _controller.Append(key.Character.ToString());
+                SyncNavState();
                 return true;
 
             default:
@@ -185,15 +158,14 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
     /// pane when wide enough, and a hint footer. Pure over state — no layout
     /// side effects.
     /// </summary>
-    /// <remarks>Legacy path: highlights the widget-local selection, scrolled by the widget-local offset.</remarks>
+    /// <remarks>Legacy path: highlights the app-owned selection, scrolled by its owned offset.</remarks>
     public void Paint(ScreenBuffer buffer, Rect rect) => PaintCore(buffer, rect, null);
 
     /// <summary>
     /// Paints with an external navigation state (#1158): when <paramref
     /// name="navState"/> is count-compatible (<c>Count == Results.Count</c>)
     /// the highlight and scroll come from it, so one state object can drive
-    /// two pickers; otherwise falls back to the widget-local selection. The
-    /// query/filter axis stays widget-local.
+    /// two pickers; otherwise falls back to the app-owned selection.
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect, GenericNavState navState)
     {
@@ -212,14 +184,14 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         int innerW = rect.Width - 2;
 
         var queryStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        string queryText = "> " + _query;
+        string queryText = "> " + Query;
         buffer.SetText(rect.X + 1, rect.Y + 1, PanelChrome.FitOverlayText(queryText, innerW), queryStyle);
 
         int listTop = rect.Y + 2;
         int availableRows = rect.Height - 3 - 1; // query row + hint footer
         int selIdx;
         int visOff;
-        if (navState is not null && _results.Count > 0 && navState.Count == _results.Count)
+        if (navState is not null && Results.Count > 0 && navState.Count == Results.Count)
         {
             navState.Sync(Math.Max(1, availableRows));
             selIdx = navState.Selected;
@@ -228,9 +200,9 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         else
         {
             _lastRows = Math.Max(1, availableRows);
-            EnsureVisible();
-            selIdx = _results.Count > 0 ? Math.Min(_selected, _results.Count - 1) : -1;
-            visOff = _offset;
+            _controller.EnsureVisible(_lastRows);
+            selIdx = Results.Count > 0 ? Math.Min(SelectedIndex, Results.Count - 1) : -1;
+            visOff = Controller.State.ScrollOffset;
         }
 
         // Wide box → list | preview split; narrow box → list only.
@@ -252,14 +224,14 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         var itemCatalog = new StyleCatalog(titleStyle, Selected: selectedStyle);
 
         int painted = 0;
-        for (int i = 0; i < _results.Count && painted < availableRows; i++)
+        for (int i = 0; i < Results.Count && painted < availableRows; i++)
         {
             if (i < visOff)
             {
                 continue;
             }
 
-            var item = _results[i];
+            var item = Results[i];
             int y = listTop + painted;
             bool isPicked = i == selIdx;
             string glyph = item.IsDirectory ? "▸ " : "· ";
@@ -279,22 +251,22 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
             painted++;
         }
 
-        if (_results.Count == 0 && availableRows > 0)
+        if (Results.Count == 0 && availableRows > 0)
         {
             // Empty filter result: say so instead of a dead blank box.
             const string empty = "(no matches)";
             buffer.SetText(rect.X + 1, listTop, PanelChrome.FitOverlayText(empty, listW), ChatPalette.Dim);
         }
-        else if (_results.Count - visOff > availableRows)
+        else if (Results.Count - visOff > availableRows)
         {
-            var more = $"… +{_results.Count - visOff - availableRows}";
+            var more = $"… +{Results.Count - visOff - availableRows}";
             buffer.SetText(rect.X + 1, rect.Bottom - 2, PanelChrome.FitOverlayText(more, listW), detailStyle);
         }
 
         if (split)
         {
-            Maybe<FilePickerItem> previewSel = selIdx >= 0 && selIdx < _results.Count
-                ? Maybe<FilePickerItem>.From(_results[selIdx])
+            Maybe<FilePickerItem> previewSel = selIdx >= 0 && selIdx < Results.Count
+                ? Maybe<FilePickerItem>.From(Results[selIdx])
                 : Maybe<FilePickerItem>.None;
             PaintPreview(buffer, previewX, listTop, previewW, availableRows, previewSel);
         }
@@ -310,51 +282,18 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
 
     private void Move(int delta)
     {
-        _selected = Math.Clamp(_selected + delta, 0, _results.Count - 1);
-        EnsureVisible();
+        _controller.Move(delta, _lastRows);
     }
 
     private void MoveTo(int index)
     {
-        _selected = Math.Clamp(index, 0, _results.Count - 1);
-        EnsureVisible();
+        _controller.MoveTo(index, _lastRows);
     }
 
-    private void Refilter()
+    private void SyncNavState()
     {
-        // Filter's result is a thread-local buffer reused by the next filter;
-        // keep a stable copy for this picker's selection and preview state.
-        _results = new List<FilePickerItem>(FuzzyMatcher.Filter(_query, _files, static f => f.Path + " " + f.Detail));
-        _selected = 0;
-        _offset = 0;
-        _navState.SetContent(_results.Count);
-        EnsureVisible();
-    }
-
-    private void EnsureVisible()
-    {
-        if (_results.Count == 0)
-        {
-            return;
-        }
-
-        if (_selected < 0)
-        {
-            _selected = 0;
-        }
-        else if (_selected >= _results.Count)
-        {
-            _selected = _results.Count - 1;
-        }
-
-        if (_selected < _offset)
-        {
-            _offset = _selected;
-        }
-        else if (_selected >= _offset + _lastRows)
-        {
-            _offset = _selected - _lastRows + 1;
-        }
+        _navState.SetContent(Results.Count);
+        _controller.EnsureVisible(_lastRows);
     }
 
     private void PaintPreview(ScreenBuffer buffer, int x, int top, int width, int rows, Maybe<FilePickerItem> previewSel)
@@ -398,34 +337,8 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         }
     }
 
-    private IReadOnlyList<string> ResolvePreview(Maybe<FilePickerItem> selected)
-    {
-        if (selected.HasNoValue)
-        {
-            return [];
-        }
-
-        FilePickerItem item = selected.Value;
-
-        IReadOnlyList<string>? lines = item.PreviewLines ?? PreviewProvider?.Invoke(item);
-        if (lines is null || lines.Count == 0)
-        {
-            return item.IsDirectory ? ["(directory)"] : [];
-        }
-
-        if (lines.Count <= MaxPreviewLines)
-        {
-            return lines;
-        }
-
-        var clipped = new List<string>(MaxPreviewLines);
-        for (int i = 0; i < MaxPreviewLines; i++)
-        {
-            clipped.Add(lines[i] ?? string.Empty);
-        }
-
-        return clipped;
-    }
+    private IReadOnlyList<string> ResolvePreview(Maybe<FilePickerItem> selected) =>
+        _controller.ResolvePreview(selected);
 
     private static string TruncateMiddle(string path, int max)
     {

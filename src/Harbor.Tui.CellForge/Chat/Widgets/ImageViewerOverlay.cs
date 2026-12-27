@@ -1,4 +1,6 @@
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering;
 
 using CSharpFunctionalExtensions;
@@ -41,25 +43,50 @@ public sealed class ImageViewerOverlay
     public const int MinHeight = 6;
 
     /// <summary>Lower zoom clamp (percent of the block's fitted size).</summary>
-    public const int MinZoom = 25;
+    public const int MinZoom = ImageViewerUiState.MinZoom;
 
     /// <summary>Upper zoom clamp (percent of the block's fitted size).</summary>
-    public const int MaxZoom = 400;
+    public const int MaxZoom = ImageViewerUiState.MaxZoom;
 
     /// <summary>Zoom applied per <c>+</c>/<c>-</c> press (percentage points).</summary>
-    public const int ZoomStep = 25;
+    public const int ZoomStep = ImageViewerUiState.ZoomStep;
 
     /// <summary>Rows the caption + hint chrome costs inside the box.</summary>
     private const int ChromeRows = 4;
 
+    private readonly HarborUiStore? _store;
+    private ImageViewerUiState _state = ImageViewerUiState.Empty;
     private ImageBlock? _block;
     private IInlineImageSink? _sink;
-    private int _zoom = 100;
 
-    public bool Visible { get; private set; }
+    public ImageViewerOverlay()
+    {
+    }
+
+    /// <summary>Store-backed viewer over the shared image-viewer slice.</summary>
+    public ImageViewerOverlay(HarborUiStore store)
+    {
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+    }
+
+    private ImageViewerUiState State => _store?.State.ImageViewer ?? _state;
+
+    private void Apply(ImageViewerMsg message)
+    {
+        if (_store is not null)
+        {
+            _ = _store.Dispatch(new HarborAppMsg.ImageViewer(message));
+        }
+        else
+        {
+            _state = ImageViewerReducer.Reduce(_state, message);
+        }
+    }
+
+    public bool Visible => State.IsOpen;
 
     /// <summary>Zoom in percent, always within [<see cref="MinZoom" />, <see cref="MaxZoom" />].</summary>
-    public int Zoom => _zoom;
+    public int Zoom => State.Zoom;
 
     /// <summary>
     ///     The block under inspection, or <see cref="Maybe{T}.None" /> while closed. The
@@ -78,24 +105,22 @@ public sealed class ImageViewerOverlay
         Harbor.Abstractions.Extensions.Ensure.NotNull(block);
         _block = block;
         _sink = sink;
-        _zoom = 100;
-        Visible = true;
+        Apply(new ImageViewerMsg.Open());
     }
 
     /// <summary>Closes the viewer and drops the block reference with it.</summary>
     public void Hide()
     {
-        Visible = false;
         _block = null;
         _sink = null;
-        _zoom = 100;
+        Apply(new ImageViewerMsg.Close());
     }
 
     /// <summary>Zoom in one step, clamped.</summary>
-    public void ZoomIn() => SetZoom(_zoom + ZoomStep);
+    public void ZoomIn() => Apply(new ImageViewerMsg.ZoomIn());
 
     /// <summary>Zoom out one step, clamped.</summary>
-    public void ZoomOut() => SetZoom(_zoom - ZoomStep);
+    public void ZoomOut() => Apply(new ImageViewerMsg.ZoomOut());
 
     /// <summary>
     /// Routes a decoded key. Esc / q / Enter all close (a second Enter is the
@@ -160,8 +185,6 @@ public sealed class ImageViewerOverlay
     /// </summary>
     public const int OverlayZIndex = 1;
 
-    private void SetZoom(int zoom) => _zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
-
     /// <summary>
     /// Fullscreen box: the whole viewport when it fits the minimums, default
     /// (empty) otherwise. Single source of truth for <see cref="Paint" /> and
@@ -216,7 +239,7 @@ public sealed class ImageViewerOverlay
         buffer.Fill(box, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
         PanelChrome.PaintBorderBox(buffer, box, BoxStyle.SquareFrame);
 
-        string header = $"{block.Name}  {block.Dimensions ?? block.MimeType}  zoom {_zoom}%";
+        string header = $"{block.Name}  {block.Dimensions ?? block.MimeType}  zoom {Zoom}%";
         buffer.SetText(box.X + 1, box.Y + 1, UnicodeTruncation.Truncate(header, innerW, UnicodeTruncation.Ellipsis),
             PanelChrome.TitleStyle);
 
@@ -255,7 +278,7 @@ public sealed class ImageViewerOverlay
             return default;
         }
 
-        double scale = _zoom / 100.0;
+        double scale = Zoom / 100.0;
         int cols = Math.Clamp((int)Math.Round(fitW * scale), 1, availW);
         int rows = Math.Clamp((int)Math.Round(fitRows * scale), 1, bodyH);
 

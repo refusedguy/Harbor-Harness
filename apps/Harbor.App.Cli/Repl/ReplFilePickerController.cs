@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.App.Cli.Commands;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
@@ -12,25 +13,23 @@ namespace Harbor.App.Cli.Repl;
 /// </summary>
 internal sealed class ReplFilePickerController(CellForgeReplRunner host)
 {
+    private FilePickerController? _controller;
     private FilePickerView? _picker;
     private FilePickerOverlayLayer? _layer;
     private int _replaceStart = -1;
     private int _replaceLength;
 
+    /// <summary>App-owned picker controller over the shared picker state.</summary>
+    internal FilePickerController Controller => _controller ??= new FilePickerController(Commit, ReadPreview, FilePickerView.FilterWithEngine);
+
     /// <summary>The at-mention file picker widget.</summary>
-    internal FilePickerView Picker => _picker ??= CreatePicker();
+    internal FilePickerView Picker => _picker ??= new FilePickerView(Controller);
 
     /// <summary>Overlay layer that paints and hit-tests the file picker.</summary>
     internal FilePickerOverlayLayer Layer => _layer ??= new FilePickerOverlayLayer(Picker);
 
     /// <summary>True while the picker is open.</summary>
     internal bool Visible => Picker.Visible;
-
-    private FilePickerView CreatePicker() => new()
-    {
-        OnCommit = Commit,
-        PreviewProvider = ReadPreview,
-    };
 
     internal async Task OpenAsync(CancellationToken ct)
     {
@@ -52,7 +51,7 @@ internal sealed class ReplFilePickerController(CellForgeReplRunner host)
             allowEmptyStdout: true).ConfigureAwait(false);
         IReadOnlyList<FilePickerItem> files = listed.IsSuccess
             ? FilePickerCatalog.ParseRgFiles(listed.Value, directory)
-            : Array.Empty<FilePickerItem>();
+            : [];
         _replaceStart = trigger.AnchorIndex;
         _replaceLength = 1 + trigger.QueryLength;
         Picker.Show(files);

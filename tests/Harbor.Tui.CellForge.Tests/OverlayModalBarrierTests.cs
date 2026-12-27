@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Overlays;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

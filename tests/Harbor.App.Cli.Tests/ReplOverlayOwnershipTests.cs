@@ -12,6 +12,7 @@ using TUnit.Assertions;
 using InputEvent = Harbor.Tui.CellForge.Input.InputEvent;
 using PasteEvent = Harbor.Tui.CellForge.Input.PasteEvent;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Overlays;
 
 namespace Harbor.App.Cli.Tests;
 

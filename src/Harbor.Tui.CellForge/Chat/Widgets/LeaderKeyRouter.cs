@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Input;
+using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -27,26 +28,25 @@ namespace Harbor.Tui.CellForge.Widgets;
 public sealed class LeaderKeyRouter
 {
     /// <summary>Chord resolve window in ms (arm → key). Mirrors opencode's leader timeout.</summary>
-    public const int TimeoutMs = PendingChordQueue<HarborAppMsg>.TimeoutMs;
+    public const int TimeoutMs = LeaderKeyUiState.TimeoutMs;
 
     private readonly Dictionary<char, Action> _bindings = [];
     private readonly Dictionary<char, (HarborAppMsg Msg, Action? Run)> _messages = [];
 
-    // #2359: one pending-chord queue for every chord router. The 2000 ms arm
-    // window and the staged message live in the engine primitive, so this
-    // router owns only the chord vocabulary (Ctrl+X and its bound chars) —
-    // no second timing implementation, no second pending state.
-    private readonly PendingChordQueue<HarborAppMsg> _pending = new();
+    // ADR-088 S10: the arm window and staged message live in the
+    // renderer-neutral LeaderKeyUiState/LeaderKeyReducer; this router keeps
+    // only the chord vocabulary (Ctrl+X and its bound chars) and key decoding.
+    private LeaderKeyUiState _state = LeaderKeyUiState.Empty;
 
     /// <summary>True while a leader press is awaiting its chord.</summary>
-    public bool IsPending => _pending.IsPending;
+    public bool IsPending => _state.IsPending;
 
     /// <summary>
     /// Last msg-bound chord resolved by <see cref="HandleKey"/>, awaiting a
     /// host <see cref="TakePendingMsg"/> drain. Null when no msg-bound chord
     /// fired since the last drain.
     /// </summary>
-    public HarborAppMsg? PendingMsg => _pending.Pending;
+    public HarborAppMsg? PendingMsg => _state.PendingMessage;
 
     /// <summary>Registers a single-character chord. Re-binding replaces.</summary>
     public void Bind(char chord, Action action)
@@ -72,7 +72,12 @@ public sealed class LeaderKeyRouter
     /// returned value through <c>UiStore.Dispatch</c>. Mirrors the palette's
     /// <c>TakePendingCommit</c> hand-off: no host-side chord stacks.
     /// </summary>
-    public HarborAppMsg? TakePendingMsg() => _pending.Take();
+    public HarborAppMsg? TakePendingMsg()
+    {
+        (LeaderKeyUiState next, HarborAppMsg? message) = LeaderKeyReducer.Take(_state);
+        _state = next;
+        return message;
+    }
 
     /// <summary>
     /// Removes a chord binding (action and message forms). The chord returns
@@ -90,7 +95,12 @@ public sealed class LeaderKeyRouter
     /// Disarms a pending leader press without resolving (escape-clears-pending).
     /// Returns true when a pending press was actually cleared.
     /// </summary>
-    public bool Cancel() => _pending.Cancel();
+    public bool Cancel()
+    {
+        (LeaderKeyUiState next, bool cancelled) = LeaderKeyReducer.Cancel(_state);
+        _state = next;
+        return cancelled;
+    }
 
     /// <summary>
     /// Feeds a key event. Returns true when the event was consumed (the leader
@@ -101,17 +111,14 @@ public sealed class LeaderKeyRouter
     public bool HandleKey(in KeyEvent key, long nowMs)
     {
         // Same order as before: expiry first, then the unarmed leader check,
-        // then escape. Only the state moved — into the shared queue.
-        if (_pending.IsPending && !_pending.IsWithinWindow(nowMs))
-        {
-            _ = _pending.Cancel(); // window expired
-        }
+        // then escape. The pending machine lives in LeaderKeyReducer.
+        _state = LeaderKeyReducer.ExpireIfNeeded(_state, nowMs);
 
-        if (!_pending.IsPending)
+        if (!_state.IsPending)
         {
             if (IsLeaderPress(key))
             {
-                _ = _pending.TryArm(nowMs);
+                _state = LeaderKeyReducer.Arm(_state, nowMs);
                 return true;
             }
 
@@ -120,11 +127,11 @@ public sealed class LeaderKeyRouter
 
         if (key.Key == KeyCode.Escape)
         {
-            _ = _pending.Cancel(); // escape-clears-pending
+            (_state, _) = LeaderKeyReducer.Cancel(_state); // escape-clears-pending
             return true;
         }
 
-        _ = _pending.TryResolve(nowMs); // in-window; disarm
+        (_state, _) = LeaderKeyReducer.Resolve(_state, nowMs); // in-window; disarm
         if (key.Key != KeyCode.Char || !key.Modifiers.IsUnmodified())
         {
             return true; // armed but not a plain char — consume and disarm
@@ -133,7 +140,7 @@ public sealed class LeaderKeyRouter
         char chord = char.ToLowerInvariant((char)key.Character.Value);
         if (_messages.TryGetValue(chord, out var bound))
         {
-            _pending.Stage(bound.Msg);
+            _state = LeaderKeyReducer.Stage(_state, bound.Msg);
             bound.Run?.Invoke();
         }
         else if (_bindings.TryGetValue(chord, out var action))
