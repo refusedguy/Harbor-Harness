@@ -10,7 +10,9 @@ using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Application.Diagnostics;
 using Harbor.Application.Filesystem;
+using Harbor.Application.Interaction;
 using Harbor.Application.Observability;
+using Harbor.Application.Permissions;
 using Harbor.Ipc.Operations;
 using Harbor.Ipc.Protocol;
 using Harbor.Registries.Tools;
@@ -37,7 +39,7 @@ internal static class TestHost
     ///     them. Used by tests that need a working IHarborClient without a
     ///     real LLM provider.
     /// </summary>
-    public static IServiceProvider Build(Action<IServiceCollection>? configure = null)
+    public static IServiceProvider Build(Action<IServiceCollection>? configure = null, bool includeBroker = true)
     {
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Debug));
@@ -63,7 +65,30 @@ internal static class TestHost
         services.AddSingleton(sp => new TurnChangeOracle(
             sp.GetRequiredService<IEventBus>(),
             sp.GetRequiredService<ILogger<TurnChangeOracle>>()));
+        services.AddSingleton(sp => new UserQuestionService(
+            sp.GetRequiredService<ILogger<UserQuestionService>>()));
+        services.AddSingleton<Harbor.Abstractions.Interaction.IUserQuestionService>(
+            sp => sp.GetRequiredService<UserQuestionService>());
+        services.AddSingleton(sp => new PermissionService(
+            sp.GetRequiredService<IAgentRegistry>(),
+            sp.GetRequiredService<ILogger<PermissionService>>()));
+        services.AddSingleton<Harbor.Abstractions.Permissions.IPermissionService>(
+            sp => sp.GetRequiredService<PermissionService>());
         configure?.Invoke(services);
+        if (includeBroker)
+        {
+            services.AddSingleton(sp =>
+            {
+                var broker = new InteractionBroker(
+                    sp.GetRequiredService<IAgent>(),
+                    sp.GetRequiredService<ILogger<InteractionBroker>>());
+                broker.AttachTo(
+                    sp.GetRequiredService<PermissionService>(),
+                    sp.GetRequiredService<UserQuestionService>());
+                return broker;
+            });
+        }
+
         services.AddSingleton(sp => new HarborDaemonOperations(
             sp.GetRequiredService<IAgent>(),
             sp.GetRequiredService<IAgentRegistry>(),
@@ -89,13 +114,15 @@ internal static class TestHost
     /// </summary>
     public static RequestDispatcher BuildDispatcher(
         IServiceProvider sp,
-        ILogger<RequestDispatcher>? logger = null)
+        ILogger<RequestDispatcher>? logger = null,
+        bool includeBroker = true)
     {
         var leases = new SessionLeaseRegistry();
         var broadcaster = new EventBroadcaster(
             sp.GetRequiredService<IEventBus>(),
             new LoggerFactory().CreateLogger<EventBroadcaster>(),
             leases);
+        InteractionBroker? broker = includeBroker ? sp.GetService<InteractionBroker>() : null;
         RequestHandlerRegistry registry = RequestHandlerRegistry.CreateDefault(
             sp.GetRequiredService<IAgent>(),
             sp.GetRequiredService<IAgentRegistry>(),
@@ -104,7 +131,8 @@ internal static class TestHost
             sp.GetRequiredService<IToolRegistry>(),
             broadcaster,
             leases,
-            operations: sp.GetService<HarborDaemonOperations>());
+            operations: sp.GetService<HarborDaemonOperations>(),
+            interactions: broker);
         return new RequestDispatcher(
             registry,
             leases,

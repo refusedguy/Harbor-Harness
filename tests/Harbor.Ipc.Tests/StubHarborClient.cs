@@ -51,6 +51,10 @@ internal sealed class StubHarborClient : IHarborClient
 
     public List<string> SetProviderKeys { get; } = [];
 
+    public List<ApprovalReply> ApprovalReplies { get; } = [];
+
+    public List<QuestionReply> QuestionReplies { get; } = [];
+
     /// <summary>Last <c>sinceSequence</c> cursor passed to <see cref="SubscribeToEventsAsync" />.</summary>
     public ulong? LastSinceSequence { get; private set; }
 
@@ -270,6 +274,22 @@ internal sealed class StubHarborClient : IHarborClient
     {
         PanelCalls++;
         return Task.FromResult(Result.Success(new PanelDataResult((int)query.Kind, "{}")));
+    }
+
+    public Task<Result<InteractionReplyResult>> RespondApprovalAsync(
+        ApprovalReply reply,
+        CancellationToken ct = default)
+    {
+        ApprovalReplies.Add(reply);
+        return Task.FromResult(Result.Success(new InteractionReplyResult(InteractionReplyOutcomes.Accepted)));
+    }
+
+    public Task<Result<InteractionReplyResult>> RespondQuestionAsync(
+        QuestionReply reply,
+        CancellationToken ct = default)
+    {
+        QuestionReplies.Add(reply);
+        return Task.FromResult(Result.Success(new InteractionReplyResult(InteractionReplyOutcomes.Accepted)));
     }
 
     public Task<Result<Session>> CreateSessionAsync(string dir, string agent, string provider, string model, CancellationToken ct = default)

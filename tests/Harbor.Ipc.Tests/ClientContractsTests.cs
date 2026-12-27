@@ -57,12 +57,12 @@ public class ClientContractsTests
     }
 
     [Test]
-    public async Task InProcess_NewRoleOperations_AreWired_AndInteractionsStayFailClosed()
+    public async Task InProcess_NewRoleOperations_AreWired_AndAbsentBrokerStaysFailClosed()
     {
         IServiceProvider sp = TestHost.Build();
         sp.GetRequiredService<IAgentRegistry>().Register(
             AgentDefinition.CodeDefault("test-model", "ollama"));
-        await using var client = NewInProcess(sp);
+        await using var client = NewInProcess(sp, includeBroker: false);
 
         Result<Session> created = await client.CreateSessionAsync("/tmp/ipc-wired", "code", "ollama", "test-model");
         await Assert.That(created.IsSuccess).IsTrue();
@@ -83,6 +83,8 @@ public class ClientContractsTests
             new PanelDataQuery(PanelDataKind.Diagnostics));
         await Assert.That(panel.IsSuccess).IsTrue();
 
+        // Without a broker wired into the client, approvals/questions stay
+        // explicitly fail-closed instead of claiming success.
         Result<InteractionReplyResult> approval = await client.RespondApprovalAsync(
             new ApprovalReply("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false));
         Result<InteractionReplyResult> question = await client.RespondQuestionAsync(
@@ -124,8 +126,8 @@ public class ClientContractsTests
             await Assert.That(capabilities.Contains(HarborProtocol.Steering)).IsTrue();
             await Assert.That(capabilities.Contains(HarborProtocol.Settings)).IsTrue();
             await Assert.That(capabilities.Contains(HarborProtocol.PanelData)).IsTrue();
-            await Assert.That(capabilities.Contains(HarborProtocol.Interactions)).IsFalse()
-                .Because("interaction handlers stay fail-closed until the InteractionBroker slice, so the daemon must not advertise them");
+            await Assert.That(capabilities.Contains(HarborProtocol.Interactions)).IsTrue()
+                .Because("the test host wires the InteractionBroker, so the daemon actually serves interactions end-to-end");
             await Assert.That(client.ConnectionState.IsConnected).IsTrue();
             await Assert.That(states).Contains(ConnectionStatus.Connected);
 
@@ -140,8 +142,9 @@ public class ClientContractsTests
 
             Result<InteractionReplyResult> reply = await client.RespondApprovalAsync(
                 new ApprovalReply("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false));
-            await Assert.That(reply.IsFailure).IsTrue();
-            await Assert.That(reply.Error).Contains(HarborClientErrors.Unsupported);
+            await Assert.That(reply.IsSuccess).IsTrue();
+            await Assert.That(reply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Stale)
+                .Because("an unknown interaction id is rejected as stale, never accepted");
 
             await client.DisconnectAsync();
             await Assert.That(client.ConnectionState.Phase).IsEqualTo(ConnectionPhase.Disconnected);
@@ -153,32 +156,43 @@ public class ClientContractsTests
     }
 
     [Test]
-    public async Task InteractionRequestHandlers_AreRegisteredAndFailClosedWithoutLeakingSecrets()
+    public async Task InteractionRequestHandlers_FailClosedWithoutBroker_AndRejectStaleWithoutLeakingSecrets()
     {
         IServiceProvider sp = TestHost.Build();
         var logger = new RecordingLogger<RequestDispatcher>();
-        RequestDispatcher dispatcher = TestHost.BuildDispatcher(sp, logger);
+        RequestDispatcher withoutBroker = TestHost.BuildDispatcher(sp, logger, includeBroker: false);
+        RequestDispatcher withBroker = TestHost.BuildDispatcher(sp, logger);
 
+        const string secret = "sk-request-secret-sentinel-12345";
+        byte[] questionBytes = QuestionReplyCodec.Serialize(new QuestionReply("s1", "q1", []));
         HarborRequest[] requests =
         [
             new RespondApprovalRequest("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false),
-            new RespondQuestionRequest("s1", "q1", [1, 2, 3]),
+            new RespondQuestionRequest("s1", "q1", questionBytes),
         ];
 
-        const string secret = "sk-request-secret-sentinel-12345";
         foreach (HarborRequest request in requests)
         {
-            HarborResponse response = await dispatcher.DispatchAsync(request, null, null);
+            HarborResponse response = await withoutBroker.DispatchAsync(request, null, null);
             var error = response as ErrorResponse;
             await Assert.That(error).IsNotNull()
-                .Because($"{request.GetType().Name} must stay fail-closed until the InteractionBroker slice");
+                .Because($"{request.GetType().Name} must stay fail-closed without an InteractionBroker");
             await Assert.That(error!.RequestId).IsEqualTo(request.RequestId);
             await Assert.That(error.Message).StartsWith($"{HarborClientErrors.Unsupported}:{request.GetType().Name}:");
             await Assert.That(error.Message).DoesNotContain(secret);
+
+            HarborResponse staleResponse = await withBroker.DispatchAsync(request, null, null, clientId: "local");
+            var staleOk = staleResponse as OkResponse;
+            await Assert.That(staleOk).IsNotNull()
+                .Because($"{request.GetType().Name} with a broker returns a typed outcome");
+            InteractionReplyResult? result = WireCodec.DeserializeDomain<InteractionReplyResult>(staleOk!.Payload);
+            await Assert.That(result).IsNotNull();
+            await Assert.That(result!.Outcome).IsEqualTo(InteractionReplyOutcomes.Stale);
+            await Assert.That(System.Text.Encoding.UTF8.GetString(staleOk.Payload!)).DoesNotContain(secret);
         }
 
         var keyRequest = new SetProviderApiKeyRequest("openrouter", secret);
-        HarborResponse keyResponse = await dispatcher.DispatchAsync(keyRequest, null, null);
+        HarborResponse keyResponse = await withBroker.DispatchAsync(keyRequest, null, null);
         var ok = keyResponse as OkResponse;
         await Assert.That(ok).IsNotNull();
         await Assert.That(ok!.Payload).IsNotNull();
@@ -476,7 +490,7 @@ public class ClientContractsTests
         }
     }
 
-    private static InProcessHarborClient NewInProcess(IServiceProvider sp) =>
+    private static InProcessHarborClient NewInProcess(IServiceProvider sp, bool includeBroker = true) =>
         new(
             sp.GetRequiredService<IAgent>(),
             sp.GetRequiredService<IAgentRegistry>(),
@@ -485,6 +499,7 @@ public class ClientContractsTests
             sp.GetRequiredService<IToolRegistry>(),
             sp.GetRequiredService<IEventBus>(),
             sp.GetRequiredService<ILogger<InProcessHarborClient>>(),
-            operations: sp.GetService<Harbor.Ipc.Operations.HarborDaemonOperations>());
+            operations: sp.GetService<Harbor.Ipc.Operations.HarborDaemonOperations>(),
+            broker: includeBroker ? sp.GetService<Harbor.Ipc.Operations.InteractionBroker>() : null);
 
 }
