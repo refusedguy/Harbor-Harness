@@ -7,16 +7,10 @@ using Harbor.Ui.App.Projection;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Sessions menu: switch / branch-tree / new session.</summary>
-internal sealed class SessionsCommand : IReplCommand
+internal sealed class SessionsCommand : ITuiCommand
 {
-    public string Id => "sessions";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Sessions";
-    public string Description => "list stored sessions · Alt+1..9 / Alt+←→ switch tabs";
-    public string Group => "Sessions";
-    public string? Shortcut => "Ctrl+X s";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -27,51 +21,7 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
-        if (host is ISessionPickerHost)
-        {
-            await ShowSwitchListAsync(host, ct).ConfigureAwait(false);
-            return;
-        }
-
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Sessions", "sessions",
-            new List<CommandItem>
-            {
-                new("switch", "Switch Session", "Browse and switch to recent chat session", string.Empty, "Actions"),
-                new("tree", "Branch Tree", "Show session fork / lineage tree", string.Empty, "Actions"),
-                new("retitle", "Regenerate Title", "Ask the model for a fresh title for this session", string.Empty, "Actions"),
-                new("new", "New Session", "Start a fresh chat session", string.Empty, "Actions")
-            },
-            OnCommitAsync: (item, frameCt) => HandleMenuAsync(host, item, frameCt)));
-        host.WakeUp();
-    }
-
-    private static async Task HandleMenuAsync(IReplHost host, CommandItem item, CancellationToken ct)
-    {
-        if (item.Id == "switch")
-        {
-            await ShowSwitchListAsync(host, ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (item.Id == "tree")
-        {
-            await new SessionTreeCommand().ExecuteAsync(new ReplCommandContext(host, "tree"), ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (item.Id == "retitle")
-        {
-            await RegenerateTitleAsync(host, ct).ConfigureAwait(false);
-            return;
-        }
-
-        if (item.Id == "new")
-        {
-            await new NewSessionCommand().ExecuteAsync(new ReplCommandContext(host, "new"), ct).ConfigureAwait(false);
-            host.Palette.Model.Hide();
-            host.WakeUp();
-        }
+        await ShowSwitchListAsync(host, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -79,7 +29,7 @@ internal sealed class SessionsCommand : IReplCommand
     ///     shared core is the same one <c>harbor sessions retitle</c> uses, so
     ///     the palette and the CLI cannot drift apart.
     /// </summary>
-    private static async Task RegenerateTitleAsync(IReplHost host, CancellationToken ct)
+    private static async Task RegenerateTitleAsync(ITuiCommandSurface host, CancellationToken ct)
     {
         host.Palette.Model.Hide();
         // The ProviderRegistry/SessionModel reads live in SessionTitleService,
@@ -96,7 +46,7 @@ internal sealed class SessionsCommand : IReplCommand
     ///     <c>Ctrl+T</c> open/switch action (#389) can reach the very same
     ///     palette instead of growing a second session browser.
     /// </summary>
-    public static async Task ShowSwitchListAsync(IReplHost host, CancellationToken ct)
+    public static async Task ShowSwitchListAsync(ITuiCommandSurface host, CancellationToken ct)
     {
         var store = host.SessionStore;
         if (store is null)
@@ -107,8 +57,7 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
-        if (host is ISessionPickerHost pickerHost
-            && await pickerHost.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
+        if (await host.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
         {
             return;
         }
@@ -122,7 +71,7 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
-        string activeId = host is ISessionPickerHost sessionHost ? sessionHost.CurrentSessionId : string.Empty;
+        string activeId = host.CurrentSessionId;
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var sessionItems = new List<CommandItem>();
         foreach (var s in result.Value)
@@ -177,7 +126,7 @@ internal sealed class SessionsCommand : IReplCommand
     private static string TitleOrFallback(string? title) =>
         string.IsNullOrWhiteSpace(title) ? "(untitled)" : title.Trim();
 
-    private static async Task SwitchAsync(IReplHost host, CommandItem sessionItem, CancellationToken ct)
+    private static async Task SwitchAsync(ITuiCommandSurface host, CommandItem sessionItem, CancellationToken ct)
     {
         await host.SwitchToSessionAsync(sessionItem.Id, ct).ConfigureAwait(false);
         host.Palette.Model.Hide();

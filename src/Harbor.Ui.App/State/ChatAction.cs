@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Harbor.Ui.App.Commands;
 namespace Harbor.Ui.App.State;
 /// <summary>
 ///     All interactive actions the chat UI understands, decoupled from the raw key
@@ -153,21 +154,11 @@ public enum FocusMode
 public static class ChatCommands
 {
     /// <summary>
-    ///     Slash commands offered by autocomplete and accepted as input.
-    ///     Mirrors the invocations declared by
-    ///     <c>Harbor.Ui.App.Commands.SlashCommandCatalog</c> (#462). The state
-    ///     assembly cannot reference the Harbor application assembly, so the
-    ///     parity test in <c>SlashCommandRegistryConsistencyTests</c> pins the
-    ///     two lists together until ADR-088 F5b moves this type into
-    ///     <c>Harbor.Ui.App</c>.
+    ///     Slash commands offered by autocomplete and accepted as input, derived
+    ///     from the single command catalog (<c>Harbor.Ui.App.Commands.SlashCommandCatalog</c>).
     /// </summary>
     public static readonly ImmutableArray<string> Slash =
-    [
-        "/help", "/exit", "/new", "/clear", "/sessions", "/tree", "/fork",
-        "/setup", "/auth", "/config", "/permissions", "/cost-alert",
-        "/model", "/agent", "/providers", "/plugins", "/tui", "/storage",
-        "/renderer", "/skills", "/copy", "/expand-all", "/collapse-all",
-    ];
+        [.. Harbor.Ui.App.Commands.SlashCommandCatalog.Invocations];
 
     /// <summary>Words that quit the interactive loop when submitted as input.</summary>
     public static readonly ImmutableHashSet<string> ExitWords =

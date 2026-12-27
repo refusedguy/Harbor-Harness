@@ -1,6 +1,7 @@
 using System.Linq;
 using Harbor.Abstractions.Agents;
 using Harbor.App.Cli.Repl.Commands;
+using Harbor.Ui.App.Commands;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
@@ -591,12 +592,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 }
 
                 string trimmed = host._palette.Model.Query.Trim();
-                if (ReplCommandRegistry.Find(trimmed) is { } descriptor
-                    && !descriptor.Allows(ReplCommandSurface.Slash))
+                if (SlashCommandCatalog.Find(trimmed) is { } descriptor
+                    && !descriptor.Allows(CommandSurface.Slash))
                 {
                     host._palette.Model.Hide();
                     host.Bridge.AppendSystemLine(
-                        $"/{trimmed} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.Title}.");
+                        $"/{trimmed} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.DisplayTitle}.");
                     host._wake.Writer.TryWrite(null);
                     return;
                 }
@@ -695,7 +696,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             && key.Modifiers == KeyModifiers.Ctrl)
         {
             await new NewSessionCommand()
-                .ExecuteAsync(new ReplCommandContext(host, "new"), ct).ConfigureAwait(false);
+                .ExecuteAsync(new TuiCommandContext(host, "new"), ct).ConfigureAwait(false);
             host._wake.Writer.TryWrite(null);
             return;
         }

@@ -87,7 +87,7 @@ public class SlashCommandTreeTests
         var current = currentSessionId is null
             ? Session.Create("/harbor-tree-tests", "code", "t", "m")
             : Make(currentSessionId, "current", DateTimeOffset.UtcNow);
-        var outcome = await dispatcher.HandleCoreAsync(input,
+        var outcome = await dispatcher.DispatchAsync(input,
             writer: lines.Add,
             reader: _ => Task.FromResult(string.Empty),
             agent: null!, agentRegistry: null!, configStore: null!, authStore: null!,

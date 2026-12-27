@@ -14,6 +14,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Commands;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -29,10 +30,10 @@ namespace Harbor.App.Cli.Repl;
 ///     through <see cref="ClearQueue"/>.
 /// </summary>
 internal sealed class PromptPipeline(
-    IReplHost host,
+    ITuiCommandSurface host,
     ReplCommandCatalog catalog,
     ILogger logger,
-    Lazy<LegacySlashRunner> legacy,
+    SlashCommandDispatcher dispatcher,
     SetupChecklistController? setupChecklist = null,
     TurnChangeOracle? turnChanges = null) : IDisposable
 {
@@ -241,11 +242,11 @@ internal sealed class PromptPipeline(
         string[] parts = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string cmd = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
 
-        if (ReplCommandRegistry.Find(cmd) is { } descriptor
-            && !descriptor.Allows(ReplCommandSurface.Slash))
+        if (SlashCommandCatalog.Find(cmd) is { } descriptor
+            && !descriptor.Allows(CommandSurface.Slash))
         {
             host.Bridge.AppendSystemLine(
-                $"/{cmd} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.Title}.");
+                $"/{cmd} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.DisplayTitle}.");
             host.WakeUp();
             return;
         }
@@ -254,12 +255,12 @@ internal sealed class PromptPipeline(
         // The full slash line travels in RawInput (info commands need args).
         if (catalog.TryResolve(cmd, out var slashCmd) && slashCmd is not null)
         {
-            await slashCmd.ExecuteAsync(new ReplCommandContext(host, cmd, text), ct).ConfigureAwait(false);
+            await slashCmd.ExecuteAsync(new TuiCommandContext(host, cmd, text), ct).ConfigureAwait(false);
             return;
         }
 
-        // Uncatalogued slash text falls through to the legacy dispatcher.
-        var outcome = await legacy.Value.RunAsync(
+        // Uncatalogued slash text falls through to the shared slash dispatcher.
+        var outcome = await dispatcher.DispatchAsync(
             text,
             line => { host.Bridge.AppendSystemLine(line); host.WakeUp(); },
             prompt =>
@@ -268,7 +269,8 @@ internal sealed class PromptPipeline(
                 host.WakeUp();
                 return Task.FromResult(string.Empty);
             },
-            host.Agent, host.SessionModel).ConfigureAwait(false);
+            host.Agent, host.AgentRegistry, host.ConfigStore, host.AuthStore,
+            host.ProviderRegistry, host.SessionModel).ConfigureAwait(false);
 
         if (outcome.ShouldQuit)
         {

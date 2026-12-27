@@ -57,7 +57,7 @@ namespace Harbor.App.Cli.Repl;
 ///     циклом экрана и кадровым циклом, <see cref="ReplInputLoop"/> — вводом
 ///     и submit-маршрутизацией, <see cref="ReplCommandHost"/> — палитрой,
 ///     слэш-командами и leader-аккордами. Здесь остаются только ctor,
-///     <see cref="IReplHost"/>-поверхность, общее состояние и тонкие
+///     <see cref="ITuiCommandSurface"/>-поверхность, общее состояние и тонкие
 ///     делегаты — поведение 1-в-1, публичные контракты не меняются.
 /// </summary>
 /// <remarks>
@@ -83,7 +83,7 @@ internal sealed class CellForgeReplRunner(
     CellForgeScreens screens,
     Session sessionModel,
     ITerminalModeController modeController)
-    : IReplHost, IUpdateHost, ISettingsOverlayHost, ISessionPickerHost, IModelPickerHost, IProviderAuthHost
+    : ITuiCommandSurface
 {
     /// <summary>
     /// Interactive enter/leave sequences (issue #36, decision: full grab).
@@ -226,45 +226,53 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Owns custom theme watchers and OSC 11 auto-theme application.</summary>
     internal ReplThemeController Theme => _theme ??= new ReplThemeController(this);
 
-    // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
-    IAgent IReplHost.Agent => core.Agent;
+    // ── ITuiCommandSurface (Command pattern seam; transitional, see ITuiCommandSurface.cs) ──
+    IAgent ITuiCommandSurface.Agent => core.Agent;
 
-    Session IReplHost.SessionModel
+    Session ITuiCommandSurface.SessionModel
     {
         get => sessionModel;
         set => sessionModel = value;
     }
 
-    ChatScreenBridge IReplHost.Bridge => screens.Bridge;
-    HarborUiStore IReplHost.Store => _replStore;
-    UpdateService IUpdateHost.Update => Update;
-    CommandPaletteView IReplHost.Palette => _palette;
-    StatusViewModel IReplHost.Status => _status;
-    ChatScreen IReplHost.Screen => screens.Screen;
-    SelectionEngine IReplHost.Selection => _selection;
-    VirtualizedChatTimeline IReplHost.Timeline => _timeline;
-    ComposerController IReplHost.Composer => _composer;
-    void IReplHost.WakeUp() => _wake.Writer.TryWrite(null);
-    void IReplHost.OpenSlashPalette() => Commands.OpenSlashPalette();
-    void IReplHost.ToggleVimMode() => Commands.ToggleVimMode();
-    void IReplHost.ScrollTimelineToEnd()
+    ChatScreenBridge ITuiCommandSurface.Bridge => screens.Bridge;
+    HarborUiStore ITuiCommandSurface.Store => _replStore;
+    UpdateService ITuiCommandSurface.Update => Update;
+    bool ITuiCommandSurface.HasProviderAuthModal => true;
+    bool ITuiCommandSurface.HasSettingsOverlay => true;
+    bool ITuiCommandSurface.HasModelPicker => true;
+    CommandPaletteView ITuiCommandSurface.Palette => _palette;
+    StatusViewModel ITuiCommandSurface.Status => _status;
+    ChatScreen ITuiCommandSurface.Screen => screens.Screen;
+    SelectionEngine ITuiCommandSurface.Selection => _selection;
+    VirtualizedChatTimeline ITuiCommandSurface.Timeline => _timeline;
+    ComposerController ITuiCommandSurface.Composer => _composer;
+    void ITuiCommandSurface.WakeUp() => _wake.Writer.TryWrite(null);
+    void ITuiCommandSurface.OpenSlashPalette() => Commands.OpenSlashPalette();
+    void ITuiCommandSurface.ToggleVimMode() => Commands.ToggleVimMode();
+    void ITuiCommandSurface.ScrollTimelineToEnd()
     {
         _ = _replStore.Dispatch(VirtualizedChatTimeline.ResetToTailMsg());
         _wake.Writer.TryWrite(null);
     }
 
-    Task IReplHost.CopyToClipboardAsync(string text, CancellationToken ct) =>
+    Task ITuiCommandSurface.CopyToClipboardAsync(string text, CancellationToken ct) =>
         Annotate.CopyToClipboardAsync(text, ct);
-    void IReplHost.RequestQuit(int exitCode)
+    void ITuiCommandSurface.RequestQuit(int exitCode)
+    {
+        RequestQuitForCommands(exitCode);
+    }
+
+    internal void RequestQuitForCommands(int exitCode)
     {
         _slashExitCode = exitCode;
         _quitRequested = true;
     }
-    Task IReplHost.SwitchToSessionAsync(string sessionId, CancellationToken ct) => Sessions.SwitchToSessionAsync(sessionId, ct);
-    Task IReplHost.ExecutePaletteItemAsync(CommandItem item, CancellationToken ct) => Commands.ExecutePaletteItemAsync(item, ct);
-    Task IReplHost.ExecuteInfoAsync(string text, CancellationToken ct) => Commands.ExecuteInfoCommandAsync(text, ct);
-    Task IReplHost.SyncSessionsToStoreAsync(CancellationToken ct) => Sessions.SyncSessionsToStoreAsync(ct);
-    Task<int> IReplHost.ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct)
+    Task ITuiCommandSurface.SwitchToSessionAsync(string sessionId, CancellationToken ct) => Sessions.SwitchToSessionAsync(sessionId, ct);
+    Task ITuiCommandSurface.ExecutePaletteItemAsync(CommandItem item, CancellationToken ct) => Commands.ExecutePaletteItemAsync(item, ct);
+    Task ITuiCommandSurface.ExecuteInfoAsync(string text, CancellationToken ct) => Commands.ExecuteInfoCommandAsync(text, ct);
+    Task ITuiCommandSurface.SyncSessionsToStoreAsync(CancellationToken ct) => Sessions.SyncSessionsToStoreAsync(ct);
+    Task<int> ITuiCommandSurface.ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct)
         => ResolveContextWindowAsync(providerId, modelId, ct);
 
     /// <summary>
@@ -301,16 +309,16 @@ internal sealed class CellForgeReplRunner(
 
         return 0;
     }
-    IConfigStore IReplHost.ConfigStore => core.ConfigStore;
-    IProviderRegistry IReplHost.ProviderRegistry => core.ProviderRegistry;
-    IAgentRegistry IReplHost.AgentRegistry => core.AgentRegistry;
-    AuthStore IReplHost.AuthStore => core.AuthStore;
-    ISessionStore? IReplHost.SessionStore => optional.SessionStore;
-    IRendererPipeline? IReplHost.RendererPipeline => optional.RendererPipeline;
-    Harbor.Hosting.PluginReloadService? IReplHost.PluginReload => optional.PluginReload;
-    IProviderHealthCheck? IReplHost.HealthCheck => optional.HealthCheck;
-    Harbor.Ui.App.Panels.IPanelRegistry? IReplHost.PanelRegistry => Panels.Registry;
-    IGitQuery? IReplHost.Git => optional.GitQuery;
+    IConfigStore ITuiCommandSurface.ConfigStore => core.ConfigStore;
+    IProviderRegistry ITuiCommandSurface.ProviderRegistry => core.ProviderRegistry;
+    IAgentRegistry ITuiCommandSurface.AgentRegistry => core.AgentRegistry;
+    AuthStore ITuiCommandSurface.AuthStore => core.AuthStore;
+    ISessionStore? ITuiCommandSurface.SessionStore => optional.SessionStore;
+    IRendererPipeline? ITuiCommandSurface.RendererPipeline => optional.RendererPipeline;
+    Harbor.Hosting.PluginReloadService? ITuiCommandSurface.PluginReload => optional.PluginReload;
+    IProviderHealthCheck? ITuiCommandSurface.HealthCheck => optional.HealthCheck;
+    Harbor.Ui.App.Panels.IPanelRegistry? ITuiCommandSurface.PanelRegistry => Panels.Registry;
+    IGitQuery? ITuiCommandSurface.Git => optional.GitQuery;
 
     /// <summary>Images staged by <c>/attach</c> for the next user turn (#386).</summary>
     internal readonly ImageAttachmentStash _attachments = new();
@@ -319,15 +327,15 @@ internal sealed class CellForgeReplRunner(
         new ImageAttachmentReader(core.ProviderRegistry, core.Logger),
         // #3109: one threshold store for the palette command, the legacy
         // dispatcher and the stats observer in ReplLifecycle.
-        core.LegacySlash.Dispatcher.CostAlerts);
+        core.Slashes.CostAlerts);
 
     // ── Extracted collaborators (SRP: the runner owns the shared state and
-    // the IReplHost surface; sessions/titles/prompts/input/commands/lifecycle
+    // the ITuiCommandSurface surface; sessions/titles/prompts/input/commands/lifecycle
     // live in focused classes that collaborate through it).
-    internal LegacySlashRunner LegacySlash => core.LegacySlash;
+    internal SlashCommandDispatcher Slashes => core.Slashes;
     private PromptPipeline? _pipeline;
     internal PromptPipeline Pipeline => _pipeline ??= new PromptPipeline(
-        this, _catalog, core.Logger, new Lazy<LegacySlashRunner>(() => LegacySlash), Setup,
+        this, _catalog, core.Logger, core.Slashes, Setup,
         optional.TurnChanges);
     internal void DisposePipeline() => _pipeline?.Dispose();
     private SessionSwitchManager? _sessions;
@@ -385,7 +393,7 @@ internal sealed class CellForgeReplRunner(
 
     // ── Internal accessors for the collaborators (G2 split seam): captured
     // ctor parameters are invisible outside this class, so the input loop,
-    // command host and lifecycle reach them through these. IReplHost stays
+    // command host and lifecycle reach them through these. ITuiCommandSurface stays
     // frozen — test FakeHost/StubHost implementations keep compiling.
     internal IEventBus EventBus => core.EventBus;
     internal TerminalInputSource InputSource => screens.Input;
@@ -411,7 +419,7 @@ internal sealed class CellForgeReplRunner(
     internal IProviderHealthCheck? HealthCheck => optional.HealthCheck;
     internal IProviderRegistry ProviderRegistry => core.ProviderRegistry;
     internal IAgentRegistry AgentRegistry => core.AgentRegistry;
-    ImageAttachmentStash? IReplHost.Attachments => _attachments;
+    ImageAttachmentStash? ITuiCommandSurface.Attachments => _attachments;
 
     /// <summary>Leader chord hand-off for async slash commands: the chord resolves
     /// into catalog execution on the frame loop (async work can't run inside Bind actions).</summary>
@@ -586,10 +594,10 @@ internal sealed class CellForgeReplRunner(
 
     internal bool IsAwaitingApproval => _status.Mode == StatusBarMode.AwaitingApproval;
 
-    Task IModelPickerHost.OpenModelPickerAsync(CancellationToken ct) => Overlays.ModelPicker.OpenAsync(ct);
+    Task ITuiCommandSurface.OpenModelPickerAsync(CancellationToken ct) => Overlays.ModelPicker.OpenAsync(ct);
 
-    void ISettingsOverlayHost.OpenSettings() => SettingsFlow.OpenSettings();
-    void ISettingsOverlayHost.ToggleSettings() => SettingsFlow.ToggleSettings();
+    void ITuiCommandSurface.OpenSettings() => SettingsFlow.OpenSettings();
+    void ITuiCommandSurface.ToggleSettings() => SettingsFlow.ToggleSettings();
 
     /// <summary>Wakes the frame loop when the background update state changes.</summary>
     internal void OnUpdateChanged(object? sender, EventArgs e)
@@ -624,11 +632,11 @@ internal sealed class CellForgeReplRunner(
         AboutCommand.Refresh(this);
     }
 
-    string ISessionPickerHost.CurrentSessionId => sessionModel.Id;
-    Task<bool> ISessionPickerHost.TryOpenSessionPickerAsync(CancellationToken ct) =>
+    string ITuiCommandSurface.CurrentSessionId => sessionModel.Id;
+    Task<bool> ITuiCommandSurface.TryOpenSessionPickerAsync(CancellationToken ct) =>
         Sessions.TryOpenSessionPickerAsync(ct);
 
-    Task IProviderAuthHost.OpenProviderAuthAsync(string? providerId, CancellationToken ct) =>
+    Task ITuiCommandSurface.OpenProviderAuthAsync(string? providerId, CancellationToken ct) =>
         Overlays.ProviderAuth.OpenAsync(providerId, ct);
 
     internal int _timelineViewportH;

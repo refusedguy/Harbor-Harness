@@ -53,7 +53,7 @@ public class SessionDirectoryAndTabsTests
         try
         {
             await new CdCommand().ExecuteAsync(
-                new ReplCommandContext(rig.Runner, "cd", "/cd " + target),
+                new TuiCommandContext(rig.Runner, "cd", "/cd " + target),
                 CancellationToken.None);
 
             string expected = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
@@ -82,7 +82,7 @@ public class SessionDirectoryAndTabsTests
         string missing = Path.Combine(Path.GetTempPath(), "harbor-cd-missing-" + Guid.NewGuid().ToString("N"));
 
         await new CdCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "cd", "/cd " + missing),
+            new TuiCommandContext(rig.Runner, "cd", "/cd " + missing),
             CancellationToken.None);
 
         await Assert.That(rig.Runner.SessionModel.Directory).IsEqualTo(beforeDirectory);
@@ -124,7 +124,7 @@ public class SessionDirectoryAndTabsTests
         await Assert.That(catalog.TryResolve("close-other-tabs", out _)).IsTrue();
 
         await new CloseOtherTabsCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "close-other-tabs"),
+            new TuiCommandContext(rig.Runner, "close-other-tabs"),
             CancellationToken.None);
 
         TabStripState strip = rig.Runner._replStore.State.Chat.TabStrip;
@@ -209,7 +209,7 @@ public class SessionDirectoryAndTabsTests
     {
         using var rig = ReplTestRig.Create();
         await new SettingsCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "settings"),
+            new TuiCommandContext(rig.Runner, "settings"),
             CancellationToken.None);
         await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsTrue();
 

@@ -11,19 +11,13 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     whether the current model has vision at all) so a bad attachment is a
 ///     one-line timeline error, not a provider 400 halfway through a stream.
 /// </summary>
-internal sealed class AttachCommand : IReplCommand
+internal sealed class AttachCommand : ITuiCommand
 {
     private readonly ImageAttachmentReader _reader;
 
     public AttachCommand(ImageAttachmentReader? reader = null) => _reader = reader ?? new ImageAttachmentReader();
 
-    public string Id => "attach";
-    public IReadOnlyList<string> Aliases => ["image"];
-    public string Title => "Attach image";
-    public string Description => $"attach an image to the next message ({ImageProbe.SupportedFormats})";
-    public string Group => "Context";
-
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -68,7 +62,7 @@ internal sealed class AttachCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private async Task AttachAsync(IReplHost host, ImageAttachmentStash stash, string path, CancellationToken ct)
+    private async Task AttachAsync(ITuiCommandSurface host, ImageAttachmentStash stash, string path, CancellationToken ct)
     {
         host.Palette.Model.Hide();
 

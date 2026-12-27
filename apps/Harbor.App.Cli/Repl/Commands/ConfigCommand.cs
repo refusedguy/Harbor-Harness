@@ -9,15 +9,10 @@ using Harbor.Ui.App.Commands;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Config menu: view / set (validated input frame) / path.</summary>
-internal sealed class ConfigCommand : IReplCommand
+internal sealed class ConfigCommand : ITuiCommand
 {
-    public string Id => "config";
-    public IReadOnlyList<string> Aliases => ["cfg"];
-    public string Title => "Config";
-    public string Description => "view or change runtime configuration";
-    public string Group => "Config";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -36,13 +31,13 @@ internal sealed class ConfigCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private static async Task HandleMenuAsync(IReplHost host, CommandItem item, CancellationToken ct)
+    private static async Task HandleMenuAsync(ITuiCommandSurface host, CommandItem item, CancellationToken ct)
     {
         if (item.Id == "settings")
         {
-            if (host is ISettingsOverlayHost settingsHost)
+            if (host.HasSettingsOverlay)
             {
-                settingsHost.OpenSettings();
+                host.OpenSettings();
             }
             else
             {
@@ -74,7 +69,7 @@ internal sealed class ConfigCommand : IReplCommand
         }
     }
 
-    private static async Task ViewConfigAsync(IReplHost host, CancellationToken ct)
+    private static async Task ViewConfigAsync(ITuiCommandSurface host, CancellationToken ct)
     {
         var configStore = host.ConfigStore;
         var configResult = await configStore.LoadAsync(ct).ConfigureAwait(false);
@@ -100,7 +95,7 @@ internal sealed class ConfigCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static void ShowSetList(IReplHost host)
+    private static void ShowSetList(ITuiCommandSurface host)
     {
         var keyItems = new List<CommandItem>
         {
@@ -122,7 +117,7 @@ internal sealed class ConfigCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static Task ShowValueInput(IReplHost host, CommandItem keyItem)
+    private static Task ShowValueInput(ITuiCommandSurface host, CommandItem keyItem)
     {
         host.Palette.Model.PushFrame(new PaletteFrame(
             $"config / set / {keyItem.Id}", $"config / set / {keyItem.Id}",
@@ -134,7 +129,7 @@ internal sealed class ConfigCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private static async Task ApplyValueAsync(IReplHost host, string keyId, string value, CancellationToken ct)
+    private static async Task ApplyValueAsync(ITuiCommandSurface host, string keyId, string value, CancellationToken ct)
     {
         // #709: this command had its own key table and disagreed with the slash
         // command (and therefore with `harbor config`) about half of it. It

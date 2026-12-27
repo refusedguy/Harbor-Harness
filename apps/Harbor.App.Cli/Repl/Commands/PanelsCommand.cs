@@ -15,15 +15,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     (<c>harbor panels</c> does not exist; the legacy dispatcher path is
 ///     untouched).
 /// </summary>
-internal sealed class PanelsCommand : IReplCommand
+internal sealed class PanelsCommand : ITuiCommand
 {
-    public string Id => "panels";
-    public IReadOnlyList<string> Aliases => ["panel"];
-    public string Title => "Panels";
-    public string Description => "list panels, toggle visible/hidden";
-    public string Group => "Sessions";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -54,7 +49,7 @@ internal sealed class PanelsCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    internal static IReadOnlyList<CommandItem> BuildItems(IReplHost host)
+    internal static IReadOnlyList<CommandItem> BuildItems(ITuiCommandSurface host)
     {
         IPanelRegistry? registry = host.PanelRegistry;
         if (registry is null || registry.All.Count == 0)
@@ -80,7 +75,7 @@ internal sealed class PanelsCommand : IReplCommand
         return items;
     }
 
-    private static Task OpenAsync(IReplHost host, CommandItem selected, CancellationToken ct)
+    private static Task OpenAsync(ITuiCommandSurface host, CommandItem selected, CancellationToken ct)
     {
         bool wasHidden = !host.Store.State.Ui.PanelStates.TryGetValue(selected.Id, out TuiPanelState state)
             || state == TuiPanelState.Hidden;

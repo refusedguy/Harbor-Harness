@@ -43,7 +43,7 @@ internal sealed class CellForgeOnboardingController
     {
         try
         {
-            var host = (IReplHost)_host;
+            var host = (ITuiCommandSurface)_host;
             var catalogue = new List<OnboardingProvider>(ProviderPresets.All.Count);
             var configured = new List<string>();
             var liveProviders = new List<OnboardingProvider>();
@@ -106,7 +106,7 @@ internal sealed class CellForgeOnboardingController
     /// that provider to the preset-default free text.
     /// </summary>
     private static async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> FetchLiveModelsAsync(
-        IReplHost host,
+        ITuiCommandSurface host,
         IReadOnlyList<OnboardingProvider> catalogue,
         CancellationToken ct)
     {
@@ -134,7 +134,7 @@ internal sealed class CellForgeOnboardingController
     }
 
     private static async Task<(string Id, IReadOnlyList<string>? Models)> FetchOneAsync(
-        IReplHost host,
+        ITuiCommandSurface host,
         string providerId,
         CancellationToken ct)
     {
@@ -182,7 +182,7 @@ internal sealed class CellForgeOnboardingController
     /// by name — the same set-ordering the console wizard states rather than
     /// inherits, so the numbered menu is stable across runs.
     /// </summary>
-    private static IReadOnlyList<OnboardingAgent> SelectableAgents(IReplHost host)
+    private static IReadOnlyList<OnboardingAgent> SelectableAgents(ITuiCommandSurface host)
     {
         var registered = host.AgentRegistry.GetAllAgents();
         if (registered.Count == 0)
@@ -245,7 +245,7 @@ internal sealed class CellForgeOnboardingController
 
     private async Task FinishAsync(OnboardingFlow flow, CancellationToken ct)
     {
-        var host = (IReplHost)_host;
+        var host = (ITuiCommandSurface)_host;
         try
         {
             var outcome = flow.Result;

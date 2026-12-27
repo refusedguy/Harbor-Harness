@@ -5,6 +5,7 @@ using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Commands;
 
@@ -2028,14 +2029,14 @@ internal static class UiDebugGallery
                 "panel:" + row.Id));
         }
 
-        foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.PaletteSurface))
+        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Palette))
         {
             items.Add(new UiDebugPaletteItem(
-                descriptor.Title,
+                descriptor.DisplayTitle,
                 descriptor.Description,
                 descriptor.Shortcut ?? string.Empty,
                 descriptor.Group,
-                descriptor.Id));
+                descriptor.Name));
         }
 
         return items;

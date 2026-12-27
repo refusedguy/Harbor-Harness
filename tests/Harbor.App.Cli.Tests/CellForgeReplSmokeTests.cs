@@ -72,22 +72,16 @@ public class CellForgeReplSmokeTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var legacySlash = new LegacySlashRunner(
-            new SlashCommandDispatcher(
+        var slashes = new SlashCommandDispatcher(
                 NullLogger<SlashCommandDispatcher>.Instance,
                 new FakeToolRegistry(),
                 new FakeSessionStore(),
                 new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
-            agentRegistry,
-            configStore,
-            authStore,
-            providerRegistry);
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var healthCheck = new CountingHealthCheck();
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent,
-                legacySlash, NullLogger<CellForgeReplRunner>.Instance),
+                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
             new CellForgeOptionalServices(null, null, null, null, healthCheck, null, null, null),
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
@@ -165,21 +159,15 @@ public class CellForgeReplSmokeTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var legacySlash = new LegacySlashRunner(
-            new SlashCommandDispatcher(
+        var slashes = new SlashCommandDispatcher(
                 NullLogger<SlashCommandDispatcher>.Instance,
                 new FakeToolRegistry(),
                 store,
                 new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
-            agentRegistry,
-            configStore,
-            authStore,
-            providerRegistry);
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent,
-                legacySlash, NullLogger<CellForgeReplRunner>.Instance),
+                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
             new CellForgeOptionalServices(store, null, null, null, null, null, null, null),
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
@@ -248,21 +236,15 @@ public class CellForgeReplSmokeTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var legacySlash = new LegacySlashRunner(
-            new SlashCommandDispatcher(
+        var slashes = new SlashCommandDispatcher(
                 NullLogger<SlashCommandDispatcher>.Instance,
                 new FakeToolRegistry(),
                 new FakeSessionStore(),
                 new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
-            agentRegistry,
-            configStore,
-            authStore,
-            providerRegistry);
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent,
-                legacySlash, NullLogger<CellForgeReplRunner>.Instance),
+                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
             new CellForgeOptionalServices(null, null, null, null, null, null, null, null),
             new CellForgeScreens(
                 session, screen, bridge, input, backend,

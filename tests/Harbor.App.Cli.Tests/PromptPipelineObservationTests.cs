@@ -87,7 +87,7 @@ public sealed class PromptPipelineObservationTests
             host,
             new ReplCommandCatalog(),
             logger,
-            new Lazy<LegacySlashRunner>(static () => null!));
+            null!);
 
         host.Composer.Buffer.InsertText("hello");
 
@@ -174,7 +174,7 @@ public sealed class PromptPipelineObservationTests
     ///     reports a prompt failure on the timeline, and that report is what
     ///     makes the fault escape the runner's own catch-all.
     /// </summary>
-    private sealed class StubHost(IAgent agent) : IReplHost
+    private sealed class StubHost(IAgent agent) : ITuiCommandSurface
     {
         private readonly ComposerController _composer = new();
         private readonly VirtualizedChatTimeline _timeline = new();
@@ -233,5 +233,16 @@ public sealed class PromptPipelineObservationTests
 
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) =>
             Task.FromResult(0);
+
+        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
+        public bool HasProviderAuthModal => false;
+        public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
+        public bool HasSettingsOverlay => false;
+        public void OpenSettings() { }
+        public void ToggleSettings() { }
+        public bool HasModelPicker => false;
+        public Task OpenModelPickerAsync(CancellationToken ct) => Task.CompletedTask;
+        public string CurrentSessionId => string.Empty;
+        public Task<bool> TryOpenSessionPickerAsync(CancellationToken ct) => Task.FromResult(false);
     }
 }

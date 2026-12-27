@@ -1,12 +1,14 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Application.Attachments;
+using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Commands.Handlers;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>
-///     O(1) command registry (OrdinalIgnoreCase). Single source of truth for
-///     palette commits and slash submit — replaces the two mirrored 12-branch
-///     switches in CellForgeReplRunner (ExecutePaletteCommandAsync/SubmitAsync).
+///     Runtime handler table for the interactive REPL. Metadata comes from the single
+///     <see cref="SlashCommandCatalog" />; this class only binds a handler to a command
+///     id and resolves canonical names and aliases for palette commits and slash submit.
 /// </summary>
 internal sealed class ReplCommandCatalog
 {
@@ -22,16 +24,26 @@ internal sealed class ReplCommandCatalog
     public ReplCommandCatalog(CostAlertMonitor? costAlerts = null) =>
         CostAlerts = costAlerts ?? new CostAlertMonitor();
 
-    public void Register(IReplCommand command)
+    public void Register(string id, ITuiCommand handler)
     {
-        Ensure.NotNull(command);
-        // The registry owns all user-facing metadata; the command class only
-        // supplies behavior. Wrapping keeps id/aliases/title/description/group/
-        // shortcut identical to the descriptor the palettes read.
-        var entry = new RegistryCommand(command, ReplCommandRegistry.Require(command.Id));
+        Ensure.NotNull(handler);
+        SlashCommandDefinition definition = SlashCommandCatalog.Require(id);
+        if (!string.Equals(definition.Name, id, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Command '{id}' is an alias of /{definition.Name}; register handlers by canonical name.");
+        }
+
+        var entry = new RegistryCommand(handler, definition);
         _byId[entry.Id] = entry;
         foreach (string alias in entry.Aliases)
             _byId[alias] = entry;
+    }
+
+    public void Register(string id, IHarborCommand command)
+    {
+        Ensure.NotNull(command);
+        Register(id, new AppCommandAdapter(command));
     }
 
     public bool TryResolve(string id, out IReplCommand? command)
@@ -47,24 +59,14 @@ internal sealed class ReplCommandCatalog
 
     public IReadOnlyCollection<IReplCommand> GetAll()
     {
-        // A command whose canonical id was overwritten by a later registration
-        // only survives through an alias (InfoCommand's providers row behind
-        // ProvidersCommand): keep it resolvable but out of the palette list.
         var result = new List<IReplCommand>(_byId.Count);
         var seen = new HashSet<IReplCommand>();
         foreach (IReplCommand command in _byId.Values)
         {
-            if (!seen.Add(command))
+            if (seen.Add(command))
             {
-                continue;
+                result.Add(command);
             }
-
-            if (_byId.TryGetValue(command.Id, out IReplCommand? primary) && !ReferenceEquals(primary, command))
-            {
-                continue;
-            }
-
-            result.Add(command);
         }
 
         return result;
@@ -84,62 +86,76 @@ internal sealed class ReplCommandCatalog
         CostAlertMonitor? costAlerts = null)
     {
         var catalog = new ReplCommandCatalog(costAlerts);
-        catalog.Register(new AttachCommand(attachmentReader));
-        catalog.Register(new HelpCommand());
-        catalog.Register(new SetupCommand());
-        catalog.Register(new VimCommand());
-        catalog.Register(new ModelCommand());
-        catalog.Register(new AgentCommand());
-        catalog.Register(new SessionsCommand());
-        catalog.Register(new SessionTreeCommand());
-        // #857: the jump palette. The fourth command on the palette axis, and
-        // the one Ctrl+J dispatches; the old panel-plane route was removed.
-        catalog.Register(new JumpCommand());
-        // Legacy text fallback registers BEFORE the panel commands so the
-        // panels win "providers"/"plugins" while "permissions" stays textual.
-        catalog.Register(new InfoCommand());
-        catalog.Register(new ProvidersCommand());
-        catalog.Register(new PluginsPanelCommand());
-        catalog.Register(new PanelsCommand());
-        catalog.Register(new AuthCommand());
-        catalog.Register(new ConfigCommand());
-        catalog.Register(new SettingsCommand());
-        catalog.Register(new ThemeCommand());
-        catalog.Register(new KeybindingsCommand());
-        catalog.Register(new AboutCommand());
-        catalog.Register(new ToggleSidebarCommand());
-        catalog.Register(new DiagnosticsCommand());
-        catalog.Register(new ExitCommand());
-        catalog.Register(new RendererCommand());
-        catalog.Register(new TuiCommand());
-        catalog.Register(new StorageCommand());
-        catalog.Register(new NewSessionCommand());
-        catalog.Register(new ClearCommand());
-        catalog.Register(new CdCommand());
-        catalog.Register(new CloseOtherTabsCommand());
-        catalog.Register(new CostAlertCommand(catalog.CostAlerts));
-        catalog.Register(new CopyCommand());
-        catalog.Register(new ExpandAllCommand());
-        catalog.Register(new CollapseAllCommand());
-        catalog.Register(new QueueCommand());
-        catalog.Register(new ContextCommand());
-        catalog.Register(new EditorCommand());
-        catalog.Register(new UndoCommand());
-        catalog.Register(new BoopCommand());
-        ReplCommandRegistry.EnsureCovers(catalog);
+        catalog.Register("attach", new AttachCommand(attachmentReader));
+        catalog.Register("help", new HelpCommand());
+        catalog.Register("setup", new SetupCommand());
+        catalog.Register("vim", new VimCommand());
+        catalog.Register("model", new ModelCommand());
+        catalog.Register("agent", new AgentCommand());
+        catalog.Register("sessions", new SessionsCommand());
+        catalog.Register("tree", new SessionTreeCommand());
+        catalog.Register("jump", new JumpCommand());
+        catalog.Register("providers", new ProvidersCommand());
+        catalog.Register("plugins", new PluginsPanelCommand());
+        catalog.Register("panels", new PanelsCommand());
+        catalog.Register("auth", new AuthCommand());
+        catalog.Register("config", new ConfigCommand());
+        catalog.Register("settings", new SettingsCommand());
+        catalog.Register("theme", new ThemeCommand());
+        catalog.Register("keybindings", new KeybindingsCommand());
+        catalog.Register("about", new AboutCommand());
+        catalog.Register("toggle-sidebar", new ToggleSidebarCommand());
+        catalog.Register("diagnostics", new DiagnosticsCommand());
+        catalog.Register("exit", new ExitCommand());
+        catalog.Register("renderer", new RendererCommand());
+        catalog.Register("tui", new TuiCommand());
+        catalog.Register("storage", new StorageCommand());
+        catalog.Register("new", new NewSessionCommand());
+        catalog.Register("clear", new ClearCommand());
+        catalog.Register("cd", new CdCommand());
+        catalog.Register("close-other-tabs", new CloseOtherTabsCommand());
+        catalog.Register("cost-alert", new CostAlertCommand(catalog.CostAlerts));
+        catalog.Register("copy", new CopyCommand());
+        catalog.Register("expand-all", new ExpandAllCommand());
+        catalog.Register("collapse-all", new CollapseAllCommand());
+        catalog.Register("queue", new QueueCommand());
+        catalog.Register("context", new ContextCommand());
+        catalog.Register("editor", new EditorCommand());
+        catalog.Register("undo", new UndoCommand());
+        catalog.Register("boop", new BoopCommand());
         return catalog;
     }
 
-    private sealed record RegistryCommand(IReplCommand Inner, ReplCommandDescriptor Descriptor) : IReplCommand
+    private sealed record RegistryCommand(ITuiCommand Inner, SlashCommandDefinition Descriptor) : IReplCommand
     {
-        public string Id => Descriptor.Id;
+        public string Id => Descriptor.Name;
         public IReadOnlyList<string> Aliases => Descriptor.Aliases;
-        public string Title => Descriptor.Title;
+        public string Title => Descriptor.DisplayTitle;
         public string Description => Descriptor.Description;
         public string Group => Descriptor.Group;
         public string? Shortcut => Descriptor.Shortcut;
 
-        public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct) =>
+        public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct) =>
             Inner.ExecuteAsync(ctx, ct);
+    }
+
+    private sealed class AppCommandAdapter(IHarborCommand inner) : ITuiCommand
+    {
+        public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
+        {
+            var host = ctx.Host;
+            var appContext = new CommandContext(
+                line =>
+                {
+                    host.Bridge.AppendSystemLine(line);
+                    host.WakeUp();
+                },
+                Reader: null,
+                host.Store,
+                new TuiCommandPorts(host),
+                ctx.RawId,
+                ctx.RawInput);
+            return inner.ExecuteAsync(appContext, ct);
+        }
     }
 }

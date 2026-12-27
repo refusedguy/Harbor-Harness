@@ -155,7 +155,7 @@ public class ReplLiveUsageSyncTests
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
 
         await new UndoCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "undo"),
+            new TuiCommandContext(rig.Runner, "undo"),
             CancellationToken.None);
         _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
 

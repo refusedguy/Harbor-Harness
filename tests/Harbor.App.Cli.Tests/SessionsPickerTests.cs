@@ -78,7 +78,7 @@ public class SessionsPickerTests
             shell: ShellChromeConfig.Default);
 
         await new SessionsCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "sessions"),
+            new TuiCommandContext(rig.Runner, "sessions"),
             CancellationToken.None);
 
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();

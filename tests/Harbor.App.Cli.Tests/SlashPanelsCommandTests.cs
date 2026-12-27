@@ -40,7 +40,7 @@ namespace Harbor.App.Cli.Tests;
 public class SlashPanelsCommandTests
 {
 
-    private sealed class FakeHost : IReplHost, ISessionPickerHost
+    private sealed class FakeHost : ITuiCommandSurface
     {
         private readonly ChatTimelinePanel _timelinePanel = new("fake.timeline", minWidth: 1, minHeight: 1);
 
@@ -93,6 +93,14 @@ public class SlashPanelsCommandTests
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
         public string CurrentSessionId => SessionModel.Id;
         public Task<bool> TryOpenSessionPickerAsync(CancellationToken ct) => Task.FromResult(false);
+        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
+        public bool HasProviderAuthModal => false;
+        public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
+        public bool HasSettingsOverlay => false;
+        public void OpenSettings() { }
+        public void ToggleSettings() { }
+        public bool HasModelPicker => false;
+        public Task OpenModelPickerAsync(CancellationToken ct) => Task.CompletedTask;
     }
 
     private static Session Make(string id, string title, DateTimeOffset at, string? parent = null) =>
@@ -113,7 +121,7 @@ public class SlashPanelsCommandTests
         store.Add(Make("ccc33333dddd4444", "Write docs", t0.AddMinutes(1), parent: "aaa11111bbbb2222"));
         var host = new FakeHost(store.Sessions["aaa11111bbbb2222"], store, new AuthStore(new JsonConfigStore()));
 
-        await new SessionTreeCommand().ExecuteAsync(new ReplCommandContext(host, "tree"), CancellationToken.None);
+        await new SessionTreeCommand().ExecuteAsync(new TuiCommandContext(host, "tree"), CancellationToken.None);
 
         await Assert.That(host.Palette.Model.Visible).IsTrue();
         await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(2);
@@ -170,7 +178,7 @@ public class SlashPanelsCommandTests
         store.Add(current);
         var host = PanelsHost(store, current);
 
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(host, "panels"), CancellationToken.None);
 
         await Assert.That(host.Palette.Model.Visible).IsTrue();
         await Assert.That(host.Palette.Model.Results.Count).IsEqualTo(2);
@@ -189,7 +197,7 @@ public class SlashPanelsCommandTests
         store.Add(current);
         var host = PanelsHost(store, current);
 
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(host, "panels"), CancellationToken.None);
 
         string firstId = host.Palette.Model.Results[0].Id;
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
@@ -210,7 +218,7 @@ public class SlashPanelsCommandTests
         store.Add(current);
         var host = new FakeHost(current, store, new AuthStore(new JsonConfigStore()));
 
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(host, "panels"), CancellationToken.None);
 
         await Assert.That(host.Palette.Model.Visible).IsTrue();
         CommandItem feedback = host.Palette.Model.Results.Single();
@@ -228,7 +236,7 @@ public class SlashPanelsCommandTests
     {
         using var rig = ReplTestRig.Create();
 
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         await Assert.That(rig.Runner._palette.Model.Results.Count).IsEqualTo(10);
@@ -257,7 +265,7 @@ public class SlashPanelsCommandTests
 
         // Enter on the already-focused panel keeps it open; Space toggles it
         // closed without closing the picker.
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Model.Results.Single(i => i.Id == "token-breakdown");
         await Assert.That(token.Detail).Contains("open");
         await Assert.That(token.Detail).Contains("focused");
@@ -269,7 +277,7 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
 
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         int tokenIndex = -1;
         for (int i = 0; i < rig.Runner._palette.Model.Results.Count; i++)
         {
@@ -341,7 +349,7 @@ public class SlashPanelsCommandTests
         store.Add(current);
         var host = new FakeHost(current, store, new AuthStore(new JsonConfigStore()));
 
-        await new ProvidersCommand().ExecuteAsync(new ReplCommandContext(host, "providers"), CancellationToken.None);
+        await new ProvidersCommand().ExecuteAsync(new TuiCommandContext(host, "providers"), CancellationToken.None);
 
         await Assert.That(host.Palette.Model.Visible).IsTrue();
         await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(ProviderPresets.All.Count);
@@ -365,7 +373,7 @@ public class SlashPanelsCommandTests
         store.Add(current);
         var host = new FakeHost(current, store, new AuthStore(new JsonConfigStore()));
 
-        await new ProvidersCommand().ExecuteAsync(new ReplCommandContext(host, "providers"), CancellationToken.None);
+        await new ProvidersCommand().ExecuteAsync(new TuiCommandContext(host, "providers"), CancellationToken.None);
 
         // Local providers probe straight away; with no health service the
         // panel just closes (wizard parity) — no prompt, no writes.
@@ -389,7 +397,7 @@ public class SlashPanelsCommandTests
         });
         var host = new FakeHost(store.Sessions["jump0001"], store, new AuthStore(new JsonConfigStore()));
 
-        await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
+        await new JumpCommand().ExecuteAsync(new TuiCommandContext(host, "jump"), CancellationToken.None);
 
         await Assert.That(host.Palette.Model.Visible).IsTrue();
         await Assert.That(host.Palette.Model.CurrentBreadcrumb).IsEqualTo("worktrees / jump");
@@ -412,7 +420,7 @@ public class SlashPanelsCommandTests
         store.Add(Make("bbb00002", "Write docs", t0) with { Directory = "/wts/two" });
         var host = new FakeHost(store.Sessions["aaa00001"], store, new AuthStore(new JsonConfigStore()));
 
-        await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
+        await new JumpCommand().ExecuteAsync(new TuiCommandContext(host, "jump"), CancellationToken.None);
         await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(2);
 
         PaletteKeys.Type(host.Palette, "docs");
@@ -439,7 +447,7 @@ public class SlashPanelsCommandTests
             new GitWorktreeInfo("/wts/bare.git", null, IsBare: true)]);
         var host = new FakeHost(store.Sessions["ccc00003"], store, new AuthStore(new JsonConfigStore())) { Git = git };
 
-        await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
+        await new JumpCommand().ExecuteAsync(new TuiCommandContext(host, "jump"), CancellationToken.None);
 
         // One session row + the one non-bare worktree it does not own. The
         // merge order (sessions first, then unmatched worktrees path-sorted)
@@ -491,7 +499,7 @@ public class SlashPanelsCommandTests
         store.Add(Make("ddd00004", "Solo", t0) with { Directory = "/wts/solo" });
         var host = new FakeHost(store.Sessions["ddd00004"], store, new AuthStore(new JsonConfigStore()));
 
-        await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
+        await new JumpCommand().ExecuteAsync(new TuiCommandContext(host, "jump"), CancellationToken.None);
 
         // Documented degradation: no query, sessions only — never a git fork.
         await Assert.That(host.Palette.Model.Visible).IsTrue();
@@ -512,7 +520,7 @@ public class SlashPanelsCommandTests
         });
         var host = new FakeHost(store.Sessions["usr00001"], store, new AuthStore(new JsonConfigStore()));
 
-        await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
+        await new JumpCommand().ExecuteAsync(new TuiCommandContext(host, "jump"), CancellationToken.None);
 
         // The legacy parent-id + "task(" shape classifies as subagent without
         // the Kind stamp, and is hidden the way the seeder documents.
@@ -541,7 +549,7 @@ public class SlashPanelsCommandTests
     private static async Task CommitPanelsSelectionAsync(
         ReplTestRig rig, string filter, string expectedId)
     {
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         PaletteKeys.Type(rig.Runner._palette, filter);
         await Assert.That(rig.Runner._palette.Model.Results.Count).IsEqualTo(1);
         await Assert.That(rig.Runner._palette.Model.Results[0].Id).IsEqualTo(expectedId);
@@ -583,7 +591,7 @@ public class SlashPanelsCommandTests
 
         // The picker reports the focused state; Enter focuses and keeps the
         // panel open, and Ctrl+Shift+D closes it back to Welcome.
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Model.Results.Single(i => i.Id == "token-breakdown");
         await Assert.That(token.Detail).Contains("open");
         await Assert.That(token.Detail).Contains("focused");
@@ -639,7 +647,7 @@ public class SlashPanelsCommandTests
         await Assert.That(dock.Providers.Single().Id).IsEqualTo("todo-list");
         await Assert.That(rig.Screen.Composer.Rect.Height).IsGreaterThan(0);
 
-        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        await new PanelsCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem todo = rig.Runner._palette.Model.Results.Single(i => i.Id == "todo-list");
         await Assert.That(todo.Detail).Contains("focused");
         PaletteKeys.Type(rig.Runner._palette, "todo-list");

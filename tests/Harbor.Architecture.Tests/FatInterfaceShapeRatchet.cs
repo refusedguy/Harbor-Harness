@@ -174,13 +174,6 @@ using System.Text.RegularExpressions;
 
 namespace Harbor.Architecture.Tests;
 
-/// <summary>
-///     One measured product file that names <c>IReplHost</c> and touches at least one
-///     of its members, with the members it touches, ordinal-sorted.
-/// </summary>
-/// <param name="File">Repo-relative path.</param>
-/// <param name="Members">Members of the host the file calls or property-reads.</param>
-internal sealed record ReplHostConsumerBaseline(string File, IReadOnlyList<string> Members);
 
 /// <summary>
 ///     One interface this file governs: the type name, the namespace-qualified
@@ -254,13 +247,6 @@ public sealed class FatInterfaceShapeRatchet
     // the new table is a mechanical edit.
     // =====================================================================
 
-    /// <summary>
-    ///     <c>IReplHost</c> declared 32 members when measured: 21 properties and
-    ///     11 methods. It inherits nothing, so this is the whole surface and
-    ///     nothing is double-counted. The issue's "24" is neither this nor the
-    ///     consumer count (19) — see the header.
-    /// </summary>
-    private const int MeasuredReplHostMembers = 32;
 
     /// <summary>
     ///     <c>IThemeService</c> declares NOTHING of its own. It is a DI
@@ -293,15 +279,10 @@ public sealed class FatInterfaceShapeRatchet
     private const int MeasuredThemeEffectiveMembers = 12;
 
     /// <summary>The governed aggregate's simple type name, as a named constant.</summary>
-    private const string ReplHostName = "IReplHost";
-
-    /// <inheritdoc cref="ReplHostName"/>
     private const string ThemeServiceName = "IThemeService";
 
-    /// <inheritdoc cref="ReplHostName"/>
     private const string ApprovalCoordinatorName = "IApprovalCoordinator";
 
-    /// <inheritdoc cref="ReplHostName"/>
     private const string TokenTrackerName = "ITokenTracker";
 
     /// <summary>
@@ -309,73 +290,6 @@ public sealed class FatInterfaceShapeRatchet
     ///     declared and 23 effective members.
     /// </summary>
     private const string SessionManagerName = "ISessionManager";
-
-    /// <summary>
-    ///     Every product file that names <c>IReplHost</c> and uses at least one
-    ///     member, with the members it uses. The implementor
-    ///     (<c>CellForgeReplRunner.cs</c>) is NOT a row: it is the class being
-    ///     implemented, so of course it touches all 31, and grading it would
-    ///     make the table unfalsifiable. Test doubles are excluded for the same
-    ///     reason a composition root is — they must implement the whole surface
-    ///     whatever their body calls, which is the cost, not the demand.
-    /// </summary>
-    private static readonly ReplHostConsumerBaseline[] ReplHostConsumers =
-    [
-        new("apps/Harbor.App.Cli/Repl/CellForgeOnboardingController.cs",
-            ["Agent", "AgentRegistry", "AuthStore", "Bridge", "ConfigStore", "ProviderRegistry", "Screen"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/AboutCommand.cs",
-            ["Palette", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/AgentCommand.cs",
-            ["Agent", "AgentRegistry", "Bridge", "ConfigStore", "Palette", "Screen", "Selection", "SessionModel", "Store", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/AttachCommand.cs",
-            ["Agent", "Attachments", "Bridge", "Palette", "SessionModel", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/AuthCommand.cs",
-            ["AuthStore", "Bridge", "Palette", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/CdCommand.cs",
-            ["Agent", "AgentRegistry", "Bridge", "Palette", "Screen", "SessionModel", "SessionStore", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/ConfigCommand.cs",
-            ["Agent", "Bridge", "ConfigStore", "Palette", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/JumpCommand.cs",
-            ["Bridge", "Git", "Palette", "SessionStore", "Status", "SwitchToSessionAsync", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/ModelCommand.cs",
-            ["Agent", "AgentRegistry", "Bridge", "ConfigStore", "Palette", "ProviderRegistry", "ResolveContextWindowAsync", "Screen", "Selection", "SessionModel", "Status", "Store", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/PanelsCommand.cs",
-            ["Palette", "PanelRegistry", "Store", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/PluginsPanelCommand.cs",
-            ["Bridge", "Palette", "PluginReload", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/ProvidersCommand.cs",
-            ["AuthStore", "Bridge", "HealthCheck", "Palette", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/RendererCommand.cs",
-            ["Bridge", "Palette", "RendererPipeline", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/SessionsCommand.cs",
-            ["Bridge", "Palette", "SessionStore", "SwitchToSessionAsync", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/SessionTreeCommand.cs",
-            ["Agent", "Bridge", "Palette", "SessionModel", "SessionStore", "SwitchToSessionAsync", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/StorageCommand.cs",
-            ["Bridge", "ConfigStore", "Palette", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/Commands/TuiCommand.cs",
-            ["Bridge", "ConfigStore", "Palette", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/PromptPipeline.cs",
-            ["Agent", "Attachments", "Bridge", "Composer", "RequestQuit", "Screen", "SessionModel", "Status", "Store", "Timeline", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/ReplCommandHost.cs",
-            ["Agent", "Bridge", "RequestQuit", "SessionModel"]),
-        new("apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs",
-            ["Agent", "AgentRegistry", "Bridge", "ResolveContextWindowAsync", "Screen", "ScrollTimelineToEnd", "Selection", "SessionModel", "SessionStore", "Store", "Timeline", "WakeUp"]),
-        new("apps/Harbor.App.Cli/Repl/SessionTitleService.cs",
-            ["ProviderRegistry", "Screen", "SessionModel", "SessionStore", "WakeUp"]),
-    ];
-
-    /// <summary>Every member <c>IReplHost</c> declared when measured, ordinal-sorted.</summary>
-    private static readonly string[] BaselineReplHostMembers =
-    [
-        "Agent", "AgentRegistry", "Attachments", "AuthStore", "Bridge", "Composer",
-        "ConfigStore", "CopyToClipboardAsync", "ExecuteInfoAsync", "ExecutePaletteItemAsync",
-        "Git", "HealthCheck", "OpenSlashPalette", "Palette", "PanelRegistry", "PluginReload",
-        "ProviderRegistry", "RendererPipeline", "RequestQuit", "ResolveContextWindowAsync",
-        "Screen", "ScrollTimelineToEnd", "Selection", "SessionModel", "SessionStore",
-        "Status", "Store", "SwitchToSessionAsync", "SyncSessionsToStoreAsync",
-        "Timeline", "ToggleVimMode", "WakeUp",
-    ];
 
     /// <summary>
     ///     The DISTINCT MEMBER NAMES of the three theme ROLES, which is where
@@ -471,11 +385,8 @@ public sealed class FatInterfaceShapeRatchet
     ///     </para>
     ///     <para>
     ///         <c>IApprovalCoordinator</c>'s baseline is
-    ///         <see cref="BaselineApprovalMembers" /> and <c>IReplHost</c>'s is
-    ///         <see cref="BaselineReplHostMembers" />, because both inherit
-    ///         nothing: their effective surface equals their declared one. A
-    ///         BASE INTERFACE appearing on either of them now moves the number,
-    ///         which is the whole point of the second line.
+    ///         <see cref="BaselineApprovalMembers" />, because it inherits
+    ///         nothing: the effective surface equals the declared one.
     ///     </para>
     /// </remarks>
     private static readonly EffectiveAggregateShape[] EffectiveAggregates =
@@ -483,7 +394,6 @@ public sealed class FatInterfaceShapeRatchet
         new(ThemeServiceName, "Harbor.Ui.Framework.Services.IThemeService", ThemeRoleMembers, MeasuredFromSource: false),
         new(ApprovalCoordinatorName, "Harbor.Abstractions.Permissions.IApprovalCoordinator", BaselineApprovalMembers, MeasuredFromSource: false),
         new(SessionManagerName, "Harbor.Ui.App.Sessions.ISessionManager", SessionManagerEffectiveMembers, MeasuredFromSource: false),
-        new(ReplHostName, "apps/Harbor.App.Cli/Repl/Commands/IReplHost.cs", BaselineReplHostMembers, MeasuredFromSource: true),
     ];
 
     // =====================================================================
@@ -551,43 +461,6 @@ public sealed class FatInterfaceShapeRatchet
                    + "the one role that owns it. Declared here: " + string.Join(", ", own));
     }
 
-    /// <summary>
-    ///     <c>IReplHost</c>'s per-consumer demand is frozen. The holder set can stay
-    ///     at seventeen while a consumer quietly starts calling a member it never
-    ///     wanted, and that is the coupling any future split has to undo.
-    /// </summary>
-    [Test]
-    public async Task Ratchet_IReplHostConsumers_AreTheMeasuredOnes()
-    {
-        IReadOnlyDictionary<string, IReadOnlyList<string>> measured = MeasureReplHostConsumers();
-
-        ShapeDelta fileDelta = CompareSets(
-            "product file that consumes IReplHost",
-            ReplHostConsumers.Select(static row => row.File),
-            measured.Keys);
-
-        await Assert.That(fileDelta.Regressions).IsEmpty()
-            .Because("a new product file consumes IReplHost. A new COMMAND is legitimate — it is a "
-                   + "feature — but a new file that merely took a dependency on the wide host is the "
-                   + "coupling this issue is about. Add the row here in the same commit. Added: "
-                   + string.Join(", ", fileDelta.Regressions));
-
-        await Assert.That(fileDelta.Improvements).IsEmpty()
-            .Because("a consumer disappeared: it was properly narrowed, moved, or deleted. All three "
-                   + "change what the rest of this file means, so re-measure and drop the row in the "
-                   + "same commit. Removed: " + string.Join(", ", fileDelta.Improvements));
-
-        ShapeDelta memberDelta = CompareMemberCalls(measured);
-        await Assert.That(memberDelta.Regressions).IsEmpty()
-            .Because("a consumer now touches a member it did not touch when measured. Every such call "
-                   + "is one more reason that file needs the wide host, which is the opposite of the "
-                   + "direction #471 wants. Added: " + string.Join(", ", memberDelta.Regressions));
-
-        await Assert.That(memberDelta.Improvements).IsEmpty()
-            .Because("a consumer stopped touching a member, or stopped touching the host. Very likely "
-                   + "the split landing; also possibly a rename the scan can no longer see. Either way "
-                   + "the row is now wrong. Removed: " + string.Join(", ", memberDelta.Improvements));
-    }
 
     /// <summary>
     ///     <c>IApprovalCoordinator</c> declares the nine signatures the six
@@ -652,30 +525,6 @@ public sealed class FatInterfaceShapeRatchet
                    + string.Join(", ", delta.Improvements));
     }
 
-    /// <summary>
-    ///     <c>IReplHost</c> still declares no more than the 31 members measured,
-    ///     counted from SOURCE because the type is <c>internal</c> to an
-    ///     application this assembly does not reference. See
-    ///     <see cref="ReflectedAggregates" /> for why reflection cannot reach it.
-    /// </summary>
-    [Test]
-    public async Task Ratchet_IReplHost_DeclaresNoMoreThanTheThirtyOneMeasuredMembers()
-    {
-        IReadOnlyList<string> measured = MeasureMembersFromSource(ReplHostName);
-
-        await Assert.That(measured.Count).IsGreaterThan(0)
-            .Because($"the source scan found NO members of {ReplHostName}. Either the interface moved, "
-                   + "was renamed, or the scan stopped matching — and a ratchet over an empty measurement "
-                   + "is green forever, which is the one failure mode a ratchet has to avoid. A non-zero "
-                   + "count is also what proves this assertion is looking at the real declaration");
-
-        await Assert.That(measured.Count).IsLessThanOrEqualTo(MeasuredReplHostMembers)
-            .Because($"{ReplHostName} declared {MeasuredReplHostMembers} members when this table was "
-                   + "measured and may only hold that line. A 32nd is a member every implementor and every "
-                   + "test double must satisfy, added to an interface that is already the subject of an "
-                   + "unpaid ISP violation (#471), and one that has grown in five of its last six commits. "
-                   + $"Declared now ({measured.Count}): " + string.Join(", ", measured));
-    }
 
     /// <summary>
     ///     No product file stores one of these aggregates in a field it never
@@ -903,87 +752,13 @@ public sealed class FatInterfaceShapeRatchet
                    + "cites is 19 lines long");
     }
 
-    /// <summary>
-    ///     <c>IReplHost</c> really is 32 members, counted from source because the
-    ///     type is <c>internal</c> to an application this assembly does not
-    ///     reference — see <see cref="ReflectedAggregates" />. This is the
-    ///     number the issue calls 24, stated so a future reader can check it
-    ///     rather than trust it.
-    /// </summary>
-    [Test]
-    public async Task Claim_IReplHost_IsThirtyTwoMembers()
-    {
-        IReadOnlyList<string> measured = MeasureMembersFromSource(ReplHostName);
 
-        await Assert.That(measured.Count).IsEqualTo(MeasuredReplHostMembers)
-            .Because("the issue's '24 members' is wrong in a way that matters: it is neither the member "
-                   + "count (this one) nor the consumer count (18 product consumers). If this number has "
-                   + "moved, the member table and the consumer table both need re-deriving. Measured ("
-                   + measured.Count + "): " + string.Join(", ", measured));
-
-        // The "nothing inherited" half is a SOURCE claim for the same reason: a
-        // reflection-based check would need the type, and there is no type to
-        // reach. A `:` clause after the name is the only way a base can enter.
-        string declaration = FindInterfaceDeclaration(ReplHostName);
-        string header = declaration[..Math.Min(declaration.Length, 400)];
-        int brace = header.IndexOf('{');
-        string bases = brace < 0 ? header : header[..brace];
-
-        await Assert.That(bases.Contains(':')).IsFalse()
-            .Because("IReplHost declared no base interfaces when measured, so all 32 counted members are "
-                   + "its own and none is inherited. A ':' after the type name means a base was added, "
-                   + "which would mean the count above is no longer the whole surface and needs "
-                   + "re-deriving. Header: " + bases.Trim());
-    }
-
-    /// <summary>
-    ///     The demand overlaps, which is what makes the four-way split the wrong
-    ///     shape for <c>IReplHost</c>. 13 of the 18 measured consumers need
-    ///     <c>Bridge</c>, <c>Palette</c> and <c>WakeUp</c> together, so a split that
-    ///     gave every consumer its own interface would still hand those 13 a
-    ///     common base carrying all three.
-    /// </summary>
-    [Test]
-    public async Task Claim_IReplHost_DemandOverlaps_WhichIsWhyTheFourWaySplitIsTheWrongShape()
-    {
-        IReadOnlyDictionary<string, IReadOnlyList<string>> measured = MeasureReplHostConsumers();
-        string[] core = ["Bridge", "Palette", "WakeUp"];
-
-        var sharingCore = measured.Keys
-            .Where(file => core.All(member => measured[file].Contains(member, StringComparer.Ordinal)))
-            .OrderBy(static file => file, StringComparer.Ordinal)
-            .ToList();
-
-        await Assert.That(sharingCore.Count).IsGreaterThanOrEqualTo(13)
-            .Because("at least 13 of the measured consumers need Bridge+Palette+WakeUp together. That "
-                   + "overlap is the whole reason a four-way split would not narrow them: 13 consumers "
-                   + "would still need a shared base carrying three members, so the refactor would move "
-                   + "5 consumers and re-impose a base on the other 13. If this count has dropped "
-                   + "materially, the split's cost case has changed and should be re-derived. Measured: "
-                   + $"{sharingCore.Count} of {measured.Count}");
-
-        // The tail is what IS worth extracting: six members, one consumer each.
-        var singles = BaselineReplHostMembers
-            .Where(member => measured.Values.Count(used => used.Contains(member, StringComparer.Ordinal)) == 1)
-            .OrderBy(static m => m, StringComparer.Ordinal)
-            .ToList();
-
-        await Assert.That(singles.Count).IsGreaterThanOrEqualTo(7)
-            .Because("the single-consumer tail is the part of IReplHost that is genuinely worth "
-                   + "extracting, and it is what the interface's own TODO (on IReplHost, "
-                   + "INewSessionHost) is aimed at. Seven when measured: ScrollTimelineToEnd, Composer, "
-                   + "RendererPipeline, PanelRegistry, PluginReload, HealthCheck, and Git — the last added "
-                   + "by #929, so the tail is GROWING with the interface. If this has collapsed, the tail "
-                   + "is gone and the remaining width is a different problem. Measured: "
-                   + string.Join(", ", singles));
-    }
 
     /// <summary>
     ///     <c>IApprovalCoordinator</c>'s demand really is non-overlapping — 8 of
     ///     the 9 signatures have exactly one consumer — so the issue's claim about
     ///     THIS interface is the one that holds up. Stated as a test so the
-    ///     asymmetry with <see cref="Claim_IReplHost_DemandOverlaps_WhichIsWhyTheFourWaySplitIsTheWrongShape" />
-    ///     is a measurement rather than an opinion.
+    ///     asymmetry with the removed host-aggregate measurement is a measurement rather than an opinion.
     /// </summary>
     [Test]
     public async Task Claim_IApprovalCoordinator_DemandIsNonOverlapping()
@@ -1002,8 +777,8 @@ public sealed class FatInterfaceShapeRatchet
             .Because("6 of IApprovalCoordinator's 7 distinct member NAMES are used by exactly one "
                    + "consumer, and only RequestCancel is shared (5 callers). That is what 'proven by "
                    + "consumers' is supposed to mean, and it is what makes the three-interface split well "
-                   + "founded — the sharpest contrast in #471 with IReplHost, where 13 of 18 consumers "
-                   + "share a three-member base. If this has dropped, the split's justification has gone "
+                   + "founded — the sharpest contrast in #471 with the removed host aggregate. If this has "
+                   + "dropped, the split's justification has gone "
                    + "with it. Measured: " + fanIn.Count + " names, " + singles.Count
                    + " with a single consumer");
     }
@@ -1013,26 +788,6 @@ public sealed class FatInterfaceShapeRatchet
     //    comparators the ratchets above grade with.
     // =====================================================================
 
-    /// <summary>
-    ///     Control: a 32nd member on <c>IReplHost</c> is reported as a regression.
-    /// </summary>
-    [Test]
-    public async Task Control_ANewMemberOnTheReplHostIsReportedAsARegression()
-    {
-        var degraded = new List<string>(BaselineReplHostMembers) { "ScreenshotTheScreen" };
-
-        ShapeDelta delta = CompareSets("member declared on IReplHost", BaselineReplHostMembers, degraded);
-
-        await Assert.That(delta.Regressions)
-            .IsEquivalentTo(new[] { "member declared on IReplHost: ScreenshotTheScreen" })
-            .Because("this is the claim that the member ratchet is load-bearing, made checkable: a member "
-                   + "added to the aggregate must come out of the SAME comparator as a regression. If this "
-                   + "fails, the comparator no longer reports growth and "
-                   + "Ratchet_NoAggregateDeclaresMoreMembersThanMeasured is green for the wrong reason");
-
-        await Assert.That(delta.Improvements).IsEmpty()
-            .Because("adding a member removes nothing");
-    }
 
     /// <summary>
     ///     Control: a member added to the <c>IThemeService</c> alias is reported.
@@ -1053,54 +808,6 @@ public sealed class FatInterfaceShapeRatchet
             .Because("adding a member removes nothing");
     }
 
-    /// <summary>
-    ///     Control: a new <c>IReplHost</c> consumer is reported, and one that
-    ///     starts calling a member it never called is reported BY THE PER-FILE
-    ///     comparator — the file set is unchanged in that scenario, so only the
-    ///     second can catch it.
-    /// </summary>
-    [Test]
-    public async Task Control_ANewReplHostConsumerAndAnExtraMemberAreBothReported()
-    {
-        const string Consumer = "apps/Harbor.App.Cli/Repl/Commands/StorageCommand.cs";
-
-        var newFile = new List<string>(ReplHostConsumers.Select(static row => row.File))
-        {
-            "apps/Harbor.App.Cli/Repl/Commands/SomeNewCommand.cs",
-        };
-        ShapeDelta fileDelta = CompareSets("product file that consumes IReplHost", newFile, newFile);
-        await Assert.That(fileDelta.Regressions).IsEmpty()
-            .Because("comparing the table to itself must be silent; this is the control's own precondition, "
-                   + "and it is what makes the next assertion meaningful");
-
-        // The comparator takes the WHOLE measurement, so the degraded state has
-        // to be the baseline with ONE row changed — not just that row. Passing a
-        // single-entry dictionary makes every other file look removed, which
-        // drowns the one regression this control exists to show in a hundred
-        // spurious improvements.
-        var degraded = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
-        {
-            [Consumer] = ["Bridge", "ConfigStore", "Palette", "SessionStore", "WakeUp"],
-        };
-        foreach (ReplHostConsumerBaseline row in ReplHostConsumers)
-        {
-            if (!degraded.ContainsKey(row.File))
-            {
-                degraded[row.File] = row.Members;
-            }
-        }
-
-        ShapeDelta memberDelta = CompareMemberCalls(degraded);
-
-        await Assert.That(memberDelta.Regressions)
-            .IsEquivalentTo(new[] { $"member called in {Consumer}: SessionStore" })
-            .Because("the file set is unchanged here, so only the per-file comparator can catch it. This is "
-                   + "the control that proves Ratchet_IReplHostConsumers_AreTheMeasuredOnes is load-bearing: "
-                   + "if the per-file comparison were dropped, this state would pass");
-
-        await Assert.That(memberDelta.Improvements).IsEmpty()
-            .Because("the scenario only adds a call");
-    }
 
     /// <summary>
     ///     Control, and the live defect: a write-only field of one of these
@@ -1367,104 +1074,6 @@ public sealed class FatInterfaceShapeRatchet
     }
 
     /// <summary>
-    ///     Product files that name <c>IReplHost</c> and touch at least one member,
-    ///     mapped to the members they touch. Name-anchored rather than
-    ///     receiver-agnostic, and deliberately so: its members are ordinary names
-    ///     (<c>Store</c>, <c>Agent</c>, <c>Bridge</c>, <c>Toggle</c>) that a
-    ///     receiver-agnostic scan would match all over the CLI. The implementor and
-    ///     the test doubles are excluded — they must satisfy the whole surface
-    ///     whatever their bodies call, which is the COST this ratchet measures, not
-    ///     the demand a split would serve.
-    /// </summary>
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> MeasureReplHostConsumers()
-    {
-        var measured = new SortedDictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        var nameAnchored = new Regex(@"\bIReplHost\b", RegexOptions.Compiled);
-
-        foreach (string path in SourceScan.EnumerateProductCsFiles())
-        {
-            if (SourceScan.TryReadAllText(path) is not { } text)
-            {
-                continue;
-            }
-
-            string relative = SourceScan.Relative(path);
-            if (IsIReplHostImplementor(relative)
-                || relative.Contains("/tests/", StringComparison.Ordinal)
-                || relative.EndsWith("/IReplHost.cs", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var members = new SortedSet<string>(StringComparer.Ordinal);
-            bool namesType = false;
-            foreach (string line in SourceCommentStripper.StripAll(text.Split('\n')))
-            {
-                if (nameAnchored.IsMatch(line))
-                {
-                    namesType = true;
-                }
-
-                foreach (string member in BaselineReplHostMembers)
-                {
-                    if (MemberAccessIsMatch(line, member))
-                    {
-                        members.Add(member);
-                    }
-                }
-            }
-
-            // A row must EXERCISE the interface, not merely name it. Three files
-            // name IReplHost and use none of it: the declaration itself,
-            // ReplCommandContext (a record whose Host property is a constructor
-            // parameter), and the IReplHost.cs doc prose. Grading them would add
-            // permanently-empty rows that could never change, which is the same
-            // reason the implementor and the test doubles are excluded.
-            if (namesType && members.Count > 0)
-            {
-                measured[relative] = [.. members];
-            }
-        }
-
-        return measured;
-    }
-
-    /// <summary>
-    ///     Whether a file is the one class that IMPLEMENTS <c>IReplHost</c>. Kept
-    ///     as a name check on the single known implementor rather than a scan for
-    ///     the <c>: IReplHost</c> base list, because the base list is exactly what
-    ///     a future narrow-interface refactor would rewrite.
-    /// </summary>
-    private static bool IsIReplHostImplementor(string relative) =>
-        relative.EndsWith("/CellForgeReplRunner.cs", StringComparison.Ordinal);
-
-    /// <summary>
-    ///     How many product files call or property-read a member name. Used for
-    ///     the coordinator's fan-in, where the member names are distinctive enough
-    ///     that a receiver-agnostic scan does not over-match the way it would on
-    ///     <c>IReplHost</c>'s.
-    /// </summary>
-    private static int CountProductCallers(string member)
-    {
-        var pattern = new Regex(@"\.\s*" + Regex.Escape(member) + @"\b", RegexOptions.Compiled);
-        int count = 0;
-        foreach (string path in SourceScan.EnumerateProductCsFiles())
-        {
-            if (SourceScan.TryReadAllText(path) is not { } text)
-            {
-                continue;
-            }
-
-            if (SourceCommentStripper.StripAll(text.Split('\n')).Any(pattern.IsMatch))
-            {
-                count++;
-            }
-        }
-
-        return count;
-    }
-
-    /// <summary>
     ///     Compares one named set against its baseline and labels each delta item
     ///     with what it is, so a failure message reads as a sentence. Every
     ///     comparison in this file goes through here, which is what lets the
@@ -1488,40 +1097,6 @@ public sealed class FatInterfaceShapeRatchet
                      .OrderBy(static item => item, StringComparer.Ordinal))
         {
             improvements.Add($"{label}: {item}");
-        }
-
-        return new ShapeDelta(regressions, improvements);
-    }
-
-    /// <summary>
-    ///     The per-consumer half: compares each measured file's member set against
-    ///     its row, leaving the file set to
-    ///     <see cref="Ratchet_IReplHostConsumers_AreTheMeasuredOnes" />'s first
-    ///     comparison.
-    /// </summary>
-    private static ShapeDelta CompareMemberCalls(IReadOnlyDictionary<string, IReadOnlyList<string>> actual)
-    {
-        var baseline = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
-        foreach (ReplHostConsumerBaseline row in ReplHostConsumers)
-        {
-            baseline[row.File] = row.Members;
-        }
-
-        var regressions = new List<string>();
-        var improvements = new List<string>();
-
-        IEnumerable<string> files = baseline.Keys
-            .Union(actual.Keys, StringComparer.Ordinal)
-            .OrderBy(static file => file, StringComparer.Ordinal);
-
-        foreach (string file in files)
-        {
-            ShapeDelta delta = CompareSets(
-                $"member called in {file}",
-                baseline.TryGetValue(file, out var expected) ? expected : Array.Empty<string>(),
-                actual.TryGetValue(file, out var observed) ? observed : Array.Empty<string>());
-            regressions.AddRange(delta.Regressions);
-            improvements.AddRange(delta.Improvements);
         }
 
         return new ShapeDelta(regressions, improvements);
@@ -1553,7 +1128,7 @@ public sealed class FatInterfaceShapeRatchet
     {
         string types = string.Join(
             '|',
-            new[] { ReplHostName, ThemeServiceName, ApprovalCoordinatorName, TokenTrackerName }
+            new[] { ThemeServiceName, ApprovalCoordinatorName, TokenTrackerName }
                 .Select(static name => Regex.Escape(name)));
 
         return new Regex(

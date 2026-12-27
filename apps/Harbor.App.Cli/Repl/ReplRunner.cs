@@ -16,6 +16,8 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Harbor.Ui.App.Commands;
+
 namespace Harbor.App.Cli.Repl;
 /// <summary>
 ///     REPL and interactive session runner — single responsibility: run the user interaction loop.
@@ -77,7 +79,6 @@ internal sealed class ReplRunner
     private readonly IProviderRegistry _providers;
     private readonly ILogger<CellForgeReplRunner> _cellForgeLogger;
     private readonly SlashCommandDispatcher _slashes;
-    private readonly LegacySlashRunner _legacySlash;
     private readonly Harbor.Hosting.Rendering.IRendererPipeline? _rendererPipeline;
     private readonly Harbor.Hosting.PluginReloadService? _pluginReload;
     private readonly IProviderHealthCheck? _healthCheck;
@@ -104,7 +105,6 @@ internal sealed class ReplRunner
         IAgentRegistry agentRegistry,
         IProviderRegistry providers,
         SlashCommandDispatcher slashes,
-        LegacySlashRunner legacySlash,
         ILoggerFactory loggerFactory,
         Harbor.Hosting.PluginReloadService? pluginReload,
         Harbor.Hosting.Rendering.IRendererPipeline? rendererPipeline,
@@ -124,7 +124,6 @@ internal sealed class ReplRunner
         _agentRegistry = agentRegistry;
         _providers = providers;
         _slashes = slashes;
-        _legacySlash = legacySlash;
         _cellForgeLogger = loggerFactory.CreateLogger<CellForgeReplRunner>();
         _rendererPipeline = rendererPipeline;
         _pluginReload = pluginReload;
@@ -288,14 +287,7 @@ internal sealed class ReplRunner
             int? slashExitCode = null;
             interactive.SetSlashHandler(async raw =>
             {
-                SlashCommandOutcome outcome = await _slashes.HandleAsync(
-                    #pragma warning disable CFE0001
-                    // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
-                    // Guard upstream is an early-return guard..
-                    // The .Value is read inside a slash-handler lambda, further from the guard than the
-                    // analyzer's body walk models.
-                    raw, _renderer, _agent, _agentRegistry, _configStore, _authStore, _providers, sessionResult.Value).ConfigureAwait(false);
-                    #pragma warning restore CFE0001
+                SlashCommandOutcome outcome = await DispatchSlashAsync(raw, sessionResult.Value).ConfigureAwait(false);
                 if (outcome.ShouldQuit)
                 {
                     slashExitCode = outcome.ExitCode;
@@ -392,7 +384,7 @@ internal sealed class ReplRunner
                 // _authStore, _providers)` written out right here — composition in a
                 // consumer, of a type whose five collaborators this class already
                 // holds. Built once, where the container is.
-                _legacySlash,
+                _slashes,
                 _cellForgeLogger),
             new CellForgeOptionalServices(
                 _sessionStore,
@@ -582,6 +574,30 @@ internal sealed class ReplRunner
     ///     driving the loop itself. The contract itself is pinned separately in
     ///     <c>ReadLineAbsenceContractTests</c> and <c>TuiReadLineContractRules</c>.
     /// </summary>
+    private async Task<SlashCommandOutcome> DispatchSlashAsync(string input, Session session)
+    {
+        var writer = new ObservedSequentialWriter(
+            ObservedSequentialWriter.ForRenderer(_renderer),
+            ex => SlashCommandDispatcherLog.WriterFaulted(_logger, ex));
+        try
+        {
+            return await _slashes.DispatchAsync(
+                input,
+                writer.Write,
+                async prompt =>
+                {
+                    var line = await _renderer.ReadLineAsync(prompt).ConfigureAwait(false);
+                    return line.GetValueOrDefault(string.Empty);
+                },
+                _agent, _agentRegistry, _configStore, _authStore, _providers, session,
+                onAgentSwitched: name => (_renderer as BaseTuiRenderer)?.SetActiveAgent(name)).ConfigureAwait(false);
+        }
+        finally
+        {
+            await writer.FlushAsync().ConfigureAwait(false);
+        }
+    }
+
     internal async Task<int> RunLineReplAsync(Session session)
     {
         ReplRunnerLog.LineReplStarting(_logger);
@@ -624,8 +640,7 @@ internal sealed class ReplRunner
             if (trimmed.StartsWith('/'))
             {
                 ReplRunnerLog.LineReplSlashCommand(_logger, trimmed);
-                SlashCommandOutcome outcome = await _slashes.HandleAsync(
-                    trimmed, _renderer, _agent, _agentRegistry, _configStore, _authStore, _providers, session).ConfigureAwait(false);
+                SlashCommandOutcome outcome = await DispatchSlashAsync(trimmed, session).ConfigureAwait(false);
                 if (outcome.ShouldQuit)
                 {
                     // Managed shutdown: returning the code lets Program run its

@@ -9,16 +9,10 @@ using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Agent switcher: agent list → config update → agent re-init.</summary>
-internal sealed class AgentCommand : IReplCommand
+internal sealed class AgentCommand : ITuiCommand
 {
-    public string Id => "agent";
-    public IReadOnlyList<string> Aliases => ["a", "mode", "agents"];
-    public string Title => "Agent";
-    public string Description => "switch active agent";
-    public string Group => "Runtime";
-    public string? Shortcut => "Ctrl+X a";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -46,7 +40,7 @@ internal sealed class AgentCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private static async Task ApplyAgentAsync(IReplHost host, IAgentRegistry registry, CommandItem item, CancellationToken ct)
+    private static async Task ApplyAgentAsync(ITuiCommandSurface host, IAgentRegistry registry, CommandItem item, CancellationToken ct)
     {
         var configStore = host.ConfigStore;
         var result = await configStore.UpdateAsync(c =>

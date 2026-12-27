@@ -32,7 +32,7 @@ public class WelcomeSessionTests
             new SessionTab(SessionId.Create(createdOld.Id), "Old")));
 
         await new NewSessionCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "new"), CancellationToken.None);
+            new TuiCommandContext(rig.Runner, "new"), CancellationToken.None);
 
         string newId = rig.Runner.SessionModel.Id;
         await Assert.That(newId).IsNotEqualTo(createdOld.Id);
@@ -67,7 +67,7 @@ public class WelcomeSessionTests
         _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create(old.Id), old.Title)));
 
-        await clear.ExecuteAsync(new ReplCommandContext(rig.Runner, "clear"), CancellationToken.None);
+        await clear.ExecuteAsync(new TuiCommandContext(rig.Runner, "clear"), CancellationToken.None);
 
         string newId = rig.Runner.SessionModel.Id;
         await Assert.That(newId).IsNotEqualTo(old.Id);

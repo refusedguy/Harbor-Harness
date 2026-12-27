@@ -119,7 +119,7 @@ public class SessionUxTests
         rig.Runner._selection.OnDrag(5, 1);
         rig.Composer.EnqueueQueued("queued-before-new");
 
-        await new NewSessionCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "new"), CancellationToken.None);
+        await new NewSessionCommand().ExecuteAsync(new TuiCommandContext(rig.Runner, "new"), CancellationToken.None);
         string newId = rig.Runner.SessionModel.Id;
         await Assert.That(newId).IsNotEqualTo(old.Id);
         await Assert.That(rig.Runner._replStore.State.Ui.ScrollOffset).IsEqualTo(0);

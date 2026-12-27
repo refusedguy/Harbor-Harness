@@ -420,7 +420,7 @@ public class SettingsWindowRuntimeTests
             .IsEqualTo(9);
         rig.Runner._palette.Model.Hide();
         await new Harbor.App.Cli.Repl.Commands.PanelsCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+            new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "diagnostics")).IsFalse();
         rig.Runner._palette.Model.Hide();
 

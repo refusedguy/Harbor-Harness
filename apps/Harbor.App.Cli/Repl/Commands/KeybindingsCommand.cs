@@ -4,15 +4,10 @@ using Harbor.Tui.CellForge.Widgets;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Read-only grouped keybinding reference (Ctrl+P palette action).</summary>
-internal sealed class KeybindingsCommand : IReplCommand
+internal sealed class KeybindingsCommand : ITuiCommand
 {
-    public string Id => "keybindings";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Keybindings";
-    public string Description => "show keyboard shortcuts";
-    public string Group => "App";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;

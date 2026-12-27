@@ -140,12 +140,14 @@ See [../../docs/UI_AND_DESIGN.md](../../docs/UI_AND_DESIGN.md) for the full comp
 
 ## Common commands (inside REPL)
 
-CellForge keeps the two command surfaces disjoint through `ReplCommandRegistry`:
-slash (`/` at the start of the composer) carries Prompt and Session commands;
-`Ctrl+P` carries Workspace and App commands. Palette-only commands typed as a
-slash line redirect to `Ctrl+P`. The legacy text dispatcher
-(`SlashCommandDispatcher`) still implements the classic `/help`, `/config`,
-`/setup`, `/tui`, `/storage`, and `/exit` verbs for non-CellForge renderers.
+CellForge keeps the two command surfaces disjoint through the single
+`Harbor.Ui.App.Commands.SlashCommandCatalog`: slash (`/` at the start of the
+composer) carries Prompt and Session commands; `Ctrl+P` carries Workspace and App
+commands. Palette-only commands typed as a slash line redirect to `Ctrl+P`.
+Renderer-neutral command handlers live in `Harbor.Ui.App.Commands.Handlers`;
+TUI-only commands register through the CLI's TUI adapter seam
+(`ITuiCommandSurface`/`TuiCommandContext`), while `SlashCommandDispatcher` keeps
+the non-CellForge line fallback for the classic verbs.
 
 | Surface / key       | Command                         | Description                                                       |
 |---------------------|---------------------------------|-------------------------------------------------------------------|

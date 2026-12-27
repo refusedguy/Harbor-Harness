@@ -15,19 +15,13 @@ using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Fresh session: create, rebind agent, reset timeline/selection/composer.</summary>
-internal sealed class NewSessionCommand : IReplCommand
+internal sealed class NewSessionCommand : ITuiCommand
 {
-    public string Id => "new";
-    public IReadOnlyList<string> Aliases => ["new-session"];
-    public string Title => "New Session";
-    public string Description => "start a fresh chat session";
-    public string Group => "Sessions";
-    public string? Shortcut => "Ctrl+X n";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct) =>
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct) =>
         ExecuteAsync(ctx, ct, "✓ Started fresh session");
 
-    internal async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct, string confirmation)
+    internal async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct, string confirmation)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;

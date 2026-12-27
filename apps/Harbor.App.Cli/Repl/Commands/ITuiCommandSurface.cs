@@ -13,13 +13,17 @@ using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
-
 using Harbor.Ui.App.State;
+
 namespace Harbor.App.Cli.Repl.Commands;
 
-// TODO(principles)[DIP, ISP]: narrow further — Screen/Composer/Timeline are
-// only needed by NewSession; next step is a dedicated INewSessionHost.
-internal interface IReplHost
+/// <summary>
+///     TUI adapter seam for interactive CellForge commands (ADR-088 S1): the
+///     renderer-owned palette, screen and overlay capabilities a TUI-only command
+///     may use. Renderer-neutral commands live in <c>Harbor.Ui.App.Commands</c>
+///     and use <see cref="Harbor.Ui.App.Commands.CommandContext" /> + ports instead.
+/// </summary>
+internal interface ITuiCommandSurface
 {
     IAgent Agent { get; }
     Session SessionModel { get; set; }
@@ -41,50 +45,57 @@ internal interface IReplHost
     ISessionStore? SessionStore { get; }
     IRendererPipeline? RendererPipeline { get; }
 
-    /// <summary>
-    ///     Panel registry for the <c>/panels</c> picker (list + toggle). The
-    ///     CellForge runner supplies the real builtin+plugin registry; test
-    ///     doubles may return null, in which case the command reports explicit
-    ///     feedback instead of failing silently.
-    /// </summary>
+    /// <summary>Panel registry for the <c>/panels</c> picker (list + toggle).</summary>
     IPanelRegistry? PanelRegistry { get; }
 
-    /// <summary>
-    ///     Images staged by <c>/attach</c> for the next user turn (issue #386).
-    ///     Null in test doubles — <c>AttachCommand</c> then reports the feature
-    ///     as unavailable instead of failing.
-    /// </summary>
+    /// <summary>Images staged by <c>/attach</c> for the next user turn (issue #386).</summary>
     ImageAttachmentStash? Attachments { get; }
 
-    /// <summary>
-    ///     Plugin hot-reload + install listing for the <c>/plugins</c> panel.
-    ///     Null on hosts without the plugin runtime (HARBOR_MINIMAL) — the
-    ///     command falls back to the text line instead of failing.
-    /// </summary>
+    /// <summary>Plugin hot-reload + install listing for the <c>/plugins</c> panel.</summary>
     Harbor.Hosting.PluginReloadService? PluginReload { get; }
 
-    /// <summary>
-    ///     Connection probe for the <c>/providers</c> panel (same probe the
-    ///     onboarding wizard runs). Null skips the check silently.
-    /// </summary>
+    /// <summary>Connection probe for the <c>/providers</c> panel.</summary>
     IProviderHealthCheck? HealthCheck { get; }
 
-    /// <summary>
-    ///     Read-only git facts for the <c>/jump</c> palette's worktree column
-    ///     (#857). Null in test doubles and in a host that registered no query
-    ///     — the command then lists sessions only, which is the same
-    ///     degradation the jump panel documents, and never forks <c>git</c>
-    ///     itself (#666).
-    /// </summary>
+    /// <summary>Read-only git facts for the <c>/jump</c> palette's worktree column (#857).</summary>
     IGitQuery? Git { get; }
+
+    /// <summary>Release check/install state behind About and the update indicator.</summary>
+    UpdateService Update { get; }
+
+    /// <summary>True when this host owns the provider auth modal.</summary>
+    bool HasProviderAuthModal { get; }
+
+    /// <summary>Loads provider statuses and opens the master-detail auth modal.</summary>
+    Task OpenProviderAuthAsync(string? providerId, CancellationToken ct);
+
+    /// <summary>True when this host owns the settings window.</summary>
+    bool HasSettingsOverlay { get; }
+
+    /// <summary>Opens the settings window (hides any palette first).</summary>
+    void OpenSettings();
+
+    /// <summary>Toggles the settings window open or closed.</summary>
+    void ToggleSettings();
+
+    /// <summary>True when this host owns the unified model picker.</summary>
+    bool HasModelPicker { get; }
+
+    /// <summary>Loads the catalogue and opens the model picker in the global view.</summary>
+    Task OpenModelPickerAsync(CancellationToken ct);
+
+    /// <summary>Id of the session currently open in this host.</summary>
+    string CurrentSessionId { get; }
+
+    /// <summary>Loads sessions and opens the grouped picker overlay.</summary>
+    Task<bool> TryOpenSessionPickerAsync(CancellationToken ct);
 
     void WakeUp();
     void OpenSlashPalette();
     void ToggleVimMode();
     void ScrollTimelineToEnd();
 
-    /// <summary>Writes <paramref name="text"/> to the terminal clipboard via
-    /// OSC 52 and confirms it with one transient toast (never a feed block).</summary>
+    /// <summary>Writes <paramref name="text"/> to the terminal clipboard via OSC 52.</summary>
     Task CopyToClipboardAsync(string text, CancellationToken ct);
 
     /// <summary>Slash <c>/exit</c> path: quit the loop with an exit code.</summary>
@@ -95,11 +106,4 @@ internal interface IReplHost
     Task ExecuteInfoAsync(string text, CancellationToken ct);
     Task SyncSessionsToStoreAsync(CancellationToken ct);
     Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct);
-}
-
-/// <summary>Narrow host seam for the About command and update indicator.</summary>
-internal interface IUpdateHost
-{
-    /// <summary>Release check/install state behind About and the update indicator.</summary>
-    UpdateService Update { get; }
 }

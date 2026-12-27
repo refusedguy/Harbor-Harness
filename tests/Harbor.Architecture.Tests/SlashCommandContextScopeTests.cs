@@ -76,7 +76,7 @@ public sealed class SlashCommandContextScopeTests
     private const string DispatcherRelative = "apps/Harbor.App.Cli/Repl/SlashCommandDispatcher.cs";
 
     /// <summary>The bag this gate is about.</summary>
-    private const string BagName = "CommandContext";
+    private const string BagName = "CliCommandContext";
 
     /// <summary>
     ///     A <c>private readonly</c> field, capturing its declared type. Matches
@@ -159,7 +159,7 @@ public sealed class SlashCommandContextScopeTests
         // every one of them must be flagged — a matcher that stops at the first
         // hit would under-report and the ratchet would be worthless.
         const string Reboxed = """
-            public sealed record CommandContext(
+            public sealed record CliCommandContext(
                 Action<string> Writer,
                 Func<string, Task<string>>? Reader,
                 Session Session,
@@ -192,7 +192,7 @@ public sealed class SlashCommandContextScopeTests
         // Negative control: the fixed spelling. Every member is per-call state
         // that arrives as a HandleCoreAsync argument, so nothing is re-boxed.
         const string PerCallOnly = """
-            public sealed record CommandContext(
+            public sealed record CliCommandContext(
                 Action<string> Writer,
                 Func<string, Task<string>>? Reader,
                 Session Session,
@@ -210,7 +210,7 @@ public sealed class SlashCommandContextScopeTests
         // every delegate in the bag and make the rule cry wolf on correct code,
         // which is how a gate gets switched off.
         const string DelegateIsNotAFuncCollision = """
-            public sealed record CommandContext(
+            public sealed record CliCommandContext(
                 Func<string, Task<string>>? Reader);
             """;
 

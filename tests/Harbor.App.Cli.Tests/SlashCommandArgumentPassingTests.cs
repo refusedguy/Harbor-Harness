@@ -54,6 +54,7 @@
 // The in-memory config and permission stores keep the tests off the developer's
 // real ~/.harbor/config.json — the same reason the #603 fakes exist.
 
+using Harbor.Ui.App.Commands;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
@@ -314,7 +315,7 @@ public class SlashCommandArgumentPassingTests
     private static async Task<List<string>> CaptureAsync(
         SlashCommandDispatcher dispatcher, IConfigStore config, string input, List<string> lines)
     {
-        SlashCommandOutcome outcome = await dispatcher.HandleCoreAsync(
+        SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
             input,
             writer: lines.Add,
             reader: _ => Task.FromResult(string.Empty),

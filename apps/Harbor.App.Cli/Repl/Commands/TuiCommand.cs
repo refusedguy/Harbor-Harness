@@ -6,15 +6,10 @@ using Harbor.Tui.CellForge.Widgets;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>TUI switcher: persist the default TUI renderer.</summary>
-internal sealed class TuiCommand : IReplCommand
+internal sealed class TuiCommand : ITuiCommand
 {
-    public string Id => "tui";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "TUI";
-    public string Description => "set default TUI renderer";
-    public string Group => "Runtime";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -80,7 +75,7 @@ internal sealed class TuiCommand : IReplCommand
             : trimmed;
     }
 
-    private static async Task ApplyTuiAsync(IReplHost host, IConfigStore configStore, CommandItem item, CancellationToken ct)
+    private static async Task ApplyTuiAsync(ITuiCommandSurface host, IConfigStore configStore, CommandItem item, CancellationToken ct)
     {
         string canonicalId = ResolveCanonicalBackendId(item.Id);
         var result = await configStore.UpdateAsync(c =>

@@ -103,7 +103,7 @@ public class SlashCommandForkTests
             new OnboardingWizard(configStore, new AuthStore(configStore)),
             new PermissionService(new FakeAgentRegistry(), NullLogger<PermissionService>.Instance));
         var lines = new List<string>();
-        var outcome = await dispatcher.HandleCoreAsync(input,
+        var outcome = await dispatcher.DispatchAsync(input,
             writer: lines.Add,
             reader: _ => Task.FromResult(string.Empty),
             agent: null!, agentRegistry: null!, configStore: null!, authStore: null!,

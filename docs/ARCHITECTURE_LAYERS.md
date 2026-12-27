@@ -350,6 +350,17 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > fast-path friends. Generic framework tests live in the renderer-free
 > `Harbor.Ui.Framework.Tests`; Harbor product UI tests live in `Harbor.Ui.App.Tests`.
 
+> **ADR-088 S1 command registry (2026-12-27).** `Harbor.Ui.App.Commands` owns the
+> single command metadata catalog (`SlashCommandCatalog` with title, scope, surface,
+> group, shortcut, arguments and provenance), the renderer-neutral
+> `CommandContext`/`ICommandPorts`/`IHarborCommand` seam and `SlashCommandOutcome`.
+> Renderer-neutral handlers (`Help`, `Exit`, `Vim`, `Theme`, `ToggleSidebar`,
+> `Boop`, `Queue`, `Context`, `Editor`, `CloseOtherTabs`, `Diagnostics`) moved from
+> `Harbor.App.Cli/Repl/Commands`; TUI-only commands stay in the CLI behind the
+> `ITuiCommandSurface` adapter seam. The legacy `IReplHost`/sub-host interfaces,
+> `LegacySlashRunner`, `ReplCommandRegistry` and `InfoCommand` are deleted;
+> `SlashCommandDispatcher` keeps one renderer-free `DispatchAsync` entry point.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |

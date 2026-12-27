@@ -504,7 +504,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         {
             case SidebarHeader.Model:
                 await new ModelCommand()
-                    .ExecuteAsync(new ReplCommandContext(host, "model"), ct)
+                    .ExecuteAsync(new TuiCommandContext(host, "model"), ct)
                     .ConfigureAwait(false);
                 return true;
             case SidebarHeader.Sessions:
@@ -575,7 +575,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
         if (hit < 0 && rune == '+' && !IsOverflowCount(mouse.Column + 1, mouse.Row, rect))
         {
             await new NewSessionCommand()
-                .ExecuteAsync(new ReplCommandContext(host, "new"), ct)
+                .ExecuteAsync(new TuiCommandContext(host, "new"), ct)
                 .ConfigureAwait(false);
             return true;
         }

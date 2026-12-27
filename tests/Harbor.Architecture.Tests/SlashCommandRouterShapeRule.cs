@@ -496,15 +496,14 @@ public sealed class SlashCommandRouterShapeRule
     ///     added by #603 — is what the REPL dispatches into: a typed
     ///     <c>ShouldQuit</c>/<c>ExitCode</c> pair where the old interface had a
     ///     bool that could not carry an exit code. Asserted from SOURCE, because
-    ///     it is <c>internal</c> to <c>Harbor.App.Cli</c> and this test project
-    ///     references no app (apps/ are composition roots, unrestricted by
-    ///     design), so reflection cannot reach it.
+    ///     it lives in <c>Harbor.Ui.App.Commands</c>; the source assertion pins
+    ///     its declaration shape separately from reflection.
     /// </summary>
     [Test]
     public async Task TheTypedOutcomeThatReplacedTheRouter_IsPresent()
     {
         string root = RepoRootOrFail();
-        string relative = Path.Combine("apps", "Harbor.App.Cli", "Repl", "SlashCommandOutcome.cs");
+        string relative = Path.Combine("src", "Harbor.Ui.App", "Commands", "SlashCommandOutcome.cs");
         string full = Path.Combine(root, relative);
 
         await Assert.That(File.Exists(full)).IsTrue()

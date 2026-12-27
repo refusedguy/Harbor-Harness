@@ -29,10 +29,10 @@ public class PaletteSurfaceTests
             await Assert.That(item.Title.StartsWith('/', StringComparison.Ordinal)).IsTrue();
             await Assert.That(item.Shortcut).IsEqualTo(string.Empty);
             await Assert.That(item.Detail.Contains(" · ", StringComparison.Ordinal)).IsTrue();
-            ReplCommandDescriptor? descriptor = ReplCommandRegistry.Find(item.Id);
+            SlashCommandDefinition? descriptor = SlashCommandCatalog.Find(item.Id);
             await Assert.That(descriptor).IsNotNull();
-            await Assert.That(descriptor!.Allows(ReplCommandSurface.Slash)).IsTrue();
-            await Assert.That(descriptor.Scope is ReplCommandScope.Prompt or ReplCommandScope.Session).IsTrue();
+            await Assert.That(descriptor!.Allows(CommandSurface.Slash)).IsTrue();
+            await Assert.That(descriptor.Scope is CommandScope.Prompt or CommandScope.Session).IsTrue();
         }
 
         await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "model")).IsTrue();

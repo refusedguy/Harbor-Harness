@@ -15,15 +15,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     the legacy <c>/tree</c> dispatcher path both keep
 ///     <c>SessionTreeRunner</c>).
 /// </summary>
-internal sealed class SessionTreeCommand : IReplCommand
+internal sealed class SessionTreeCommand : ITuiCommand
 {
-    public string Id => "tree";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Branch Tree";
-    public string Description => "show session fork / lineage tree";
-    public string Group => "Sessions";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -81,7 +76,7 @@ internal sealed class SessionTreeCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static async Task SwitchAsync(IReplHost host, CommandItem selected, CancellationToken ct)
+    private static async Task SwitchAsync(ITuiCommandSurface host, CommandItem selected, CancellationToken ct)
     {
         await host.SwitchToSessionAsync(selected.Id, ct).ConfigureAwait(false);
         host.Palette.Model.Hide();

@@ -118,7 +118,7 @@ public class SlashCommandRegistryConsistencyTests
         foreach (string invocation in nonInteractive)
         {
             var written = new List<string>();
-            SlashCommandOutcome outcome = await dispatcher.HandleCoreAsync(
+            SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
                 invocation,
                 line => written.Add(line),
                 _ => Task.FromResult(string.Empty),
@@ -141,7 +141,7 @@ public class SlashCommandRegistryConsistencyTests
         var dispatcher = CreateDispatcher();
         var written = new List<string>();
 
-        await dispatcher.HandleCoreAsync(
+        await dispatcher.DispatchAsync(
             "/help",
             line => written.Add(line),
             _ => Task.FromResult(string.Empty),
@@ -157,9 +157,7 @@ public class SlashCommandRegistryConsistencyTests
         await Assert.That(help).Contains("Commands:");
         foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            ReplCommandDescriptor? descriptor = ReplCommandRegistry.Find(def.Name);
-            await Assert.That(descriptor).IsNotNull();
-            if (descriptor!.Allows(ReplCommandSurface.Slash))
+            if (def.Allows(CommandSurface.Slash))
             {
                 await Assert.That(help).Contains(def.Invocation);
             }
@@ -182,7 +180,7 @@ public class SlashCommandRegistryConsistencyTests
         var dispatcher = CreateDispatcher();
         var written = new List<string>();
 
-        await dispatcher.HandleCoreAsync(
+        await dispatcher.DispatchAsync(
             "/help",
             line => written.Add(line),
             _ => Task.FromResult(string.Empty),
@@ -197,7 +195,7 @@ public class SlashCommandRegistryConsistencyTests
         string help = string.Join(" ", written);
         foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            if (ReplCommandRegistry.Find(def.Name)?.Allows(ReplCommandSurface.Slash) == true)
+            if (def.Allows(CommandSurface.Slash))
             {
                 await Assert.That(help).Contains($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
             }
@@ -214,7 +212,7 @@ public class SlashCommandRegistryConsistencyTests
         var dispatcher = CreateDispatcher();
         var written = new List<string>();
 
-        SlashCommandOutcome outcome = await dispatcher.HandleCoreAsync(
+        SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
             "/definitely-not-a-command",
             line => written.Add(line),
             _ => Task.FromResult(string.Empty),
@@ -265,7 +263,7 @@ public class SlashCommandRegistryConsistencyTests
         foreach (string invocation in new[] { "/panels", "/config", "/help", "/setup", "/permissions" })
         {
             var written = new List<string>();
-            SlashCommandOutcome outcome = await dispatcher.HandleCoreAsync(
+            SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
                 invocation,
                 line => written.Add(line),
                 _ => Task.FromResult(string.Empty),

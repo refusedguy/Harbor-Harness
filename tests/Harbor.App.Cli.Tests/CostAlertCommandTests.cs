@@ -7,6 +7,7 @@
 // the argument is dropped, the threshold is not stored, or the warning never
 // reaches the REPL output.
 
+using Harbor.Ui.App.Commands;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.App.Cli.Repl;
@@ -104,7 +105,7 @@ public class CostAlertCommandTests
         SlashCommandDispatcher dispatcher, string input, JsonConfigStore config)
     {
         var lines = new List<string>();
-        SlashCommandOutcome outcome = await dispatcher.HandleCoreAsync(
+        SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
             input,
             lines.Add,
             _ => Task.FromResult(string.Empty),

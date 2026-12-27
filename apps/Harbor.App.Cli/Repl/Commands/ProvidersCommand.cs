@@ -17,22 +17,17 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     (<c>harbor providers</c> and the legacy <c>/providers</c> dispatcher
 ///     path are untouched).
 /// </summary>
-internal sealed class ProvidersCommand : IReplCommand
+internal sealed class ProvidersCommand : ITuiCommand
 {
-    public string Id => "providers";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Providers";
-    public string Description => "browse providers, set keys, test connection";
-    public string Group => "Config";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
 
-        if (host is IProviderAuthHost authHost)
+        if (host.HasProviderAuthModal)
         {
-            await authHost.OpenProviderAuthAsync(ExtractProviderArgument(ctx.RawInput), ct).ConfigureAwait(false);
+            await host.OpenProviderAuthAsync(ExtractProviderArgument(ctx.RawInput), ct).ConfigureAwait(false);
             return;
         }
 
@@ -73,7 +68,7 @@ internal sealed class ProvidersCommand : IReplCommand
         return parts.Length > 1 ? parts[1] : null;
     }
 
-    private static Task HandleProviderAsync(IReplHost host, CommandItem selected, CancellationToken ct)
+    private static Task HandleProviderAsync(ITuiCommandSurface host, CommandItem selected, CancellationToken ct)
     {
         var preset = ProviderPresets.Find(selected.Id);
         if (preset is null)
@@ -100,7 +95,7 @@ internal sealed class ProvidersCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private static async Task SaveKeyAsync(IReplHost host, string providerId, string key, CancellationToken ct)
+    private static async Task SaveKeyAsync(ITuiCommandSurface host, string providerId, string key, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -123,7 +118,7 @@ internal sealed class ProvidersCommand : IReplCommand
         await CheckHealthAsync(host, providerId, ct).ConfigureAwait(false);
     }
 
-    private static async Task CheckHealthAsync(IReplHost host, string providerId, CancellationToken ct)
+    private static async Task CheckHealthAsync(ITuiCommandSurface host, string providerId, CancellationToken ct)
     {
         var healthCheck = host.HealthCheck;
         if (healthCheck is null)

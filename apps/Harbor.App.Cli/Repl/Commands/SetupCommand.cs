@@ -9,15 +9,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 /// persisted to the config/auth stores. <c>/checklist</c> keeps the read-only
 /// setup-guide progress surface (issue #383).
 /// </summary>
-internal sealed class SetupCommand : IReplCommand
+internal sealed class SetupCommand : ITuiCommand
 {
-    public string Id => "setup";
-    public IReadOnlyList<string> Aliases => ["checklist"];
-    public string Title => "Setup";
-    public string Description => "interactive setup (provider, key, model, agent)";
-    public string Group => "Config";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         ctx.Host.Palette.Model.Hide();
