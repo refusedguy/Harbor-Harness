@@ -36,7 +36,7 @@ public class SettingsAndOverlayTests
     private static CommandPaletteView OpenLauncher()
     {
         var palette = new CommandPaletteView();
-        palette.Model.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
+        palette.Controller.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
         return palette;
     }
 
@@ -81,7 +81,7 @@ public class SettingsAndOverlayTests
         await Assert.That(TestRender.Art(buffer)).DoesNotContain("Esc close");
 
         var palette = new CommandPaletteView { ShowHints = false };
-        palette.Model.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
+        palette.Controller.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
         var paletteBuffer = TestRender.Buffer(60, 12);
         palette.Paint(paletteBuffer, new Rect(2, 1, 50, 9));
         await Assert.That(TestRender.Art(paletteBuffer)).DoesNotContain("enter run");
@@ -504,21 +504,28 @@ public class SettingsAndOverlayTests
         await Assert.That(art).Contains("Ctrl+,");
         await Assert.That(art).Contains("Ctrl+T");
 
+        CommandItem? committed = null;
+        palette.Controller.PushFrame(
+            new PaletteFrame("Actions", "", CommandPaletteCatalog.GetLauncherCatalog(), ActionId: CommandPaletteActions.ExecuteItem),
+            onCommitAsync: (item, _) =>
+            {
+                committed = item;
+                palette.Controller.Hide();
+                return Task.CompletedTask;
+            });
         foreach (char c in "settings")
         {
             _ = palette.HandleKey(KeyEvent.Char(new Rune(c)));
         }
 
-        await Assert.That(palette.Model.Results.Count).IsGreaterThanOrEqualTo(1);
-        await Assert.That(palette.Model.Results[0].Id).IsEqualTo("settings");
-
-        CommandItem? committed = null;
-        palette.Model.OnCommit = item => committed = item;
+        await Assert.That(palette.State.Results.Length).IsGreaterThanOrEqualTo(1);
+        await Assert.That(palette.State.Results[0].Id).IsEqualTo("settings");
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = await palette.Controller.ExecutePendingAsync(CancellationToken.None);
         await Assert.That(committed!.Id).IsEqualTo("settings");
-        await Assert.That(palette.Model.RecentItems.Count).IsEqualTo(1);
+        await Assert.That(palette.State.RecentItems.Length).IsEqualTo(1);
 
-        palette.Model.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
+        palette.Controller.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
         string recentArt = TestRender.Art(Paint(palette, 60, 14));
         await Assert.That(recentArt).Contains("Recent");
         await Assert.That(recentArt).Contains("Settings");

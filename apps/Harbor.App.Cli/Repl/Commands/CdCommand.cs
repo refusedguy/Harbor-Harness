@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -27,14 +28,14 @@ internal sealed class CdCommand : ITuiCommand
         string? requested = ExtractPath(ctx.RawInput);
         if (string.IsNullOrWhiteSpace(requested))
         {
-            host.Palette.Model.Hide();
-            host.Palette.Model.PushFrame(new PaletteFrame(
-                "Change Directory",
-                "cd",
-                [],
-                IsInput: true,
-                InputPlaceholder: "path to directory...",
-                OnInputSubmitAsync: (value, frameCt) => ChangeDirectoryAsync(host, value, frameCt)));
+            host.Palette.Hide();
+            host.Palette.PushFrame(new PaletteFrame(
+            "Change Directory",
+            "cd",
+            [],
+            IsInput: true,
+            InputPlaceholder: "path to directory..."),
+            onInputSubmitAsync: (value, frameCt) => ChangeDirectoryAsync(host, value, frameCt));
             host.WakeUp();
             return Task.CompletedTask;
         }
@@ -56,7 +57,7 @@ internal sealed class CdCommand : ITuiCommand
 
     private static async Task ChangeDirectoryAsync(ITuiCommandSurface host, string? requested, CancellationToken ct)
     {
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         if (RejectIfBusy(host))
         {
             return;

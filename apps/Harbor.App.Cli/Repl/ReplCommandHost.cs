@@ -2,6 +2,7 @@ using System.Text;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Commands;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +19,7 @@ namespace Harbor.App.Cli.Repl;
 /// </summary>
 internal sealed class ReplCommandHost(CellForgeReplRunner host)
 {
-    internal const string PanelItemPrefix = "panel:";
+    internal const string PanelItemPrefix = CommandPaletteCatalog.PanelItemPrefix;
 
     // ── Command palette ────────────────────────────────────────────────────
 
@@ -34,20 +35,6 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         return false;
     }
 
-    private void AddAliases(CommandPaletteModel model, IReadOnlyList<string> aliases, string canonical)
-    {
-        foreach (string alias in aliases)
-        {
-            if (!string.IsNullOrWhiteSpace(alias))
-            {
-                model.AddAlias(alias, canonical);
-            }
-        }
-    }
-
-    private void AddAliases(IReadOnlyList<string> aliases, string canonical) =>
-        AddAliases(host._palette.Model, aliases, canonical);
-
     /// <summary>
     /// Ctrl+P / command launcher surface: Workspace and App commands plus
     /// Panels section rows. Slash-only commands never appear here; panel rows
@@ -60,37 +47,24 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             host.Panels.ExitShellPanelFocus();
         }
 
-        host._palette.Model.ClearAliases();
-        host._palette.Model.PushFrame(new PaletteFrame(
-            "Commands",
-            "",
-            BuildCommandPaletteItems(),
-            OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt),
-            PreserveOrder: true));
+        host.PaletteController.ShowSurface(CommandSurface.Palette, BuildPanelPaletteItems());
     }
 
-    internal IReadOnlyList<CommandItem> BuildCommandPaletteItems()
+    private IReadOnlyList<CommandItem> BuildPanelPaletteItems()
     {
         IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(
             host.Panels.Registry, host._replStore.State, host.SettingsFlow.Current);
-        var items = new List<CommandItem>(SlashCommandCatalog.All.Count + panelRows.Count);
-        AddPalettePanelRows(items, panelRows);
-        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Palette))
-        {
-            items.Add(new CommandItem(
-                descriptor.Name,
-                descriptor.DisplayTitle,
-                descriptor.Description,
-                descriptor.Shortcut ?? string.Empty,
-                descriptor.Group));
-            AddAliases(descriptor.Aliases, descriptor.Name);
-        }
-
-        return items;
+        return ToPanelPaletteItems(panelRows);
     }
 
-    private static void AddPalettePanelRows(List<CommandItem> items, IReadOnlyList<PanelRow> panelRows)
+    private static IReadOnlyList<CommandItem> ToPanelPaletteItems(IReadOnlyList<PanelRow> panelRows)
     {
+        if (panelRows.Count == 0)
+        {
+            return Array.Empty<CommandItem>();
+        }
+
+        var items = new List<CommandItem>(panelRows.Count);
         for (int i = 0; i < panelRows.Count; i++)
         {
             PanelRow row = panelRows[i];
@@ -101,6 +75,13 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
                 row.Shortcut,
                 "Panels"));
         }
+
+        return items;
+    }
+
+    internal IReadOnlyList<CommandItem> BuildCommandPaletteItems()
+    {
+        return CommandPaletteCatalog.BuildPaletteSurfaceItems(BuildPanelPaletteItems());
     }
 
     /// <summary>
@@ -110,26 +91,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     /// </summary>
     internal void OpenSlashPalette()
     {
-        host._palette.Model.ClearAliases();
-        var items = new List<CommandItem>(SlashCommandCatalog.All.Count);
-        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Slash))
-        {
-            items.Add(new CommandItem(
-                descriptor.Name,
-                "/" + descriptor.Name,
-                $"{descriptor.Scope} · {descriptor.Description}",
-                string.Empty,
-                string.Empty));
-            AddAliases(descriptor.Aliases, descriptor.Name);
-        }
-
-        host._palette.Model.PushFrame(new PaletteFrame(
-            "Commands",
-            "slash",
-            items,
-            OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt),
-            PreserveOrder: true,
-            Compact: true));
+        host.PaletteController.ShowSurface(CommandSurface.Slash);
     }
 
     private bool TryResolvePanelId(string panelId, out string error)
@@ -181,21 +143,21 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     /// </summary>
     internal bool TryToggleSelectedPanelRow()
     {
-        if (!host._palette.Model.Visible || host._palette.Model.IsCompact)
+        if (!host.PaletteController.State.Visible || host.PaletteController.State.IsCompact)
         {
             return false;
         }
 
-        string breadcrumb = host._palette.Model.CurrentBreadcrumb;
+        string breadcrumb = host.PaletteController.State.CurrentBreadcrumb;
         bool root = breadcrumb.Length == 0;
         bool panelsPicker = string.Equals(breadcrumb, "panels", StringComparison.Ordinal);
-        if ((!root && !panelsPicker) || host._palette.Model.Query.Length != 0)
+        if ((!root && !panelsPicker) || host.PaletteController.State.Query.Length != 0)
         {
             return false;
         }
 
-        IReadOnlyList<CommandItem> results = host._palette.Model.Results;
-        int index = host._palette.Model.SelectedIndex;
+        IReadOnlyList<CommandItem> results = host.PaletteController.State.Results;
+        int index = host.PaletteController.State.SelectedIndex;
         if (index < 0 || index >= results.Count)
         {
             return false;
@@ -220,7 +182,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         }
 
         TogglePanelRow(panelId);
-        host._palette.Model.RefreshItems(root ? BuildCommandPaletteItems() : PanelsCommand.BuildItems(host));
+        host.PaletteController.RefreshItems(root ? BuildCommandPaletteItems() : PanelsCommand.BuildItems(host));
         return true;
     }
 
@@ -341,7 +303,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     {
         // A committed command starts from a closed palette; the command that
         // wants a follow-up frame (picker, input prompt) pushes it itself.
-        host._palette.Model.Hide();
+        host.PaletteController.Hide();
 
         if (TryParsePanelItemId(item.Id, out string panelId))
         {

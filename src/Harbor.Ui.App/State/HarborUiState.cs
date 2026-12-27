@@ -9,6 +9,7 @@ using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Onboarding;
+using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Shell;
 using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.State;
@@ -154,6 +155,8 @@ public sealed record HarborUiState
 
     /// <summary>Welcome state (resolved scene, backdrop/effects/transition, splash lifecycle and first-run history).</summary>
     public WelcomeUiState Welcome { get; init; } = WelcomeUiState.Empty;
+    /// <summary>Command-palette state (frames/query/filter/rows/selection/pending actions).</summary>
+    public CommandPaletteUiState CommandPalette { get; init; } = CommandPaletteUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.

@@ -1,6 +1,4 @@
-using Harbor.Tui.CellForge.Widgets;
-
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Palette;
 
 /// <summary>Grouped keyboard reference shared by the Ctrl+P command and UI debug gallery.</summary>
 public static class KeybindingsCatalog

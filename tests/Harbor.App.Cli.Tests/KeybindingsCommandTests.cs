@@ -6,6 +6,7 @@ using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering;
 using TUnit.Assertions;
 using TUnit.Core;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -23,15 +24,15 @@ public class KeybindingsCommandTests
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenCommandPalette();
-        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "keybindings")).IsTrue();
+        await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Id == "keybindings")).IsTrue();
 
         await new KeybindingsCommand().ExecuteAsync(
             new TuiCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         CommandPaletteView palette = rig.Runner._palette;
-        await Assert.That(palette.Model.Visible).IsTrue();
-        await Assert.That(palette.Model.CurrentBreadcrumb).IsEqualTo("keybindings");
+        await Assert.That(palette.State.Visible).IsTrue();
+        await Assert.That(palette.State.CurrentBreadcrumb).IsEqualTo("keybindings");
 
-        IReadOnlyList<CommandItem> results = palette.Model.Results;
+        IReadOnlyList<CommandItem> results = palette.State.Results;
         await Assert.That(results.Count).IsEqualTo(22);
         var groups = new List<string>();
         foreach (CommandItem item in results)
@@ -71,7 +72,7 @@ public class KeybindingsCommandTests
             new TuiCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         foreach (HelpKeymap.Entry row in HelpKeymap.Rows)
         {
-            await Assert.That(rig.Runner._palette.Model.Results.Any(
+            await Assert.That(rig.Runner._palette.State.Results.Any(
                 item => item.Title.Contains(row.Gesture, StringComparison.Ordinal))).IsTrue()
                 .Because($"Keybindings should cover {row.Gesture}.");
         }
@@ -85,7 +86,7 @@ public class KeybindingsCommandTests
             new TuiCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         PaletteKeys.Type(rig.Runner._palette, "panel");
 
-        IReadOnlyList<CommandItem> results = rig.Runner._palette.Model.Results;
+        IReadOnlyList<CommandItem> results = rig.Runner._palette.State.Results;
         await Assert.That(results.Count > 0).IsTrue();
         await Assert.That(results.Any(i => i.Group == "Panels")).IsTrue();
         string art = PaletteText(rig.Runner._palette);

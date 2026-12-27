@@ -167,7 +167,7 @@ internal sealed class ReplModelPickerController :
 
     void IModelPickerHostPort.PrepareForOpen()
     {
-        _host._palette.Model.Hide();
+        _host._palette.Controller.Hide();
         if (_host.Overlays.SessionPicker.Visible)
         {
             _host.Overlays.SessionPicker.Hide();

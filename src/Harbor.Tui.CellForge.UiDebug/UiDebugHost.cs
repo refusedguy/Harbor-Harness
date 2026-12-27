@@ -35,7 +35,8 @@ internal sealed class UiDebugHost : IDisposable
     private readonly ChatScreen _screen;
     private readonly HarborUiStore _store = HarborAppReducer.CreateStore();
     private readonly ChatScreenBridge _bridge;
-    private readonly CommandPaletteView _palette = new();
+    private readonly CommandPaletteController _paletteController;
+    private readonly CommandPaletteView _palette;
     private readonly DebugPaletteLayer _paletteLayer;
     private readonly CellForgePanelRegistry _panels;
     private readonly PanelServices _panelServices;
@@ -98,6 +99,8 @@ internal sealed class UiDebugHost : IDisposable
             : string.IsNullOrEmpty(scenario.Model)
                 ? scenario.Provider
                 : scenario.Provider + "/" + scenario.Model;
+        _paletteController = new CommandPaletteController(_store);
+        _palette = new CommandPaletteView(_paletteController);
         _paletteLayer = new DebugPaletteLayer(_palette);
         _reducedMotion = scenario.ReducedMotion;
         _mascotArtStyle = MascotArtStyles.Parse(scenario.MascotStyle);
@@ -288,6 +291,8 @@ internal sealed class UiDebugHost : IDisposable
     internal ChatScreenBridge Bridge => _bridge;
 
     internal CommandPaletteView Palette => _palette;
+
+    internal CommandPaletteController PaletteController => _paletteController;
 
     internal DebugPaletteLayer PaletteLayer => _paletteLayer;
 
@@ -513,7 +518,7 @@ internal sealed class UiDebugHost : IDisposable
     internal bool HasNonInputOverlay() =>
         AttachedSubAgentCard?.IsTranscriptOpen == true
         || _settingsWindow.Visible
-        || _palette.Model.Visible
+        || _palette.State.Visible
         || _modelPicker.Visible
         || _sessionPicker.Visible
         || _providerAuth.Visible
@@ -528,7 +533,7 @@ internal sealed class UiDebugHost : IDisposable
 
     internal void CloseHostOverlays()
     {
-        _palette.Model.Hide();
+        _paletteController.Hide();
         _settingsWindow.Close();
         _modelPickerController.Hide();
         _sessionPicker.Hide();

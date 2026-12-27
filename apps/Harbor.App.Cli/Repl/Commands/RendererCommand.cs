@@ -2,6 +2,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Extensions;
 using Harbor.Hosting.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -33,9 +34,11 @@ internal sealed class RendererCommand : ITuiCommand
                 "Renderer"))
             .ToList();
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Select Renderer", "renderer", items,
-            OnCommitAsync: (item, frameCt) => ApplyRendererAsync(host, pipeline, item, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Select Renderer",
+            "renderer",
+            items),
+            onCommitAsync: (item, frameCt) => ApplyRendererAsync(host, pipeline, item, frameCt));
         host.WakeUp();
         return Task.CompletedTask;
     }
@@ -46,7 +49,7 @@ internal sealed class RendererCommand : ITuiCommand
         host.Bridge.AppendSystemLine(swapped
             ? $"✓ Renderer swapped to {item.Id}"
             : $"✗ Failed to swap renderer to {item.Id}");
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }

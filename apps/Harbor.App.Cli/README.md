@@ -175,6 +175,11 @@ projection and transition timing live in `Harbor.Ui.App/Welcome` (ADR-088 S12);
 scene through `WelcomeController`, while the CellForge welcome widgets paint
 and run the transition/Kitty effects.
 
+Command-palette state, filtering, catalog projection and commit/input actions live in
+`Harbor.Ui.App/Palette`; `TuiPaletteActionPort` and the `ITuiCommandSurface`
+adapters connect semantic palette actions to the host, while the CellForge
+`CommandPaletteView` paints and forwards keys only.
+
 | Surface / key       | Command                         | Description                                                       |
 |---------------------|---------------------------------|-------------------------------------------------------------------|
 | Slash               | `/model` (`Ctrl+M`)             | Open the unified model picker (global/provider views, `$in/$out` prices, `FREE`/`paid`, `F` free-only; state/controller in `Harbor.Ui.App/ModelPicker`, CellForge `ModelPickerOverlay` paints/hit-tests/forwards keys only). |

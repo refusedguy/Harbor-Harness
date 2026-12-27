@@ -6,6 +6,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Registries.Agents;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Palette;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Agent switcher: agent list → config update → agent re-init.</summary>
@@ -33,9 +34,11 @@ internal sealed class AgentCommand : ITuiCommand
                 "Agents"))
             .ToList();
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Select Agent", "agent", items,
-            OnCommitAsync: (item, frameCt) => ApplyAgentAsync(host, registry, item, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Select Agent",
+            "agent",
+            items),
+            onCommitAsync: (item, frameCt) => ApplyAgentAsync(host, registry, item, frameCt));
         host.WakeUp();
         return Task.CompletedTask;
     }
@@ -68,7 +71,7 @@ internal sealed class AgentCommand : ITuiCommand
         {
             host.Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
         }
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }

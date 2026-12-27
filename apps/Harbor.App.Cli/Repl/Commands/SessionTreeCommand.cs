@@ -2,6 +2,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -69,17 +70,19 @@ internal sealed class SessionTreeCommand : ITuiCommand
             items.Add(new CommandItem(e.SessionId, e.Title, e.Detail, string.Empty, e.Group));
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Session Tree", "sessions / tree", items,
-            OnCommitAsync: (selected, frameCt) => SwitchAsync(host, selected, frameCt),
-            PreserveOrder: true));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Session Tree",
+            "sessions / tree",
+            items,
+            PreserveOrder: true),
+            onCommitAsync: (selected, frameCt) => SwitchAsync(host, selected, frameCt));
         host.WakeUp();
     }
 
     private static async Task SwitchAsync(ITuiCommandSurface host, CommandItem selected, CancellationToken ct)
     {
         await host.SwitchToSessionAsync(selected.Id, ct).ConfigureAwait(false);
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }

@@ -4,6 +4,7 @@ using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Palette;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>
@@ -30,22 +31,25 @@ internal sealed class PanelsCommand : ITuiCommand
             string reason = registry is null
                 ? "panel registry unavailable in this host"
                 : registry.All.Count == 0 ? "no panels are registered" : "no panels are enabled";
-            host.Palette.Model.PushFrame(new PaletteFrame(
-                "Panels", "panels",
-                [new CommandItem(string.Empty, "No panels available", reason, string.Empty, "Panels")],
-                OnCommitAsync: (_, _) =>
+            host.Palette.PushFrame(new PaletteFrame(
+            "Panels",
+            "panels",
+            [new CommandItem(string.Empty, "No panels available", reason, string.Empty, "Panels")]),
+            onCommitAsync: (_, _) =>
                 {
-                    host.Palette.Model.Hide();
+                    host.Palette.Hide();
                     host.WakeUp();
                     return Task.CompletedTask;
-                }));
+                });
             host.WakeUp();
             return Task.CompletedTask;
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Panels", "panels", items,
-            OnCommitAsync: (selected, frameCt) => OpenAsync(host, selected, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Panels",
+            "panels",
+            items),
+            onCommitAsync: (selected, frameCt) => OpenAsync(host, selected, frameCt));
         host.WakeUp();
         return Task.CompletedTask;
     }
@@ -94,7 +98,7 @@ internal sealed class PanelsCommand : ITuiCommand
             }
         }
 
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
         return Task.CompletedTask;
     }

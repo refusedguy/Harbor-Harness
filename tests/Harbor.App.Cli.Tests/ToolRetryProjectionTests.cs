@@ -23,6 +23,7 @@ using Harbor.Registries.Providers;
 using Harbor.TestKit;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Palette;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -109,7 +110,7 @@ public class ToolRetryProjectionTests
         public Session SessionModel { get; set; } = null!;
         public ChatScreenBridge Bridge => null!;
         public HarborUiStore Store => null!;
-        public CommandPaletteView Palette => null!;
+        public CommandPaletteController Palette => null!;
         public StatusViewModel Status { get; } = status;
         public ChatScreen Screen => null!;
         public SelectionEngine Selection => null!;

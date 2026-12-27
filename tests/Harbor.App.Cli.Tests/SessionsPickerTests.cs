@@ -87,7 +87,7 @@ public class SessionsPickerTests
             CancellationToken.None);
 
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.State.Entries.Count).IsEqualTo(1);
         SessionPickerEntry entry = rig.Runner.Overlays.SessionPicker.Overlay.State.Entries[0];
         await Assert.That(entry.SessionId).IsEqualTo(current.Id);

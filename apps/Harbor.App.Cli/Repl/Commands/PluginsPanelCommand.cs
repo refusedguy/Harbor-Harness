@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -76,9 +77,11 @@ internal sealed class PluginsPanelCommand : ITuiCommand
             items.Add(new CommandItem(e.FullPath, e.Title, e.Detail, string.Empty, e.Group));
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Plugins", "plugins", items,
-            OnCommitAsync: (selected, frameCt) => ToggleAsync(host, reload, selected, frameCt)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Plugins",
+            "plugins",
+            items),
+            onCommitAsync: (selected, frameCt) => ToggleAsync(host, reload, selected, frameCt));
     }
 
     private static Task ToggleAsync(
@@ -128,7 +131,7 @@ internal sealed class PluginsPanelCommand : ITuiCommand
     {
         // Re-push instead of mutating: frames are immutable, and hiding first
         // keeps Esc closing a fresh panel instead of a stale stacked one.
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         PushPanel(host, reload);
         host.WakeUp();
     }

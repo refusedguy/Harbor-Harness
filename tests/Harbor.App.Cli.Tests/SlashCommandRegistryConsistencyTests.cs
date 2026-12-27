@@ -234,7 +234,7 @@ public class SlashCommandRegistryConsistencyTests
 
         await rig.Runner.Pipeline.SubmitSlashAsync("/config", CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.State.Visible).IsFalse();
         bool redirected = false;
         for (int i = rig.Runner._timeline.Count - 1; i >= 0; i--)
         {

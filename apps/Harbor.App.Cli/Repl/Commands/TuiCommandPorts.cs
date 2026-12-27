@@ -3,6 +3,7 @@ using Harbor.Ipc;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -84,7 +85,7 @@ internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
         return true;
     }
 
-    public void HidePalette() => host.Palette.Model.Hide();
+    public void HidePalette() => host.Palette.Hide();
 
     public Task<bool> OpenSessionPickerAsync(CancellationToken ct) =>
         ReplSessionSwitch.ShowSwitchListAsync(host, ct);
@@ -152,11 +153,11 @@ internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
             frameItems.Add(new CommandItem(item.Id, item.Title, item.Detail, item.Shortcut, item.Group));
         }
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
+        host.Palette.PushFrame(new PaletteFrame(
             title,
             breadcrumb,
-            frameItems,
-            OnCommitAsync: (item, frameCt) => onCommit(item.Id, frameCt)));
+            frameItems),
+            onCommitAsync: (item, frameCt) => onCommit(item.Id, frameCt));
     }
 
     public void ShowPromptInput(
@@ -165,13 +166,13 @@ internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
         string placeholder,
         Func<string, CancellationToken, Task> onSubmit)
     {
-        host.Palette.Model.PushFrame(new PaletteFrame(
+        host.Palette.PushFrame(new PaletteFrame(
             title,
             breadcrumb,
             [],
             IsInput: true,
-            InputPlaceholder: placeholder,
-            OnInputSubmitAsync: (text, frameCt) => onSubmit(text, frameCt)));
+            InputPlaceholder: placeholder),
+            onInputSubmitAsync: (text, frameCt) => onSubmit(text, frameCt));
     }
 
     public Task OpenOnboardingAsync(CancellationToken ct) =>

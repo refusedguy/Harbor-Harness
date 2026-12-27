@@ -1,16 +1,12 @@
-using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Overlays;
-using Harbor.Ui.Framework.Rendering;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Palette;
 
 /// <summary>
-/// CF-E-017: icon-key → glyph mapping for builtin palette items.
-/// Mirrors the spirit of <see cref="ToolCallBlock" /> (const glyphs + plain
-/// ASCII fallbacks for terminals without Nerd Font). Unknown / missing keys
-/// map to <see cref="string.Empty" /> (plain-text, no throw) so a foreign
-/// template can never crash the palette.
+/// Icon-key to glyph mapping for builtin palette items. Mirrors the spirit of the
+/// CellForge tool-call glyphs (const glyphs plus plain ASCII fallbacks). Unknown or
+/// missing keys map to <see cref="string.Empty" /> so a foreign template never throws.
 /// </summary>
 public static class PaletteIconMap
 {
@@ -46,12 +42,7 @@ public static class PaletteIconMap
         _ => string.Empty,
     };
 
-    /// <summary>
-    /// Resolves an icon key to a single-glyph prefix. Unknown, null or
-    /// whitespace keys return <see cref="string.Empty" /> (plain-text fallback).
-    /// </summary>
-    /// <param name="iconKey">Icon key from the builtin template (e.g. <c>FolderIcon</c>).</param>
-    /// <param name="useNerdFont">When true and a Nerd glyph exists, return it; otherwise the ASCII fallback.</param>
+    /// <summary>Resolve an icon key to a single-glyph prefix; unknown keys yield empty.</summary>
     public static string Resolve(string? iconKey, bool useNerdFont = false)
     {
         if (string.IsNullOrWhiteSpace(iconKey))
@@ -74,40 +65,24 @@ public static class PaletteIconMap
 }
 
 /// <summary>
-/// CF-E-017: catalog feeding the CellForge command palette.
-/// <para>
-/// The slash half is projected from <c>Harbor.Ui.App.Commands.SlashCommandCatalog</c>
-/// (#462) — the same registry the CLI slash dispatcher binds handlers to. It used to be a
-/// 15-entry literal that had drifted: the palette advertised <c>/tokens</c>, <c>/theme</c>,
-/// <c>/editor</c>, <c>/diff</c> and <c>/branch</c>, none of which the dispatcher can run, so
-/// picking them produced "Unknown command", while omitting <c>/new</c>, <c>/permissions</c>,
-/// <c>/plugins</c>, <c>/skills</c>, <c>/tree</c>, <c>/fork</c> and <c>/renderer</c>, which it can.
-/// </para>
-/// <para>
-/// The builtin half is projected from <c>SystemCommandProvider.Defaults</c>
-/// (#1186 T4: system commands are just another provider) — palette
-/// <i>actions</i> (overlay ids, not slash text), so they are a different
-/// vocabulary and are not part of the slash registry. No project reference to
-/// <c>Harbor.Desktop.Shared</c> is taken on purpose — the architecture matrix
-/// forbids a <c>Harbor.Tui.CellForge → Harbor.Desktop.Shared</c> edge
-/// (the provider lives in <c>Harbor.Ui.App.Overlays</c>, which CellForge
-/// already references). Existing palette behavior (fuzzy via
-/// <see cref="FuzzyMatcher" />, groups, navigation,
-/// <see cref="CommandPaletteModel.OnCommit" />) is untouched — only item sources change.
-/// </para>
+/// Catalog feeding the command palette. The slash half is projected from the
+/// single <see cref="SlashCommandCatalog" /> metadata table; the builtin half is
+/// projected from <see cref="SystemCommandProvider.Defaults" />. No second
+/// command metadata table lives here.
 /// </summary>
 public static class CommandPaletteCatalog
 {
+    /// <summary>Prefix for panel row ids in the Ctrl+P palette.</summary>
+    public const string PanelItemPrefix = "panel:";
+
     private sealed record SlashDef(string Name, string Description, IReadOnlyList<string> Aliases, string Group);
 
-    /// <summary>Slash half, projected from the single registry (#462).</summary>
     private static readonly SlashDef[] SlashDefs = BuildSlashDefs();
 
     private static readonly CommandItem[] SlashItems = BuildSlashItems();
 
     private static readonly Dictionary<string, CommandItem> SlashByName = BuildSlashLookup();
 
-    /// <summary>Builtin half, projected from <see cref="SystemCommandProvider.Defaults" /> (#1186 T4).</summary>
     private static IReadOnlyList<SystemCommandDef> BuiltinDefs => SystemCommandProvider.Defaults;
 
     private static SlashDef[] BuildSlashDefs()
@@ -122,21 +97,17 @@ public static class CommandPaletteCatalog
         return defs;
     }
 
-    /// <summary>Slash catalog, grouped by the registry's own section names. Derived from <c>SlashCommandCatalog</c>.</summary>
+    /// <summary>Slash catalog, grouped by the registry's own section names.</summary>
     public static IReadOnlyList<CommandItem> SlashCatalog { get; } = SlashItems;
 
     /// <summary>Builds the slash catalog, grouped by the registry's own section names.</summary>
     public static IReadOnlyList<CommandItem> GetSlashCatalog() => SlashCatalog;
 
-    /// <summary>
-    /// Builds the builtin catalog (10 items, group "Commands").
-    /// Titles carry the icon prefix (<c>"&lt;glyph&gt; &lt;title&gt;"</c>); unknown icons stay plain-text.
-    /// </summary>
-    /// <param name="useNerdFont">When true, titles use Nerd Font glyphs; otherwise ASCII fallbacks.</param>
+    /// <summary>Builtin catalog (10 items, group "Commands") with optional Nerd Font glyphs.</summary>
     public static IReadOnlyList<CommandItem> GetBuiltinCatalog(bool useNerdFont = false)
     {
         var list = new List<CommandItem>(BuiltinDefs.Count);
-        foreach (var def in BuiltinDefs)
+        foreach (SystemCommandDef def in BuiltinDefs)
         {
             list.Add(MakeBuiltinItem(def, useNerdFont));
         }
@@ -144,31 +115,22 @@ public static class CommandPaletteCatalog
         return list;
     }
 
-    /// <summary>
-    /// Combined default catalog: slash (from <c>SlashCommandCatalog</c>) + builtin, in that order.
-    /// Empty query lists them all via the unchanged fuzzy path.
-    /// </summary>
-    /// <param name="useNerdFont">Glyph set for the builtin half.</param>
+    /// <summary>Combined default catalog: slash plus builtin, in that order.</summary>
     public static IReadOnlyList<CommandItem> GetDefaultCatalog(bool useNerdFont = false)
     {
-        var slash = SlashCatalog;
-        var builtin = GetBuiltinCatalog(useNerdFont);
+        IReadOnlyList<CommandItem> slash = SlashCatalog;
+        IReadOnlyList<CommandItem> builtin = GetBuiltinCatalog(useNerdFont);
         var all = new List<CommandItem>(slash.Count + builtin.Count);
         all.AddRange(slash);
         all.AddRange(builtin);
         return all;
     }
 
-    /// <summary>
-    /// Fast action launcher catalog: builtin actions with their shortcut hints,
-    /// without the slash-command dump. Live search, Recent rows and shortcut
-    /// painting are owned by <see cref="CommandPaletteModel.ShowLauncher" />.
-    /// </summary>
-    /// <param name="useNerdFont">Glyph set for builtin items.</param>
+    /// <summary>Fast action launcher catalog: builtin actions with shortcut hints.</summary>
     public static IReadOnlyList<CommandItem> GetLauncherCatalog(bool useNerdFont = false)
     {
         var list = new List<CommandItem>(BuiltinDefs.Count);
-        foreach (var def in BuiltinDefs)
+        foreach (SystemCommandDef def in BuiltinDefs)
         {
             CommandItem item = MakeBuiltinItem(def, useNerdFont);
             string shortcut = LauncherShortcut(def.Id);
@@ -189,22 +151,14 @@ public static class CommandPaletteCatalog
         _ => string.Empty,
     };
 
-    /// <summary>
-    /// Exact slash lookup, mirroring <c>SlashCommands.Find</c>: strips leading slashes,
-    /// case-insensitive, alias-aware (<c>quit → /exit</c>, <c>h → /help</c>).
-    /// </summary>
-    /// <param name="command">User-typed command (e.g. <c>/help</c>, <c>help</c>, <c>cls</c>).</param>
-    /// <returns>The matching slash item, or null.</returns>
+    /// <summary>Exact slash lookup, alias-aware and case-insensitive.</summary>
     public static CommandItem? FindSlash(string? command)
     {
         SlashCommandDefinition? def = SlashCommandCatalog.Find(command);
         return def is null ? null : SlashByName[def.Name];
     }
 
-    /// <summary>
-    /// Exact builtin lookup by id slug (<c>open-session</c>) or pure title
-    /// (<c>Open Session</c>), case-insensitive. The glyph prefix is not part of the query.
-    /// </summary>
+    /// <summary>Exact builtin lookup by id slug or pure title, case-insensitive.</summary>
     public static CommandItem? FindBuiltin(string? query, bool useNerdFont = false)
     {
         if (string.IsNullOrWhiteSpace(query))
@@ -215,7 +169,7 @@ public static class CommandPaletteCatalog
         string trimmed = query.Trim();
         for (int i = 0; i < BuiltinDefs.Count; i++)
         {
-            var def = BuiltinDefs[i];
+            SystemCommandDef def = BuiltinDefs[i];
             if (def.Id.Equals(trimmed, StringComparison.OrdinalIgnoreCase)
                 || def.Title.Equals(trimmed, StringComparison.OrdinalIgnoreCase))
             {
@@ -226,13 +180,69 @@ public static class CommandPaletteCatalog
         return null;
     }
 
+    /// <summary>Combined exact lookup: slash first, then builtin.</summary>
+    public static CommandItem? Find(string? query, bool useNerdFont = false) =>
+        FindSlash(query) ?? FindBuiltin(query, useNerdFont);
+
     /// <summary>
-    /// Combined exact lookup: slash first (slash/alias rules), then builtin (id/title).
-    /// Fuzzy filtering itself stays inside <see cref="CommandPaletteModel" /> via <see cref="FuzzyMatcher" />.
+    ///     Build the Ctrl+P command palette rows: host-supplied panel rows first,
+    ///     then the palette surface of <see cref="SlashCommandCatalog.ForSurface" />.
     /// </summary>
-    public static CommandItem? Find(string? query, bool useNerdFont = false)
+    public static IReadOnlyList<CommandItem> BuildPaletteSurfaceItems(IReadOnlyList<CommandItem>? panelItems = null)
     {
-        return FindSlash(query) ?? FindBuiltin(query, useNerdFont);
+        int panelCount = panelItems?.Count ?? 0;
+        var items = new List<CommandItem>(SlashCommandCatalog.All.Count + panelCount);
+        for (int i = 0; i < panelCount; i++)
+        {
+            items.Add(panelItems![i]);
+        }
+
+        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Palette))
+        {
+            items.Add(new CommandItem(
+                descriptor.Name,
+                descriptor.DisplayTitle,
+                descriptor.Description,
+                descriptor.Shortcut ?? string.Empty,
+                descriptor.Group));
+        }
+
+        return items;
+    }
+
+    /// <summary>Build the <c>/</c> slash surface rows (compact, scope + description).</summary>
+    public static IReadOnlyList<CommandItem> BuildSlashSurfaceItems()
+    {
+        var items = new List<CommandItem>(SlashCommandCatalog.All.Count);
+        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Slash))
+        {
+            items.Add(new CommandItem(
+                descriptor.Name,
+                "/" + descriptor.Name,
+                $"{descriptor.Scope} · {descriptor.Description}",
+                string.Empty,
+                string.Empty));
+        }
+
+        return items;
+    }
+
+    /// <summary>Exact-query aliases contributed by the commands on <paramref name="surface" />.</summary>
+    public static IReadOnlyDictionary<string, string> BuildSurfaceAliases(CommandSurface surface)
+    {
+        var aliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(surface))
+        {
+            foreach (string alias in descriptor.Aliases)
+            {
+                if (!string.IsNullOrWhiteSpace(alias))
+                {
+                    aliases[alias] = descriptor.Name;
+                }
+            }
+        }
+
+        return aliases;
     }
 
     private static CommandItem[] BuildSlashItems()
@@ -248,12 +258,6 @@ public static class CommandPaletteCatalog
         return items;
     }
 
-    /// <summary>
-    ///     Exact-lookup index, keyed by the canonical command name (no leading
-    ///     <c>/</c>) — which is <see cref="CommandItem.Id" /> — so
-    ///     <see cref="FindSlash" /> can go straight from a
-    ///     <see cref="SlashCommandDefinition" /> to its item.
-    /// </summary>
     private static Dictionary<string, CommandItem> BuildSlashLookup()
     {
         var lookup = new Dictionary<string, CommandItem>(SlashItems.Length, StringComparer.OrdinalIgnoreCase);
@@ -272,4 +276,3 @@ public static class CommandPaletteCatalog
         return new CommandItem(def.Id, title, def.Subtitle, string.Empty, def.Group);
     }
 }
-

@@ -99,7 +99,7 @@ public class XibePolishTests
             }
 
             var palette = new CommandPaletteView();
-            palette.Model.Show([new CommandItem("quit", "Quit", "Exit Harbor")]);
+            palette.Controller.Show([new CommandItem("quit", "Quit", "Exit Harbor")]);
             var overlay = TestRender.Buffer(40, 12);
             palette.Paint(overlay, new Rect(5, 2, 30, 8));
             await Assert.That(overlay.Get(10, 4).Style.Bg).IsEqualTo(ChatPalette.Panel);

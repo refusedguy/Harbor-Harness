@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Input;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -19,6 +20,14 @@ namespace Harbor.Tui.CellForge.Tests;
 internal static class PaletteKeys
 {
     internal static void Type(CommandPaletteView palette, string text)
+    {
+        foreach (char c in text)
+        {
+            _ = palette.HandleKey(KeyEvent.Char(new Rune(c)));
+        }
+    }
+
+    internal static void Type(CommandPaletteController palette, string text)
     {
         foreach (char c in text)
         {

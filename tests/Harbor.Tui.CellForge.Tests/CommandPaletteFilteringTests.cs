@@ -25,7 +25,7 @@ public class CommandPaletteFilteringTests
     private static CommandPaletteView Open(IReadOnlyList<CommandItem>? items = null)
     {
         var palette = new CommandPaletteView();
-        palette.Model.Show(items ?? GroupedItems);
+        palette.Controller.Show(items ?? GroupedItems);
         return palette;
     }
 
@@ -70,8 +70,8 @@ public class CommandPaletteFilteringTests
         var palette = Open();
         Type(palette, "diag");
 
-        await Assert.That(palette.Model.Results.Count).IsEqualTo(1);
-        await Assert.That(palette.Model.Results[0].Id).IsEqualTo("diagnostics");
+        await Assert.That(palette.State.Results.Length).IsEqualTo(1);
+        await Assert.That(palette.State.Results[0].Id).IsEqualTo("diagnostics");
 
         var buffer = TestRender.Buffer(80, 12);
         palette.Paint(buffer, new Rect(0, 0, 80, 10));
@@ -103,8 +103,8 @@ public class CommandPaletteFilteringTests
         var palette = Open(mixed);
         Type(palette, "diag");
 
-        await Assert.That(palette.Model.Results.Count).IsEqualTo(3);
-        await Assert.That(palette.Model.Results[0].Id).IsEqualTo("diagnostics");
+        await Assert.That(palette.State.Results.Length).IsEqualTo(3);
+        await Assert.That(palette.State.Results[0].Id).IsEqualTo("diagnostics");
         var buffer = TestRender.Buffer(80, 12);
         palette.Paint(buffer, new Rect(0, 0, 80, 10));
         string art = TestRender.Art(buffer);
@@ -137,8 +137,8 @@ public class CommandPaletteFilteringTests
         var palette = Open(scoped);
         Type(palette, "app");
 
-        await Assert.That(palette.Model.Results.Count).IsEqualTo(2);
-        await Assert.That(palette.Model.Results.All(r => r.Group == "App")).IsTrue();
+        await Assert.That(palette.State.Results.Length).IsEqualTo(2);
+        await Assert.That(palette.State.Results.All(r => r.Group == "App")).IsTrue();
 
         var buffer = TestRender.Buffer(80, 12);
         palette.Paint(buffer, new Rect(0, 0, 80, 10));
@@ -161,18 +161,18 @@ public class CommandPaletteFilteringTests
         var palette = Open();
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(2);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(2);
 
         Type(palette, "theme");
-        await Assert.That(palette.Model.Results.Count).IsEqualTo(1);
-        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
-        await Assert.That(palette.Model.Results[0].Id).IsEqualTo("theme");
+        await Assert.That(palette.State.Results.Length).IsEqualTo(1);
+        await Assert.That(palette.State.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.State.Results[0].Id).IsEqualTo("theme");
 
         var none = new CommandPaletteView();
-        none.Model.Show(GroupedItems);
+        none.Controller.Show(GroupedItems);
         Type(none, "zzzz");
-        await Assert.That(none.Model.Results.Count).IsEqualTo(0);
-        await Assert.That(none.Model.SelectedIndex).IsEqualTo(0);
+        await Assert.That(none.State.Results.Length).IsEqualTo(0);
+        await Assert.That(none.State.SelectedIndex).IsEqualTo(0);
 
         var buffer = TestRender.Buffer(60, 10);
         none.Paint(buffer, new Rect(0, 0, 60, 8));
@@ -189,21 +189,21 @@ public class CommandPaletteFilteringTests
             new("c", "Item C", "third"),
         ];
         var palette = new CommandPaletteView();
-        palette.Model.Show(initial);
+        palette.Controller.Show(initial);
         Type(palette, "item");
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        string selectedId = palette.Model.Results[palette.Model.SelectedIndex].Id;
+        string selectedId = palette.State.Results[palette.State.SelectedIndex].Id;
         await Assert.That(selectedId).IsEqualTo("b");
 
-        palette.Model.RefreshItems(
+        palette.Controller.RefreshItems(
         [
             new("a", "Item A", "first"),
             new("b", "Item B", "updated"),
             new("c", "Item C", "third"),
         ]);
 
-        await Assert.That(palette.Model.Query).IsEqualTo("item");
-        await Assert.That(palette.Model.Results[palette.Model.SelectedIndex].Id).IsEqualTo("b");
-        await Assert.That(palette.Model.Results.Single(i => i.Id == "b").Detail).IsEqualTo("updated");
+        await Assert.That(palette.State.Query).IsEqualTo("item");
+        await Assert.That(palette.State.Results[palette.State.SelectedIndex].Id).IsEqualTo("b");
+        await Assert.That(palette.State.Results.Single(i => i.Id == "b").Detail).IsEqualTo("updated");
     }
 }

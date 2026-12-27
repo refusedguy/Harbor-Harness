@@ -124,12 +124,12 @@ internal sealed class UiDebugFrameRenderer
             screen.SyncOverlays(viewport);
             _host.SyncHostOverlays(viewport, fullViewport);
 
-            if (_host.Palette.Model.Visible && screen.Tree.Overlays.TopModal is not null)
+            if (_host.Palette.State.Visible && screen.Tree.Overlays.TopModal is not null)
             {
-                _host.Palette.Model.Hide();
+                _host.PaletteController.Hide();
             }
 
-            if (_host.Palette.Model.Visible)
+            if (_host.Palette.State.Visible)
             {
                 _host.PaletteLayer.Sync(viewport);
                 screen.Tree.Overlays.Push(_host.PaletteLayer);

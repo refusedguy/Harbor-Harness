@@ -390,6 +390,24 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > renderer-neutral `SessionsCommand` moved to `Harbor.Ui.App.Commands.Handlers`.
 > The CLI adapts local `ISessionStore` through `SessionStoreHarborSessionClient`
 > and keeps the palette fallback in `ReplSessionSwitch`.
+> **ADR-088 S11 command-palette slice (2026-12-27).** `Harbor.Ui.App/Palette/`
+> owns `CommandPaletteUiState`, `CommandPaletteMsg`, `CommandPaletteReducer`,
+> `CommandPaletteKeyRouter`, `CommandPaletteController`, the palette action port,
+> models, fuzzy scorer, `CommandPaletteCatalog`/`PaletteIconMap` and
+> `KeybindingsCatalog`, stored as `HarborUiState.CommandPalette` and folded through
+> `HarborAppMsg.CommandPalette` in the shared `HarborUiStore`. Palette surface
+> metadata projects from the single `SlashCommandCatalog`; the CLI adapter keeps
+> `PanelRowCatalog` and supplies panel-row items through `ShowSurface`, and
+> commit/input effects route through the controller action port or frame-local
+> handlers. The CellForge `CommandPaletteView` keeps paint, measurement, viewport
+> sync and key forwarding only; `CommandPaletteModel`, `CommandPaletteModels`,
+> `PaletteCatalogs` and the CellForge `KeybindingsCatalog` are deleted, and the
+> CLI wires `TuiPaletteActionPort` through `ITuiCommandSurface`. Because
+> `CommandPalettePolicies` (the last IL use of
+> `Harbor.Ui.Framework.ViewModels` in CellForge) moved with the palette to
+> `Harbor.Ui.App`, the CellForge matrix allowed-set entry for ViewModels was
+> removed and the still-compile-required declared reference is tracked as
+> declared-but-unbound in `EnforcerIntegrityTests`.
 > **ADR-088 S3 model-picker slice (2026-12-27).** `Harbor.Ui.App/ModelPicker/`
 > owns `ModelPickerUiState`, `ModelPickerMsg`, `ModelPickerReducer`,
 > `ModelPickerKeyRouter`, `ModelPickerController`, `IModelPickerHostPort` and

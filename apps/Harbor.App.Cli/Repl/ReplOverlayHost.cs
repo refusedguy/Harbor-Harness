@@ -63,7 +63,7 @@ internal sealed class ReplOverlayHost(CellForgeReplRunner host)
         || host.Screen.Markup.Visible
         || host.Images.Visible
         || host.Onboarding.Active
-        || host._palette.Model.Visible
+        || host._palette.State.Visible
         || host.Screen.SetupChecklist.Visible
         || host.Screen.Dialog.Visible
         || host.SettingsFlow.Window.Visible
@@ -86,7 +86,7 @@ internal sealed class ReplOverlayHost(CellForgeReplRunner host)
         || host.Annotate.MarkupOpen
         || host.Images.Visible
         || host.Onboarding.Active
-        || host._palette.Model.Visible
+        || host._palette.State.Visible
         || host.Screen.SetupChecklist.Visible
         || host.Screen.Dialog.Visible
         || host.SettingsFlow.Window.Visible

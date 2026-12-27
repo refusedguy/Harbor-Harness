@@ -42,6 +42,9 @@
          ADR-088 F2/F3: session orchestration, Harbor palettes/services and the projection layer
          moved to Harbor.Ui.App. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.Services\Harbor.Ui.Framework.Services.csproj"/>
+    <!-- ADR-088 S11: CommandPalettePolicies moved to Ui.App so this reference emits no IL,
+         but the compiler still needs it to resolve IStateSource<TState> on HarborUiStore
+         through ComposerController; tracked as declared-but-unbound in EnforcerIntegrityTests. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.ViewModels\Harbor.Ui.Framework.ViewModels.csproj"/>
     <ProjectReference Include="..\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
     <!-- ADR-088 F1: Harbor UI application contracts (commands, strings, overlay ids). -->

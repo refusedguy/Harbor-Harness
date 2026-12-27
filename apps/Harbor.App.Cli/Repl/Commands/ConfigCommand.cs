@@ -5,6 +5,7 @@ using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Commands;
 using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Palette;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -17,16 +18,17 @@ internal sealed class ConfigCommand : ITuiCommand
         Ensure.NotNull(ctx);
         var host = ctx.Host;
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Config", "config",
+        host.Palette.PushFrame(new PaletteFrame(
+            "Config",
+            "config",
             new List<CommandItem>
             {
                 new("settings", "Settings", "Open the interactive settings window", string.Empty, "Actions"),
                 new("view", "View Configuration", "Show current runtime configuration", string.Empty, "Actions"),
                 new("set", "Set Option", "Change a configuration parameter", string.Empty, "Actions"),
                 new("path", "Config Path", "Show filesystem location of config.json", string.Empty, "Actions")
-            },
-            OnCommitAsync: (item, frameCt) => HandleMenuAsync(host, item, frameCt)));
+            }),
+            onCommitAsync: (item, frameCt) => HandleMenuAsync(host, item, frameCt));
         host.WakeUp();
         return Task.CompletedTask;
     }
@@ -42,7 +44,7 @@ internal sealed class ConfigCommand : ITuiCommand
             else
             {
                 host.Bridge.AppendSystemLine("! settings unavailable in this host");
-                host.Palette.Model.Hide();
+                host.Palette.Hide();
                 host.WakeUp();
             }
 
@@ -58,7 +60,7 @@ internal sealed class ConfigCommand : ITuiCommand
         if (item.Id == "path")
         {
             host.Bridge.AppendSystemLine($"Config path: {JsonConfigStore.GetDefaultPath()}");
-            host.Palette.Model.Hide();
+            host.Palette.Hide();
             host.WakeUp();
             return;
         }
@@ -91,7 +93,7 @@ internal sealed class ConfigCommand : ITuiCommand
         {
             host.Bridge.AppendSystemLine($"! {configResult.Error}");
         }
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 
@@ -111,20 +113,23 @@ internal sealed class ConfigCommand : ITuiCommand
             new("costlimit", CommandNameHumanizer.Humanize("CostLimit"), "Cost limit per session", string.Empty, "Keys")
         };
 
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            "Set Option", "config / set", keyItems,
-            OnCommitAsync: (keyItem, frameCt) => ShowValueInput(host, keyItem)));
+        host.Palette.PushFrame(new PaletteFrame(
+            "Set Option",
+            "config / set",
+            keyItems),
+            onCommitAsync: (keyItem, frameCt) => ShowValueInput(host, keyItem));
         host.WakeUp();
     }
 
     private static Task ShowValueInput(ITuiCommandSurface host, CommandItem keyItem)
     {
-        host.Palette.Model.PushFrame(new PaletteFrame(
-            $"config / set / {keyItem.Id}", $"config / set / {keyItem.Id}",
+        host.Palette.PushFrame(new PaletteFrame(
+            $"config / set / {keyItem.Id}",
+            $"config / set / {keyItem.Id}",
             [],
             IsInput: true,
-            InputPlaceholder: "new value...",
-            OnInputSubmitAsync: (value, frameCt) => ApplyValueAsync(host, keyItem.Id, value, frameCt)));
+            InputPlaceholder: "new value..."),
+            onInputSubmitAsync: (value, frameCt) => ApplyValueAsync(host, keyItem.Id, value, frameCt));
         host.WakeUp();
         return Task.CompletedTask;
     }
@@ -146,7 +151,7 @@ internal sealed class ConfigCommand : ITuiCommand
         if (decision.IsFailure)
         {
             host.Bridge.AppendSystemLine($"✗ {decision.Error}");
-            host.Palette.Model.Hide();
+            host.Palette.Hide();
             host.WakeUp();
             return;
         }
@@ -166,7 +171,7 @@ internal sealed class ConfigCommand : ITuiCommand
         host.Bridge.AppendSystemLine(updateResult.IsSuccess
             ? $"✓ Set {keyId} = {value}"
             : $"✗ Failed: {updateResult.Error}");
-        host.Palette.Model.Hide();
+        host.Palette.Hide();
         host.WakeUp();
     }
 }
