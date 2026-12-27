@@ -9,6 +9,7 @@ using Harbor.TestKit;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>

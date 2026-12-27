@@ -2,6 +2,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Ui.App.Panels;
 /// <summary>
 ///     Read-only view over the panel registry plus <see cref="HarborUiState" />. Use this
@@ -84,10 +85,10 @@ public sealed class PanelRegistry : IPanelRegistry
 {
 
     /// <summary>Default minimum size (rows or cols) clamped on resize by the reducer.</summary>
-    public const int MinSize = 2;
+    public const int MinSize = TuiPanel.MinSize;
 
     /// <summary>Default maximum size (rows or cols) clamped on resize by the reducer.</summary>
-    public const int MaxSize = 200;
+    public const int MaxSize = TuiPanel.MaxSize;
     private readonly object _gate = new();
     private readonly ILogger<PanelRegistry>? _logger;
     private readonly List<IPanelProvider> _ordered = new();

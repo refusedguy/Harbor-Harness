@@ -13,6 +13,7 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering.Input;
 using TUnit.Assertions;
+using Harbor.Ui.Framework.Panels;
 
 namespace Harbor.App.Cli.Tests;
 

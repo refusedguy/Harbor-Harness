@@ -23,8 +23,9 @@
 
     Dependency policy (Clean Architecture):
       - References Harbor.Abstractions (Domain) only — never Harbor.Application / Harbor.Registries.
-      - References Harbor.Terminal.Abstractions for the panel/TUI-plugin contracts
-        surfaced on IPluginLoadHost (registration sink).
+      - References Harbor.Terminal.Abstractions for the TUI-plugin contracts
+        surfaced on IPluginLoadHost (registration sink), and Harbor.Ui.App for
+        the Harbor panel contracts (Harbor.Ui.App.Panels) the load host forwards.
       - Microsoft.CodeAnalysis.CSharp is still referenced but no longer used: the only
         Diagnostic in this project's API was the `IReadOnlyList<Diagnostic>` member of the
         hand-rolled CompilationResult, which #561 deleted — the compiler contract now returns

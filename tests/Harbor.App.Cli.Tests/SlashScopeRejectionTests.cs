@@ -10,6 +10,7 @@ using RenderKeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

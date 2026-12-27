@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>

@@ -4,7 +4,7 @@ Terminal UI contracts — renderer, view, view-model, plugin, and navigation abs
 
 ## Layer
 
-**Presentation (terminal abstraction).** Sits alongside `Harbor.Ui.Framework` (generic UI) but is terminal-specific. Depends on `Harbor.Abstractions`, `CommunityToolkit.Mvvm` and carries `Harbor.Ui.App` for the panel contract surface used by downstream plugin hosts.
+**Presentation (terminal abstraction).** Sits alongside `Harbor.Ui.Framework` (generic UI) but is terminal-specific. Depends on `Harbor.Abstractions`, `Harbor.Extensions` and `CommunityToolkit.Mvvm` only; panel contracts live in `Harbor.Ui.App.Panels` and plugin assemblies reference that project directly (ADR-088 F5c).
 
 ## What's in it
 

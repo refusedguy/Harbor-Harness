@@ -14,17 +14,6 @@
     Harbor.Ui.Framework directly and do NOT reference this project.
 
     Dependency policy (Clean Architecture — Domain/Presentation abstraction):
-      ✅ Harbor.Ui.App                 (Harbor UI application layer + Panels.
-                                        NOTE: no Harbor.Ui.App type is used directly
-                                        in this project's own sources — IL emits no
-                                        Ui.App AssemblyRef (see
-                                        TuiAbstractions_ReferencesOnlyAbstractions).
-                                        The edge is load-bearing for transitive flow:
-                                        downstream Harbor.Plugins.Abstractions / Host
-                                        consume Harbor.Ui.App.Panels via this project,
-                                        and declare no direct Ui.App reference of
-                                        their own. Do NOT delete without adding those
-                                        directs.)
       ✅ Harbor.Abstractions            (Domain — AgentEvent, KeyPress)
       ✅ Harbor.Extensions              (Domain leaf — Ensure.NotNull guard helpers, #1553)
       ✅ CommunityToolkit.Mvvm          (ObservableObject for builtin view models)
@@ -52,7 +41,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
+    <!-- ADR-088 F5c: the Harbor.Ui.App meta-package carrier edge is gone; the
+         plugin assemblies reference Harbor.Ui.App directly for the panel
+         contracts in Harbor.Ui.App.Panels. -->
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
     <!-- #1553 partial: Ensure.NotNull guard helper (Domain leaf). -->
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>

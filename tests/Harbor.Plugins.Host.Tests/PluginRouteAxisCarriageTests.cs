@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Plugins.Host.Tests;
 
 /// <summary>

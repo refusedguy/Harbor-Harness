@@ -12,6 +12,7 @@ using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Plugin.GitTools;
 /// <summary>
 ///     GitTools plugin — adds a `git` tool for common git operations plus a

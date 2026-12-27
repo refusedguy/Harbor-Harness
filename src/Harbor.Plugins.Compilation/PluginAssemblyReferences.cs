@@ -96,11 +96,14 @@ public sealed class PluginAssemblyReferences
     ///         process that has not touched it, and present in one that has.
     ///     </para>
     ///     <para>
-    ///         <c>Harbor.Ui.Framework.State</c> is on this list because
-    ///         <c>Harbor.Ui.App.Panels</c> lives in it, and the panel seam is the one
-    ///         plugin axis still alive after #564 closed <c>ITuiPlugin</c>. That namespace
-    ///         holds <c>ITuiPanelPlugin</c>, <c>IPanelRegistry</c>, <c>IPanelProvider</c>,
-    ///         <c>PanelContext</c>, <c>UiKey</c> and <c>TuiPanelPlacement</c> — every type
+    ///         <c>Harbor.Ui.App</c> and <c>Harbor.Ui.Framework.State</c> are on this
+    ///         list because the panel seam is the one plugin axis still alive after #564
+    ///         closed <c>ITuiPlugin</c>. ADR-088 F5b moved the panel provider contracts
+    ///         to <c>Harbor.Ui.App.Panels</c>: <c>ITuiPanelPlugin</c>,
+    ///         <c>IPanelRegistry</c>, <c>IPanelProvider</c>, <c>PanelContext</c> and
+    ///         <c>PanelServices</c>. F5c keeps the generic <c>TuiPanelPlacement</c> and
+    ///         <c>TuiPanelState</c> layout vocabulary (and <c>UiKey</c>) in
+    ///         <c>Harbor.Ui.Framework.State</c> — every type
     ///         <c>docs/PLUGIN_DEVELOPMENT.md</c> Example 5 names.
     ///     </para>
     ///     <para>

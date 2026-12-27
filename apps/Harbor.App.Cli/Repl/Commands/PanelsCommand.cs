@@ -2,6 +2,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>

@@ -5,7 +5,7 @@
     <!-- Non-packable: intermediate module, ships to NuGet via the Harbor.Ui.Framework meta-package. (#429) -->
     <IsPackable>false</IsPackable>
     <PackageId>Harbor.Ui.Framework.State</PackageId>
-    <Description>Harbor UI Framework — generic TEA store and state primitives (UiStore, IUiReducer, IEffectRunner, FrameworkUiState).</Description>
+    <Description>Harbor UI Framework — generic TEA store and state primitives (UiStore, IUiReducer, IEffectRunner, FrameworkUiState, TuiPanel layout vocabulary).</Description>
     <NoWarn>$(NoWarn);MA0046</NoWarn>
   </PropertyGroup>
 

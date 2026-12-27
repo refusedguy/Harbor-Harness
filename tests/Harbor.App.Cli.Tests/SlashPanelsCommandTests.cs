@@ -26,6 +26,7 @@ using Harbor.Tui.CellForge.Panels;
 using FakeSessionStoreBase = Harbor.TestKit.Generated.FakeSessionStore; // #1769: generated double
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

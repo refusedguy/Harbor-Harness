@@ -9,6 +9,7 @@ using TUnit.Core;
 using EngineInput = Harbor.Tui.CellForge.Input;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
