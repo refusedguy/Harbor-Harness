@@ -524,7 +524,7 @@ internal sealed class UiDebugHost : IDisposable
     {
         _palette.Model.Hide();
         _settingsWindow.Close();
-        _modelPicker.Hide();
+        _modelPickerController.Hide();
         _sessionPicker.Hide();
         _providerAuth.Hide();
         _contextBreakdown.Hide();
