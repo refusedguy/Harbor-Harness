@@ -187,9 +187,6 @@ internal static class PanelView
 
         return text;
     }
-
-    public static string WindowStatus(int start, int end, int total) =>
-        total <= end - start ? string.Empty : $"{start + 1}-{end} of {total}";
 }
 
 /// <summary>Key classification shared by the list-backed panels.</summary>

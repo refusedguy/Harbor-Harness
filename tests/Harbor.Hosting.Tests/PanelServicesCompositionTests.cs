@@ -52,7 +52,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_RegistersEveryServiceThePanelBagProjects()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         await Assert.That(sp.GetService<HarborUiStore>()).IsNotNull();
         await Assert.That(sp.GetService<IPanelRegistry>()).IsNotNull();
@@ -82,7 +82,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_UnregisteredPanelServices_DegradeToNull()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         PanelServices deps = PanelServices.FromContainer(sp);
 
@@ -99,7 +99,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task CellForgeBackend_ReceivesAProjectedPanelBag()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         using var renderer = new CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<CellForgeTuiRenderer>>(),
@@ -120,7 +120,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task CellForgeBackend_DerivesTheBagFromItsOwnInjectedDependencies()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
         var store = sp.GetRequiredService<HarborUiStore>();
 
         using var renderer = new CellForgeTuiRenderer(
@@ -140,7 +140,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_RegistersEveryServiceTheToolCatalogInjects()
     {
-        using var sp = ComposeDefault();
+        await using var sp = ComposeDefault();
 
         await Assert.That(sp.GetService<ILspService>()).IsNotNull();
         await Assert.That(sp.GetService<IMcpRegistry>()).IsNotNull();
@@ -156,7 +156,7 @@ public class PanelServicesCompositionTests
     [Test]
     public async Task AddHarbor_RegistersReadAndEdit_EvenWithoutAnLspService()
     {
-        using var sp = CompositionFixtures.Compose(new HarborComposeOptions
+        await using var sp = CompositionFixtures.Compose(new HarborComposeOptions
         {
             HarborDir = TempHarborDir(),
             DefaultStorageBackend = "memory",
