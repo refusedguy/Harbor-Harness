@@ -5,8 +5,9 @@ namespace Harbor.Tui.CellForge.PtyTests;
 /// <summary>
 /// W16 owner repro: Welcome → Ctrl+P → panels → Diagnostics → Enter → Ctrl+P
 /// at 80×24, 108×34 and 140×40. The panel opens in its promoted slot
-/// (full page / main page / right dock), the sidebar/header chrome survives,
-/// and focus returns to the shared composer after Esc closes the palette.
+/// (full page / main page / right dock), the welcome stage keeps its chrome
+/// without the sessions sidebar, and focus returns to the shared composer
+/// after Esc closes the palette.
 /// </summary>
 public sealed class ShellOwnerReproScenarioTests : CellForgePtyScenarioBase
 {
@@ -56,8 +57,8 @@ public sealed class ShellOwnerReproScenarioTests : CellForgePtyScenarioBase
         }
         else
         {
-            await Assert.That(afterOpen.Any(x => x.Contains("+ New session", StringComparison.Ordinal))).IsTrue()
-                .Because($"L1 keeps the sidebar visible at {cols}×{rows}; screen:\n{ScreenText}");
+            await Assert.That(afterOpen.Any(x => x.Contains("+ New session", StringComparison.Ordinal))).IsFalse()
+                .Because($"welcome hides the sessions sidebar at {cols}×{rows}; screen:\n{ScreenText}");
         }
 
         if (cols >= 140)

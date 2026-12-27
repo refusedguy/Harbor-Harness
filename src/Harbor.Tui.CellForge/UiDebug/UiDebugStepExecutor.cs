@@ -390,12 +390,7 @@ internal sealed partial class UiDebugStepExecutor
             }
 
             case "opendialog":
-                _host.Palette.Model.Hide();
-                _host.Screen.Dialog.ShowSelect(
-                    string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!,
-                    step.Message ?? step.Text ?? string.Empty,
-                    new[] { "OK" });
-                return Result.Success();
+                return ApplyDialogOpen(step);
 
             case "closedialog":
                 _host.Screen.Dialog.Dismiss();
@@ -857,6 +852,52 @@ internal sealed partial class UiDebugStepExecutor
             default:
                 return Result.Failure($"unknown step op '{step.Op}'");
         }
+    }
+
+    private Result ApplyDialogOpen(UiDebugStep step)
+    {
+        _host.Palette.Model.Hide();
+        string title = string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!;
+        string message = step.Message ?? step.Text ?? string.Empty;
+        string kindName = UiDebugStepParser.Normalize(step.Kind ?? string.Empty);
+        if (step.Options is not { Count: > 0 } && (kindName is "select" or "radio"))
+        {
+            return Result.Failure(kindName + " dialog requires 'options'");
+        }
+
+        DialogKind kind = DialogKind.Confirm;
+        if (kindName == "approval")
+        {
+            kind = DialogKind.Approval;
+        }
+        else if (kindName == "alert")
+        {
+            kind = DialogKind.Alert;
+        }
+        else if (kindName == "prompt")
+        {
+            kind = DialogKind.Prompt;
+        }
+        else if (kindName == "multiline")
+        {
+            kind = DialogKind.Multiline;
+        }
+        else if (kindName is "select" or "radio")
+        {
+            kind = DialogKind.Select;
+        }
+
+        _host.Screen.Dialog.ShowScenario(
+            kind,
+            title,
+            message,
+            step.Options,
+            step.Detail,
+            step.Tool,
+            step.Output,
+            step.Args,
+            step.Count ?? 0);
+        return Result.Success();
     }
 
     private void HandleAgentStart(

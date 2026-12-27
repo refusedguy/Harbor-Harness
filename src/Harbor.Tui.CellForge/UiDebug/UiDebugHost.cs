@@ -37,6 +37,7 @@ internal sealed class UiDebugHost : IDisposable
     private readonly CellForgePanelRegistry _panels;
     private readonly PanelServices _panelServices;
     private readonly UiDebugSessionStore _sessionStore;
+    private readonly UiDebugInlineImageSink? _kittySink;
     private readonly UiDebugSettingsStore _settingsStore;
     private readonly SettingsController _settingsController;
     private readonly SettingsWindow _settingsWindow;
@@ -171,7 +172,15 @@ internal sealed class UiDebugHost : IDisposable
             _rows,
             null,
             ScreenSession.ScreenCapabilities.None);
-        _session.Images.Kind = Harbor.Tui.CellForge.Capabilities.InlineImageProbe.Detect();
+        if (scenario.Kitty)
+        {
+            _session.Images.Kind = Harbor.Tui.CellForge.Capabilities.InlineImageKind.KittyApc;
+            _kittySink = new UiDebugInlineImageSink(_session.Images);
+        }
+        else
+        {
+            _session.Images.Kind = Harbor.Tui.CellForge.Capabilities.InlineImageProbe.Detect();
+        }
         _statusVm = new StatusViewModel
         {
             Model = _modelLabel,
@@ -244,6 +253,12 @@ internal sealed class UiDebugHost : IDisposable
     internal DebugRecordingBackend DebugBackend => _backend;
 
     internal ScreenSession Session => _session;
+
+    internal IInlineImageSink Images => (IInlineImageSink?)_kittySink ?? _session.Images;
+
+    internal UiDebugInlineImageSink? KittySink => _kittySink;
+
+    internal bool KittyImagesEnabled => _kittySink is not null;
 
     internal ComposerController Composer => _composer;
 
@@ -631,7 +646,7 @@ internal sealed class UiDebugHost : IDisposable
             mascot.StateOverride = _mascotState;
             mascot.ColorModeOverride = _mascotColor;
             mascot.WindowFocused = true;
-            mascot.Images = _session.Images;
+            mascot.Images = Images;
             mascot.KittyMode = kittyMode;
             mascot.ArtStyle = _mascotArtStyle;
         }
@@ -641,7 +656,7 @@ internal sealed class UiDebugHost : IDisposable
         _screen.Timeline.Welcome.Quips = _mascotQuips;
         _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
         _screen.Timeline.Welcome.WindowFocused = true;
-        _screen.Timeline.Welcome.Images = _session.Images;
+        _screen.Timeline.Welcome.Images = Images;
         _screen.Timeline.Welcome.KittyMode = kittyMode;
         _screen.Timeline.Welcome.StateOverride = _mascotState;
         _screen.Timeline.Welcome.ArtStyle = _mascotArtStyle;

@@ -112,6 +112,7 @@ public static class UiDebugArtifacts
         uint[] pixels = new uint[width * height];
         Array.Fill(pixels, DefaultBg);
         RenderCells(snapshot, pixels, width, 0, 0, cellW, cellH, drawBackground: true);
+        RenderKittyImages(snapshot, pixels, width, 0, 0, cellW, cellH);
         return PngOutput.EncodeArgb(pixels, width, height);
     }
 
@@ -158,6 +159,7 @@ public static class UiDebugArtifacts
             uint[] tilePixels = new uint[tileWidth * tileHeight];
             Array.Fill(tilePixels, DefaultBg);
             RenderCellsInto(tile.Snapshot, tilePixels, tileWidth, 0, 0, SheetCellWidth, SheetCellHeight);
+            RenderKittyImages(tile.Snapshot, tilePixels, tileWidth, 0, 0, SheetCellWidth, SheetCellHeight);
             Blit(sheet, sheetWidth, sheetHeight, tilePixels, tileWidth, tileHeight, x, y + labelHeight);
         }
 
@@ -329,6 +331,98 @@ public static class UiDebugArtifacts
             }
         }
     }
+
+    private static void RenderKittyImages(
+        UiDebugSnapshot snapshot,
+        uint[] pixels,
+        int targetWidth,
+        int destX,
+        int destY,
+        int cellW,
+        int cellH)
+    {
+        if (snapshot.Images is not { Count: > 0 } images || targetWidth <= 0 || pixels.Length == 0)
+        {
+            return;
+        }
+
+        int targetHeight = pixels.Length / targetWidth;
+        for (int n = 0; n < images.Count; n++)
+        {
+            UiDebugKittyImage image = images[n];
+            byte[] png;
+            try
+            {
+                png = Convert.FromBase64String(image.PngBase64);
+            }
+            catch (FormatException)
+            {
+                continue;
+            }
+
+            uint[]? source = Harbor.Tui.CellForge.Rendering.Graphics.PngToArgb(
+                png,
+                out int sourceWidth,
+                out int sourceHeight);
+            if (source is null || sourceWidth <= 0 || sourceHeight <= 0)
+            {
+                continue;
+            }
+
+            int targetX = destX + (image.X * cellW);
+            int targetY = destY + (image.Y * cellH);
+            int boxWidth = Math.Max(1, image.Cols * cellW);
+            int boxHeight = Math.Max(1, image.Rows * cellH);
+            for (int py = 0; py < boxHeight; py++)
+            {
+                int y = targetY + py;
+                if ((uint)y >= (uint)targetHeight)
+                {
+                    continue;
+                }
+
+                int sy = Math.Min(sourceHeight - 1, (py * sourceHeight) / boxHeight);
+                int rowBase = y * targetWidth;
+                for (int px = 0; px < boxWidth; px++)
+                {
+                    int x = targetX + px;
+                    if ((uint)x >= (uint)targetWidth)
+                    {
+                        continue;
+                    }
+
+                    int sx = Math.Min(sourceWidth - 1, (px * sourceWidth) / boxWidth);
+                    BlendPixel(pixels, rowBase + x, source[(sy * sourceWidth) + sx]);
+                }
+            }
+        }
+    }
+
+    private static void BlendPixel(uint[] pixels, int index, uint source)
+    {
+        uint alpha = source >> 24;
+        if (alpha == 0)
+        {
+            return;
+        }
+
+        if (alpha == 255)
+        {
+            pixels[index] = source;
+            return;
+        }
+
+        uint destination = pixels[index];
+        uint destinationAlpha = destination >> 24;
+        uint outAlpha = alpha + (((destinationAlpha * (255 - alpha)) + 127) / 255);
+        uint r = BlendChannel((source >> 16) & 0xFFu, (destination >> 16) & 0xFFu, alpha);
+        uint g = BlendChannel((source >> 8) & 0xFFu, (destination >> 8) & 0xFFu, alpha);
+        uint b = BlendChannel(source & 0xFFu, destination & 0xFFu, alpha);
+        pixels[index] = (outAlpha << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private static uint BlendChannel(uint source, uint destination, uint alpha) =>
+        ((source * alpha) + (destination * (255 - alpha)) + 127) / 255;
 
     private static void DrawCell(
         uint[] pixels,

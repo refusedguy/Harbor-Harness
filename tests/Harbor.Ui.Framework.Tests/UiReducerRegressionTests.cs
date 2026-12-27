@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using Harbor.TestKit;
@@ -69,6 +71,28 @@ public class UiReducerRegressionTests
         await Assert.That(started.State.Chat.Lines.Count(l => l.Role == ChatRole.User && l.Text == "hi")).IsEqualTo(1);
         await Assert.That(started.State.Chat.Lines.Any(l => l.Role == ChatRole.Assistant && l.Text.Contains("hello there"))).IsTrue();
         await Assert.That(started.State.Chat.Lines.Any(l => l.Role == ChatRole.ToolResult && l.Text.Contains("file contents"))).IsTrue();
+    }
+
+    [Test]
+    public async Task PanelLifecycle_StaysInUiStateAndNeverAddsTranscriptLines()
+    {
+        var store = new UiStore();
+        _ = store.Dispatch(new AppMsg.SeedPanels(
+            ImmutableArray.Create("help"),
+            ImmutableDictionary<string, TuiPanelState>.Empty.Add("help", TuiPanelState.Hidden),
+            ImmutableDictionary<string, int>.Empty.Add("help", 48)));
+        int linesBefore = store.State.Chat.Lines.Length;
+        _ = store.Dispatch(new AppMsg.TogglePanel("help"));
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
+        _ = store.Dispatch(new AppMsg.FocusPanel("help"));
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
+        _ = store.Dispatch(new AppMsg.FocusPanel(null));
+        _ = store.Dispatch(new AppMsg.TogglePanel("help"));
+
+        await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(linesBefore);
+        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Ui.FocusedPanelId).IsNull();
+        await Assert.That(store.State.Chat.Lines.Any(line => line.Role == ChatRole.System)).IsFalse();
     }
 
     [Test]

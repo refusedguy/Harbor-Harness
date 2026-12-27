@@ -212,6 +212,30 @@ public class TableBlockTests
     }
 
     [Test]
+    public async Task Paint_UsesTopAndBottomJunctionGlyphs()
+    {
+        string[] lines = ArtLines(ParseSample()).Select(static line => line.TrimEnd()).ToArray();
+        await Assert.That(lines[0]).IsEqualTo("┌───────┬─────┐");
+        await Assert.That(lines[2]).IsEqualTo("├───────┼─────┤");
+        await Assert.That(lines[^1]).IsEqualTo("└───────┴─────┘");
+        await Assert.That(lines[0].Contains('┼')).IsFalse();
+        await Assert.That(lines[^1].Contains('┼')).IsFalse();
+    }
+
+    [Test]
+    public async Task Paint_HeaderCellIsBoldAccent_BodyIsPlain()
+    {
+        var block = ParseSample();
+        var buffer = TestRender.Buffer(40, block.Measure(40).MinLines);
+        block.Paint(TestRender.Ctx(buffer));
+        Cell header = buffer.Get(2, 1);
+        Cell body = buffer.Get(2, 3);
+        await Assert.That(header.Style.Attrs.HasFlag(StyleAttr.Bold)).IsTrue();
+        await Assert.That(header.Style.Fg).IsEqualTo(ChatPalette.Accent);
+        await Assert.That(body.Style.Attrs.HasFlag(StyleAttr.Bold)).IsFalse();
+    }
+
+    [Test]
     public async Task Selection_DefaultsToNone()
     {
         var block = ParseSample();

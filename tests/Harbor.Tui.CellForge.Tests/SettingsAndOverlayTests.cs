@@ -172,6 +172,9 @@ public class SettingsAndOverlayTests
         await Assert.That(art).Contains("[x] On");
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
     }
 

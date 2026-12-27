@@ -137,7 +137,10 @@ public sealed class ToastOverlay
         if (_active.Count == 0)
         {
             DrainPending();
-            return;
+            if (_active.Count == 0)
+            {
+                return;
+            }
         }
         if (rect.Width < MinWidth + AccentWidth || rect.Height < MinInnerHeight)
         {

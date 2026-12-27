@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Harbor.App.Cli.Commands;
 using Harbor.Tui.CellForge.Panels;
+using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -179,6 +180,134 @@ public sealed class UiDebugGalleryTests : CafVerbTestBase
         var viaDebug = await CaptureAsync(() => CafUiDebugCommands.Cli(["debug", "--validate", "--scenario", "panel-help"]));
         await Assert.That(viaDebug.Exit).IsEqualTo(0);
         await Assert.That(viaDebug.Out).Contains("validate: 1/1 scenarios");
+    }
+
+    private static UiDebugGalleryScenario Scenario(string id) =>
+        UiDebugGallery.All.Single(entry => entry.Id == id);
+
+    private static IReadOnlyList<UiDebugSnapshot> RunScenario(string id)
+    {
+        UiDebugGalleryScenario entry = Scenario(id);
+        using var session = new UiDebugSession(entry.Scenario);
+        var result = session.Run();
+        if (result.IsFailure)
+        {
+            throw new InvalidOperationException(result.Error);
+        }
+
+        return result.Value;
+    }
+
+    private static string GridText(UiDebugSnapshot snapshot) =>
+        string.Join("\n", snapshot.Grid ?? Array.Empty<string>());
+
+    [Test]
+    public async Task Gallery_ToastScenariosPaintToastInCapturedFrame()
+    {
+        foreach ((string id, string expected) in new[]
+                 {
+                     ("workspace-toast-info", "session autosaved"),
+                     ("workspace-toast-success", "settings saved"),
+                     ("workspace-toast-warning", "cache miss detected"),
+                     ("workspace-toast-error", "failed to save key"),
+                     ("workspace-copy-toast", "скопировано"),
+                 })
+        {
+            IReadOnlyList<UiDebugSnapshot> frames = RunScenario(id);
+            UiDebugSnapshot last = frames[^1];
+            await Assert.That(last.Toasts.Active).IsGreaterThan(0).Because(id + " must keep the toast active");
+            await Assert.That(GridText(last)).Contains(expected).Because(id + " screenshot must contain the toast");
+        }
+    }
+
+    [Test]
+    public async Task Gallery_WelcomeHidesShellSidebarAndKeepsMascotDockInPanelPage()
+    {
+        UiDebugSnapshot welcome = RunScenario("welcome-scene-auto")[^1];
+        UiDebugPanel shellSidebar = welcome.Panels.Single(p => p.Id == SideBarPanel.ShellSidebarId);
+        await Assert.That(shellSidebar.Visible).IsFalse();
+        await Assert.That(shellSidebar.Rect.Width).IsEqualTo(0);
+        UiDebugPanel contextSidebar = welcome.Panels.Single(p => p.Id == SideBarPanel.DefaultId);
+        await Assert.That(contextSidebar.Visible).IsFalse();
+        await Assert.That(GridText(welcome)).DoesNotContain("(no sessions)");
+        await Assert.That(GridText(welcome)).DoesNotContain("Sessions (");
+
+        UiDebugSnapshot panelPage = RunScenario("panel-diagnostics-page")[^1];
+        UiDebugPanel mascot = panelPage.Panels.Single(p => p.Id == "chat.mascot");
+        await Assert.That(mascot.Visible).IsTrue();
+        await Assert.That(mascot.Rect.Width).IsGreaterThan(0);
+        await Assert.That(mascot.Rect.Height).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task Gallery_MascotStatesAbortAndRestoredDifferOnDockedMascot()
+    {
+        UiDebugSnapshot abort = RunScenario("mascot-state-abort")[^1];
+        UiDebugSnapshot restored = RunScenario("mascot-state-restored")[^1];
+        UiDebugPanel abortMascot = abort.Panels.Single(p => p.Id == "chat.mascot");
+        UiDebugPanel restoredMascot = restored.Panels.Single(p => p.Id == "chat.mascot");
+        await Assert.That(abortMascot.Visible).IsTrue();
+        await Assert.That(restoredMascot.Visible).IsTrue();
+        await Assert.That(abortMascot.Rect.Width).IsGreaterThan(0);
+        await Assert.That(restoredMascot.Rect.Width).IsGreaterThan(0);
+        await Assert.That(UiDebugArtifacts.RenderPng(abort).AsSpan().SequenceEqual(
+            UiDebugArtifacts.RenderPng(restored))).IsFalse();
+    }
+
+    [Test]
+    public async Task Gallery_DiffDialogsAndSettingsEscFlowAreTruthful()
+    {
+        UiDebugSnapshot select = RunScenario("workspace-dialog-select")[^1];
+        string selectArt = GridText(select);
+        await Assert.That(selectArt).Contains("feature/ui-debug");
+        await Assert.That(selectArt).Contains("release/0.10");
+        await Assert.That(selectArt).DoesNotContain("› OK");
+
+        UiDebugSnapshot confirm = RunScenario("workspace-dialog-confirm")[^1];
+        string confirmArt = GridText(confirm);
+        await Assert.That(confirmArt).Contains("[OK]");
+        await Assert.That(confirmArt).DoesNotContain("› OK");
+        await Assert.That(confirmArt.Split("[OK]").Length - 1).IsEqualTo(1);
+
+        UiDebugSnapshot approval = RunScenario("workspace-dialog-approval-diff")[^1];
+        string approvalArt = GridText(approval);
+        await Assert.That(approvalArt).Contains("permission required");
+        await Assert.That(approvalArt).Contains("Allow once");
+        await Assert.That(approvalArt).Contains("Program.cs");
+
+        IReadOnlyList<UiDebugSnapshot> escFrames = RunScenario("flow-settings-esc-back");
+        await Assert.That(escFrames.Count).IsEqualTo(3);
+        await Assert.That(escFrames[0].Settings!.Open).IsTrue();
+        await Assert.That(escFrames[0].Settings.FocusOnControls).IsTrue();
+        await Assert.That(escFrames[1].Settings!.Open).IsTrue();
+        await Assert.That(escFrames[1].Settings.FocusOnControls).IsFalse();
+        await Assert.That(escFrames[2].Settings!.Open).IsFalse();
+
+        UiDebugSnapshot diff = RunScenario("workspace-inline-diff")[^1];
+        UiDebugSnapshot collapsedDiff = RunScenario("workspace-inline-diff-collapsed")[^1];
+        await Assert.That(GridText(diff)).IsNotEqualTo(GridText(collapsedDiff));
+        UiDebugSnapshot split = RunScenario("diff-preview-page-split")[^1];
+        await Assert.That(GridText(split)).Contains("split");
+    }
+
+    [Test]
+    public async Task Gallery_KittyScenariosCarryRealInlineImagesAndCompositePng()
+    {
+        UiDebugSnapshot workspace = RunScenario("mascot-kitty-workspace")[^1];
+        await Assert.That(workspace.Images).IsNotNull();
+        await Assert.That(workspace.Images!.Count).IsGreaterThan(0);
+        byte[] png = Convert.FromBase64String(workspace.Images[0].PngBase64);
+        await Assert.That(png[0]).IsEqualTo((byte)0x89);
+        await Assert.That(png[1]).IsEqualTo((byte)0x50);
+        await Assert.That(UiDebugArtifacts.RenderPng(workspace).AsSpan().SequenceEqual(
+            UiDebugArtifacts.RenderPng(workspace.WithoutImages()))).IsFalse();
+
+        UiDebugSnapshot legacyWelcome = RunScenario("welcome-kitty-legacy")[^1];
+        await Assert.That(legacyWelcome.Images).IsNotNull();
+        await Assert.That(legacyWelcome.Images!.Count).IsGreaterThan(0);
+        UiDebugSnapshot stageWelcome = RunScenario("welcome-kitty-stage")[^1];
+        await Assert.That(stageWelcome.Images).IsNotNull();
+        await Assert.That(stageWelcome.Images!.Count).IsGreaterThan(0);
     }
 
     [Test]

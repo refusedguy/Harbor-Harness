@@ -100,7 +100,8 @@ public sealed record UiDebugScenario(
     string PanelsPlacement = "",
     string Panel = "",
     string Overlay = "",
-    bool WelcomeStage = false)
+    bool WelcomeStage = false,
+    bool Kitty = false)
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
 }
@@ -193,6 +194,7 @@ public static class UiDebugScenarioParser
         string panel = string.Empty;
         string overlay = string.Empty;
         bool welcomeStage = false;
+        bool kitty = false;
         var steps = new List<UiDebugStep>();
 
         while (reader.Read())
@@ -211,7 +213,7 @@ public static class UiDebugScenarioParser
                     mascotColor, mascotTick, mascotPack, mascotStyle, welcomeBackdrop,
                     welcomeScene, welcomeEffects, lastWelcomeScene, welcomeTimeMs,
                     shellPreset, sidebarWidth, contextWidth, contextCollapsed,
-                    panelsPlacement, panel, overlay, welcomeStage));
+                    panelsPlacement, panel, overlay, welcomeStage, kitty));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -547,6 +549,14 @@ public static class UiDebugScenarioParser
                     }
 
                     welcomeStage = welcomeStageValue;
+                    break;
+                case "kitty":
+                    if (!TryBool(ref reader, out bool kittyValue, out string? kittyError))
+                    {
+                        return Result.Failure<UiDebugScenario>(kittyError!);
+                    }
+
+                    kitty = kittyValue;
                     break;
                 case "steps":
                     if (reader.TokenType != JsonTokenType.StartArray)

@@ -6,8 +6,9 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <summary>
 /// Unified editable Settings window: categories on the left, search in the
 /// header, inline controls on the right and a detail line for the selected row.
-/// Every edit autosaves through <see cref="SettingsController"/>; Esc closes
-/// and keeps committed changes. Model, provider and agent edits go through
+/// Every edit autosaves through <see cref="SettingsController"/>; Esc cancels
+/// active edits/previews, then returns from controls to the category list, then
+/// closes on the next Esc while keeping committed changes. Model, provider and agent edits go through
 /// <see cref="SettingsContext"/> so they also update the live runtime.
 /// </summary>
 public sealed class SettingsWindow
@@ -333,14 +334,19 @@ public sealed class SettingsWindow
 
         string hints = !_editor.Controller.Current.Hints
             ? string.Empty
-            : SettingsCatalog.FooterHints(_editor.IsSearching, _editor.IsCapturingShortcut, _editor.IsEditing);
+            : SettingsCatalog.FooterHints(
+                _editor.IsSearching,
+                _editor.IsCapturingShortcut,
+                _editor.IsEditing,
+                _editor.FocusOnControls);
         PaintFooter(buffer, contentX, contentBottom, innerW, _editor.CurrentError, hints);
     }
 
     private void PaintHeader(ScreenBuffer buffer, Rect box, int contentX, int contentY, int innerW)
     {
-        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText("SETTINGS", innerW), PanelChrome.TitleStyle);
-        int titleWidth = UnicodeWidth.Width("SETTINGS");
+        string heading = "SETTINGS › " + _editor.CategoryTitle;
+        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText(heading, innerW), PanelChrome.TitleStyle);
+        int titleWidth = UnicodeWidth.Width(heading);
         int searchX = contentX + titleWidth + 2;
         string status = "● autosaved";
         int statusWidth = UnicodeWidth.Width(status);

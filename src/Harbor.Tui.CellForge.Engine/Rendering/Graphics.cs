@@ -431,14 +431,41 @@ public static class Graphics
     /// </summary>
     internal static byte[]? PngToRgb24(ReadOnlySpan<byte> png)
     {
+        if (PngToArgb(png, out int width, out int height) is not { } argb)
+        {
+            return null;
+        }
+
+        byte[] rgb = new byte[width * height * 3];
+        for (int i = 0; i < argb.Length; i++)
+        {
+            uint pixel = argb[i];
+            rgb[i * 3] = (byte)((pixel >> 16) & 0xFFu);
+            rgb[(i * 3) + 1] = (byte)((pixel >> 8) & 0xFFu);
+            rgb[(i * 3) + 2] = (byte)(pixel & 0xFFu);
+        }
+
+        return rgb;
+    }
+
+    /// <summary>
+    /// Minimal PNG → packed ARGB (<c>0xAARRGGBB</c>) decoder used by the
+    /// headless UI debug rasterizer to composite Kitty inline placements:
+    /// 8-bit, non-interlaced, colour type 2 (RGB) or 6 (RGBA), all five
+    /// scanline filters. Anything else returns null.
+    /// </summary>
+    internal static uint[]? PngToArgb(ReadOnlySpan<byte> png, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
         ReadOnlySpan<byte> signature = [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
         if (png.Length < 33 || !png[..8].SequenceEqual(signature))
         {
             return null;
         }
 
-        int width = 0;
-        int height = 0;
+        int parsedWidth = 0;
+        int parsedHeight = 0;
         int bpp = 0;
         var idat = new List<byte>();
         int offset = 8;
@@ -459,12 +486,12 @@ public static class Graphics
                     return null;
                 }
 
-                width = BinaryPrimitives.ReadInt32BigEndian(data);
-                height = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
+                parsedWidth = BinaryPrimitives.ReadInt32BigEndian(data);
+                parsedHeight = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
                 int depth = data[8];
                 int colour = data[9];
                 int interlace = data[12];
-                if (depth != 8 || interlace != 0 || (colour != 2 && colour != 6) || width <= 0 || height <= 0)
+                if (depth != 8 || interlace != 0 || (colour != 2 && colour != 6) || parsedWidth <= 0 || parsedHeight <= 0)
                 {
                     return null;
                 }
@@ -483,7 +510,7 @@ public static class Graphics
             offset += 12 + length;
         }
 
-        if (width <= 0 || height <= 0 || bpp == 0 || idat.Count == 0)
+        if (parsedWidth <= 0 || parsedHeight <= 0 || bpp == 0 || idat.Count == 0)
         {
             return null;
         }
@@ -502,16 +529,16 @@ public static class Graphics
             return null;
         }
 
-        int stride = width * bpp;
-        if (inflated.Length < height * (stride + 1))
+        int stride = parsedWidth * bpp;
+        if (inflated.Length < parsedHeight * (stride + 1))
         {
             return null;
         }
 
-        byte[] rgb = new byte[width * height * 3];
+        uint[] argb = new uint[parsedWidth * parsedHeight];
         byte[] current = new byte[stride];
         byte[] previous = new byte[stride];
-        for (int y = 0; y < height; y++)
+        for (int y = 0; y < parsedHeight; y++)
         {
             int source = y * (stride + 1);
             int filter = inflated[source];
@@ -537,19 +564,23 @@ public static class Graphics
                 };
             }
 
-            int destination = y * width * 3;
-            for (int x = 0; x < width; x++)
+            int destination = y * parsedWidth;
+            for (int x = 0; x < parsedWidth; x++)
             {
-                rgb[destination] = current[x * bpp];
-                rgb[destination + 1] = current[(x * bpp) + 1];
-                rgb[destination + 2] = current[(x * bpp) + 2];
-                destination += 3;
+                int pixel = x * bpp;
+                byte r = current[pixel];
+                byte g = current[pixel + 1];
+                byte b = current[pixel + 2];
+                byte a = bpp == 4 ? current[pixel + 3] : (byte)255;
+                argb[destination + x] = ((uint)a << 24) | ((uint)r << 16) | ((uint)g << 8) | b;
             }
 
             (current, previous) = (previous, current);
         }
 
-        return rgb;
+        width = parsedWidth;
+        height = parsedHeight;
+        return argb;
     }
 
     private static int Paeth(int left, int above, int upperLeft)

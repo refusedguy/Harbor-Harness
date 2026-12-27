@@ -193,7 +193,10 @@ internal sealed class UiDebugSnapshotCapturer
             settings,
             hardwareCursor,
             quip,
-            welcome);
+            welcome)
+        {
+            Images = capture.Images,
+        };
     }
 
     private UiDebugQuip CaptureQuip()

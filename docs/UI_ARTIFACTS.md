@@ -55,7 +55,7 @@ and loopback mock provider. No external API key is used.
 | `sidebar-off` | Header session controls only at 108x34 |
 | `context-expanded` | Right context sidebar expanded at 140x40 |
 | `context-collapsed` | Right context sidebar collapsed to the `CTX` rail at 140x40 |
-| `settings-panels` | Settings modal, Panels category, dock/page placement cycling with live preview, panel side/width rows, `Esc` closes |
+| `settings-panels` | Settings modal, Panels category, dock/page placement cycling with live preview, panel side/width rows, first `Esc` returns to categories and second `Esc` closes |
 | `panel-dock` | Diagnostics in the right dock at 140x40, `Esc` closes it and restores the context sidebar |
 
 Assertions read the visible tmux grid (the app runs inside tmux inside the

@@ -1,4 +1,5 @@
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Panels;
@@ -54,7 +55,7 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
         int actionIndex = 0;
         IReadOnlyList<IPanelProvider> panels = ctx.Deps.PanelRegistry?.All ?? Array.Empty<IPanelProvider>();
         bool seeded = ctx.State.Ui.RegisteredPanelIds.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
-        int listed = 0;
+        var panelRows = new List<(string Slot, string Label, string State, bool Selected)>(panels.Count);
         for (int i = 0; i < panels.Count; i++)
         {
             IPanelProvider panel = panels[i];
@@ -66,17 +67,37 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
             var state = ctx.State.Ui.PanelStates.TryGetValue(panel.Id, out var known) ? known : TuiPanelState.Hidden;
             bool isFocused = panel.Id == ctx.State.Ui.FocusedPanelId && state == TuiPanelState.Focused;
             string stateText = isFocused ? "*focused*" : state == TuiPanelState.Hidden ? "closed" : "open";
-            string slot = PanelShortcuts.DefaultFor(panel.Id);
-            string body = $"{slot,-8}  {panel.Id}  {panel.Title}  {stateText}";
-            actionLineIndex.Add(lines.Count);
-            lines.Add(PanelView.Row(body, actionIndex == cursor && actions.Count > 0));
+            string label = FormatPanelLabel(panel.Id, panel.Title);
+            panelRows.Add((PanelShortcuts.DefaultFor(panel.Id), label, stateText, actionIndex == cursor && actions.Count > 0));
             actionIndex++;
-            listed++;
         }
 
-        if (listed == 0)
+        if (panelRows.Count == 0)
         {
             lines.Add(PanelView.Hint("  (no panels)"));
+        }
+        else
+        {
+            int slotWidth = 8;
+            int stateWidth = 0;
+            int labelWidth = 0;
+            foreach (var (slot, label, state, _) in panelRows)
+            {
+                slotWidth = Math.Max(slotWidth, slot.Length);
+                stateWidth = Math.Max(stateWidth, state.Length);
+                labelWidth = Math.Max(labelWidth, label.Length);
+            }
+
+            int rowBudget = Math.Max(12, ctx.Width - 2);
+            int fixedWidth = slotWidth + 2 + 2 + stateWidth;
+            int labelBudget = Math.Clamp(labelWidth, 4, Math.Max(4, rowBudget - fixedWidth));
+            foreach (var (slot, label, state, selected) in panelRows)
+            {
+                string fitted = PanelText.Truncate(label, labelBudget);
+                string body = $"{slot.PadRight(slotWidth)}  {fitted.PadRight(labelBudget)}  {state.PadLeft(stateWidth)}".TrimEnd();
+                actionLineIndex.Add(lines.Count);
+                lines.Add(PanelView.Row(body, selected));
+            }
         }
 
         lines.Add(PanelView.Blank());
@@ -163,6 +184,28 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
         }
 
         return false;
+    }
+
+    private static string FormatPanelLabel(string id, string? title)
+    {
+        string display = string.IsNullOrWhiteSpace(title) ? id : title.Trim();
+        return string.Equals(NormalizeId(id), NormalizeId(display), StringComparison.Ordinal)
+            ? display
+            : display + " [" + id + "]";
+    }
+
+    private static string NormalizeId(string value)
+    {
+        var builder = new System.Text.StringBuilder(value.Length);
+        foreach (char c in value)
+        {
+            if (char.IsLetterOrDigit(c))
+            {
+                builder.Append(char.ToLowerInvariant(c));
+            }
+        }
+
+        return builder.ToString();
     }
 
     private static List<HelpAction> BuildActions(PanelContext ctx)

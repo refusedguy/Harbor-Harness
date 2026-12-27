@@ -407,6 +407,9 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsFalse();
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
 
         // Disabled panel: absent from Ctrl+P, /panels, and inert on its old hotkey.
@@ -437,6 +440,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // enable
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.IsPanelEnabled("diagnostics")).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("diagnostics")).IsTrue();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
 
         rig.Runner.Commands.OpenCommandPalette();
@@ -478,6 +482,7 @@ public class SettingsWindowRuntimeTests
             .IsEqualTo("Ctrl+Shift+Y");
         await Assert.That(configStore.Current.Settings.PanelShortcuts!["diff-preview"])
             .IsEqualTo("Ctrl+Shift+Y");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
 
         // Old default does nothing; the new chord opens the panel immediately.

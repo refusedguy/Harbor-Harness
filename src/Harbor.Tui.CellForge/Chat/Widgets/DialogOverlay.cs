@@ -349,6 +349,55 @@ public sealed partial class DialogOverlay
     public string RejectReason => _kind == DialogKind.Approval ? _editor.Text.Trim() : string.Empty;
 
     /// <summary>
+    /// Headless UI-debug seam: maps a scenario dialog kind onto the overlay's
+    /// dedicated Show* factories without adding new shipping call sites outside
+    /// this widget.
+    /// </summary>
+    internal void ShowScenario(
+        DialogKind kind,
+        string title,
+        string message,
+        IReadOnlyList<string>? options = null,
+        string? detail = null,
+        string? toolName = null,
+        string? diffText = null,
+        string? filePath = null,
+        int selectedIndex = 0)
+    {
+        if (options is { Count: > 0 })
+        {
+            ShowSelect(title, message, options, selectedIndex);
+            return;
+        }
+
+        if (kind == DialogKind.Approval)
+        {
+            ShowApproval(toolName ?? "bash", message, diffText, filePath, selectedIndex);
+            return;
+        }
+
+        if (kind == DialogKind.Alert)
+        {
+            ShowAlert(title, message);
+            return;
+        }
+
+        if (kind == DialogKind.Prompt)
+        {
+            ShowPrompt(title, message, detail ?? string.Empty);
+            return;
+        }
+
+        if (kind == DialogKind.Multiline)
+        {
+            ShowMultiline(title, message, detail ?? string.Empty);
+            return;
+        }
+
+        ShowConfirm(title, message);
+    }
+
+    /// <summary>
     /// Classifies <paramref name="diffText"/> into capped preview rows with the
     /// same prefix rules as the fullscreen viewer ([PRIM12]): <c>+</c> added,
     /// <c>-</c> removed, <c>@@</c> headers and <c>\</c> markers as context,

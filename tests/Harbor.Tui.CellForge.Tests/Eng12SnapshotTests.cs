@@ -55,8 +55,6 @@ public class Eng12SnapshotTests
         overlay.Show("first toast");
         overlay.Show("second toast");
 
-        // First pass drains the pending queue; second pass paints.
-        overlay.Paint(buffer, new Rect(0, 0, 40, 6));
         overlay.Paint(buffer, new Rect(0, 0, 40, 6));
 
         string art = TestRender.Art(buffer);

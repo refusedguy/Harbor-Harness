@@ -58,6 +58,8 @@ public sealed class TableBlock : ICollapsibleChatBlock, IStatefulGenericWidget<G
     private const char H = '─';
     private const char V = '│';
     private const char X = '┼';
+    private const char T = '┬';
+    private const char B = '┴';
     private const char Lt = '├';
     private const char Rt = '┤';
     private const char Tl = '┌';
@@ -519,9 +521,9 @@ public sealed class TableBlock : ICollapsibleChatBlock, IStatefulGenericWidget<G
 
         var widths = ColumnWidths(maxWidth);
         var rules = new string[3];
-        rules[0] = BuildRule(Tl, Tr, X, widths, maxWidth);
+        rules[0] = BuildRule(Tl, Tr, T, widths, maxWidth);
         rules[1] = BuildRule(Lt, Rt, X, widths, maxWidth);
-        rules[2] = BuildRule(Bl, Br, X, widths, maxWidth);
+        rules[2] = BuildRule(Bl, Br, B, widths, maxWidth);
 
         int cols = Columns;
         var cells = new string[(1 + _table.Rows.Count) * cols];

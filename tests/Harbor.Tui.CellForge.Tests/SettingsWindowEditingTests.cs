@@ -364,9 +364,10 @@ public class SettingsWindowEditingTests
         await Assert.That(providerStyle.Fg).IsEqualTo(ChatPalette.ToolArgs.Fg);
         await Assert.That((int)(providerStyle.Attrs & StyleAttr.Dim)).IsEqualTo(0);
 
-        // Footer hints are right-aligned on the bottom inner row.
-        await Assert.That(TestRender.Art(buffer).Split('\n')[box.Bottom - 2]).Contains("Esc close");
-        await Assert.That((char)buffer.Get(box.Right - 3, box.Bottom - 2).Rune).IsEqualTo('e');
+        // Footer hints are right-aligned on the bottom inner row; controls show
+        // the layered Esc back hint.
+        await Assert.That(TestRender.Art(buffer).Split('\n')[box.Bottom - 2]).Contains("Esc back");
+        await Assert.That((char)buffer.Get(box.Right - 3, box.Bottom - 2).Rune).IsEqualTo('k');
         await Assert.That(buffer.Get(box.Right - 3, box.Bottom - 2).Style.Fg).IsEqualTo(ChatPalette.Dim.Fg);
 
         // Controller save failures appear in the footer while the window stays open.
@@ -465,6 +466,15 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // tokenDetail
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // compact -> detailed
         await Assert.That(controller.Current.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+        window.Paint(buffer, viewport);
+        string controlArt = TestRender.Art(buffer);
+        await Assert.That(controlArt).Contains("SETTINGS › Appearance");
+        await Assert.That(controlArt).Contains("Esc back");
+
+        // First Esc leaves the controls for the category list; second closes.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
         await Assert.That(controller.Current.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
@@ -497,9 +507,18 @@ public class SettingsWindowEditingTests
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("preview harbor-dark");
 
+        // Esc cancels only the staged preview first.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.ThemePreview).IsEqualTo(string.Empty);
+        await Assert.That(controller.Current.Theme).IsEqualTo("system");
+        await Assert.That(store.Saves).IsEqualTo(0);
+        // A second Esc returns to the category list; a third closes.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
-        await Assert.That(controller.Current.Theme).IsEqualTo("system");
         await Assert.That(store.Saves).IsEqualTo(0);
 
         window.Open();
@@ -599,6 +618,11 @@ public class SettingsWindowEditingTests
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("No settings match \"zzzz\"");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.IsSearching).IsFalse();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsTrue();
+        await Assert.That(window.Editor.FocusOnControls).IsFalse();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
         await Assert.That(store.Saves).IsEqualTo(0);

@@ -29,7 +29,9 @@ public class AssistantMarkdownTableTests
     {
         var (_, _, art) = Render(ThreeColumnTable, 60);
         await Assert.That(art).Contains("┌");
+        await Assert.That(art).Contains("┬");
         await Assert.That(art).Contains("┼");
+        await Assert.That(art).Contains("┴");
         await Assert.That(art).Contains("┐");
         await Assert.That(art).Contains("│ alpha");
         await Assert.That(art).Contains("привет");
@@ -55,12 +57,12 @@ public class AssistantMarkdownTableTests
             """;
         var (_, _, art) = Render(doc, 40);
         string[] rows = art.Split('\n').Select(l => l.TrimEnd()).ToArray();
-        await Assert.That(rows[0]).IsEqualTo("┌─────┼──────┼───────┐");
+        await Assert.That(rows[0]).IsEqualTo("┌─────┬──────┬───────┐");
         await Assert.That(rows[1]).IsEqualTo("│ id  │ name │ сумма │");
         await Assert.That(rows[2]).IsEqualTo("├─────┼──────┼───────┤");
         await Assert.That(rows[3]).IsEqualTo("│ 1   │ ada  │    10 │");
         await Assert.That(rows[4]).IsEqualTo("│ 2   │ боб  │   200 │");
-        await Assert.That(rows[5]).IsEqualTo("└─────┼──────┼───────┘");
+        await Assert.That(rows[5]).IsEqualTo("└─────┴──────┴───────┘");
     }
 
     [Test]
