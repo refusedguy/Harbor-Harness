@@ -58,6 +58,7 @@ internal sealed class UiDebugHost : IDisposable
     private string _themeName;
     private readonly string _modelLabel;
     private bool _reducedMotion;
+    private bool _forceFullRedraw;
     private int _contextWindow;
     private int _contextUsed;
     private bool _hasContextUsage;
@@ -326,6 +327,15 @@ internal sealed class UiDebugHost : IDisposable
         _bridge.SubAgentCard.Tracker.Count > 0 ? _bridge.SubAgentCard : null;
 
     internal void DamageAll() => _store.DamageAll();
+
+    internal void RequestFullRedraw() => _forceFullRedraw = true;
+
+    internal bool ConsumeFullRedraw()
+    {
+        bool value = _forceFullRedraw;
+        _forceFullRedraw = false;
+        return value;
+    }
 
     internal void ApplyTheme(string themeName)
     {

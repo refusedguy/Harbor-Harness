@@ -751,9 +751,13 @@ internal static class CafUiDebugCommands
                     return 1;
                 }
 
-                if (string.Equals(step.Op.Trim(), "frame", StringComparison.OrdinalIgnoreCase) && hold > 0)
+                if (string.Equals(step.Op.Trim(), "frame", StringComparison.OrdinalIgnoreCase))
                 {
-                    await Task.Delay(hold).ConfigureAwait(false);
+                    int frameHold = step.Ms is > 0 ? Math.Clamp(step.Ms.Value, 0, 60_000) : hold;
+                    if (frameHold > 0)
+                    {
+                        await Task.Delay(frameHold).ConfigureAwait(false);
+                    }
                 }
             }
 

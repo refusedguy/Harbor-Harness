@@ -70,6 +70,7 @@ internal sealed class UiDebugFrameRenderer
         bool welcomeEmpty = screen.Timeline.Timeline.Count == 0 && screen.Timeline.Welcome.Enabled;
         screen.Shell.SetWelcomeSidebarHidden(welcomeEmpty);
         _host.SyncPanelDock();
+        screen.Shell.ApplyLayout(_host.Cols, _host.Rows);
         screen.SyncTabStrip(_host.Store.State.Chat.TabStrip, _host.Rows);
         screen.SyncMarkup(_host.Store.State.Chat.Markup);
         screen.Tree.Solve(_host.Cols, _host.Rows);
@@ -138,6 +139,7 @@ internal sealed class UiDebugFrameRenderer
                 && screen.Timeline.Timeline.Count == 0
                 && screen.Timeline.Welcome.Enabled
                 && !(screen.Shell.SupportsShell && screen.Shell.PageActive);
+            bool forceFullRedraw = _host.ConsumeFullRedraw() || welcomeStageActive;
             screen.Timeline.SuppressWelcomeSplash = welcomeStageActive;
             screen.Tree.PaintPanels(_host.Session.PaintBuffer);
             if (welcomeStageActive)
@@ -147,7 +149,7 @@ internal sealed class UiDebugFrameRenderer
 
             screen.Tree.Overlays.PaintOver(_host.Session.PaintBuffer);
             changedCells = CountChangedCells(_host.Session.PaintBuffer, _host.Session.Back, _host.Cols, _host.Rows);
-            damage = CaptureDamage();
+            damage = CaptureDamage(forceFullRedraw);
             frame.Flush();
         }
 
@@ -213,7 +215,7 @@ internal sealed class UiDebugFrameRenderer
                 }
             }
 
-            sidebar.State = projected with
+            SideBarState contextState = projected with
             {
                 SessionTitle = activeTitle ?? _host.Scenario.SessionTitle,
                 SessionId = activeId,
@@ -221,10 +223,103 @@ internal sealed class UiDebugFrameRenderer
                 Agent = _host.Scenario.Agent,
                 ContextWindow = _host.ContextWindow,
             };
+            sidebar.State = contextState;
+
+            if (screen.Shell.SupportsShell)
+            {
+                ShellChromeConfig config = screen.Shell.Config;
+                TabStripState strip = _host.Store.State.Chat.TabStrip;
+                ShellSidebarState shellSidebarState = BuildShellSidebarState(contextState, strip, activeId ?? string.Empty);
+                ShellHeaderState headerState = BuildShellHeaderState(contextState, strip, config, _host.Cols);
+                if (screen.ShellSidebar is { } shellSidebar)
+                {
+                    shellSidebar.ShellState = shellSidebarState;
+                    shellSidebar.HeaderState = headerState;
+                }
+
+                if (screen.Header is { } header)
+                {
+                    header.ShellState = shellSidebarState;
+                    header.HeaderState = headerState;
+                }
+            }
         }
     }
 
-    private UiDebugDamage CaptureDamage()
+    private ShellSidebarState BuildShellSidebarState(
+        SideBarState projected,
+        TabStripState strip,
+        string activeSessionId)
+    {
+        DateTimeOffset now = _host.Clock.Now;
+        var rows = new List<ShellSessionRow>();
+        if (projected.Sessions is { Count: > 0 } sessions)
+        {
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                SessionInfo session = sessions[i];
+                if (session.IsSubagent)
+                {
+                    continue;
+                }
+
+                bool active = string.Equals(session.SessionId.Value, activeSessionId, StringComparison.Ordinal);
+                SessionTab? openTab = strip.Find(session.SessionId);
+                SessionPickerStatus status = active && _host.Bridge.IsStreaming
+                    ? SessionPickerStatus.Running
+                    : string.Equals(session.Status, "unread", StringComparison.OrdinalIgnoreCase)
+                        ? SessionPickerStatus.Unread
+                        : SessionPickerStatus.None;
+                string title = string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title.Trim();
+                rows.Add(new ShellSessionRow(
+                    session.SessionId.Value,
+                    title,
+                    SessionRowProjection.FormatCompactAge(session.LastActivityAt, now),
+                    string.Empty,
+                    active,
+                    IsOpenTab: openTab is not null,
+                    StatusKind: status));
+            }
+        }
+
+        return new ShellSidebarState(
+            Sessions: rows,
+            Panels: Array.Empty<ShellPanelRow>(),
+            SelectedIndex: -1,
+            IsFocused: false,
+            SearchFocused: false,
+            ActiveIcon: "sessions",
+            Hint: string.Empty);
+    }
+
+    private ShellHeaderState BuildShellHeaderState(
+        SideBarState projected,
+        TabStripState strip,
+        ShellChromeConfig config,
+        int cols)
+    {
+        var tabs = new List<ShellSessionRow>();
+        string activeTabId = strip.ActiveTabId?.Value ?? string.Empty;
+        for (int i = 0; i < strip.Tabs.Length; i++)
+        {
+            SessionTab tab = strip.Tabs[i];
+            bool active = string.Equals(tab.SessionId.Value, activeTabId, StringComparison.Ordinal);
+            tabs.Add(new ShellSessionRow(
+                tab.SessionId.Value,
+                tab.Title,
+                Status: active ? "●" : string.Empty,
+                IsActive: active));
+        }
+
+        return new ShellHeaderState(
+            Mode: config.Mode,
+            Title: projected.SessionTitle ?? _host.Scenario.SessionTitle,
+            Tabs: tabs,
+            IsCompact: ShellChromeLayout.IsNarrow(cols),
+            Hint: string.Empty);
+    }
+
+    private UiDebugDamage CaptureDamage(bool forceFullRedraw)
     {
         ChatScreen screen = _host.Screen;
         VirtualizedChatTimeline timeline = screen.Timeline.Timeline;
@@ -251,7 +346,7 @@ internal sealed class UiDebugFrameRenderer
         }
 
         ViewDamageTracker tracker = _damageTracker;
-        bool broad = storeBroad || screen.Tree.IsAnimating || fxFullScan;
+        bool broad = forceFullRedraw || storeBroad || screen.Tree.IsAnimating || fxFullScan;
         if (broad)
         {
             tracker.Reset();
