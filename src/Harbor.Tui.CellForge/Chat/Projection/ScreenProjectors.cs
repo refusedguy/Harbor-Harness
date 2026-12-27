@@ -350,7 +350,7 @@ public sealed class ChatScreenProjector : IProjector<HarborUiState>, IDisposable
         _syncingInput = true;
         try
         {
-            string text = state.Ui.Input.Text ?? string.Empty;
+            string text = state.Workspace.Input.Text ?? string.Empty;
             if (_inputVm.Text != text)
             {
                 _inputVm.Text = text;

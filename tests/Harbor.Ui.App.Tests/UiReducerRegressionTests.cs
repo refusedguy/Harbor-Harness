@@ -85,14 +85,14 @@ public class UiReducerRegressionTests
             ImmutableDictionary<string, int>.Empty.Add("help", 48)));
         int linesBefore = store.State.Chat.Lines.Length;
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("help"));
-        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
         _ = store.Dispatch(new HarborAppMsg.FocusPanel("help"));
-        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
         _ = store.Dispatch(new HarborAppMsg.FocusPanel(null));
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("help"));
 
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(linesBefore);
-        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(store.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(store.State.Chat.Lines.Any(line => line.Role == ChatRole.System)).IsFalse();
     }
@@ -103,7 +103,8 @@ public class UiReducerRegressionTests
         // Common order: local echo first, AgentStart replay skipped wholesale
         // on the non-empty store — still exactly one echo.
         var submitted = HarborChatReducer.Update(
-            new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("hi", [], -1) } },
+            new HarborUiState { Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with { Input = new InputModel("hi", [], -1) } },
             new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
         var history = new AgentMessage[]
         {

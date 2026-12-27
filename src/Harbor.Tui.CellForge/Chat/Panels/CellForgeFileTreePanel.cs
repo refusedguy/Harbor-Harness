@@ -33,14 +33,14 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
     private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
-        string dir = ctx.State.Ui.ResolvePanelDirectory(Id);
+        string dir = ctx.State.Workspace.ResolvePanelDirectory(Id);
         IFileTreeLoader? loader = ctx.Deps.FileTrees;
         if (loader is not null)
         {
             loader.Request(Id, dir, ctx.Deps.Store);
         }
 
-        FileTreeSnapshot snapshot = ctx.State.Ui.FileTreeFor(Id, dir);
+        FileTreeSnapshot snapshot = ctx.State.Workspace.FileTreeFor(Id, dir);
         var rows = new List<PanelLine>(16)
         {
             PanelView.Section("File Tree"),
@@ -137,8 +137,8 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
     {
         if (PanelKeys.IsEnter(key))
         {
-            string dir = ctx.State.Ui.ResolvePanelDirectory(Id);
-            FileTreeSnapshot snapshot = ctx.State.Ui.FileTreeFor(Id, dir);
+            string dir = ctx.State.Workspace.ResolvePanelDirectory(Id);
+            FileTreeSnapshot snapshot = ctx.State.Workspace.FileTreeFor(Id, dir);
             List<VisibleNode> nodes = Flatten(ctx, Id, snapshot.Entries);
             int cursor = _cursor.Clamped(ctx, nodes.Count);
             VisibleNode? current = cursor >= 0 && cursor < nodes.Count ? nodes[cursor] : null;
@@ -146,7 +146,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
             {
                 if (current.Entry.IsDirectory)
                 {
-                    bool wasExpanded = ctx.State.Ui.IsFileTreeNodeExpanded(Id, current.Entry.FullPath);
+                    bool wasExpanded = ctx.State.Workspace.IsFileTreeNodeExpanded(Id, current.Entry.FullPath);
                     _ = store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
                     if (!wasExpanded
                         && current.Entry.ChildEntries.IsEmpty
@@ -160,7 +160,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
                 }
                 else
                 {
-                    string existing = ctx.State.Ui.Input.Text;
+                    string existing = ctx.State.Workspace.Input.Text;
                     string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
                     _ = store.Dispatch(new HarborAppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
                 }
@@ -176,7 +176,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
 
         if (key.Code == UiKeyCode.Char && key.Character is 'h' or 'H')
         {
-            string currentDir = ctx.State.Ui.ResolvePanelDirectory(Id);
+            string currentDir = ctx.State.Workspace.ResolvePanelDirectory(Id);
             if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent && ctx.Deps.Store is { } store)
             {
                 _ = store.Dispatch(new HarborAppMsg.SetPanelDirectory(Id, parent));
@@ -196,8 +196,8 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
             return true;
         }
 
-        string directory = ctx.State.Ui.ResolvePanelDirectory(Id);
-        FileTreeSnapshot currentSnapshot = ctx.State.Ui.FileTreeFor(Id, directory);
+        string directory = ctx.State.Workspace.ResolvePanelDirectory(Id);
+        FileTreeSnapshot currentSnapshot = ctx.State.Workspace.FileTreeFor(Id, directory);
         int count = Flatten(ctx, Id, currentSnapshot.Entries).Count;
         int page = Math.Max(1, ctx.Height - 6);
         if (PanelKeys.TryMove(key, _cursor.Clamped(ctx, count), count, page, out int next))
@@ -229,7 +229,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
                 i == entries.Length - 1,
                 prefix: string.Empty,
                 depth: 0,
-                path => ctx.State.Ui.IsFileTreeNodeExpanded(id, path));
+                path => ctx.State.Workspace.IsFileTreeNodeExpanded(id, path));
         }
 
         return nodes;

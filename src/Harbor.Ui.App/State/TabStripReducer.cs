@@ -723,15 +723,15 @@ public static class TabStripReducer
     ///     back). A panel still listed by a surviving tab is <i>reassigned</i> to
     ///     the nearest surviving owner in tab order and keeps its state, because
     ///     panel state is global while ownership is per tab. Ids the host never
-    ///     seeded into <see cref="HarborUiState.PanelStates" /> are ignored.
+    ///     seeded into <see cref="HarborWorkspaceState.PanelStates" /> are ignored.
     /// </summary>
     private static HarborUiState ReleaseOwnedPanels(HarborUiState state, SessionTab closed, ImmutableArray<SessionTab> survivors)
     {
         var owned = closed.PanelIds;
-        if (owned.Length == 0 || state.Ui.PanelStates.Count == 0)
+        if (owned.Length == 0 || state.Workspace.PanelStates.Count == 0)
             return state;
 
-        var panelStates = state.Ui.PanelStates;
+        var panelStates = state.Workspace.PanelStates;
         string? focused = state.Ui.FocusedPanelId;
         bool changed = false;
 
@@ -757,7 +757,11 @@ public static class TabStripReducer
 
         if (!changed)
             return state;
-        return state with { Ui = state.Ui with { PanelStates = panelStates, FocusedPanelId = focused } };
+        return state with
+        {
+            Ui = state.Ui with { FocusedPanelId = focused },
+            Workspace = state.Workspace with { PanelStates = panelStates }
+        };
     }
 
     private static bool IsOwnedBy(ImmutableArray<SessionTab> tabs, string panelId)

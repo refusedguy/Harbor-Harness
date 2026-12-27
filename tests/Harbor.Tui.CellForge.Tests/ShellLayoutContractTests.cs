@@ -6,6 +6,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -40,11 +41,12 @@ public class ShellLayoutContractTests
 
     private static HarborUiState DiagnosticsState() => new()
     {
-        Ui = TerminalUiState.Empty with
-        {
-            RegisteredPanelIds = ImmutableArray.Create("diagnostics"),
+        Ui = FrameworkUiState.Empty with {
+            PanelOrder = ImmutableArray.Create("diagnostics")
+        },
+        Workspace = HarborWorkspaceState.Empty with {
             PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
-                .SetItem("diagnostics", TuiPanelState.Focused),
+                .SetItem("diagnostics", TuiPanelState.Focused)
         },
     };
 

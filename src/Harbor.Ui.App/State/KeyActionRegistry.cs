@@ -48,7 +48,7 @@ internal static class KeyActionRegistry
             {
                 if (busy)
                     return null;
-                (var input, string? submitted) = s.Ui.Input.Consume();
+                (var input, string? submitted) = s.Workspace.Input.Consume();
                 var next = s.SetInput(input);
                 return submitted is null
                     ? HarborEffects.NoOp(next)
@@ -76,7 +76,7 @@ internal static class KeyActionRegistry
             // ── generic (claimed in phase 2) ─────────────────────────────
             // Scroll and focus stay available while an operation is in flight.
             [ChatAction.ToggleFocus] = Generic(static (s, _, _) => HarborEffects.NoOp(s.SetFocus(
-                s.Ui.Focus == FocusMode.Input ? FocusMode.Chat : FocusMode.Input)), allowedWhileBusy: true),
+                s.Workspace.Focus == FocusMode.Input ? FocusMode.Chat : FocusMode.Input)), allowedWhileBusy: true),
             [ChatAction.ScrollUpLine] = Generic(static (s, _, _) =>
                 HarborEffects.NoOp(s.SetScroll(s.Ui.ScrollOffset + 1)), allowedWhileBusy: true),
             [ChatAction.ScrollDownLine] = Generic(static (s, _, _) =>
@@ -95,18 +95,18 @@ internal static class KeyActionRegistry
             [ChatAction.InputHistoryPrev] = Generic(static (s, _, _) => Edit(s, new InputMsg.HistoryUp())),
             [ChatAction.InputHistoryNext] = Generic(static (s, _, _) => Edit(s, new InputMsg.HistoryDown())),
             [ChatAction.Autocomplete] = Generic(static (s, _, _) =>
-                s.Ui.Focus == FocusMode.Input && s.Ui.Input.Text.StartsWith('/')
+                s.Workspace.Focus == FocusMode.Input && s.Workspace.Input.Text.StartsWith('/')
                     ? Edit(s, new InputMsg.Autocomplete(HarborEffectHost.KnownSlashCommands))
                     : HarborEffects.NoOp(s)),
             [ChatAction.Char] = Generic(static (s, k, _) =>
-                s.Ui.Focus == FocusMode.Input && k.Pressed.Character is { } c
+                s.Workspace.Focus == FocusMode.Input && k.Pressed.Character is { } c
                     ? Edit(s, new InputMsg.Char(c))
                     : HarborEffects.NoOp(s)),
             [ChatAction.InsertNewline] = Generic(static (s, k, _) =>
                 // Enter-family decision lives here (#359): Shift/Alt+Enter
                 // appends '\n'; Ctrl combos are dropped because the composer
                 // ignores Ctrl+Enter.
-                s.Ui.Focus == FocusMode.Input && !k.Pressed.Has(KeyModifierSet.Ctrl)
+                s.Workspace.Focus == FocusMode.Input && !k.Pressed.Has(KeyModifierSet.Ctrl)
                     ? Edit(s, new InputMsg.Char('\n'))
                     : HarborEffects.NoOp(s)),
 
@@ -146,8 +146,8 @@ internal static class KeyActionRegistry
 
     /// <summary>Apply an input-model command, but only while the input box owns focus.</summary>
     private static ReduceResult<HarborUiState, HarborEffect> Edit(HarborUiState state, InputMsg command) =>
-        state.Ui.Focus == FocusMode.Input
-            ? HarborEffects.NoOp(state.SetInput(InputMsg.Update(state.Ui.Input, command)))
+        state.Workspace.Focus == FocusMode.Input
+            ? HarborEffects.NoOp(state.SetInput(InputMsg.Update(state.Workspace.Input, command)))
             : HarborEffects.NoOp(state);
 
     /// <summary>Alt+1..9: slot index from the pressed character.</summary>
@@ -156,9 +156,9 @@ internal static class KeyActionRegistry
         if (k.Pressed.Character is not { } c || c is < '1' or > '9')
             return state;
         int idx = c - '1';
-        if (idx < 0 || idx >= state.Ui.RegisteredPanelIds.Length)
+        if (idx < 0 || idx >= state.Ui.PanelOrder.Length)
             return state;
-        return HarborAppReducer.TogglePanel(state, state.Ui.RegisteredPanelIds[idx]);
+        return HarborAppReducer.TogglePanel(state, state.Ui.PanelOrder[idx]);
     }
 
     /// <summary>Grow/shrink the focused panel; noop when chat owns focus.</summary>

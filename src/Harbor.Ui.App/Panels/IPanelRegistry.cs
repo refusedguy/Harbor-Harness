@@ -24,7 +24,7 @@ public readonly record struct PanelRegistryView(
         for (int i = 0; i < Providers.Count; i++)
         {
             var p = Providers[i];
-            if (State.Ui.PanelStates.TryGetValue(p.Id, out var s) && s != TuiPanelState.Hidden)
+            if (State.Workspace.PanelStates.TryGetValue(p.Id, out var s) && s != TuiPanelState.Hidden)
                 result.Add(p);
         }
         return result;
@@ -40,7 +40,7 @@ public readonly record struct PanelRegistryView(
         {
             var p = Providers[i];
             if (p.DefaultPlacement == placement
-                && State.Ui.PanelStates.TryGetValue(p.Id, out var s)
+                && State.Workspace.PanelStates.TryGetValue(p.Id, out var s)
                 && s != TuiPanelState.Hidden)
             {
                 result.Add(p);
@@ -51,7 +51,7 @@ public readonly record struct PanelRegistryView(
 
     /// <summary>Current state of the panel with this id (Hidden if unknown).</summary>
     public TuiPanelState GetState(string id) =>
-        State.Ui.PanelStates.TryGetValue(id, out var s) ? s : TuiPanelState.Hidden;
+        State.Workspace.PanelStates.TryGetValue(id, out var s) ? s : TuiPanelState.Hidden;
 
     /// <summary>Current size override (rows or cols), or 0 = use provider's DefaultSize.</summary>
     public int GetSize(string id) =>
@@ -69,8 +69,8 @@ public readonly record struct PanelRegistryView(
 ///     <see cref="UiStore" /> / <see cref="HarborAppReducer" /> via
 ///     <see cref="HarborAppMsg.TogglePanel" />, <see cref="HarborAppMsg.FocusPanel" />,
 ///     <see cref="HarborAppMsg.CyclePanelFocus" />, <see cref="HarborAppMsg.ResizePanel" />. The
-///     runtime state itself lives in <see cref="HarborUiState.Ui.PanelStates" /> /
-///     <see cref="HarborUiState.Ui.PanelSizes" /> / <see cref="HarborUiState.Ui.FocusedPanelId" /> — the
+///     runtime state itself lives in <see cref="HarborWorkspaceState.PanelStates" /> /
+///     <see cref="Harbor.Ui.Framework.State.FrameworkUiState.PanelSizes" /> / <see cref="Harbor.Ui.Framework.State.FrameworkUiState.FocusedPanelId" /> — the
 ///     single source of truth (TEA compliance, §FP-005).
 /// </summary>
 /// <remarks>

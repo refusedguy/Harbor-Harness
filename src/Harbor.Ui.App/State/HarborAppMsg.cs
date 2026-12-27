@@ -32,7 +32,7 @@ public abstract partial record HarborAppMsg
     /// <param name="Text">The new input text.</param>
     public sealed record InputText(string Text) : HarborAppMsg;
 
-    /// <summary>Host asks the app to quit (<see cref="TerminalUiState.Ui.ShouldQuit" />).</summary>
+    /// <summary>Host asks the app to quit (<see cref="FrameworkUiState.ShouldQuit" />).</summary>
     public sealed record Quit : HarborAppMsg;
 
     /// <summary>
@@ -57,12 +57,12 @@ public abstract partial record HarborAppMsg
     /// </summary>
     /// <param name="HistoryHeight">Number of history rows visible this frame.</param>
     /// <param name="ViewportName">Logical viewport this geometry belongs to.</param>
-    public sealed record Viewport(int HistoryHeight, string ViewportName = TerminalUiState.DefaultViewport) : HarborAppMsg;
+    public sealed record Viewport(int HistoryHeight, string ViewportName = FrameworkUiState.DefaultViewport) : HarborAppMsg;
 
     /// <summary>The renderer reports the wrapped transcript height (for scroll %).</summary>
     /// <param name="TotalLines">Total wrapped history rows.</param>
     /// <param name="ViewportName">Logical viewport this geometry belongs to.</param>
-    public sealed record HistoryMeasured(int TotalLines, string ViewportName = TerminalUiState.DefaultViewport) : HarborAppMsg;
+    public sealed record HistoryMeasured(int TotalLines, string ViewportName = FrameworkUiState.DefaultViewport) : HarborAppMsg;
 
     /// <summary>
     ///     Toggle a panel between <see cref="TuiPanelState.Hidden" /> and
@@ -102,7 +102,7 @@ public abstract partial record HarborAppMsg
     ///     gives the domain a chance to fold its own rising-edge bookkeeping on top.
     /// </summary>
     /// <param name="ViewportName">Logical viewport to pin; one name = one handle (#2357).</param>
-    public sealed record ScrollResetToTail(string ViewportName = TerminalUiState.DefaultViewport) : HarborAppMsg;
+    public sealed record ScrollResetToTail(string ViewportName = FrameworkUiState.DefaultViewport) : HarborAppMsg;
 
     /// <summary>
     ///     Clamp one viewport's scroll offset to
@@ -114,11 +114,11 @@ public abstract partial record HarborAppMsg
     /// </summary>
     /// <param name="MaxScroll">Maximum legal scroll offset this frame.</param>
     /// <param name="ViewportName">Logical viewport the maximum belongs to.</param>
-    public sealed record ScrollClamp(int MaxScroll, string ViewportName = TerminalUiState.DefaultViewport) : HarborAppMsg;
+    public sealed record ScrollClamp(int MaxScroll, string ViewportName = FrameworkUiState.DefaultViewport) : HarborAppMsg;
 
     /// <summary>
     ///     Host-side seeding of the registered panel ids + default states + default
-    ///     sizes into <see cref="TerminalUiState" />. Dispatched once at startup by
+    ///     sizes into <see cref="FrameworkUiState" /> and <see cref="HarborWorkspaceState" />. Dispatched once at startup by
     ///     the host renderer (and on plugin reload). Not for renderer-time use — this
     ///     is a host initialization message, the TEA equivalent of dispatching
     ///     <see cref="HarborAppMsg.ConfigureRuntime" />.
@@ -135,7 +135,7 @@ public abstract partial record HarborAppMsg
     ///     Move a panel-local cursor into the store (#360, FP-005/TEA).
     ///     Providers dispatch this instead of mutating provider-local fields;
     ///     <c>Build</c> reads the cursor back from
-    ///     <c>HarborUiState.Ui.PanelCursors[Id]</c> (missing key = 0).
+    ///     <c>HarborUiState.Workspace.PanelCursors[Id]</c> (missing key = 0).
     /// </summary>
     /// <param name="Id">The panel id (e.g. <c>"diagnostics"</c>, <c>"file-tree"</c>).</param>
     /// <param name="Cursor">The new zero-based cursor position (clamped to ≥ 0).</param>
@@ -143,7 +143,7 @@ public abstract partial record HarborAppMsg
 
     /// <summary>
     ///     Move a panel-local directory into the store (#360, FP-005/TEA).
-    ///     Sets <c>HarborUiState.Ui.PanelDirs[Id]</c> and resets the panel cursor to 0
+    ///     Sets <c>HarborUiState.Workspace.PanelDirs[Id]</c> and resets the panel cursor to 0
     ///     atomically so descend/parent navigation never leaves a stale
     ///     selection behind. Empty <paramref name="Directory" /> clears back to
     ///     the process working directory.
@@ -153,7 +153,7 @@ public abstract partial record HarborAppMsg
     ///     reducer never does I/O, so a directory change can only make what no
     ///     longer applies inert. A listing for a different directory already reads
     ///     as "nothing loaded" through
-    ///     <c>TerminalUiState.FileTreeFor</c>, which is why this message does not
+    ///     <c>HarborWorkspaceState.FileTreeFor</c>, which is why this message does not
     ///     clear it — see <see cref="HarborAppReducer.SetPanelDirectory" /> for why a
     ///     clear here would be a regression rather than a tidy-up.
     /// </remarks>

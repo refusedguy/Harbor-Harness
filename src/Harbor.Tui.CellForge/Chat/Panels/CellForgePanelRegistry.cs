@@ -119,7 +119,7 @@ public sealed class CellForgePanelRegistry
             }
 
             idsBuilder.Add(p.Id);
-            statesBuilder.Add(p.Id, current.Ui.PanelStates.TryGetValue(p.Id, out var s)
+            statesBuilder.Add(p.Id, current.Workspace.PanelStates.TryGetValue(p.Id, out var s)
                 ? s
                 : TuiPanelState.Hidden);
             sizesBuilder.Add(p.Id, current.Ui.PanelSizes.TryGetValue(p.Id, out int sz)
@@ -166,7 +166,7 @@ public static class PanelArbiter
         // FocusedPanelId is authoritative when its state agrees.
         string? focusedId = state.Ui.FocusedPanelId;
         if (!string.IsNullOrEmpty(focusedId)
-            && state.Ui.PanelStates.TryGetValue(focusedId, out var focusedState)
+            && state.Workspace.PanelStates.TryGetValue(focusedId, out var focusedState)
             && focusedState == TuiPanelState.Focused)
         {
             for (int i = 0; i < providers.Count; i++)
@@ -183,7 +183,7 @@ public static class PanelArbiter
         for (int i = 0; i < providers.Count; i++)
         {
             var provider = providers[i];
-            if (!state.Ui.PanelStates.TryGetValue(provider.Id, out var panelState)
+            if (!state.Workspace.PanelStates.TryGetValue(provider.Id, out var panelState)
                 || panelState == TuiPanelState.Hidden)
             {
                 continue;

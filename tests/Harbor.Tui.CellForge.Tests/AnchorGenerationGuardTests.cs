@@ -1,6 +1,7 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -305,7 +306,7 @@ public async Task AppendWhileScrolledUp_LeavesTheViewportPut()
 /// </summary>
 private static HarborUiState StoreAt(int offset) => new()
 {
-    Ui = TerminalUiState.Empty with { ScrollOffset = offset, ViewportLines = 10 },
+    Ui = FrameworkUiState.Empty with { ScrollOffset = offset, ViewportLines = 10 },
 };
     private static string[] LayoutSources(string root) =>
     [

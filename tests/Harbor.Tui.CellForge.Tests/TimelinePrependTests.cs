@@ -1,5 +1,6 @@
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -41,7 +42,7 @@ public class TimelinePrependTests
         // prepend and maps back to the same anchored row.
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with { ViewportLines = 10, ScrollOffset = 6 },
+            Ui = FrameworkUiState.Empty with { ViewportLines = 10, ScrollOffset = 6 },
         };
         _ = tl.ApplyStoreState(state, width: 40, viewportH: 10);
         await Assert.That(tl.ScrollY).IsEqualTo(14);
@@ -64,7 +65,7 @@ public class TimelinePrependTests
 
         var top = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with { ViewportLines = 5, ScrollOffset = 100 },
+            Ui = FrameworkUiState.Empty with { ViewportLines = 5, ScrollOffset = 100 },
         };
         _ = tl.ApplyStoreState(top, width: 40, viewportH: 5);
         await Assert.That(hits).IsEqualTo(1);
@@ -74,7 +75,7 @@ public class TimelinePrependTests
 
         var away = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with { ViewportLines = 5, ScrollOffset = 1 },
+            Ui = FrameworkUiState.Empty with { ViewportLines = 5, ScrollOffset = 1 },
         };
         _ = tl.ApplyStoreState(away, width: 40, viewportH: 5);
         _ = tl.ApplyStoreState(top, width: 40, viewportH: 5);

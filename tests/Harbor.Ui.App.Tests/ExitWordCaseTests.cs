@@ -47,7 +47,8 @@ public class ExitWordCaseTests
     [Arguments(":Q")]
     public async Task Submit_AnyCaseOfAnExitWord_EmitsQuitApp(string typed)
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel(typed, [], -1) } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Input = new InputModel(typed, [], -1) } };
 
         var result = HarborChatReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));

@@ -274,7 +274,7 @@ public class ProjectionCoalescingAllocationTests
                 chat.IsThinking = state.Chat.Active.ThinkBuffer.Length != 0;
 
                 // The composer sync, verbatim: SnapshotText() per projection.
-                string text = state.Ui.Input.Text ?? string.Empty;
+                string text = state.Workspace.Input.Text ?? string.Empty;
                 if (buffer.SnapshotText() != text)
                 {
                     buffer.Clear();

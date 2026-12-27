@@ -94,7 +94,7 @@ public abstract partial class ChatViewModelBase : StoreSubscriberViewModel<Harbo
         Select(state => state.Chat.IsStreaming, v => IsStreaming = v);
         Select(state => state.Chat.IsAgentRunning, v => IsAgentRunning = v);
         Select(state => state.Chat.Active.TextBuffer ?? string.Empty, v => StreamingBuffer = v);
-        Select(state => state.Ui.Input.Text, v => InputText = v);
+        Select(state => state.Workspace.Input.Text, v => InputText = v);
         Select(state => state.Chat.IsAgentRunning && !state.Chat.IsStreaming, v => IsThinking = v);
         Select(state => state.Chat.IsAgentRunning
             ? (state.Chat.IsStreaming ? "Streaming response…" : "Agent is running…")

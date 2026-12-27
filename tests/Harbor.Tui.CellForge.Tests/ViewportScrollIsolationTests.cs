@@ -1,11 +1,12 @@
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
 ///     #2357: "one handle = one logical viewport". The scroll triple (offset,
 ///     visible rows, total rows) is owned by one named entry in
-///     <see cref="TerminalUiState.ViewportScrolls"/>. Two virtualized regions
+///     <see cref="FrameworkUiState.Viewports"/>. Two virtualized regions
 ///     address their own entry, so neither shares an offset nor overwrites the
 ///     other's scrollbar thumb window (its hit range).
 /// </summary>
@@ -19,9 +20,9 @@ public class ViewportScrollIsolationTests
         return state with
         {
             Ui = state.Ui
-                .SetViewportLines(TerminalUiState.DefaultViewport, 10)
-                .SetTotalLines(TerminalUiState.DefaultViewport, 100)
-                .SetScroll(TerminalUiState.DefaultViewport, 60)
+                .SetViewportLines(FrameworkUiState.DefaultViewport, 10)
+                .SetTotalLines(FrameworkUiState.DefaultViewport, 100)
+                .SetScroll(FrameworkUiState.DefaultViewport, 60)
                 .SetViewportLines(Files, 5)
                 .SetTotalLines(Files, 20)
                 .SetScroll(Files, 12)
@@ -35,7 +36,7 @@ public class ViewportScrollIsolationTests
     public async Task GeometryMessages_AddressTheirOwnViewport()
     {
         var state = Seeded();
-        var chatBefore = state.Ui.ScrollOf(TerminalUiState.DefaultViewport);
+        var chatBefore = state.Ui.ScrollOf(FrameworkUiState.DefaultViewport);
 
         state = HarborAppReducer.Update(state, new HarborAppMsg.Viewport(8, Files)).State;
         state = HarborAppReducer.Update(state, new HarborAppMsg.HistoryMeasured(40, Files)).State;
@@ -48,7 +49,7 @@ public class ViewportScrollIsolationTests
         await Assert.That(files.Total).IsEqualTo(40);
 
         // Chat owns a different handle and is unchanged by every files message.
-        await Assert.That(state.Ui.ScrollOf(TerminalUiState.DefaultViewport)).IsEqualTo(chatBefore);
+        await Assert.That(state.Ui.ScrollOf(FrameworkUiState.DefaultViewport)).IsEqualTo(chatBefore);
         await Assert.That(state.Ui.ScrollOffset).IsEqualTo(60);
         await Assert.That(state.Ui.ViewportLines).IsEqualTo(10);
         await Assert.That(state.Ui.TotalLines).IsEqualTo(100);
@@ -69,14 +70,14 @@ public class ViewportScrollIsolationTests
     public async Task TwoViewports_DoNotShareThumbHitRange()
     {
         var state = Seeded();
-        var chatHit = HitRange(state.Ui.ScrollOf(TerminalUiState.DefaultViewport));
+        var chatHit = HitRange(state.Ui.ScrollOf(FrameworkUiState.DefaultViewport));
         var filesHit = HitRange(state.Ui.ScrollOf(Files));
         await Assert.That(chatHit).IsNotEqualTo(filesHit);
 
         // Reposition chat; files' hit window must be untouched.
-        state = HarborAppReducer.Update(state, new HarborAppMsg.ScrollClamp(20, TerminalUiState.DefaultViewport)).State;
+        state = HarborAppReducer.Update(state, new HarborAppMsg.ScrollClamp(20, FrameworkUiState.DefaultViewport)).State;
         await Assert.That(HitRange(state.Ui.ScrollOf(Files))).IsEqualTo(filesHit);
-        await Assert.That(HitRange(state.Ui.ScrollOf(TerminalUiState.DefaultViewport))).IsNotEqualTo(chatHit);
+        await Assert.That(HitRange(state.Ui.ScrollOf(FrameworkUiState.DefaultViewport))).IsNotEqualTo(chatHit);
     }
 
     [Test]
@@ -92,6 +93,6 @@ public class ViewportScrollIsolationTests
 
         // Omitted name still means the chat handle (behavior preservation).
         await Assert.That(((HarborAppMsg.Viewport)timeline.MeasureMsgs(24)[0]).ViewportName)
-            .IsEqualTo(TerminalUiState.DefaultViewport);
+            .IsEqualTo(FrameworkUiState.DefaultViewport);
     }
 }

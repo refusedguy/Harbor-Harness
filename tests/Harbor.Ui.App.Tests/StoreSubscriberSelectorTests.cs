@@ -6,6 +6,7 @@ using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.Tests;
 
 /// <summary>
@@ -30,7 +31,7 @@ public class StoreSubscriberSelectorTests
         vm.RegisterSelector(s => s.Ui.ScrollOffset, v => countA++);
         vm.RegisterSelector(s => s.Chat.Status, v => countB++);
 
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 }, Chat = ChatDomainState.Empty with { Status = "running" } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 }, Chat = ChatDomainState.Empty with { Status = "running" } });
 
         await Assert.That(countA).IsEqualTo(1);
         await Assert.That(countB).IsEqualTo(1);
@@ -44,8 +45,8 @@ public class StoreSubscriberSelectorTests
 
         vm.RegisterSelector(s => s.Ui.ScrollOffset, v => count++);
 
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 } });
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 } });
 
         await Assert.That(count).IsEqualTo(1);
     }
@@ -63,9 +64,9 @@ public class StoreSubscriberSelectorTests
             lastValue = v;
         });
 
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 } });
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 10 } });
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 10 } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 10 } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 10 } });
 
         await Assert.That(count).IsEqualTo(2);
         await Assert.That(lastValue).IsEqualTo(10);
@@ -79,9 +80,9 @@ public class StoreSubscriberSelectorTests
 
         vm.RegisterSelector(s => s.Ui.ScrollOffset, v => count++);
 
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 } });
         vm.ResetSelectors();
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 } });
 
         await Assert.That(count).IsEqualTo(2);
     }
@@ -126,8 +127,8 @@ public class StoreSubscriberSelectorTests
         vm.RegisterSelector(s => s.Ui.ScrollOffset, v => scrollCount++);
         vm.RegisterSelector(s => s.Chat.Status, v => statusCount++);
 
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 }, Chat = ChatDomainState.Empty with { Status = "running" } });
-        vm.ApplySelectors(new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 5 }, Chat = ChatDomainState.Empty with { Status = "idle" } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 }, Chat = ChatDomainState.Empty with { Status = "running" } });
+        vm.ApplySelectors(new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 5 }, Chat = ChatDomainState.Empty with { Status = "idle" } });
 
         await Assert.That(scrollCount).IsEqualTo(1);
         await Assert.That(statusCount).IsEqualTo(2);

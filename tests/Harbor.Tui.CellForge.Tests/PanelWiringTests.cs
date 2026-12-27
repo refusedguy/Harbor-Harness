@@ -74,17 +74,17 @@ public class PanelWiringTests
         await renderer.InitializeAsync();
 
         var state = renderer.Store.State;
-        await Assert.That(state.Ui.RegisteredPanelIds.Length).IsEqualTo(ExpectedOrder.Length);
+        await Assert.That(state.Ui.PanelOrder.Length).IsEqualTo(ExpectedOrder.Length);
         for (int i = 0; i < ExpectedOrder.Length; i++)
         {
-            await Assert.That(state.Ui.RegisteredPanelIds[i]).IsEqualTo(ExpectedOrder[i]);
+            await Assert.That(state.Ui.PanelOrder[i]).IsEqualTo(ExpectedOrder[i]);
         }
 
         foreach (string id in ExpectedOrder)
         {
             var provider = renderer.Panels.Registry.Get(id);
             await Assert.That(provider).IsNotNull();
-            await Assert.That(state.Ui.PanelStates[id]).IsEqualTo(TuiPanelState.Hidden);
+            await Assert.That(state.Workspace.PanelStates[id]).IsEqualTo(TuiPanelState.Hidden);
             await Assert.That(state.Ui.PanelSizes[id]).IsEqualTo(provider!.DefaultSize);
         }
     }
@@ -96,7 +96,7 @@ public class PanelWiringTests
         using var renderer = Create(backend);
         await renderer.InitializeAsync();
         _ = renderer.Store.Dispatch(new HarborAppMsg.FocusPanel("logs"));
-        await Assert.That(renderer.Store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(renderer.Store.State.Workspace.PanelStates["logs"]).IsEqualTo(TuiPanelState.Focused);
 
         var enabled = new HashSet<string>(StringComparer.Ordinal);
         foreach (var provider in renderer.Panels.Registry.All)
@@ -108,20 +108,20 @@ public class PanelWiringTests
         }
 
         _ = renderer.Panels.EnsureSeeded(renderer.Store, enabled);
-        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("logs")).IsFalse();
-        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("tools")).IsFalse();
-        await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(renderer.Store.State.Workspace.PanelStates.ContainsKey("logs")).IsFalse();
+        await Assert.That(renderer.Store.State.Workspace.PanelStates.ContainsKey("tools")).IsFalse();
+        await Assert.That(renderer.Store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
 
         var enabledWithLogs = new HashSet<string>(enabled, StringComparer.Ordinal) { "logs" };
         _ = renderer.Panels.EnsureSeeded(renderer.Store, enabledWithLogs);
-        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("tools")).IsFalse();
-        await Assert.That(renderer.Store.State.Ui.PanelStates.ContainsKey("logs")).IsTrue();
-        await Assert.That(renderer.Store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(renderer.Store.State.Workspace.PanelStates.ContainsKey("tools")).IsFalse();
+        await Assert.That(renderer.Store.State.Workspace.PanelStates.ContainsKey("logs")).IsTrue();
+        await Assert.That(renderer.Store.State.Workspace.PanelStates["logs"]).IsEqualTo(TuiPanelState.Hidden);
 
         // A live state survives a re-seed while its id stays enabled.
         _ = renderer.Store.Dispatch(new HarborAppMsg.FocusPanel("help"));
         _ = renderer.Panels.EnsureSeeded(renderer.Store, enabledWithLogs);
-        await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(renderer.Store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Focused);
     }
 
     [Test]
@@ -132,10 +132,10 @@ public class PanelWiringTests
         await renderer.InitializeAsync();
 
         _ = renderer.Store.Dispatch(new HarborAppMsg.TogglePanel("help"));
-        await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(renderer.Store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
 
         _ = renderer.Store.Dispatch(new HarborAppMsg.TogglePanel("help"));
-        await Assert.That(renderer.Store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(renderer.Store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]
@@ -255,8 +255,11 @@ public class PanelWiringTests
         {
             Ui = store.State.Ui with
             {
-                PanelStates = store.State.Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Hidden),
                 FocusedPanelId = null,
+            },
+            Workspace = store.State.Workspace with
+            {
+                PanelStates = store.State.Workspace.PanelStates.SetItem("token-breakdown", TuiPanelState.Hidden),
             },
         };
         ChatScreenPanelDock.UpdatePanels(screen, owner.Registry, hidden, services: null);
@@ -281,7 +284,7 @@ public class PanelWiringTests
             owner.Registry, store.State, UiKey.ForChar('?'), services);
 
         await Assert.That(consumed).IsTrue();
-        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]
@@ -299,7 +302,7 @@ public class PanelWiringTests
             owner.Registry, store.State, new UiKey(UiKeyCode.F12), services);
 
         await Assert.That(consumed).IsTrue();
-        await Assert.That(store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Workspace.PanelStates["logs"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]
@@ -316,7 +319,7 @@ public class PanelWiringTests
             owner.Registry, store.State, UiKey.ForChar('?'), services);
 
         await Assert.That(consumed).IsFalse();
-        await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(store.State.Workspace.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]

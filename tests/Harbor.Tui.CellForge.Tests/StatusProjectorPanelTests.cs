@@ -2,6 +2,7 @@ using System.Text;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -25,7 +26,7 @@ public class StatusProjectorPanelTests
         int viewportLines = 0,
         int totalLines = 0) => new()
         {
-            Ui = TerminalUiState.Empty with
+            Ui = FrameworkUiState.Empty with
             {
                 ScrollOffset = scrollOffset,
                 ViewportLines = viewportLines,

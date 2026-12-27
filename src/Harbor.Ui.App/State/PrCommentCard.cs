@@ -11,7 +11,7 @@ namespace Harbor.Ui.App.State;
 ///     them with <see cref="HarborAppMsg.SetPrComments" />; the cards panel in CellForge
 ///     draws exactly what arrived here. Keeping the contract immutable and
 ///     renderer-agnostic is what lets the panel stay a pure reader of
-///     <see cref="TerminalUiState.PrComments" />, the same shape the file-tree
+///     <see cref="HarborWorkspaceState.PrComments" />, the same shape the file-tree
 ///     uses for its listing (#667).
 /// </remarks>
 /// <param name="Author">Reviewer display name.</param>

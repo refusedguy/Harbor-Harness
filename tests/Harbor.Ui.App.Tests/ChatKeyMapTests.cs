@@ -177,16 +177,17 @@ public class ChatKeyMapTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = ["whichkey"],
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = ["whichkey"]
+            },
+            Workspace = HarborWorkspaceState.Empty with {
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("whichkey", TuiPanelState.Hidden)
             }
         };
         var key = UiKey.ForChar('k', KeyModifierSet.Ctrl | KeyModifierSet.Alt);
         var action = Map.Resolve(key);
         var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, key));
-        await Assert.That(result.State.Ui.PanelStates["whichkey"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Workspace.PanelStates["whichkey"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -196,7 +197,7 @@ public class ChatKeyMapTests
         var key = UiKey.ForChar('k', KeyModifierSet.Ctrl | KeyModifierSet.Alt);
         var action = Map.Resolve(key);
         var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, key));
-        await Assert.That(result.State.Ui.PanelStates.ContainsKey("whichkey")).IsFalse();
+        await Assert.That(result.State.Workspace.PanelStates.ContainsKey("whichkey")).IsFalse();
     }
 
     [Test]
@@ -243,15 +244,16 @@ public class ChatKeyMapTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = ["jump"],
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = ["jump"]
+            },
+            Workspace = HarborWorkspaceState.Empty with {
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("jump", TuiPanelState.Hidden)
             }
         };
         var action = Map.Resolve(UiKey.ForChar('j', KeyModifierSet.Ctrl));
         var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, UiKey.ForChar('j', KeyModifierSet.Ctrl)));
-        await Assert.That(result.State.Ui.PanelStates["jump"]).IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(result.State.Workspace.PanelStates["jump"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
@@ -260,7 +262,7 @@ public class ChatKeyMapTests
         var state = new HarborUiState();
         var action = Map.Resolve(new UiKey(UiKeyCode.Char, KeyModifierSet.None, '\n'));
         var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, new UiKey(UiKeyCode.Char, KeyModifierSet.None, '\n')));
-        await Assert.That(result.State.Ui.PanelStates.ContainsKey("jump")).IsFalse();
+        await Assert.That(result.State.Workspace.PanelStates.ContainsKey("jump")).IsFalse();
     }
 
     // ── tab strip (#389) ───────────────────────────────────────────────────

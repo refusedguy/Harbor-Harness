@@ -222,7 +222,7 @@ internal sealed class ReplPanelCoordinator(
                 : focusedId is not null && !next.IsPanelEnabled(focusedId) ? focusedId : null;
             if (closingId is not null)
             {
-                if (host._replStore.State.Ui.PanelStates.TryGetValue(closingId, out TuiPanelState closingState)
+                if (host._replStore.State.Workspace.PanelStates.TryGetValue(closingId, out TuiPanelState closingState)
                     && closingState != TuiPanelState.Hidden)
                 {
                     host._replStore.Dispatch(new HarborAppMsg.TogglePanel(closingId));
@@ -465,7 +465,7 @@ internal sealed class ReplPanelCoordinator(
             return;
         }
 
-        bool wasHidden = !host._replStore.State.Ui.PanelStates.TryGetValue(panelId, out TuiPanelState panelState)
+        bool wasHidden = !host._replStore.State.Workspace.PanelStates.TryGetValue(panelId, out TuiPanelState panelState)
             || panelState == TuiPanelState.Hidden;
         if (toggle && !wasHidden)
         {

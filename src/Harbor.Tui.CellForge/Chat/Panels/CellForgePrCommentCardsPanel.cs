@@ -19,7 +19,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///         adds no new extension axis: no new widget primitive, no host route,
 ///         no registry of its own. Cards are drawn from the immutable input
 ///         contract <see cref="PrCommentCard" /> already loaded into
-///         <see cref="TerminalUiState.PrComments" />; <c>Build</c> does no I/O.
+///         <see cref="HarborWorkspaceState.PrComments" />; <c>Build</c> does no I/O.
 ///     </para>
 ///     <para>
 ///         Code context is tokenized with <see cref="CodeSyntaxTokenizer" />,
@@ -29,7 +29,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///         tokenizer is the single place that decides what a code line is.
 ///     </para>
 ///     <para>
-///         Cursor lives in <c>HarborUiState.Ui.PanelCursors</c> (TEA, #360); the
+///         Cursor lives in <c>HarborUiState.Workspace.PanelCursors</c> (TEA, #360); the
 ///         provider-local fallback covers only the null-store degraded path.
 ///         Expansion is view-local instance state, like
 ///         <c>AssistantMarkdownBlock.IsExpanded</c>, and render-thread only.
@@ -58,7 +58,7 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
     private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
-        var cards = ctx.State.Ui.PrCommentsFor(Id);
+        var cards = ctx.State.Workspace.PrCommentsFor(Id);
         int cursor = ResolveCursor(ctx, cards.Length);
         bool expanded;
         lock (_gate)
@@ -85,7 +85,7 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
     public override bool OnKey(UiKey key, PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
-        var cards = ctx.State.Ui.PrCommentsFor(Id);
+        var cards = ctx.State.Workspace.PrCommentsFor(Id);
 
         if (key.Code == UiKeyCode.Enter
             || (key.Code == UiKeyCode.Char && (key.Character == '\r' || key.Character == '\n')))
@@ -160,7 +160,7 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
 
     private int ResolveCursor(PanelContext ctx, int count)
     {
-        if (ctx.State.Ui.PanelCursors.TryGetValue(Id, out int stored))
+        if (ctx.State.Workspace.PanelCursors.TryGetValue(Id, out int stored))
         {
             return Math.Clamp(stored, 0, Math.Max(0, count - 1));
         }

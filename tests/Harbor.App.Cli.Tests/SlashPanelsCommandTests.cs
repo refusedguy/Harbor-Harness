@@ -27,6 +27,7 @@ using FakeSessionStoreBase = Harbor.TestKit.Generated.FakeSessionStore; // #1769
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -144,9 +145,10 @@ public class SlashPanelsCommandTests
 
     private static HarborUiState SeededPanelsState() => new()
     {
-        Ui = TerminalUiState.Empty with
-        {
-            RegisteredPanelIds = ["todo", "logs"],
+        Ui = FrameworkUiState.Empty with {
+            PanelOrder = ["todo", "logs"]
+        },
+        Workspace = HarborWorkspaceState.Empty with {
             PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
                 .SetItem("todo", TuiPanelState.Visible)
                 .SetItem("logs", TuiPanelState.Hidden)
@@ -197,7 +199,7 @@ public class SlashPanelsCommandTests
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
-        await Assert.That(host.Store.State.Ui.PanelStates[firstId]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(host.Store.State.Workspace.PanelStates[firstId]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(host.Store.State.Ui.FocusedPanelId).IsEqualTo(firstId);
         await Assert.That(host.Palette.Model.Visible).IsFalse();
     }
@@ -247,7 +249,7 @@ public class SlashPanelsCommandTests
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Providers.Single().Id).IsEqualTo("token-breakdown");
 
@@ -266,7 +268,7 @@ public class SlashPanelsCommandTests
         pending = rig.Runner._palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
@@ -289,7 +291,7 @@ public class SlashPanelsCommandTests
         await rig.Runner.Input.HandleKeyAsync(
             new KeyEvent(KeyCode.Char, new System.Text.Rune(' '), KeyModifiers.None, KeyEventType.Press, false),
             CancellationToken.None);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         rig.Runner.Panels.SyncPanelDock();
@@ -563,7 +565,7 @@ public class SlashPanelsCommandTests
 
         await CommitPanelsSelectionAsync(rig, "token", "token-breakdown");
 
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("token-breakdown");
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
@@ -593,11 +595,11 @@ public class SlashPanelsCommandTests
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Focused);
         rig.Runner.Panels.ToggleShellDockPanel();
         rig.Runner.Panels.SyncPanelDock();
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
@@ -617,7 +619,7 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
         await CommitPanelsSelectionAsync(rig, "logs", "logs");
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["logs"])
             .IsEqualTo(TuiPanelState.Focused);
         await RenderAsync(rig);
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
@@ -628,9 +630,9 @@ public class SlashPanelsCommandTests
         // Opening another panel focuses it, closes the previous one, and swaps
         // the single dock slot.
         await CommitPanelsSelectionAsync(rig, "todo-list", "todo-list");
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["logs"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("todo-list");
         await RenderAsync(rig);
@@ -649,15 +651,15 @@ public class SlashPanelsCommandTests
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Focused);
         rig.Runner.Panels.ToggleShellDockPanel();
         rig.Runner.Panels.SyncPanelDock();
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         // Single-active: no background panel takes the dock back.
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["logs"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
         await RenderAsync(rig);

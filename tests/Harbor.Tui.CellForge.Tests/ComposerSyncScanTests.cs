@@ -5,6 +5,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -279,6 +280,7 @@ public class ComposerSyncScanTests
 
     private static HarborUiState State(string draft) => new()
     {
-        Ui = TerminalUiState.Empty with { Input = TextModel(draft) }
+        Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Input = TextModel(draft) }
     };
 }

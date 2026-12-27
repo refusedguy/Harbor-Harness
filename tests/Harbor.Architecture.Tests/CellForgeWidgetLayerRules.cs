@@ -60,7 +60,7 @@ internal static class CellForgeWidgetLayerProbe
         + @"Harbor\.Application|Harbor\.Hosting|Harbor\.Storage(?:\.[A-Za-z_]\w*)*|"
         + @"Harbor\.Providers(?:\.[A-Za-z_]\w*)*|Harbor\.Tools(?:\.[A-Za-z_]\w*)*|"
         + @"HarborUiStore|HarborUiState|HarborAppMsg|HarborAppReducer|HarborChatReducer\w*|HarborEffect\w*|"
-        + @"ChatDomainState|TerminalUiState|FileTreeSnapshot|PrCommentCard|"
+        + @"ChatDomainState|FrameworkUiState|HarborWorkspaceState|FileTreeSnapshot|PrCommentCard|"
         + @"IHarborClient|IFrameSource|UiStore|UiState"
         + @")\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);

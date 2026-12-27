@@ -35,7 +35,7 @@ public sealed class FileTreeLoaderTests
     public async Task Request_WithABlankArgument_IsIgnored(string panelId, string directory)
     {
         // The "means CWD" empty string must never reach the port: the resolver is
-        // the panel's job (TerminalUiState.ResolvePanelDirectory), and a request
+        // the panel's job (HarborWorkspaceState.ResolvePanelDirectory), and a request
         // carrying it would be answered with a listing whose Directory field
         // disagrees with what the reducer compares against.
         var lister = new CountingLister();
@@ -132,7 +132,7 @@ public sealed class FileTreeLoaderTests
         lister.Release.TrySetResult(true);
         await Settled(loader);
 
-        await Assert.That(store.State.Ui.FileTreeFor(PanelId, DirA).Status).IsEqualTo(AsyncStatus.Success)
+        await Assert.That(store.State.Workspace.FileTreeFor(PanelId, DirA).Status).IsEqualTo(AsyncStatus.Success)
             .Because("a walk nothing cancelled must still publish its result");
     }
 
@@ -244,7 +244,7 @@ public sealed class FileTreeLoaderTests
         lister.Release();
         await Settled(loader);
 
-        FileTreeSnapshot shown = store.State.Ui.FileTreeFor(PanelId, DirB);
+        FileTreeSnapshot shown = store.State.Workspace.FileTreeFor(PanelId, DirB);
         await Assert.That(shown.Directory).IsEqualTo(DirB)
             .Because("a result addressed to a directory the panel left is not a result "
                    + "for anything the user is looking at");
@@ -271,7 +271,7 @@ public sealed class FileTreeLoaderTests
         lister.Release();
         await Settled(loader);
 
-        await Assert.That(store.State.Ui.FileTreeFor(PanelId, DirB).Entries.Count).IsEqualTo(1)
+        await Assert.That(store.State.Workspace.FileTreeFor(PanelId, DirB).Entries.Count).IsEqualTo(1)
             .Because("the surviving snapshot must be B's, not A's — a stale frame drawn over "
                    + "a fresh one is the failure this design exists to prevent");
     }
@@ -288,7 +288,7 @@ public sealed class FileTreeLoaderTests
             DirA,
             [new FileTreeEntry("from-a", DirA + "/from-a", false, false)]));
 
-        await Assert.That(store.State.Ui.FileTrees.ContainsKey(PanelId)).IsFalse();
+        await Assert.That(store.State.Workspace.FileTrees.ContainsKey(PanelId)).IsFalse();
     }
 
     [Test]
@@ -300,7 +300,7 @@ public sealed class FileTreeLoaderTests
             DirB,
             [new FileTreeEntry("from-b", DirB + "/from-b", false, false)]));
 
-        await Assert.That(store.State.Ui.FileTreeFor(PanelId, DirB).Entries.Length).IsEqualTo(1);
+        await Assert.That(store.State.Workspace.FileTreeFor(PanelId, DirB).Entries.Length).IsEqualTo(1);
     }
 
     // ── failure and cancellation are different things ─────────────────────
@@ -315,7 +315,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
-        FileTreeSnapshot snapshot = store.State.Ui.FileTreeFor(PanelId, DirA);
+        FileTreeSnapshot snapshot = store.State.Workspace.FileTreeFor(PanelId, DirA);
         await Assert.That(snapshot.Status).IsEqualTo(AsyncStatus.Error);
         await Assert.That(snapshot.Error).IsEqualTo("permission denied");
     }
@@ -330,7 +330,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
-        await Assert.That(store.State.Ui.FileTreeFor(PanelId, DirA).Status).IsEqualTo(AsyncStatus.Error)
+        await Assert.That(store.State.Workspace.FileTreeFor(PanelId, DirA).Status).IsEqualTo(AsyncStatus.Error)
             .Because("the contract says expected failures are Results, so a throw is a bug — "
                    + "but a bug in a background task must not be able to take the renderer down");
     }
@@ -347,7 +347,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
-        await Assert.That(store.State.Ui.FileTreeFor(PanelId, DirA).Status).IsNotEqualTo(AsyncStatus.Error);
+        await Assert.That(store.State.Workspace.FileTreeFor(PanelId, DirA).Status).IsNotEqualTo(AsyncStatus.Error);
     }
 
     // ── lifecycle ─────────────────────────────────────────────────────────
@@ -410,10 +410,10 @@ public sealed class FileTreeLoaderTests
 
         loader.Request(PanelId, DirA, store); // no-op: already settled
         await Settled(loader);
-        await Assert.That(store.State.Ui.FileTreeFor(PanelId, DirA).Entries.Length).IsEqualTo(1);
+        await Assert.That(store.State.Workspace.FileTreeFor(PanelId, DirA).Entries.Length).IsEqualTo(1);
 
         loader.CancelPanelLoad(PanelId);
-        await Assert.That(store.State.Ui.FileTreeFor(PanelId, DirA).Entries.Length).IsEqualTo(1);
+        await Assert.That(store.State.Workspace.FileTreeFor(PanelId, DirA).Entries.Length).IsEqualTo(1);
     }
 
     // ── #1487: the bounded subtree behind in-place expansion ─────────────
@@ -432,7 +432,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
-        FileTreeSnapshot root = store.State.Ui.FileTreeFor(PanelId, DirA);
+        FileTreeSnapshot root = store.State.Workspace.FileTreeFor(PanelId, DirA);
         FileTreeEntry sub = root.Entries.Single(e => e.IsDirectory);
         await Assert.That(sub.ChildEntries.Length).IsEqualTo(1);
         await Assert.That(sub.ChildEntries[0].ChildEntries.Length).IsEqualTo(1);
@@ -449,7 +449,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
-        FileTreeSnapshot root = store.State.Ui.FileTreeFor(PanelId, DirA);
+        FileTreeSnapshot root = store.State.Workspace.FileTreeFor(PanelId, DirA);
         FileTreeEntry sub = root.Entries.Single(e => e.IsDirectory);
         await Assert.That(lister.Calls).IsEqualTo(1);
         await Assert.That(sub.ChildEntries.IsEmpty).IsTrue();
@@ -469,7 +469,7 @@ public sealed class FileTreeLoaderTests
         loader.Request(PanelId, DirA, store);
         await Settled(loader);
 
-        FileTreeSnapshot root = store.State.Ui.FileTreeFor(PanelId, DirA);
+        FileTreeSnapshot root = store.State.Workspace.FileTreeFor(PanelId, DirA);
         await Assert.That(root.Entries.Length).IsEqualTo(WideRootLister.RootCount);
         await Assert.That(root.Entries.Any(e => e.Name == "src")).IsTrue()
             .Because("normal project directories after the wide dot directory must survive");
@@ -491,12 +491,12 @@ public sealed class FileTreeLoaderTests
         store.Dispatch(new HarborAppMsg.InvalidateFileTree(PanelId));
         store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(PanelId, DirA + "/sub/inner"));
         loader.Request(PanelId, DirA, store);
-        FileTreeSnapshot pending = store.State.Ui.FileTreeFor(PanelId, DirA);
+        FileTreeSnapshot pending = store.State.Workspace.FileTreeFor(PanelId, DirA);
         await Assert.That(pending.Status).IsEqualTo(AsyncStatus.Loading);
         await Settled(loader);
 
         store.Dispatch(new HarborAppMsg.SetFileTreePending(PanelId, DirA));
-        FileTreeSnapshot refreshing = store.State.Ui.FileTreeFor(PanelId, DirA);
+        FileTreeSnapshot refreshing = store.State.Workspace.FileTreeFor(PanelId, DirA);
         await Assert.That(refreshing.Status).IsEqualTo(AsyncStatus.Refreshing);
         await Assert.That(refreshing.Entries.Length).IsEqualTo(1)
             .Because("an expansion reload must keep the loaded root rows instead of blinking empty");

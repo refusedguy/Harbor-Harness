@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.Framework.State;
 
 namespace Harbor.Ui.App.State;
 
@@ -27,7 +28,8 @@ public static class SessionReducer
     {
         return new HarborUiState
         {
-            Ui = TerminalUiState.Empty with { ScrollOffset = Math.Max(0, h.ScrollOffset) },
+            Ui = FrameworkUiState.Empty with { ScrollOffset = Math.Max(0, h.ScrollOffset) },
+            Workspace = HarborWorkspaceState.Empty,
             Chat = ChatDomainState.Empty with
             {
                 Model = h.Model,

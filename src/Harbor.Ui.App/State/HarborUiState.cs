@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
 
 /// <summary>
@@ -95,10 +96,13 @@ public readonly record struct CostSnapshot(
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Composed of exactly two typed parts: generic terminal state
-///         (<see cref="Ui" />) and the Harbor chat domain (<see cref="Chat" />), so
-///         the framework core stays shippable without AI concerns. There is no flat
-///         forwarding surface: read <c>Ui.Input</c> / <c>Chat.Cost</c> directly.
+///         Composed of three typed parts: the generic framework shell
+///         (<see cref="Ui" />), the Harbor workspace/prompt slice
+///         (<see cref="Workspace" />) and the Harbor chat domain
+///         (<see cref="Chat" />), so the framework core stays shippable without
+///         Harbor or AI concerns. There is no flat forwarding surface: read
+///         <c>Workspace.Input</c> / <c>Ui.ScrollOffset</c> / <c>Chat.Cost</c>
+///         directly.
 ///     </para>
 ///     <para>
 ///         Designed for NativeAOT and zero-reflection: all members are value types
@@ -109,8 +113,11 @@ public readonly record struct CostSnapshot(
 /// </remarks>
 public sealed record HarborUiState
 {
-    /// <summary>Generic terminal-UI state (input, scroll, focus, panels, quit).</summary>
-    public TerminalUiState Ui { get; init; } = TerminalUiState.Empty;
+    /// <summary>Generic framework shell state (input text, focus, panel layout, scroll, quit).</summary>
+    public FrameworkUiState Ui { get; init; } = FrameworkUiState.Empty;
+
+    /// <summary>Harbor workspace slice (prompt/focus, panel runtime state, file trees, PR comments).</summary>
+    public HarborWorkspaceState Workspace { get; init; } = HarborWorkspaceState.Empty;
 
     /// <summary>Harbor chat-domain state (transcript, streaming, agent, costs, sessions).</summary>
     public ChatDomainState Chat { get; init; } = ChatDomainState.Empty;
@@ -147,10 +154,10 @@ public sealed record HarborUiState
     }
 
     /// <summary>Return a snapshot with the editable input model replaced.</summary>
-    public HarborUiState SetInput(InputModel input) => this with { Ui = Ui.SetInput(input) };
+    public HarborUiState SetInput(InputModel input) => this with { Workspace = Workspace.SetInput(input) };
 
     /// <summary>Return a snapshot with the keyboard focus replaced.</summary>
-    public HarborUiState SetFocus(FocusMode focus) => this with { Ui = Ui.SetFocus(focus) };
+    public HarborUiState SetFocus(FocusMode focus) => this with { Workspace = Workspace.SetFocus(focus) };
 
     /// <summary>
     ///     Return a snapshot with the transcript, live message, input, and scroll
@@ -189,10 +196,13 @@ public sealed record HarborUiState
             },
             Ui = Ui with
             {
-                Input = InputModel.Empty,
                 ScrollOffset = 0,
                 TotalLines = 0,
                 ViewportLines = 0
+            },
+            Workspace = Workspace with
+            {
+                Input = InputModel.Empty
             }
         };
     }

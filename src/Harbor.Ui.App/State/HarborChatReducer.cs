@@ -15,8 +15,9 @@ namespace Harbor.Ui.App.State;
 ///     <para>
 ///         This is the only place that knows about agents, transcripts, streaming
 ///         and costs. It folds into <see cref="HarborUiState.Chat" />; the few generic
-///         writes it performs (pinning scroll on run start, resetting the input
-///         box on submit) go through <see cref="HarborUiState.Ui" /> explicitly.
+///         writes it performs (pinning scroll on run start in
+///         <see cref="HarborUiState.Ui" />, resetting the input box on submit in
+///         <see cref="HarborUiState.Workspace" />) go through those slices explicitly.
 ///     </para>
 ///     <para>
 ///         <b>#653 — costs are folded, never computed.</b> The totals come from

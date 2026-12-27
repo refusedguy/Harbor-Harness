@@ -2,6 +2,7 @@ using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.Tests;
 
 /// <summary>
@@ -43,7 +44,7 @@ public class MarkupReducerTests
         var opened = HarborChatReducer.Update(
             new HarborUiState
             {
-                Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 50, ScrollOffset = 12 }
+                Ui = FrameworkUiState.Empty with { ViewportLines = 10, TotalLines = 50, ScrollOffset = 12 }
             },
             new HarborAppMsg.OpenMarkup("/shots/broken.png", "broken.png", 800, 600, ScrollOffset: 12)).State;
         var drifted = opened with { Ui = opened.Ui.SetScroll(30) };

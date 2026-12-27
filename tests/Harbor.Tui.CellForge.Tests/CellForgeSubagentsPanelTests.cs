@@ -318,7 +318,7 @@ public class CellForgeSubagentsPanelTests
         var services = new PanelServices { SessionStore = store, Store = uiStore };
         var panel = new CellForgeSubagentsPanel();
         var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
-        var inputBefore = uiStore.State.Ui.Input;
+        var inputBefore = uiStore.State.Workspace.Input;
         long revisionBefore = uiStore.Revision;
 
         // List mode: navigation, transcript entry, refresh.
@@ -342,7 +342,7 @@ public class CellForgeSubagentsPanelTests
         await Assert.That(store.Updates).IsEqualTo(0);
         await Assert.That(store.MessageUpdates).IsEqualTo(0);
         await Assert.That(store.Deletes).IsEqualTo(0);
-        await Assert.That(uiStore.State.Ui.Input).IsEqualTo(inputBefore);
+        await Assert.That(uiStore.State.Workspace.Input).IsEqualTo(inputBefore);
         await Assert.That(uiStore.Revision).IsEqualTo(revisionBefore);
     }
 
@@ -361,7 +361,7 @@ public class CellForgeSubagentsPanelTests
         _ = panel.Build(ctx);
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Escape), ctx)).IsTrue();
 
-        await Assert.That(uiStore.State.Ui.PanelStates[OverlayIds.Subagents]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(uiStore.State.Workspace.PanelStates[OverlayIds.Subagents]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(store.Appends).IsEqualTo(0);
         await Assert.That(store.Updates).IsEqualTo(0);
     }

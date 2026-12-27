@@ -176,7 +176,7 @@ public sealed class DefaultUiProjector : IUiProjector
                 Transcript: transcript,
                 StatusBar: chrome.StatusBar,
                 Input: chrome.Input,
-                Focus: state.Ui.Focus,
+                Focus: state.Workspace.Focus,
                 StateRevision: ComputeRevision(state, revision));
         }
 
@@ -214,11 +214,11 @@ public sealed class DefaultUiProjector : IUiProjector
             && ReferenceEquals(cache.Chrome.Provider, state.Chat.Provider)
             && ReferenceEquals(cache.Chrome.AgentName, state.Chat.AgentName)
             && ReferenceEquals(cache.Chrome.Status, state.Chat.Status)
-            && ReferenceEquals(cache.Chrome.InputText, state.Ui.Input.Text)
+            && ReferenceEquals(cache.Chrome.InputText, state.Workspace.Input.Text)
             && cache.Chrome.IsAgentRunning == state.Chat.IsAgentRunning
             && cache.Tail.IsStreaming == state.Chat.IsStreaming
             && cache.Chrome.ShouldQuit == state.Ui.ShouldQuit
-            && cache.Chrome.Focus == state.Ui.Focus
+            && cache.Chrome.Focus == state.Workspace.Focus
             && cache.Chrome.Cost == state.Chat.Cost
             && cache.Chrome.TotalLines == state.Ui.TotalLines
             && cache.Chrome.ViewportLines == state.Ui.ViewportLines
@@ -237,8 +237,8 @@ public sealed class DefaultUiProjector : IUiProjector
         var statusBar = chromeSame ? cache!.Chrome.StatusBar : ProjectStatusBar(state);
 
         var input = chromeSame ? cache!.Chrome.Input : new UiInputModel(
-            Text: state.Ui.Input.Text,
-            Caret: state.Ui.Input.Text.Length,
+            Text: state.Workspace.Input.Text,
+            Caret: state.Workspace.Input.Text.Length,
             IsEnabled: !state.Chat.IsAgentRunning,
             Placeholder: state.Chat.IsAgentRunning ? "Agent is running…" : "Type a message…");
 
@@ -683,10 +683,10 @@ public sealed class DefaultUiProjector : IUiProjector
                 state.Chat.Provider,
                 state.Chat.AgentName,
                 state.Chat.Status,
-                state.Ui.Input.Text,
+                state.Workspace.Input.Text,
                 state.Chat.IsAgentRunning,
                 state.Ui.ShouldQuit,
-                state.Ui.Focus,
+                state.Workspace.Focus,
                 state.Chat.Cost,
                 state.Ui.TotalLines,
                 state.Ui.ViewportLines,

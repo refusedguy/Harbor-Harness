@@ -87,17 +87,17 @@ public class CellForgePrCommentCardsPanelTests
         var ctx = Ctx(store.State, services: new PanelServices { Store = store });
 
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
-        await Assert.That(store.State.Ui.PanelCursors["pr-comment-cards"]).IsEqualTo(1);
+        await Assert.That(store.State.Workspace.PanelCursors["pr-comment-cards"]).IsEqualTo(1);
 
         await Assert.That(panel.OnKey(UiKey.ForChar('k'), ctx)).IsTrue();
-        await Assert.That(store.State.Ui.PanelCursors["pr-comment-cards"]).IsEqualTo(0);
+        await Assert.That(store.State.Workspace.PanelCursors["pr-comment-cards"]).IsEqualTo(0);
 
         // Enter routes through the same Submit hand-off the file tree uses; the
         // host reads the focused card's file:line and opens it with `read`.
         _ = store.Dispatch(new HarborAppMsg.InputText("/read src/A.cs"));
         var enterCtx = Ctx(store.State, services: new PanelServices { Store = store });
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), enterCtx)).IsTrue();
-        await Assert.That(store.State.Ui.Input.IsEmpty).IsTrue()
+        await Assert.That(store.State.Workspace.Input.IsEmpty).IsTrue()
             .Because("Enter dispatches Submit, which consumes the prefilled input");
     }
 
@@ -114,9 +114,9 @@ public class CellForgePrCommentCardsPanelTests
         var store = HarborAppReducer.CreateStore();
         var cards = ImmutableArray.Create(Card("alice", "src/A.cs", 12, "body", "public void Foo()"));
         _ = store.Dispatch(new HarborAppMsg.SetPrComments("pr-comment-cards", cards));
-        var stored = store.State.Ui.PrCommentsFor("pr-comment-cards");
+        var stored = store.State.Workspace.PrCommentsFor("pr-comment-cards");
         await Assert.That(stored.Length).IsEqualTo(1);
         await Assert.That(stored[0].Author).IsEqualTo("alice");
-        await Assert.That(new HarborUiState().Ui.PrCommentsFor("anything").Length).IsEqualTo(0);
+        await Assert.That(new HarborUiState().Workspace.PrCommentsFor("anything").Length).IsEqualTo(0);
     }
 }

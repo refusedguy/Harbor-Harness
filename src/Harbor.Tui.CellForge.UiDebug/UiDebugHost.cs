@@ -523,7 +523,7 @@ internal sealed class UiDebugHost : IDisposable
         {
             _panelServices.FileTrees?.Request(
                 preload.Id,
-                _store.State.Ui.ResolvePanelDirectory(preload.Id),
+                _store.State.Workspace.ResolvePanelDirectory(preload.Id),
                 _store);
         }
 

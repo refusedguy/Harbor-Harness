@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -91,8 +92,8 @@ public class ScreenProjectorRegistryTests
 
         renderer.ProjectStateIntoWidgets(new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 Input = new InputModel("draft", ImmutableArray<string>.Empty, -1)
             }
         });
@@ -103,8 +104,8 @@ public class ScreenProjectorRegistryTests
 
         renderer.ProjectStateIntoWidgets(new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 Input = new InputModel("draft", ImmutableArray<string>.Empty, -1)
             },
             Chat = ChatDomainState.Empty with { IsAgentRunning = true }
@@ -128,7 +129,7 @@ public class ScreenProjectorRegistryTests
         // the generic projector reads the Ui half only.
         projector.Project(new HarborUiState
         {
-            Ui = TerminalUiState.Empty with { FocusedPanelId = "two" },
+            Ui = FrameworkUiState.Empty with { FocusedPanelId = "two" },
             Chat = ChatDomainState.Empty with { IsAgentRunning = true }
         });
 

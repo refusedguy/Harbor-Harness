@@ -18,7 +18,7 @@ public sealed class GenericTuiRenderer : IDisposable
     private readonly HarborUiStore _store;
     private readonly EngineCells.PrepaintContext _prepaint = new();
     private EngineCells.ScreenBuffer? _nodeBuffer;
-    private TerminalUiState _ui;
+    private FrameworkUiState _ui;
     private bool _disposed;
 
     /// <summary>Creates a renderer over <paramref name="store"/> plus <paramref name="screen"/>.</summary>
@@ -62,7 +62,7 @@ public sealed class GenericTuiRenderer : IDisposable
     public ScreenProjectorRegistry Projectors { get; }
 
     /// <summary>Latest generic snapshot (the <c>Ui</c> half only).</summary>
-    public TerminalUiState UiSnapshot => _ui;
+    public FrameworkUiState UiSnapshot => _ui;
 
     /// <summary>Underlying store (the single source of truth).</summary>
     public HarborUiStore Store => _store;

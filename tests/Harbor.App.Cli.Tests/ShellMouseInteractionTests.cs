@@ -112,14 +112,14 @@ public sealed class ShellMouseInteractionTests
         await Assert.That(clickRow).IsGreaterThanOrEqualTo(0);
         await PhysicalClickAsync(rig, rail.Rect.X + 2, clickRow);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused)
             .Because("Press opens the panel; the following Click release must not toggle it back off");
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsTrue();
 
         await PhysicalClickAsync(rig, rail.Rect.X + 2, clickRow);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Hidden);
     }
 
@@ -226,7 +226,7 @@ public sealed class ShellMouseInteractionTests
         dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Rect.Width).IsEqualTo(48);
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.PanelWidth).IsEqualTo(48);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
+        await Assert.That(rig.Runner._replStore.State.Workspace.PanelStates["diagnostics"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Screen.Shell.ChatRect.Width).IsEqualTo(cols - 28 - 48);
 

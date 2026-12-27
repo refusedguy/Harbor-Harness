@@ -7,6 +7,7 @@ using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.Tests;
 
 /// <summary>
@@ -29,8 +30,8 @@ public class ChatViewModelBaseTests
 
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 Input = new InputModel("world", ImmutableArray<string>.Empty, -1)
             },
             Chat = ChatDomainState.Empty with
@@ -155,8 +156,8 @@ public class ChatViewModelBaseTests
 
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 Input = new InputModel("input", ImmutableArray<string>.Empty, -1)
             },
             Chat = ChatDomainState.Empty with

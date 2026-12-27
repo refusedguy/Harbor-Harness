@@ -102,7 +102,7 @@ public class GenericScreenTests
         _ = renderer.FocusPanel("p2");
         await Assert.That(renderer.FocusedPanelId).IsEqualTo("p2");
         _ = renderer.TogglePanel("p2");
-        await Assert.That(store.State.Ui.PanelStates["p2"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Workspace.PanelStates["p2"]).IsEqualTo(TuiPanelState.Hidden);
     }
 
     [Test]
