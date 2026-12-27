@@ -130,31 +130,31 @@ public static class HarborAppReducer
         }),
         HarborAppMsg.Overlay message => HarborEffects.NoOp(state with
         {
-            Overlays = OverlayReducer.Reduce(state.Overlays, message.Message),
+            OverlaySlices = state.OverlaySlices with { Overlays = OverlayReducer.Reduce(state.Overlays, message.Message) },
         }),
         HarborAppMsg.Toast message => HarborEffects.NoOp(state with
         {
-            Toasts = ToastReducer.Reduce(state.Toasts, message.Message),
+            OverlaySlices = state.OverlaySlices with { Toasts = ToastReducer.Reduce(state.Toasts, message.Message) },
         }),
         HarborAppMsg.ContextBreakdown message => HarborEffects.NoOp(state with
         {
-            ContextBreakdown = ContextBreakdownReducer.Reduce(state.ContextBreakdown, message.Message),
+            OverlaySlices = state.OverlaySlices with { ContextBreakdown = ContextBreakdownReducer.Reduce(state.ContextBreakdown, message.Message) },
         }),
         HarborAppMsg.ImageViewer message => HarborEffects.NoOp(state with
         {
-            ImageViewer = ImageViewerReducer.Reduce(state.ImageViewer, message.Message),
+            OverlaySlices = state.OverlaySlices with { ImageViewer = ImageViewerReducer.Reduce(state.ImageViewer, message.Message) },
         }),
         HarborAppMsg.FilePicker message => HarborEffects.NoOp(state with
         {
-            FilePicker = FilePickerReducer.Reduce(state.FilePicker, message.Message),
+            OverlaySlices = state.OverlaySlices with { FilePicker = FilePickerReducer.Reduce(state.FilePicker, message.Message) },
         }),
         HarborAppMsg.SetupChecklist message => HarborEffects.NoOp(state with
         {
-            SetupChecklist = SetupChecklistReducer.Reduce(state.SetupChecklist, message.Message),
+            OverlaySlices = state.OverlaySlices with { SetupChecklist = SetupChecklistReducer.Reduce(state.SetupChecklist, message.Message) },
         }),
         HarborAppMsg.WhichKey message => HarborEffects.NoOp(state with
         {
-            WhichKey = WhichKeyReducer.Reduce(state.WhichKey, message.Message),
+            OverlaySlices = state.OverlaySlices with { WhichKey = WhichKeyReducer.Reduce(state.WhichKey, message.Message) },
         }),
         HarborAppMsg.Panels message => HarborEffects.NoOp(state with
         {

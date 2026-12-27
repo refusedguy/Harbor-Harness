@@ -102,12 +102,15 @@ public sealed class OverlayStateTests
 
         HarborUiState state = new HarborUiState
         {
-            ContextBreakdown = new ContextBreakdownUiState(true, new ContextBreakdownData()),
-            Toasts = ToastUiState.Empty,
-            ImageViewer = ImageViewerUiState.Empty,
-            FilePicker = FilePickerUiState.Empty,
-            SetupChecklist = SetupChecklistUiState.Empty,
-            WhichKey = WhichKeyUiState.Empty,
+            OverlaySlices = new OverlaySlicesState
+            {
+                ContextBreakdown = new ContextBreakdownUiState(true, new ContextBreakdownData()),
+                Toasts = ToastUiState.Empty,
+                ImageViewer = ImageViewerUiState.Empty,
+                FilePicker = FilePickerUiState.Empty,
+                SetupChecklist = SetupChecklistUiState.Empty,
+                WhichKey = WhichKeyUiState.Empty,
+            },
         };
 
         await Assert.That(state.ToString().Contains(sentinel, StringComparison.Ordinal)).IsFalse();
