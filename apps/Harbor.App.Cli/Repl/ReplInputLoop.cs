@@ -608,9 +608,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             {
                 // Action ids staged by the palette carry their continuation in the
                 // controller until drained; Esc/Hide drops a frame with its action.
-                if (host._palette.Controller.TakePendingAction() is { } action)
+                if (host._palette.Controller.TakePendingAction() is { } paletteAction)
                 {
-                    await host.PaletteController.ExecuteAsync(action, ct).ConfigureAwait(false);
+                    await host.PaletteController.ExecuteAsync(paletteAction, ct).ConfigureAwait(false);
                 }
 
                 host._wake.Writer.TryWrite(null);
