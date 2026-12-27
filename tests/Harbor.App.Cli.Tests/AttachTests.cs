@@ -298,7 +298,7 @@ public class AttachTests
             sessionModel,
             new NullModeController(),
             eventBus.Store);
-        runner.WelcomeTransitionEnabled = false;
+        runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = runner.RunAsync(cts.Token);

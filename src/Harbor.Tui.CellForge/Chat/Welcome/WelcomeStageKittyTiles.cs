@@ -2,6 +2,7 @@ using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Raster;
 using Harbor.Tui.CellForge.Raster.Welcome;
+using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 
@@ -18,9 +19,6 @@ namespace Harbor.Tui.CellForge.Welcome;
 public sealed class WelcomeStageKittyTiles
 {
     private const int MaxTiles = 16;
-    /// <summary>Kitty scene refresh bucket in milliseconds (~30 Hz).</summary>
-    public const int RefreshBucketMs = 33;
-
     private readonly Canvas _sceneCanvas = new(1, 1);
     private readonly Rect[] _tileRects = new Rect[MaxTiles];
     private readonly byte[]?[] _payloads = new byte[]?[MaxTiles];
@@ -111,7 +109,7 @@ public sealed class WelcomeStageKittyTiles
         }
 
         bool reduced = frame.ReducedMotion;
-        long bucket = reduced ? 0 : (Math.Max(0, frame.TimeMs) / RefreshBucketMs) * RefreshBucketMs;
+        long bucket = reduced ? 0 : (Math.Max(0, frame.TimeMs) / WelcomeProjection.SceneBucketMs) * WelcomeProjection.SceneBucketMs;
         HarborTheme theme = TerminalColorPalette.Current;
         var intensities = stage.Layers.ToSceneIntensities(reduced);
         if (!EnsureScene(stage, frame, area, reduced, bucket, theme, intensities))
@@ -367,7 +365,7 @@ public sealed class WelcomeStageKittyTiles
             sceneAccent,
             area.Width,
             area.Height,
-            WelcomeSceneCatalog.MascotFor(frame.SceneId),
+            WelcomeSceneIds.MascotFor(frame.SceneId),
             MascotVisualState.Idle,
             stage.ArtStyle,
             intensities);

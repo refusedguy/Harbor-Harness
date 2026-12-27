@@ -12,6 +12,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Engine = Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Welcome;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -69,6 +70,12 @@ public sealed class TransitionTests
         new Rect(cols / 3, rows - 2, cols / 3, 1),
         new Rect(0, rows - 3, cols / 4, 3));
 
+    private static WelcomeTransitionPlan Plan(
+        bool reducedMotion,
+        float? durationMs = null,
+        WelcomeTransitionStyle style = WelcomeTransitionStyle.Defocus) =>
+        WelcomeTransitionTiming.Plan(style, reducedMotion, enabled: true, requestedMs: durationMs);
+
     private static string Dump(Engine.ScreenBuffer buffer)
     {
         var sb = new StringBuilder(buffer.Cols * buffer.Rows * 2);
@@ -100,17 +107,17 @@ public sealed class TransitionTests
         Engine.ScreenBuffer welcome = Solid(40, 12, 'A', Engine.PackedColor.Rgb(10, 20, 30).Value);
         WelcomeTransitionLayout layout = Layout(40, 12);
 
-        await Assert.That(WelcomeTransitionController.ClampDuration(100f)).IsEqualTo(600f);
-        await Assert.That(WelcomeTransitionController.ClampDuration(5000f)).IsEqualTo(900f);
-        await Assert.That(controller.Begin(session, welcome, layout, reducedMotion: false, durationMs: 100f)).IsTrue();
+        await Assert.That(WelcomeTransitionTiming.ClampDuration(100f)).IsEqualTo(600f);
+        await Assert.That(WelcomeTransitionTiming.ClampDuration(5000f)).IsEqualTo(900f);
+        await Assert.That(controller.Begin(session, welcome, layout, Plan(reducedMotion: false, durationMs: 100f))).IsTrue();
         await Assert.That(controller.DurationMs).IsEqualTo(600f);
         controller.Cancel(session);
-        await Assert.That(controller.Begin(session, welcome, layout, reducedMotion: false, durationMs: 5000f)).IsTrue();
+        await Assert.That(controller.Begin(session, welcome, layout, Plan(reducedMotion: false, durationMs: 5000f))).IsTrue();
         await Assert.That(controller.DurationMs).IsEqualTo(900f);
         controller.Cancel(session);
-        await Assert.That(controller.Begin(session, welcome, layout, reducedMotion: false)).IsTrue();
-        await Assert.That(controller.DurationMs >= WelcomeTransitionController.MinDurationMs).IsTrue();
-        await Assert.That(controller.DurationMs <= WelcomeTransitionController.MaxDurationMs).IsTrue();
+        await Assert.That(controller.Begin(session, welcome, layout, Plan(reducedMotion: false))).IsTrue();
+        await Assert.That(controller.DurationMs >= WelcomeTransitionTiming.MinDurationMs).IsTrue();
+        await Assert.That(controller.DurationMs <= WelcomeTransitionTiming.MaxDurationMs).IsTrue();
     }
 
     [Test]
@@ -127,7 +134,7 @@ public sealed class TransitionTests
         var controller = new WelcomeTransitionController();
         long now = 1000;
         session.SetDeltaClock(() => now);
-        await Assert.That(controller.Begin(session, welcome, layout, reducedMotion: false, durationMs: 600f)).IsTrue();
+        await Assert.That(controller.Begin(session, welcome, layout, Plan(reducedMotion: false, durationMs: 600f))).IsTrue();
 
         var frames = new List<string>();
         for (int i = 0; i < 8; i++)
@@ -184,7 +191,7 @@ public sealed class TransitionTests
             var controller = new WelcomeTransitionController();
             long now = 1000;
             session.SetDeltaClock(() => now);
-            await Assert.That(controller.Begin(session, welcome, Layout(40, 12), reducedMotion: false, durationMs: 600f, style: style)).IsTrue().Because(style.ToString());
+            await Assert.That(controller.Begin(session, welcome, Layout(40, 12), Plan(reducedMotion: false, durationMs: 600f, style: style))).IsTrue().Because(style.ToString());
             for (int i = 0; i < 8 && controller.IsActive; i++)
             {
                 session.BeginFrame();
@@ -214,7 +221,7 @@ public sealed class TransitionTests
             var controller = new WelcomeTransitionController();
             long now = 1000;
             session.SetDeltaClock(() => now);
-            await Assert.That(controller.Begin(session, welcome, Layout(40, 12), reducedMotion: false, durationMs: 600f, style: style)).IsTrue().Because(style.ToString());
+            await Assert.That(controller.Begin(session, welcome, Layout(40, 12), Plan(reducedMotion: false, durationMs: 600f, style: style))).IsTrue().Because(style.ToString());
             session.BeginFrame();
             session.FlushFrame();
             now += 284;
@@ -235,7 +242,7 @@ public sealed class TransitionTests
         FillPaint(session.PaintBuffer, 'W', PackedColor.Rgb(200, 200, 200), PackedColor.Rgb(20, 25, 35));
         Engine.ScreenBuffer welcome = Solid(40, 12, 'A', Engine.PackedColor.Rgb(10, 20, 30).Value);
         var controller = new WelcomeTransitionController();
-        bool started = controller.Begin(session, welcome, Layout(40, 12), reducedMotion: true);
+        bool started = controller.Begin(session, welcome, Layout(40, 12), Plan(reducedMotion: true));
 
         await Assert.That(started).IsFalse();
         await Assert.That(controller.IsActive).IsFalse();
@@ -289,7 +296,7 @@ public sealed class TransitionTests
             var controller = new WelcomeTransitionController();
             long now = 1000;
             session.SetDeltaClock(() => now);
-            controller.Begin(session, welcomeSnap, layout, reducedMotion: false, durationMs: 750f);
+            controller.Begin(session, welcomeSnap, layout, Plan(reducedMotion: false, durationMs: 750f));
             session.BeginFrame();
             session.FlushFrame();
             now += 250;
@@ -337,12 +344,12 @@ public sealed class TransitionTests
         WelcomeTransitionLayout layout = Layout(40, 12);
         var controller = new WelcomeTransitionController();
 
-        controller.Begin(session, welcome, layout, reducedMotion: false, durationMs: 600f);
+        controller.Begin(session, welcome, layout, Plan(reducedMotion: false, durationMs: 600f));
         Engine.ScreenBuffer snapshot = controller.Snapshot;
         Engine.Cell[] cells = snapshot.CellsForTests;
         controller.Cancel(session);
 
-        controller.Begin(session, welcome, layout, reducedMotion: false, durationMs: 700f);
+        controller.Begin(session, welcome, layout, Plan(reducedMotion: false, durationMs: 700f));
         await Assert.That(ReferenceEquals(controller.Snapshot, snapshot)).IsTrue();
         await Assert.That(ReferenceEquals(controller.Snapshot.CellsForTests, cells)).IsTrue();
         await Assert.That(controller.DurationMs).IsEqualTo(700f);
@@ -356,7 +363,7 @@ public sealed class TransitionTests
         FillPaint(session.PaintBuffer, 'W', PackedColor.Rgb(200, 200, 200), PackedColor.Rgb(20, 25, 35));
         Engine.ScreenBuffer welcome = Solid(40, 12, 'A', Engine.PackedColor.Rgb(10, 20, 30).Value);
         var controller = new WelcomeTransitionController();
-        controller.Begin(session, welcome, Layout(40, 12), reducedMotion: false, durationMs: 600f);
+        controller.Begin(session, welcome, Layout(40, 12), Plan(reducedMotion: false, durationMs: 600f));
         session.SetDeltaClock(() => 1000);
         session.BeginFrame();
         session.FlushFrame();
@@ -387,8 +394,8 @@ public sealed class TransitionTests
         sessionB.SetDeltaClock(() => now);
         var controllerA = new WelcomeTransitionController();
         var controllerB = new WelcomeTransitionController();
-        controllerA.Begin(sessionA, welcome, layout, reducedMotion: false, durationMs: 600f);
-        controllerB.Begin(sessionB, welcome, layout, reducedMotion: false, durationMs: 600f);
+        controllerA.Begin(sessionA, welcome, layout, Plan(reducedMotion: false, durationMs: 600f));
+        controllerB.Begin(sessionB, welcome, layout, Plan(reducedMotion: false, durationMs: 600f));
         sessionA.Damage(new Rect(0, 0, 1, 1));
 
         sessionA.BeginFrame();
@@ -435,11 +442,11 @@ public sealed class TransitionTests
             SceneRenderer = new FakeSceneRenderer(),
             KittyAvailable = true,
         };
-        stage.InputCard.ModelLine = "model: test";
+        var input = WelcomeInputProjection.Default with { ModelLine = "model: test" };
         var area = new Rect(0, 0, 60, 20);
         var frame = new WelcomeStageFrame(WelcomeSceneId.BeaconHeart, 0, ReducedMotion: true);
         session.BeginFrame();
-        stage.PaintStage(session.PaintBuffer, area, frame, composer);
+        stage.PaintStage(session.PaintBuffer, area, frame, composer, input);
         var tiles = new WelcomeStageKittyTiles();
         tiles.Paint(session.Images, stage, frame, area, kittyEnabled: true);
 
@@ -487,7 +494,7 @@ public sealed class TransitionTests
         // Cell fallback path: no Kitty placement, scene cells still painted.
         var fallbackStage = new WelcomeStagePanel { SceneRenderer = new FakeSceneRenderer() };
         var fallbackBuffer = TestRender.Buffer(60, 20);
-        fallbackStage.PaintStage(fallbackBuffer, area, frame, composer);
+        fallbackStage.PaintStage(fallbackBuffer, area, frame, composer, input);
         var fallbackTiles = new WelcomeStageKittyTiles();
         fallbackTiles.Paint(session.Images, fallbackStage, frame, area, kittyEnabled: false);
         await Assert.That(fallbackTiles.TileCount).IsEqualTo(0);
@@ -522,13 +529,13 @@ public sealed class TransitionTests
             SceneRenderer = new CornerPixelSceneRenderer(),
             KittyAvailable = true,
         };
-        stage.InputCard.ModelLine = "model: test";
+        var input = WelcomeInputProjection.Default with { ModelLine = "model: test" };
         var area = new Rect(0, 0, 60, 20);
         var tiles = new WelcomeStageKittyTiles();
 
         var frame0 = new WelcomeStageFrame(WelcomeSceneId.BeaconHeart, 0, ReducedMotion: false);
         session.BeginFrame();
-        stage.PaintStage(session.PaintBuffer, area, frame0, composer);
+        stage.PaintStage(session.PaintBuffer, area, frame0, composer, input);
         tiles.Paint(session.Images, stage, frame0, area, kittyEnabled: true);
         session.FlushFrame();
         int tileCount = tiles.TileCount;
@@ -539,7 +546,7 @@ public sealed class TransitionTests
         // Same 33 ms scene bucket: the canvas did not change, so every tile is reused.
         var frameSameBucket = frame0 with { TimeMs = 10 };
         session.BeginFrame();
-        stage.PaintStage(session.PaintBuffer, area, frameSameBucket, composer);
+        stage.PaintStage(session.PaintBuffer, area, frameSameBucket, composer, input);
         tiles.Paint(session.Images, stage, frameSameBucket, area, kittyEnabled: true);
         session.FlushFrame();
         await Assert.That(tiles.EncodedTileCount).IsEqualTo(0);
@@ -549,7 +556,7 @@ public sealed class TransitionTests
         // A new bucket changes only the 4x4 corner pixel; tiles not covering it reuse payloads.
         var frameChanged = frame0 with { TimeMs = 100 };
         session.BeginFrame();
-        stage.PaintStage(session.PaintBuffer, area, frameChanged, composer);
+        stage.PaintStage(session.PaintBuffer, area, frameChanged, composer, input);
         tiles.Paint(session.Images, stage, frameChanged, area, kittyEnabled: true);
         session.FlushFrame();
         await Assert.That(tiles.EncodedTileCount).IsGreaterThan(0);

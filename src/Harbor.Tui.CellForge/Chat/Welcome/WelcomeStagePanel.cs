@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Raster;
 using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.Welcome;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Welcome;
@@ -19,8 +20,7 @@ public readonly record struct WelcomeStageFrame(
     long TimeMs,
     bool ReducedMotion,
     CellFallbackMode FallbackMode = CellFallbackMode.HalfBlock,
-    bool TrueColor = true,
-    bool Focused = true);
+    bool TrueColor = true);
 
 /// <summary>
 /// Full-viewport welcome stage painter. Paint order is the
@@ -122,19 +122,25 @@ public sealed class WelcomeStagePanel
     }
 
     /// <summary>Paints the stage with the panel <see cref="SceneId"/> and <see cref="NowMs"/>.</summary>
-    public void Paint(ScreenBuffer buffer, Rect area, ComposerController composer) =>
+    public void Paint(ScreenBuffer buffer, Rect area, ComposerController composer, in WelcomeInputProjection input) =>
         PaintStage(
             buffer,
             area,
             new WelcomeStageFrame(SceneId, NowMs, MotionPreference.ReducedMotion),
-            composer);
+            composer,
+            input);
 
     /// <summary>
     /// Pure stage paint: fills <paramref name="area"/> with the selected scene
     /// (or plain canvas when the scene root layer is off), applies the
     /// post-effect underlay, then paints the overlay last.
     /// </summary>
-    public void PaintStage(ScreenBuffer buffer, Rect area, WelcomeStageFrame frame, ComposerController composer)
+    public void PaintStage(
+        ScreenBuffer buffer,
+        Rect area,
+        WelcomeStageFrame frame,
+        ComposerController composer,
+        in WelcomeInputProjection input)
     {
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentNullException.ThrowIfNull(composer);
@@ -172,7 +178,7 @@ public sealed class WelcomeStagePanel
             && Layers.EffectiveIntensity(WelcomeLayerId.Overlay, reduced) > 0f
             && layout.IsValid)
         {
-            InputCard.Paint(buffer, clipped, composer, frame.Focused);
+            InputCard.Paint(buffer, clipped, composer, input);
         }
 
         Visible = true;
@@ -240,7 +246,7 @@ public sealed class WelcomeStagePanel
             sceneAccent,
             clipped.Width,
             clipped.Height,
-            WelcomeSceneCatalog.MascotFor(frame.SceneId),
+            WelcomeSceneIds.MascotFor(frame.SceneId),
             MascotVisualState.Idle,
             ArtStyle,
             intensities);

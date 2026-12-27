@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Text;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.Rendering.Widgets;
 
 namespace Harbor.Tui.CellForge.Welcome;
@@ -48,27 +49,12 @@ public sealed class WelcomeInputCard
     /// <summary>Smallest card and logo width that still fits the adaptive HARBOR wordmark.</summary>
     public const int MinimumCardWidth = 20;
 
-    /// <summary>Default placeholder shown when the composer buffer is empty.</summary>
-    public const string DefaultPlaceholder = "Ask anything...";
-
-    /// <summary>Default hints line under the model line.</summary>
-    public const string DefaultHints = "@file attach · !cmd shell · Ctrl+P commands";
-
     // Holds "model: mock/test-model" (22 cells) plus the text pill padding.
     private const int MinimumLineWidth = 24;
 
     private static readonly CellStyle LogoStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
     private static readonly CellStyle ModelStyle = new(ChatPalette.Text);
     private static readonly CellStyle HintStyle = new(ChatPalette.Muted);
-
-    /// <summary>Placeholder for the empty prompt.</summary>
-    public string Placeholder { get; set; } = DefaultPlaceholder;
-
-    /// <summary>Model and mode line painted below the card.</summary>
-    public string ModelLine { get; set; } = string.Empty;
-
-    /// <summary>Basic hints line painted below the model line.</summary>
-    public string Hints { get; set; } = DefaultHints;
 
     /// <summary>Layout from the last paint.</summary>
     public WelcomeOverlayLayout LastLayout { get; private set; }
@@ -143,7 +129,11 @@ public sealed class WelcomeInputCard
     }
 
     /// <summary>Paints logo, card and lines into <paramref name="buffer"/> over the scene.</summary>
-    public void Paint(ScreenBuffer buffer, Rect area, ComposerController composer, bool focused = true)
+    public void Paint(
+        ScreenBuffer buffer,
+        Rect area,
+        ComposerController composer,
+        in WelcomeInputProjection input)
     {
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentNullException.ThrowIfNull(composer);
@@ -152,19 +142,19 @@ public sealed class WelcomeInputCard
         LastModelPaint = default;
         LastHintsPaint = default;
         LastLayout = ComputeLayout(area, composer);
-        if (!LastLayout.IsValid)
+        if (!input.Visible || !LastLayout.IsValid)
         {
             return;
         }
 
         LastLogoPaint = PaintLogo(buffer, LastLayout.Logo);
-        ComposerCardPainter.PaintSurface(buffer, LastLayout.Card, focused);
-        ComposerCardPainter.PaintPrompt(buffer, LastLayout.PromptContent, composer, Placeholder, focused);
-        LastModelPaint = ModelLine.Length > 0
-            ? PaintCenteredLine(buffer, LastLayout.ModelLine, ModelLine, ModelStyle)
+        ComposerCardPainter.PaintSurface(buffer, LastLayout.Card, input.Focused);
+        ComposerCardPainter.PaintPrompt(buffer, LastLayout.PromptContent, composer, input.Placeholder, input.Focused);
+        LastModelPaint = input.ModelLine.Length > 0
+            ? PaintCenteredLine(buffer, LastLayout.ModelLine, input.ModelLine, ModelStyle)
             : default;
-        LastHintsPaint = Hints.Length > 0
-            ? PaintCenteredLine(buffer, LastLayout.Hints, Hints, HintStyle)
+        LastHintsPaint = input.Hints.Length > 0
+            ? PaintCenteredLine(buffer, LastLayout.Hints, input.Hints, HintStyle)
             : default;
 
         Visible = true;

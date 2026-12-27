@@ -3,6 +3,7 @@ using Harbor.DesignSystem;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Welcome;
+using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 
@@ -65,10 +66,11 @@ public sealed class WelcomeInputCardTests
     public async Task Paint_ShowsOnlyHarborsLogo_NoTagline()
     {
         var composer = new ComposerController();
-        var card = new WelcomeInputCard { ModelLine = "model-x · idle" };
+        var card = new WelcomeInputCard();
+        var input = WelcomeInputProjection.Default with { ModelLine = "model-x · idle" };
         var buffer = TestRender.Buffer(120, 36);
         buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(buffer, new Rect(0, 0, 120, 36), composer);
+        card.Paint(buffer, new Rect(0, 0, 120, 36), composer, input);
 
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("model-x");
@@ -98,10 +100,11 @@ public sealed class WelcomeInputCardTests
     public async Task Paint_ReferenceSize_PaintsSplitHalfBlockWordmark()
     {
         var composer = new ComposerController();
-        var card = new WelcomeInputCard { ModelLine = "model-x · idle" };
+        var card = new WelcomeInputCard();
+        var input = WelcomeInputProjection.Default with { ModelLine = "model-x · idle" };
         var buffer = TestRender.Buffer(150, 40);
         buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+        card.Paint(buffer, new Rect(0, 0, 150, 40), composer, input);
 
         string art = TestRender.Art(buffer);
         await Assert.That(art).DoesNotContain("HARBOR");
@@ -175,7 +178,7 @@ public sealed class WelcomeInputCardTests
             var buffer = TestRender.Buffer(w, h);
             PackedColor sentinel = PackedColor.Rgb(0x12, 0x34, 0x56);
             buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: sentinel)));
-            card.Paint(buffer, new Rect(0, 0, w, h), composer);
+            card.Paint(buffer, new Rect(0, 0, w, h), composer, WelcomeInputProjection.Default);
 
             WelcomeOverlayLayout layout = card.LastLayout;
             Rect logo = card.LastLogoPaint;
@@ -231,7 +234,7 @@ public sealed class WelcomeInputCardTests
         {
             var buffer = TestRender.Buffer(w, h);
             buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-            card.Paint(buffer, new Rect(0, 0, w, h), composer);
+            card.Paint(buffer, new Rect(0, 0, w, h), composer, WelcomeInputProjection.Default);
             string art = TestRender.Art(buffer);
             await Assert.That(art).Contains("HARBOR");
             await Assert.That(card.LastLogoPaint.Width).IsEqualTo(6);
@@ -258,7 +261,7 @@ public sealed class WelcomeInputCardTests
             var buffer = TestRender.Buffer(150, 40);
             PackedColor sentinel = PackedColor.Rgb(0x12, 0x34, 0x56);
             buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: sentinel)));
-            card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+            card.Paint(buffer, new Rect(0, 0, 150, 40), composer, WelcomeInputProjection.Default);
 
             Rect logo = card.LastLogoPaint;
             await Assert.That(logo.Width).IsEqualTo(42);
@@ -303,7 +306,7 @@ public sealed class WelcomeInputCardTests
         var card = new WelcomeInputCard();
         var buffer = TestRender.Buffer(150, 40);
         buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+        card.Paint(buffer, new Rect(0, 0, 150, 40), composer, WelcomeInputProjection.Default);
         Rect chunkyLogo = card.LastLogoPaint;
         bool chunkyAccent = false;
         bool chunkyWarning = false;
@@ -337,7 +340,7 @@ public sealed class WelcomeInputCardTests
         {
             var waveBuffer = TestRender.Buffer(w, h);
             waveBuffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-            card.Paint(waveBuffer, new Rect(0, 0, w, h), composer);
+            card.Paint(waveBuffer, new Rect(0, 0, w, h), composer, WelcomeInputProjection.Default);
             Rect beaconLogo = card.LastLogoPaint;
             int waveY = beaconLogo.Bottom - 1;
             bool waveAccent = false;
@@ -382,7 +385,7 @@ public sealed class WelcomeInputCardTests
                 var buffer = TestRender.Buffer(w, h);
                 PackedColor sentinel = PackedColor.Rgb(0x21, 0x43, 0x65);
                 buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: sentinel)));
-                card.Paint(buffer, new Rect(0, 0, w, h), composer);
+                card.Paint(buffer, new Rect(0, 0, w, h), composer, WelcomeInputProjection.Default);
                 WelcomeOverlayLayout layout = card.LastLayout;
                 Rect logo = card.LastLogoPaint;
                 await Assert.That(logo.Width).IsEqualTo(layout.Card.Width);
@@ -441,7 +444,7 @@ public sealed class WelcomeInputCardTests
         var card = new WelcomeInputCard();
         var buffer = TestRender.Buffer(150, 40);
         buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+        card.Paint(buffer, new Rect(0, 0, 150, 40), composer, WelcomeInputProjection.Default);
 
         Rect logo = card.LastLogoPaint;
         bool sawAccent = false;
@@ -504,13 +507,13 @@ public sealed class WelcomeInputCardTests
         var card = new WelcomeInputCard();
         var buffer = TestRender.Buffer(120, 36);
         buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(buffer, new Rect(0, 0, 120, 36), composer);
+        card.Paint(buffer, new Rect(0, 0, 120, 36), composer, WelcomeInputProjection.Default);
         await Assert.That(TestRender.Art(buffer)).Contains("Ask anything");
 
         composer.Buffer.InsertText("hello harbor");
         var typed = TestRender.Buffer(120, 36);
         typed.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(typed, new Rect(0, 0, 120, 36), composer);
+        card.Paint(typed, new Rect(0, 0, 120, 36), composer, WelcomeInputProjection.Default);
         await Assert.That(TestRender.Art(typed)).Contains("hello harbor");
 
         WelcomeOverlayLayout layout = card.LastLayout;
@@ -534,7 +537,7 @@ public sealed class WelcomeInputCardTests
         var card = new WelcomeInputCard();
         var buffer = TestRender.Buffer(120, 36);
         buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(buffer, new Rect(0, 0, 120, 36), composer);
+        card.Paint(buffer, new Rect(0, 0, 120, 36), composer, WelcomeInputProjection.Default);
 
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("привет");
@@ -576,16 +579,18 @@ public sealed class WelcomeInputCardTests
     public async Task Paint_ModelLineStaysFullAt60And150Columns()
     {
         var composer = new ComposerController();
-        var narrow = new WelcomeInputCard { ModelLine = "model: mock/test-model" };
+        var narrow = new WelcomeInputCard();
+        var narrowInput = WelcomeInputProjection.Default with { ModelLine = "model: mock/test-model" };
         var narrowBuffer = TestRender.Buffer(60, 30);
         narrowBuffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        narrow.Paint(narrowBuffer, new Rect(0, 0, 60, 30), composer);
+        narrow.Paint(narrowBuffer, new Rect(0, 0, 60, 30), composer, narrowInput);
         await Assert.That(TestRender.Art(narrowBuffer)).Contains("model: mock/test-model");
 
-        var wide = new WelcomeInputCard { ModelLine = "model: kilocode/tencent/hy3:free" };
+        var wide = new WelcomeInputCard();
+        var wideInput = WelcomeInputProjection.Default with { ModelLine = "model: kilocode/tencent/hy3:free" };
         var wideBuffer = TestRender.Buffer(150, 40);
         wideBuffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        wide.Paint(wideBuffer, new Rect(0, 0, 150, 40), composer);
+        wide.Paint(wideBuffer, new Rect(0, 0, 150, 40), composer, wideInput);
         await Assert.That(TestRender.Art(wideBuffer)).Contains("model: kilocode/tencent/hy3:free");
     }
 

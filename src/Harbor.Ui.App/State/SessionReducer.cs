@@ -30,6 +30,7 @@ public static class SessionReducer
         {
             Ui = FrameworkUiState.Empty with { ScrollOffset = Math.Max(0, h.ScrollOffset) },
             Workspace = HarborWorkspaceState.Empty,
+            Welcome = state.Welcome,
             Chat = ChatDomainState.Empty with
             {
                 Model = h.Model,

@@ -1,24 +1,24 @@
+using System;
+using System.Collections.Generic;
 using System.Security.Cryptography;
-using Harbor.Tui.CellForge.Brand;
-using Harbor.Tui.CellForge.Raster.Welcome;
-using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Settings;
 
-namespace Harbor.Tui.CellForge.Welcome;
+namespace Harbor.Ui.App.Welcome;
 
 /// <summary>
-/// Resolves which welcome scene launches for the current settings. A pinned
-/// <see cref="UiSettings.WelcomeScene"/> wins, then an explicit mascot (the
-/// argument, or the configured mascot candidate), then every scene when the
-/// candidate is blank or unknown. The previous scene is excluded whenever more
-/// than one candidate remains. Unknown values fall back to the auto pool
-/// instead of throwing.
+///     Resolves which welcome scene launches for the current settings (ADR-088
+///     S12). A pinned <see cref="UiSettings.WelcomeScene" /> wins, then an
+///     explicit mascot (the argument, or the configured mascot candidate), then
+///     every scene when the candidate is blank or unknown. The previous scene is
+///     excluded whenever more than one candidate remains. Unknown values fall
+///     back to the auto pool instead of throwing.
 /// </summary>
 public static class WelcomeScenePicker
 {
     /// <summary>Resolves a scene with a caller-supplied random generator.</summary>
-    public static WelcomeSceneId Resolve(
+    public static WelcomeSceneChoice Resolve(
         UiSettings settings,
-        MascotCandidateId? explicitMascot,
+        string? explicitMascot,
         RandomNumberGenerator rng,
         string? lastSceneId = null)
     {
@@ -28,9 +28,9 @@ public static class WelcomeScenePicker
     }
 
     /// <summary>Deterministic overload used by tests and UiDebug.</summary>
-    public static WelcomeSceneId Resolve(
+    public static WelcomeSceneChoice Resolve(
         UiSettings settings,
-        MascotCandidateId? explicitMascot,
+        string? explicitMascot,
         int seed,
         string? lastSceneId = null)
     {
@@ -40,44 +40,44 @@ public static class WelcomeScenePicker
     }
 
     /// <summary>Canonical wire id for a resolved scene, for <c>lastWelcomeScene</c> persistence.</summary>
-    public static string ToWire(WelcomeSceneId scene) => WelcomeSceneCatalog.ToWire(scene);
+    public static string ToWire(WelcomeSceneChoice scene) => WelcomeSceneCatalog.ToWire(scene);
 
-    private static WelcomeSceneId ResolveCore(
+    private static WelcomeSceneChoice ResolveCore(
         UiSettings settings,
-        MascotCandidateId? explicitMascot,
+        string? explicitMascot,
         string? lastSceneId,
         Func<int, int> pickIndex)
     {
-        if (TryPinned(settings, out WelcomeSceneId pinned))
+        if (TryPinned(settings, out WelcomeSceneChoice pinned))
         {
             return pinned;
         }
 
-        List<WelcomeSceneId> candidates = CandidateScenes(settings, explicitMascot);
-        List<WelcomeSceneId> pool = ExcludeLast(candidates, lastSceneId ?? settings.LastWelcomeScene);
+        List<WelcomeSceneChoice> candidates = CandidateScenes(settings, explicitMascot);
+        List<WelcomeSceneChoice> pool = ExcludeLast(candidates, lastSceneId ?? settings.LastWelcomeScene);
         return pool[pickIndex(pool.Count)];
     }
 
-    private static bool TryPinned(UiSettings settings, out WelcomeSceneId scene)
+    private static bool TryPinned(UiSettings settings, out WelcomeSceneChoice scene)
     {
         scene = default;
         string pinned = UiSettings.ParseWelcomeScene(settings.WelcomeScene);
         return pinned != "auto" && WelcomeSceneCatalog.TryParse(pinned, out scene);
     }
 
-    private static List<WelcomeSceneId> CandidateScenes(UiSettings settings, MascotCandidateId? explicitMascot)
+    private static List<WelcomeSceneChoice> CandidateScenes(UiSettings settings, string? explicitMascot)
     {
-        MascotCandidateId? mascot = explicitMascot;
-        if (mascot is null
-            && MascotCandidates.TryParse(settings.MascotCandidate, out MascotCandidateId selected))
+        string? mascot = explicitMascot;
+        if (!WelcomeSceneCatalog.TryNormalizeMascot(mascot, out string _)
+            && WelcomeSceneCatalog.TryNormalizeMascot(settings.MascotCandidate, out string configured))
         {
-            mascot = selected;
+            mascot = configured;
         }
 
-        var scenes = new List<WelcomeSceneId>(WelcomeSceneCatalog.Count);
-        if (mascot is { } candidate)
+        var scenes = new List<WelcomeSceneChoice>(WelcomeSceneCatalog.Count);
+        if (mascot is not null)
         {
-            IReadOnlyList<WelcomeSceneDescriptor> matching = WelcomeSceneCatalog.ScenesFor(candidate);
+            IReadOnlyList<WelcomeSceneDescriptor> matching = WelcomeSceneCatalog.ScenesFor(mascot);
             if (matching.Count > 0)
             {
                 for (int i = 0; i < matching.Count; i++)
@@ -97,14 +97,14 @@ public static class WelcomeScenePicker
         return scenes;
     }
 
-    private static List<WelcomeSceneId> ExcludeLast(List<WelcomeSceneId> candidates, string? lastSceneId)
+    private static List<WelcomeSceneChoice> ExcludeLast(List<WelcomeSceneChoice> candidates, string? lastSceneId)
     {
-        if (candidates.Count <= 1 || !WelcomeSceneCatalog.TryParse(lastSceneId, out WelcomeSceneId last))
+        if (candidates.Count <= 1 || !WelcomeSceneCatalog.TryParse(lastSceneId, out WelcomeSceneChoice last))
         {
             return candidates;
         }
 
-        var pool = new List<WelcomeSceneId>(candidates.Count - 1);
+        var pool = new List<WelcomeSceneChoice>(candidates.Count - 1);
         for (int i = 0; i < candidates.Count; i++)
         {
             if (candidates[i] != last)

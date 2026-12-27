@@ -175,6 +175,11 @@ controllers live in `Harbor.Ui.App` (`ApprovalUiState`/`DialogUiState`/
 `InteractionUiState`); `CellForgePermissionAsker` and `PlainPermissionAsker`
 are thin adapters over the shared `PermissionAskFlow` mapping/description and
 keep the interactive card and fail-closed plain `y/a/n` semantics.
+Welcome scene choice, catalog resolution, splash lifecycle, input-card
+projection and transition timing live in `Harbor.Ui.App/Welcome` (ADR-088 S12);
+`ReplSettingsFlow`/`ReplWelcomePresenter` fold settings and resolve the launch
+scene through `WelcomeController`, while the CellForge welcome widgets paint
+and run the transition/Kitty effects.
 
 Command-palette state, filtering, catalog projection and commit/input actions live in
 `Harbor.Ui.App/Palette`; `TuiPaletteActionPort` and the `ITuiCommandSurface`
