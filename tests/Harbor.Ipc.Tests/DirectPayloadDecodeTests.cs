@@ -81,6 +81,22 @@ public class DirectPayloadDecodeTests
             new HarborEvent.SessionStats("s1", new SessionMetadata(0m, 1, 2, 3, 4, 5, 6, null, IsCostKnown: false)),
             new HarborEvent.ToolUpdate("tc1", "partial", 1, 3, 0.5),
             new HarborEvent.CompactionFailed("s1", "bad"),
+            new HarborEvent.InteractionRequested(
+                InteractionRequest.ForQuestion(
+                    "s1",
+                    "q-1",
+                    [
+                        new InteractionQuestion(
+                            "approach",
+                            "Which approach?",
+                            "Plan",
+                            [
+                                new InteractionQuestionOption("A", "first"),
+                                new InteractionQuestionOption("B", "second"),
+                            ],
+                            MultiSelect: false),
+                    ],
+                    TimeSpan.FromSeconds(30))),
         ];
 
         foreach (HarborEvent sample in samples)

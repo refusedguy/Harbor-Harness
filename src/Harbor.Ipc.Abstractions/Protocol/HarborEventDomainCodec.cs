@@ -51,8 +51,31 @@ internal static class HarborEventDomainCodec
             11 => ReadSessionStats(ref reader, ref state, source, fields, ct),
             12 => ReadToolUpdate(ref reader, fields),
             13 => ReadCompactionFailed(ref reader, fields),
+            14 => ReadInteractionRequested(ref reader, ref state, fields),
             _ => throw new MessagePackSerializationException($"Unknown HarborEventData tag {tag}."),
         };
+    }
+
+    private static HarborEvent ReadInteractionRequested<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state,
+        int fields)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
+    {
+        InteractionRequestFields f = InteractionRequestWire.ReadFields(ref reader, ref state, fields);
+        var request = new InteractionRequest(
+            f.SessionId,
+            f.RequestId,
+            (InteractionRequestKind)f.Kind,
+            f.Permission,
+            f.Pattern,
+            f.ArgsJson,
+            f.AlwaysOptions,
+            f.InvocationId,
+            f.Generation,
+            f.QuestionsBytes is null ? null : InteractionQuestionCodec.Deserialize(f.QuestionsBytes),
+            f.TimeoutMs);
+        return new HarborEvent.InteractionRequested(request);
     }
 
     private static HarborEvent ReadAgentStarted<TReadBuffer>(

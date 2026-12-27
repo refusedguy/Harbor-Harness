@@ -100,14 +100,14 @@ public class RequestHandlerCoverageTests
             "RequestDispatcher's constructor throws on a non-empty list, so a non-empty result "
             + "here means the shipped registry is incomplete");
 
-        // The equation, asserted rather than assumed: 18 members, 17 handlers,
+        // The equation, asserted rather than assumed: 37 members, 36 handlers,
         // 1 consumed by the PSK gate before dispatch ever reaches the dispatcher.
-        await Assert.That(HarborRequestTypes.All.Count).IsEqualTo(18).Because(
-            "src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs declares 18 [UnionTag(typeof(T), n)] "
-            + "tags, 0..17. If this count moved, the union moved, and the registry plus "
+        await Assert.That(HarborRequestTypes.All.Count).IsEqualTo(37).Because(
+            "src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs declares 37 [UnionTag(typeof(T), n)] "
+            + "tags, 0..36 (append-only). If this count moved, the union moved, and the registry plus "
             + "HarborRequestTypes.HandledBeforeDispatch must move with it");
 
-        await Assert.That(registry.HandledRequestTypes.Count).IsEqualTo(17);
+        await Assert.That(registry.HandledRequestTypes.Count).IsEqualTo(36);
 
         await Assert.That(HarborRequestTypes.HandledBeforeDispatch.ToArray())
             .IsEquivalentTo([typeof(PskAuthRequest)]).Because(
@@ -136,6 +136,13 @@ public class RequestHandlerCoverageTests
                  {
                      "StartAgentRequest", "SendPromptRequest", "ListSessionsRequest",
                      "ListToolsRequest", "SubscribeToEventsRequest", "PskAuthRequest",
+                     "RespondApprovalRequest", "RespondQuestionRequest", "SteerAgentRequest",
+                     "BindSessionRequest", "ListSessionsPageRequest", "GetSessionStatsRequest",
+                     "GetSessionTreeRequest", "ForkSessionRequest", "RewindSessionRequest",
+                     "RetitleSessionRequest", "SearchSessionsRequest", "GetTranscriptRequest",
+                     "GetSettingsRequest", "UpdateSettingsRequest", "GetAuthStatusRequest",
+                     "SetProviderApiKeyRequest", "ClearProviderApiKeyRequest",
+                     "TestProviderRequest", "GetPanelDataRequest",
                  })
         {
             await Assert.That(names).Contains(expected).Because(

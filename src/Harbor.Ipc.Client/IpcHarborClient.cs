@@ -35,9 +35,12 @@ public sealed class IpcHarborClient : IHarborClient
     private readonly MessagePackRpcClient _rpc;
     private readonly IIpcClientTransport _transport;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
+    private readonly Lock _stateLock = new();
     private int _connected;
     private int _activeEventSubscriptions;
     private int _disposed;
+    private ConnectionStatus _connectionState = ConnectionStatus.Disconnected;
+    private DaemonHandshakeInfo? _handshake;
 
     /// <summary>
     ///     Construct an IPC client targeting the given pipe / socket.
@@ -87,6 +90,36 @@ public sealed class IpcHarborClient : IHarborClient
     public bool IsConnected => Volatile.Read(ref _connected) == 1 && _transport.IsBound;
 
     /// <inheritdoc />
+    public ConnectionStatus ConnectionState
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _connectionState;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStateChanged;
+
+    /// <inheritdoc />
+    public DaemonHandshakeInfo? Handshake
+    {
+        get
+        {
+            lock (_stateLock)
+            {
+                return _handshake;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public ulong? LastSequence => null;
+
+    /// <inheritdoc />
     public async Task ConnectAsync(CancellationToken ct = default)
     {
         if (IsConnected) return;
@@ -98,22 +131,37 @@ public sealed class IpcHarborClient : IHarborClient
             // A dropped transport leaves _connected set until the next dial.
             // Reset it so a reconnect after a daemon restart is not a no-op.
             Volatile.Write(ref _connected, 0);
+            PublishConnectionState(ConnectionStatus.Connecting);
             try
             {
                 await _rpc.ConnectAsync(ct).ConfigureAwait(false);
-                // Send a ConnectRequest handshake so the server can confirm protocol version.
-                Result handshake = await _rpc.SendVoidAsync(new ConnectRequest(), ct).ConfigureAwait(false);
-                if (handshake.IsFailure)
+                HarborResponse handshakeResponse = await _rpc.SendAsync(new ConnectRequest(), ct).ConfigureAwait(false);
+                if (handshakeResponse is ErrorResponse handshakeError)
                 {
-                    throw new IOException($"IPC connect handshake failed: {handshake.Error}");
+                    throw new IOException($"IPC connect handshake failed: {handshakeError.Message}");
+                }
+
+                if (handshakeResponse is OkResponse ok)
+                {
+                    DaemonHandshakeInfo? handshake = WireCodec.DeserializeDaemonHandshake(ok.Payload);
+                    lock (_stateLock)
+                    {
+                        _handshake = handshake;
+                    }
                 }
 
                 Volatile.Write(ref _connected, 1);
+                PublishConnectionState(ConnectionStatus.Connected);
             }
             catch (Exception ex)
             {
                 if (ex is not OperationCanceledException) debug?.SetTag("error", ex.Message);
                 Volatile.Write(ref _connected, 0);
+                lock (_stateLock)
+                {
+                    _handshake = null;
+                }
+                PublishConnectionState(ConnectionStatus.Disconnected);
                 await ResetRpcConnectionAsync().ConfigureAwait(false);
                 throw;
             }
@@ -121,6 +169,27 @@ public sealed class IpcHarborClient : IHarborClient
         finally
         {
             _connectLock.Release();
+        }
+    }
+
+    /// <inheritdoc />
+    public Task ConnectWithRetryAsync(CancellationToken ct = default) => ConnectAsync(ct);
+
+    private void PublishConnectionState(ConnectionStatus status)
+    {
+        bool changed;
+        lock (_stateLock)
+        {
+            changed = _connectionState != status;
+            if (changed)
+            {
+                _connectionState = status;
+            }
+        }
+
+        if (changed)
+        {
+            ConnectionStateChanged?.Invoke(this, new ConnectionStatusChangedEventArgs(status));
         }
     }
 
@@ -143,6 +212,7 @@ public sealed class IpcHarborClient : IHarborClient
         try { _ = await _rpc.SendVoidAsync(new DisconnectRequest(), ct).ConfigureAwait(false); }
         catch (Exception ex) { IpcHarborClientLog.DisconnectHandshakeFailed(_logger, ex); }
         await ResetRpcConnectionAsync().ConfigureAwait(false);
+        PublishConnectionState(ConnectionStatus.Disconnected);
     }
 
     private Task ResetRpcConnectionAsync() => _rpc.ResetConnectionAsync();
@@ -160,6 +230,39 @@ public sealed class IpcHarborClient : IHarborClient
     /// <inheritdoc />
     public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default) =>
         _rpc.SendVoidAsync(new SendPromptRequest(prompt), ct);
+
+    /// <inheritdoc />
+    public Task<Result<SessionBinding>> BindSessionAsync(
+        string sessionId,
+        string? agentName = null,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<SessionBinding>(
+            new BindSessionRequest(sessionId, agentName),
+            payload => WireCodec.DeserializeDomain<SessionBinding>(payload, ct),
+            nullError: "Invalid session binding payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public async Task<Result> SendPromptAsync(string sessionId, string prompt, CancellationToken ct = default)
+    {
+        Result bound = await BindSessionAsync(sessionId, null, ct).ConfigureAwait(false);
+        if (bound.IsFailure)
+        {
+            return bound;
+        }
+
+        return await SendPromptAsync(prompt, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task<Result> SteerAsync(string sessionId, string message, CancellationToken ct = default) =>
+        _rpc.SendVoidAsync(new SteerAgentRequest(sessionId, message), ct);
+
+    /// <inheritdoc />
+    public Task<Result> AbortAsync(string? sessionId = null, CancellationToken ct = default) =>
+        sessionId is null
+            ? AbortAgentAsync(ct)
+            : Task.FromResult(HarborClientErrors.UnsupportedResult("session-scoped abort"));
 
     // ── Sessions ───────────────────────────────────────────────────────────
 
@@ -218,6 +321,89 @@ public sealed class IpcHarborClient : IHarborClient
             nullError: "Invalid message page payload.",
             ct: ct);
 
+    /// <inheritdoc />
+    public Task<Result<SessionPage>> ListSessionsPageAsync(
+        SessionListQuery query,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<SessionPage>(
+            new ListSessionsPageRequest(query.Limit, query.Cursor, query.ProjectId),
+            payload => SessionPageCodec.Deserialize(payload, ct),
+            nullError: "Invalid session page payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<SessionStatsInfo>> GetSessionStatsAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<SessionStatsInfo>(
+            new GetSessionStatsRequest(sessionId),
+            payload => SessionStatsCodec.Deserialize(payload, ct),
+            nullError: "Invalid session stats payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<SessionTreeResult>> GetSessionTreeAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<SessionTreeResult>(
+            new GetSessionTreeRequest(sessionId),
+            payload => SessionTreeCodec.Deserialize(payload, ct),
+            nullError: "Invalid session tree payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<Session>> ForkSessionAsync(
+        string sessionId,
+        string? messageId = null,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<Session>(
+            new ForkSessionRequest(sessionId, messageId),
+            payload => WireCodec.DeserializeDomain<Session>(payload, ct),
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<int>> RewindSessionAsync(
+        string sessionId,
+        string messageId,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<int>(
+            new RewindSessionRequest(sessionId, messageId),
+            payload => WireCodec.DeserializeDomain<int>(payload, ct),
+            nullError: "Invalid rewind result payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<Session>> RetitleSessionAsync(
+        string sessionId,
+        string title,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<Session>(
+            new RetitleSessionRequest(sessionId, title),
+            payload => WireCodec.DeserializeDomain<Session>(payload, ct),
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<Session>>> SearchSessionsAsync(
+        string query,
+        int limit = 50,
+        string? projectId = null,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<IReadOnlyList<Session>>(
+            new SearchSessionsRequest(query, limit, projectId),
+            payload => WireCodec.DeserializeDomain<IReadOnlyList<Session>>(payload, ct)
+                ?? Array.Empty<Session>(),
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<SessionTranscriptResult>> GetTranscriptAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<SessionTranscriptResult>(
+            new GetTranscriptRequest(sessionId),
+            payload => SessionTranscriptCodec.Deserialize(payload, ct),
+            nullError: "Invalid session transcript payload.",
+            ct: ct);
+
     // ── Providers ──────────────────────────────────────────────────────────
 
     /// <inheritdoc />
@@ -253,6 +439,118 @@ public sealed class IpcHarborClient : IHarborClient
             new ListToolsRequest(),
             payload => WireCodec.DeserializeDomain<IReadOnlyList<ToolDescriptor>>(payload, ct)
                 ?? Array.Empty<ToolDescriptor>(),
+            ct: ct);
+
+    // ── Interaction / settings / panel data ────────────────────────────────
+
+    /// <inheritdoc />
+    public Task<Result<InteractionReplyResult>> RespondApprovalAsync(
+        ApprovalReply reply,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<InteractionReplyResult>(
+            new RespondApprovalRequest(
+                reply.SessionId,
+                reply.ApprovalId,
+                reply.InvocationId,
+                reply.Generation,
+                reply.Approved,
+                reply.PersistDecision),
+            payload => WireCodec.DeserializeDomain<InteractionReplyResult>(payload, ct),
+            nullError: "Invalid interaction reply payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<InteractionReplyResult>> RespondQuestionAsync(
+        QuestionReply reply,
+        CancellationToken ct = default)
+    {
+        byte[] replyBytes = QuestionReplyCodec.Serialize(reply, ct);
+        return _rpc.SendTypedAsync<InteractionReplyResult>(
+            new RespondQuestionRequest(reply.SessionId, reply.RequestId, replyBytes),
+            payload => WireCodec.DeserializeDomain<InteractionReplyResult>(payload, ct),
+            nullError: "Invalid interaction reply payload.",
+            ct: ct);
+    }
+
+    /// <inheritdoc />
+    public Task<Result<HarborSettings>> GetSettingsAsync(CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<HarborSettings>(
+            new GetSettingsRequest(),
+            payload => WireCodec.DeserializeDomain<HarborSettings>(payload, ct),
+            nullError: "Invalid settings payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<HarborSettings>> UpdateSettingsAsync(
+        HarborSettingsPatch patch,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<HarborSettings>(
+            new UpdateSettingsRequest(
+                patch.DefaultProvider,
+                patch.DefaultModel,
+                patch.DefaultAgent,
+                patch.OnboardingCompleted,
+                patch.StorageBackend,
+                patch.EnabledPlugins is null ? null : System.Linq.Enumerable.ToArray(patch.EnabledPlugins),
+                patch.EnabledSkills is null ? null : System.Linq.Enumerable.ToArray(patch.EnabledSkills),
+                patch.PermissionsJson),
+            payload => WireCodec.DeserializeDomain<HarborSettings>(payload, ct),
+            nullError: "Invalid settings payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<AuthStatusSnapshot>> GetAuthStatusAsync(CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<AuthStatusSnapshot>(
+            new GetAuthStatusRequest(),
+            payload => AuthStatusCodec.Deserialize(payload, ct),
+            nullError: "Invalid auth status payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<ProviderAuthStatusInfo>> SetProviderApiKeyAsync(
+        string providerId,
+        string apiKey,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<ProviderAuthStatusInfo>(
+            new SetProviderApiKeyRequest(providerId, apiKey),
+            payload => WireCodec.DeserializeDomain<ProviderAuthStatusInfo>(payload, ct),
+            nullError: "Invalid provider auth status payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<ProviderAuthStatusInfo>> ClearProviderApiKeyAsync(
+        string providerId,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<ProviderAuthStatusInfo>(
+            new ClearProviderApiKeyRequest(providerId),
+            payload => WireCodec.DeserializeDomain<ProviderAuthStatusInfo>(payload, ct),
+            nullError: "Invalid provider auth status payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<ProviderTestResult>> TestProviderAsync(
+        string providerId,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<ProviderTestResult>(
+            new TestProviderRequest(providerId),
+            payload => WireCodec.DeserializeDomain<ProviderTestResult>(payload, ct),
+            nullError: "Invalid provider test payload.",
+            ct: ct);
+
+    /// <inheritdoc />
+    public Task<Result<PanelDataResult>> QueryPanelDataAsync(
+        PanelDataQuery query,
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<PanelDataResult>(
+            new GetPanelDataRequest(
+                (int)query.Kind,
+                query.SessionId,
+                query.Path,
+                query.Cursor,
+                query.Limit,
+                query.ArgsJson),
+            payload => WireCodec.DeserializeDomain<PanelDataResult>(payload, ct),
+            nullError: "Invalid panel data payload.",
             ct: ct);
 
     // ── Streaming events ───────────────────────────────────────────────────
@@ -300,6 +598,8 @@ public sealed class IpcHarborClient : IHarborClient
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        Volatile.Write(ref _connected, 0);
+        PublishConnectionState(ConnectionStatus.Disconnected);
         await _rpc.DisposeAsync().ConfigureAwait(false);
         _connectLock.Dispose();
     }

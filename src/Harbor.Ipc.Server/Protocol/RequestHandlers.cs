@@ -283,7 +283,12 @@ internal sealed class ConnectRequestHandler : IRequestHandler<ConnectRequest>
         }
 
         string version = typeof(ConnectRequestHandler).Assembly.GetName().Version?.ToString() ?? "unknown";
-        return new DaemonHandshakeInfo(Environment.ProcessId, version, startedUnixMs);
+        return new DaemonHandshakeInfo(
+            Environment.ProcessId,
+            version,
+            startedUnixMs,
+            HarborProtocol.CurrentVersion,
+            HarborProtocol.SupportedCapabilities);
     }
 }
 

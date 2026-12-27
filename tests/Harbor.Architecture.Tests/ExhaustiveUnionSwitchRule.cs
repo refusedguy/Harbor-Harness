@@ -762,6 +762,13 @@ public sealed class ExhaustiveUnionSwitchRule
                 "ListAgentsRequest", "ListProvidersRequest", "ListModelsRequest", "ListToolsRequest",
                 "SubscribeToEventsRequest", "ConnectRequest", "DisconnectRequest",
                 "PskAuthRequest", "UpdateSessionRequest",
+                "RespondApprovalRequest", "RespondQuestionRequest", "SteerAgentRequest",
+                "BindSessionRequest", "ListSessionsPageRequest", "GetSessionStatsRequest",
+                "GetSessionTreeRequest", "ForkSessionRequest", "RewindSessionRequest",
+                "RetitleSessionRequest", "SearchSessionsRequest", "GetTranscriptRequest",
+                "GetSettingsRequest", "UpdateSettingsRequest", "GetAuthStatusRequest",
+                "SetProviderApiKeyRequest", "ClearProviderApiKeyRequest",
+                "TestProviderRequest", "GetPanelDataRequest",
             ],
         };
 

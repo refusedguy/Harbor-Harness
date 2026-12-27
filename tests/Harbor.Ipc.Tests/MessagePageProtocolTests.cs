@@ -68,7 +68,7 @@ public class MessagePageProtocolTests
             await Assert.That(append).IsSuccessful();
         }
 
-        RequestDispatcher dispatcher = NewDispatcher(sp);
+        RequestDispatcher dispatcher = TestHost.BuildDispatcher(sp);
         HarborResponse response = await dispatcher.DispatchAsync(
             new GetMessagesPageRequest(session.Id, 2, null), null, null);
         var ok = response as OkResponse;
@@ -92,26 +92,5 @@ public class MessagePageProtocolTests
         HarborResponse missing = await dispatcher.DispatchAsync(
             new GetMessagesPageRequest(session.Id, 2, "missing"), null, null);
         await Assert.That(missing as ErrorResponse).IsNotNull();
-    }
-
-    private static RequestDispatcher NewDispatcher(IServiceProvider sp)
-    {
-        var leases = new SessionLeaseRegistry();
-        var broadcaster = new EventBroadcaster(
-            sp.GetRequiredService<IEventBus>(),
-            new LoggerFactory().CreateLogger<EventBroadcaster>(),
-            leases);
-        RequestHandlerRegistry registry = RequestHandlerRegistry.CreateDefault(
-            sp.GetRequiredService<IAgent>(),
-            sp.GetRequiredService<IAgentRegistry>(),
-            sp.GetRequiredService<ISessionStore>(),
-            sp.GetRequiredService<IProviderRegistry>(),
-            sp.GetRequiredService<IToolRegistry>(),
-            broadcaster,
-            leases);
-        return new RequestDispatcher(
-            registry,
-            new SessionLeaseRegistry(),
-            new LoggerFactory().CreateLogger<RequestDispatcher>());
     }
 }

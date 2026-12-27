@@ -495,7 +495,7 @@ then the default arm invents an answer. Every instance in #578 is the default ar
   `namespace` line; do not infer it from the folder.
 - `src/Harbor.Abstractions.Contracts/Models/ChatLine.cs` — `ChatRole`, 7 members,
   in **`Harbor.Abstractions.Models`** (same folder-vs-namespace gap).
-- `src/Harbor.Ipc.Abstractions/Protocol/HarborEventData.cs::HarborEventData` — 14 MessagePack
+- `src/Harbor.Ipc.Abstractions/Protocol/HarborEventData.cs::HarborEventData` — 15 MessagePack
   `[UnionTag(typeof(T), n)]` tags whose doc comment (`:11`) says they "MUST match
   the `HarborEventKind` enum values exactly". Here the namespace **does** match
   the project (`Harbor.Ipc.Protocol`), which is exactly why the previous bullet
@@ -504,7 +504,7 @@ then the default arm invents an answer. Every instance in #578 is the default ar
   by `harbor-gates gen-artifacts --write`.
 
 <!-- check-doc-cites: allow-unwired HarborEventKind — the enum IS the contract, enforced without naming it: the tags above are `[UnionTag(typeof(...), 0)]`, integer keys that must equal the enum's members in order (src/Harbor.Ipc.Abstractions/HarborEvent.cs::HarborEventKind). The coupling is positional, so the name never has to appear at a second site for the compiler or any reader to see it — which is exactly what a name-in-a-second-file heuristic cannot detect. -->
-- `src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs::HarborRequest` — 17 MessagePack
+- `src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs::HarborRequest` — 37 MessagePack
   `[UnionTag(typeof(T), n)]` tags, the request union the guard grades as
   `HarborRequest` since #485. Unlike the three above, the guard does **not** read
   its members off the tags: it reads the type system instead — which is the
@@ -554,7 +554,7 @@ not produce a switch with every arm named — it produced no switch at all:
 | the composition boundary | `RequestDispatcher`'s constructor | **throws**, naming the missing types, if a member has no handler — a new request type without one is a startup failure |
 | the upstream exception | `HarborRequestTypes.HandledBeforeDispatch` | `PskAuthRequest` is consumed by `MessagePackRpcServer.ApplyPskGateAsync` before dispatch, and is **named** rather than special-cased, so a second such seam must be declared too |
 | the wire boundary | `RequestDispatcher.Unhandled` | a request outside the tagged union is logged, counted on `UnhandledRequestCount`, and refused with `NO_HANDLER:<Type>: …` echoing the request id — rule 2, not silence |
-| the table test | `tests/Harbor.Ipc.Tests/RequestHandlerCoverageTests.cs` | 17 members = 16 handlers + 1 upstream, asserted rather than assumed, plus both boundaries exercised |
+| the table test | `tests/Harbor.Ipc.Tests/RequestHandlerCoverageTests.cs` | 37 members = 36 handlers + 1 upstream, asserted rather than assumed, plus both boundaries exercised |
 
 The lesson generalises past IPC. For a union that crosses a **process**
 boundary, a wildcard arm is the smaller half of the problem: the check that

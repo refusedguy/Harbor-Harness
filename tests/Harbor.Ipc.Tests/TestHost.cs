@@ -3,6 +3,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.Ipc.Protocol;
 using Harbor.Registries.Tools;
 using Harbor.Storage.Memory;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,6 +37,32 @@ internal static class TestHost
         services.AddSingleton<IProviderRegistry>(sp => new ProviderRegistry(sp.GetRequiredService<ILogger<ProviderRegistry>>()));
         services.AddSingleton<IAgent, StubAgent>();
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>
+    ///     Build the shipped request dispatcher over the test host's services.
+    /// </summary>
+    public static RequestDispatcher BuildDispatcher(
+        IServiceProvider sp,
+        ILogger<RequestDispatcher>? logger = null)
+    {
+        var leases = new SessionLeaseRegistry();
+        var broadcaster = new EventBroadcaster(
+            sp.GetRequiredService<IEventBus>(),
+            new LoggerFactory().CreateLogger<EventBroadcaster>(),
+            leases);
+        RequestHandlerRegistry registry = RequestHandlerRegistry.CreateDefault(
+            sp.GetRequiredService<IAgent>(),
+            sp.GetRequiredService<IAgentRegistry>(),
+            sp.GetRequiredService<ISessionStore>(),
+            sp.GetRequiredService<IProviderRegistry>(),
+            sp.GetRequiredService<IToolRegistry>(),
+            broadcaster,
+            leases);
+        return new RequestDispatcher(
+            registry,
+            leases,
+            logger ?? new LoggerFactory().CreateLogger<RequestDispatcher>());
     }
 
     /// <summary>

@@ -61,6 +61,10 @@
         {
           "tag": 13,
           "member": "HarborEventCompactionFailed"
+        },
+        {
+          "tag": 14,
+          "member": "HarborEventInteractionRequested"
         }
       ]
     },
@@ -140,6 +144,82 @@
         {
           "tag": 17,
           "member": "ListAgentsRequest"
+        },
+        {
+          "tag": 18,
+          "member": "RespondApprovalRequest"
+        },
+        {
+          "tag": 19,
+          "member": "RespondQuestionRequest"
+        },
+        {
+          "tag": 20,
+          "member": "SteerAgentRequest"
+        },
+        {
+          "tag": 21,
+          "member": "BindSessionRequest"
+        },
+        {
+          "tag": 22,
+          "member": "ListSessionsPageRequest"
+        },
+        {
+          "tag": 23,
+          "member": "GetSessionStatsRequest"
+        },
+        {
+          "tag": 24,
+          "member": "GetSessionTreeRequest"
+        },
+        {
+          "tag": 25,
+          "member": "ForkSessionRequest"
+        },
+        {
+          "tag": 26,
+          "member": "RewindSessionRequest"
+        },
+        {
+          "tag": 27,
+          "member": "RetitleSessionRequest"
+        },
+        {
+          "tag": 28,
+          "member": "SearchSessionsRequest"
+        },
+        {
+          "tag": 29,
+          "member": "GetTranscriptRequest"
+        },
+        {
+          "tag": 30,
+          "member": "GetSettingsRequest"
+        },
+        {
+          "tag": 31,
+          "member": "UpdateSettingsRequest"
+        },
+        {
+          "tag": 32,
+          "member": "GetAuthStatusRequest"
+        },
+        {
+          "tag": 33,
+          "member": "SetProviderApiKeyRequest"
+        },
+        {
+          "tag": 34,
+          "member": "ClearProviderApiKeyRequest"
+        },
+        {
+          "tag": 35,
+          "member": "TestProviderRequest"
+        },
+        {
+          "tag": 36,
+          "member": "GetPanelDataRequest"
         }
       ]
     },
@@ -223,6 +303,10 @@
         {
           "name": "CompactionFailed",
           "value": 13
+        },
+        {
+          "name": "InteractionRequested",
+          "value": 14
         }
       ]
     }

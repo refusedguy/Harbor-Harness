@@ -67,6 +67,20 @@ public static class HarborEventMapping
             e.RetryMaxAttempts,
             e.RetryBackoffSeconds),
         HarborEvent.CompactionFailed e => new HarborEventCompactionFailed(e.SessionId, e.Error),
+        HarborEvent.InteractionRequested e => new HarborEventInteractionRequested(
+            e.Request.SessionId,
+            e.Request.RequestId,
+            (int)e.Request.Kind,
+            e.Request.Permission,
+            e.Request.Pattern,
+            e.Request.ArgsJson,
+            e.Request.AlwaysOptions is null ? null : System.Linq.Enumerable.ToArray(e.Request.AlwaysOptions),
+            e.Request.InvocationId,
+            e.Request.Generation,
+            e.Request.Questions is null
+                ? null
+                : InteractionQuestionCodec.Serialize(e.Request.Questions),
+            e.Request.TimeoutMs),
         _ => throw new ArgumentOutOfRangeException(nameof(evt), $"Unknown HarborEvent kind: {evt.Kind}")
     };
 
@@ -119,6 +133,18 @@ public static class HarborEventMapping
             e.RetryMaxAttempts,
             e.RetryBackoffSeconds),
         HarborEventCompactionFailed e => new HarborEvent.CompactionFailed(e.SessionId, e.Error),
+        HarborEventInteractionRequested e => new HarborEvent.InteractionRequested(new InteractionRequest(
+            e.SessionId,
+            e.RequestId,
+            (InteractionRequestKind)e.Kind,
+            e.Permission,
+            e.Pattern,
+            e.ArgsJson,
+            e.AlwaysOptions,
+            e.InvocationId,
+            e.Generation,
+            e.QuestionsBytes is null ? null : InteractionQuestionCodec.Deserialize(e.QuestionsBytes),
+            e.TimeoutMs)),
         _ => throw new ArgumentOutOfRangeException(nameof(data), $"Unknown HarborEventData type: {data.GetType().Name}")
     };
 }
