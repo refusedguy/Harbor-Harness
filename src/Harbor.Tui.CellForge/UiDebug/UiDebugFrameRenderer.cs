@@ -110,7 +110,7 @@ internal sealed class UiDebugFrameRenderer
         long bytesBefore = _host.DebugBackend.TotalBytes;
         int changedCells;
         UiDebugDamage damage;
-        IReadOnlyList<UiDebugKittyImage>? kittyImages;
+        IReadOnlyList<UiDebugKittyImage>? kittyImages = null;
         _host.KittySink?.ResetFrame();
         using (ScreenSession.FrameScope frame = _host.Session.BeginFrameScope())
         {
