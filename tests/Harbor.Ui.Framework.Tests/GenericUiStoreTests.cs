@@ -130,8 +130,10 @@ public class GenericUiStoreTests
         await Assert.That(delivered.Count).IsEqualTo(2);
         await Assert.That(delivered[0].Revision).IsEqualTo(1L);
         await Assert.That(delivered[1].Revision).IsEqualTo(2L);
-        await Assert.That(delivered[1].IsStale(1L)).IsTrue();
         await Assert.That(delivered[0].IsStale(0L)).IsFalse();
+        await Assert.That(delivered[0].IsStale(1L)).IsTrue();
+        await Assert.That(delivered[1].IsStale(1L)).IsFalse();
+        await Assert.That(delivered[0].IsStale(2L)).IsTrue();
         await Assert.That(delivered[1].State).IsSameReferenceAs(store.State);
     }
 
