@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Collections.Concurrent;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 using Harbor.TestKit;
@@ -114,19 +112,12 @@ public class JsonlSessionStoreConcurrencyTests
             var deleteResult = await store.DeleteAsync(session.Id);
             await Assert.That(deleteResult).IsSuccessful();
 
-            var locks = GetSessionLocks(store);
-            await Assert.That(locks.ContainsKey(session.Id)).IsFalse();
+            await Assert.That(store.SessionLocks.Contains(session.Id)).IsFalse();
         }
         finally
         {
             if (Directory.Exists(store.GetRootDirectory()))
                 Directory.Delete(store.GetRootDirectory(), true);
         }
-    }
-
-    private static ConcurrentDictionary<string, SemaphoreSlim> GetSessionLocks(JsonlSessionStore store)
-    {
-        var field = typeof(JsonlSessionStore).GetField("_sessionLocks", BindingFlags.NonPublic | BindingFlags.Instance);
-        return (ConcurrentDictionary<string, SemaphoreSlim>)field!.GetValue(store)!;
     }
 }

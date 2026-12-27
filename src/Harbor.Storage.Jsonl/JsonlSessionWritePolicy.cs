@@ -5,6 +5,7 @@
 // (messages, headers, feedback, goals, compaction errors) asks this owner for
 // the bytes-to-disk transform, so the keyless-tier boundary lives in one place.
 
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
 
 namespace Harbor.Storage.Jsonl;

@@ -177,7 +177,7 @@ public class JsonlAllocationBudgetTests
             await Assert.That(statsAllocated).IsGreaterThan(0L);
             await Assert.That(statsAllocated).IsLessThanOrEqualTo(maxBytesPerOperation)
                 .Because($"streaming stats allocated {statsAllocated} B (budget {maxBytesPerOperation} B); the full message graph is far larger");
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0)
                 .Because("neither paged reads nor stats may populate the full message cache");
         }
         finally

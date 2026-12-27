@@ -66,20 +66,20 @@ public class JsonlPagedCacheTests
             await Assert.That(stats.Value.TokensInput).IsEqualTo(13);
             await Assert.That(stats.Value.TokensOutput).IsEqualTo(12);
             await Assert.That(stats.Value.MessageCount).IsEqualTo(2);
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0)
                 .Because("stats derivation must not materialize and cache the full log");
-            await Assert.That(store.CachedByteCount).IsEqualTo(0L);
+            await Assert.That(store.Cache.CachedByteCount).IsEqualTo(0L);
 
             var got = await store.GetAsync(session.Id);
             await Assert.That(got).IsSuccessful();
             await Assert.That(got.Value.Metadata.TokensInput).IsEqualTo(13);
             await Assert.That(got.Value.Metadata.MessageCount).IsEqualTo(2);
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0)
                 .Because("opening a session must not populate the full message cache");
 
             var full = await store.GetMessagesAsync(session.Id);
             await Assert.That(full).IsSuccessful();
-            await Assert.That(store.CachedSessionCount).IsEqualTo(1)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(1)
                 .Because("explicit full reads still cache");
         }
         finally
@@ -102,7 +102,7 @@ public class JsonlPagedCacheTests
 
             var rewound = await store.RewindMessagesAfterAsync(id, "a1");
             await Assert.That(rewound).IsSuccessful();
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0);
 
             var stats = await store.GetStatsAsync(id);
             await Assert.That(stats).IsSuccessful();
@@ -110,13 +110,13 @@ public class JsonlPagedCacheTests
                 .Because("a rewind hides newer assistant usage from the surface");
             await Assert.That(stats.Value.TokensOutput).IsEqualTo(1);
             await Assert.That(stats.Value.MessageCount).IsEqualTo(1);
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0);
 
             var edited = await store.UpdateMessageAsync(
                 id,
                 TestMessages.Assistant("a1v2", id: "a1", sessionId: id, createdAt: Epoch.AddSeconds(1), usage: new Usage(100, 50), model: "claude-opus-4"));
             await Assert.That(edited).IsSuccessful();
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0);
 
             var afterEdit = await store.GetStatsAsync(id);
             await Assert.That(afterEdit).IsSuccessful();
@@ -124,7 +124,7 @@ public class JsonlPagedCacheTests
                 .Because("the latest version of a message replaces its usage in the stats");
             await Assert.That(afterEdit.Value.TokensOutput).IsEqualTo(50);
             await Assert.That(afterEdit.Value.MessageCount).IsEqualTo(1);
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0);
         }
         finally
         {
@@ -146,30 +146,30 @@ public class JsonlPagedCacheTests
             await Assert.That(tail).IsSuccessful();
             await Assert.That(tail.Value.Messages.Select(m => m.Id))
                 .IsEquivalentTo(Enumerable.Range(195, 5).Select(i => $"m{i}"));
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0)
                 .Because("paged reads must not populate the full-log cache");
-            await Assert.That(store.CachedByteCount).IsEqualTo(0L);
-            await Assert.That(store.CachedTailSessionCount).IsEqualTo(1);
-            await Assert.That(store.CachedTailByteCount).IsGreaterThan(0L);
-            await Assert.That(store.CachedTailByteCount).IsLessThan(fileLength)
+            await Assert.That(store.Cache.CachedByteCount).IsEqualTo(0L);
+            await Assert.That(store.Cache.CachedTailSessionCount).IsEqualTo(1);
+            await Assert.That(store.Cache.CachedTailByteCount).IsGreaterThan(0L);
+            await Assert.That(store.Cache.CachedTailByteCount).IsLessThan(fileLength)
                 .Because("only the scanned tail window is retained, not the whole 200-message file");
 
             var again = await store.GetMessagesPageAsync(sessionId, 5);
             await Assert.That(again).IsSuccessful();
             await Assert.That(again.Value.Messages.Select(m => m.Id))
                 .IsEquivalentTo(tail.Value.Messages.Select(m => m.Id));
-            await Assert.That(store.CachedTailSessionCount).IsEqualTo(1);
+            await Assert.That(store.Cache.CachedTailSessionCount).IsEqualTo(1);
 
             var earlier = await store.GetMessagesPageAsync(sessionId, 5, tail.Value.NextCursor);
             await Assert.That(earlier).IsSuccessful();
             await Assert.That(earlier.Value.Messages.Select(m => m.Id))
                 .IsEquivalentTo(Enumerable.Range(190, 5).Select(i => $"m{i}"));
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0);
 
             await store.AppendMessageAsync(
                 sessionId,
                 TestMessages.User("fresh", id: "fresh", sessionId: sessionId, createdAt: Epoch.AddSeconds(201), model: "claude-opus-4"));
-            await Assert.That(store.CachedTailSessionCount).IsEqualTo(0)
+            await Assert.That(store.Cache.CachedTailSessionCount).IsEqualTo(0)
                 .Because("an append invalidates the cached tail window");
         }
         finally
@@ -185,14 +185,14 @@ public class JsonlPagedCacheTests
         try
         {
             string sessionId = await SeedMessagesAsync(store, 40, bodyPadding: 512);
-            store.TailCacheByteLimit = 256;
+            store.Cache.TailCacheByteLimit = 256;
 
             var page = await store.GetMessagesPageAsync(sessionId, 5);
             await Assert.That(page).IsSuccessful();
             await Assert.That(page.Value.Messages.Count).IsEqualTo(5);
-            await Assert.That(store.CachedTailSessionCount).IsEqualTo(0)
+            await Assert.That(store.Cache.CachedTailSessionCount).IsEqualTo(0)
                 .Because("a window over the byte cap is returned but not retained");
-            await Assert.That(store.CachedTailByteCount).IsEqualTo(0L);
+            await Assert.That(store.Cache.CachedTailByteCount).IsEqualTo(0L);
         }
         finally
         {
@@ -207,7 +207,7 @@ public class JsonlPagedCacheTests
         try
         {
             var ids = new List<string>();
-            int total = JsonlSessionStore.TailCacheCapacity + 3;
+            int total = JsonlSessionCache.TailCacheCapacity + 3;
             for (int i = 0; i < total; i++)
             {
                 var session = (await store.CreateAsync("/test", "code", "anthropic", "claude-opus-4")).Value;
@@ -221,13 +221,13 @@ public class JsonlPagedCacheTests
 
                 var page = await store.GetMessagesPageAsync(session.Id, 2);
                 await Assert.That(page).IsSuccessful();
-                await Assert.That(store.CachedTailSessionCount)
-                    .IsLessThanOrEqualTo(JsonlSessionStore.TailCacheCapacity);
+                await Assert.That(store.Cache.CachedTailSessionCount)
+                    .IsLessThanOrEqualTo(JsonlSessionCache.TailCacheCapacity);
             }
 
-            await Assert.That(store.CachedSessionCount).IsEqualTo(0);
-            await Assert.That(store.CachedTailByteCount)
-                .IsLessThanOrEqualTo(JsonlSessionStore.TailCacheByteBudget);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(0);
+            await Assert.That(store.Cache.CachedTailByteCount)
+                .IsLessThanOrEqualTo(JsonlSessionCache.TailCacheByteBudget);
         }
         finally
         {

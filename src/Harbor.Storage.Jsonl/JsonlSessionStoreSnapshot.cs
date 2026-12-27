@@ -69,10 +69,10 @@ public sealed partial class JsonlSessionStore
             return read.ConvertFailure<SessionSnapshot>();
 
         MessageReadSnapshot snapshot = read.Value; // guarded: returned above on failure.
-        if (_spillStore is not null)
+        if (_writes.SpillStore is not null)
         {
             snapshot = await SessionFileReader.HydrateSnapshotAsync(
-                snapshot, sessionId, _spillStore, _logger, ct).ConfigureAwait(false);
+                snapshot, sessionId, _writes.SpillStore, _logger, ct).ConfigureAwait(false);
         }
 
         if (snapshot.Header is null)

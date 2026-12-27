@@ -69,7 +69,7 @@ public class JsonlOperationMarkerTests
 
             var warm = await store.GetMessagesAsync(session.Id);
             await Assert.That(warm).IsSuccessful();
-            await Assert.That(store.CachedSessionCount).IsEqualTo(1);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(1);
 
             await store.AppendOperationEventAsync(session.Id, new SessionOperationEvent
             {
@@ -82,7 +82,7 @@ public class JsonlOperationMarkerTests
                 session.Id,
                 TestMessages.Assistant("second", id: "m2", sessionId: session.Id, createdAt: epoch.AddSeconds(3), usage: new Usage(7, 3), model: "test/m"));
 
-            await Assert.That(store.CachedSessionCount).IsEqualTo(1)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(1)
                 .Because("an operation marker must refresh the cached file identity, so the next message append does not drop the cache and force a full stats re-read");
 
             var stats = await store.GetStatsAsync(session.Id);
@@ -115,13 +115,13 @@ public class JsonlOperationMarkerTests
                 session.Id,
                 TestMessages.Assistant("first", id: "m1", sessionId: session.Id, createdAt: epoch.AddSeconds(1), usage: new Usage(10, 5), model: "test/m"));
             await Assert.That((await store.GetMessagesAsync(session.Id)).IsSuccess).IsTrue();
-            await Assert.That(store.CachedSessionCount).IsEqualTo(1);
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(1);
 
             var updated = await store.UpdateMessageAsync(
                 session.Id,
                 TestMessages.Assistant("first v2", id: "m1", sessionId: session.Id, createdAt: epoch.AddSeconds(1), usage: new Usage(100, 50), model: "test/m"));
             await Assert.That(updated.IsSuccess).IsTrue();
-            await Assert.That(store.CachedSessionCount).IsEqualTo(1)
+            await Assert.That(store.Cache.CachedSessionCount).IsEqualTo(1)
                 .Because("updating a message must keep the cache usable instead of forcing the next stats/message read to reparse the whole file");
 
             var live = await store.GetMessagesAsync(session.Id);

@@ -70,7 +70,7 @@ public sealed partial class JsonlSessionStore
 
         return await Result.Try(async () =>
         {
-            var semaphore = await GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
+            var semaphore = await _sessionLocks.AcquireAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -82,7 +82,7 @@ public sealed partial class JsonlSessionStore
                 // credential.
                 SessionCompactionEvent scrubbed = compactionEvent.Error is null
                     ? compactionEvent
-                    : compactionEvent with { Error = ScrubTextForWrite(compactionEvent.Error) };
+                    : compactionEvent with { Error = _writes.ScrubTextForWrite(compactionEvent.Error) };
 
                 var entry = SessionCompactionMapperKit.ToRow(scrubbed);
 
