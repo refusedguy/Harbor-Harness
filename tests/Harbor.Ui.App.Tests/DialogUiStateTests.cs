@@ -75,25 +75,25 @@ public sealed class DialogUiStateTests
         await Assert.That(state.Editor.LineCount).IsEqualTo(2);
         await Assert.That(state.Editor.Cursor).IsEqualTo("one\ntwo".Length);
 
-        state = Step(state, new DialogMsg.EditorMoveUp);
+        state = Step(state, new DialogMsg.EditorMoveUp());
         await Assert.That(state.Editor.Cursor).IsEqualTo(3);
-        state = Step(state, new DialogMsg.EditorMoveToLineStart);
+        state = Step(state, new DialogMsg.EditorMoveToLineStart());
         await Assert.That(state.Editor.Cursor).IsEqualTo(0);
-        state = Step(state, new DialogMsg.EditorMoveToLineEnd);
+        state = Step(state, new DialogMsg.EditorMoveToLineEnd());
         await Assert.That(state.Editor.Cursor).IsEqualTo(3);
-        state = Step(state, new DialogMsg.EditorInsertNewline);
+        state = Step(state, new DialogMsg.EditorInsertNewline());
         await Assert.That(state.Editor.LineCount).IsEqualTo(3);
-        state = Step(state, new DialogMsg.EditorBackspace);
+        state = Step(state, new DialogMsg.EditorBackspace());
         await Assert.That(state.Editor.Text).IsEqualTo("one\ntwo");
-        state = Step(state, new DialogMsg.EditorMoveRight);
-        state = Step(state, new DialogMsg.EditorDeleteForward);
+        state = Step(state, new DialogMsg.EditorMoveRight());
+        state = Step(state, new DialogMsg.EditorDeleteForward());
         await Assert.That(state.Editor.Text).IsEqualTo("onetwo");
 
         DialogUiState astral = DialogUiState.CreateMultiline("N", "m");
         astral = Step(astral, new DialogMsg.EditorInsertChar('\uD83D'));
         astral = Step(astral, new DialogMsg.EditorInsertChar('\uDE00'));
         await Assert.That(astral.Editor.Text).IsEqualTo("😀");
-        astral = Step(astral, new DialogMsg.EditorBackspace);
+        astral = Step(astral, new DialogMsg.EditorBackspace());
         await Assert.That(astral.Editor.Text).IsEqualTo(string.Empty);
     }
 

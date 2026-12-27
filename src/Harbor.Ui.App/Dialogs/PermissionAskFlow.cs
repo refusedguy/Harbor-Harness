@@ -18,6 +18,7 @@ public static class PermissionAskFlow
     /// <summary>One-line request target: rule pattern plus compact JSON args.</summary>
     public static string Describe(PermissionRequest request)
     {
+        ArgumentNullException.ThrowIfNull(request);
         string args = request.Args.ValueKind is JsonValueKind.Object or JsonValueKind.Array
             ? request.Args.GetRawText()
             : string.Empty;
@@ -31,12 +32,16 @@ public static class PermissionAskFlow
     }
 
     /// <summary>Map a coordinator resolution onto the public permission response.</summary>
-    public static PermissionResponse Map(ApprovalResolution resolution) => resolution switch
+    public static PermissionResponse Map(ApprovalResolution resolution)
     {
-        { Approved: true, PersistDecision: true } => new(PermissionAction.Allow, PersistDecision: true),
-        { Approved: true } => new(PermissionAction.Allow, false),
-        _ => new(PermissionAction.Deny, false),
-    };
+        ArgumentNullException.ThrowIfNull(resolution);
+        return resolution switch
+        {
+            { Approved: true, PersistDecision: true } => new(PermissionAction.Allow, PersistDecision: true),
+            { Approved: true } => new(PermissionAction.Allow, false),
+            _ => new(PermissionAction.Deny, false),
+        };
+    }
 
     /// <summary>Fail-closed mapping for a cancelled/errored wait.</summary>
     public static PermissionResponse Deny() => new(PermissionAction.Deny, false);
@@ -59,6 +64,9 @@ public static class PermissionAskFlow
     }
 
     /// <summary>One-line plain/mono presentation for the same request.</summary>
-    public static string MiniLine(PermissionRequest request, int maxWidth, bool mono = true) =>
-        PermissionPresentation.BuildMiniLine(request.Permission, Describe(request), maxWidth: maxWidth, mono: mono);
+    public static string MiniLine(PermissionRequest request, int maxWidth, bool mono = true)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return PermissionPresentation.BuildMiniLine(request.Permission, Describe(request), maxWidth: maxWidth, mono: mono);
+    }
 }

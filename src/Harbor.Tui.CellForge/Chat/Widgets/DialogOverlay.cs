@@ -72,7 +72,7 @@ public sealed partial class DialogOverlay
     }
 
     /// <summary>Store-backed overlay over the shared dialog slice.</summary>
-    public DialogOverlay(Harbor.UiStore store)
+    public DialogOverlay(HarborUiStore store)
     {
         _controller = new DialogUiController(store);
         _editor = new DialogMultilineInput(() => State);
