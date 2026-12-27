@@ -126,10 +126,10 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// cell-native builtin providers (see <see cref="RegisterBuiltinPanels"/>).
     /// Registration order is significant — Alt+1..9 hotkey slots follow it.
     /// All visibility / focus / size state lives in <see cref="HarborUiState"/> (seeded
-    /// via <see cref="CellForgePanelRegistry.EnsureSeeded"/> in
+    /// via <see cref="HarborPanelCatalog.EnsureSeeded"/> in
     /// <see cref="InitializeAsync"/>); the registry itself is registration-only.
     /// </summary>
-    public CellForgePanelRegistry Panels { get; }
+    public HarborPanelCatalog Panels { get; }
 
     /// <summary>
     ///     Host-facing constructor. Delegates to the backend overload so the
@@ -205,7 +205,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         // store / registry / diagnostics too passes a prebuilt PanelServices.
         PanelDeps = panelServices
             ?? new PanelServices { Store = _store, Sessions = sessions };
-        Panels = CellForgePanelRegistry.CreateDefault(PanelDeps.PanelRegistry);
+        Panels = HarborPanelCatalog.CreateDefault(PanelDeps.PanelRegistry);
         _mediator = new ChatViewModelMediator(
             ViewModels, () => Screen, IdlePlaceholder, BusyPlaceholder,
             statusVm, chatVm, inputVm, store: _store);

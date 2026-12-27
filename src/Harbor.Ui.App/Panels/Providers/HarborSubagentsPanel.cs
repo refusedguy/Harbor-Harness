@@ -1,12 +1,11 @@
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.Ui.App.Navigation;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native running-subagents panel (opencode Subagents-overlay
@@ -16,7 +15,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     <c>Enter</c>. The list is windowed around the cursor; the transcript
 ///     scrolls with j/k, PgUp/PgDn, Home/End and reloads on r.
 /// </summary>
-public sealed class CellForgeSubagentsPanel : CellForgePanelBase
+public sealed class HarborSubagentsPanel : PanelProviderBase
 {
     /// <summary>Minimum interval between revision-triggered store re-listings.</summary>
     internal const long RefreshThrottleMs = 1500;

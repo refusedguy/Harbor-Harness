@@ -1,11 +1,9 @@
-using Harbor.Tui.CellForge.Rendering;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native diff-preview panel: recent <c>edit</c> / <c>write</c> /
@@ -14,7 +12,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     The list is selectable; Enter opens the selected change as a scrollable
 ///     full-diff detail view and Esc returns to the list.
 /// </summary>
-public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
+public sealed class HarborDiffPreviewPanel : PanelProviderBase
 {
     /// <summary>Body rows rendered per change before the virtualization marker.</summary>
     internal const int MaxBodyRows = 4;
@@ -253,7 +251,7 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
             if (hunk.Header.Length > 0)
             {
                 body.Add(new PanelLine(
-                    UnicodeTruncation.Truncate(hunk.Header.TrimEnd('\r'), budget, UnicodeTruncation.Ellipsis),
+                    PanelText.Truncate(hunk.Header.TrimEnd('\r'), budget),
                     PanelLineKind.Label));
             }
 
@@ -277,8 +275,8 @@ public sealed class CellForgeDiffPreviewPanel : CellForgePanelBase
                     }
                 }
 
-                string line = UnicodeTruncation.Truncate(
-                    gutterText + " " + raw.TrimEnd('\r'), budget, UnicodeTruncation.Ellipsis);
+                string line = PanelText.Truncate(
+                    gutterText + " " + raw.TrimEnd('\r'), budget);
                 PanelLineKind kind = raw.StartsWith('+') ? PanelLineKind.Success
                     : raw.StartsWith('-') ? PanelLineKind.Error
                     : PanelLineKind.Value;

@@ -39,69 +39,69 @@ public class CellForgeBuiltinPanelsTests
 
     private static IPanelProvider[] AllPanels() =>
     [
-        new CellForgeHelpPanel(),
-        new CellForgeTodoListPanel(),
-        new CellForgeDiffPreviewPanel(),
-        new CellForgeFileTreePanel(),
-        new CellForgeTokenBreakdownPanel(),
-        new CellForgeDiagnosticsPanel(),
-        new CellForgeLogsPanel(),
-        new CellForgeToolsPanel(),
-        new CellForgeTerminalPanel(),
+        new HarborHelpPanel(),
+        new HarborTodoListPanel(),
+        new HarborDiffPreviewPanel(),
+        new HarborFileTreePanel(),
+        new HarborTokenBreakdownPanel(),
+        new HarborDiagnosticsPanel(),
+        new HarborLogsPanel(),
+        new HarborToolsPanel(),
+        new HarborTerminalPanel(),
     ];
 
     [Test]
     public async Task Contract_Ids_Titles_Placements_Sizes()
     {
-        var help = new CellForgeHelpPanel();
+        var help = new HarborHelpPanel();
         await Assert.That(help.Id).IsEqualTo("help");
         await Assert.That(help.Title).IsEqualTo("Help");
         await Assert.That(help.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Right);
         await Assert.That(help.DefaultSize).IsEqualTo(48);
 
-        var todo = new CellForgeTodoListPanel();
+        var todo = new HarborTodoListPanel();
         await Assert.That(todo.Id).IsEqualTo("todo-list");
         await Assert.That(todo.Title).IsEqualTo("Todo List");
         await Assert.That(todo.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Right);
         await Assert.That(todo.DefaultSize).IsEqualTo(40);
 
-        var diff = new CellForgeDiffPreviewPanel();
+        var diff = new HarborDiffPreviewPanel();
         await Assert.That(diff.Id).IsEqualTo("diff-preview");
         await Assert.That(diff.Title).IsEqualTo("Diff Preview");
         await Assert.That(diff.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
         await Assert.That(diff.DefaultSize).IsEqualTo(12);
 
-        var tree = new CellForgeFileTreePanel();
+        var tree = new HarborFileTreePanel();
         await Assert.That(tree.Id).IsEqualTo("file-tree");
         await Assert.That(tree.Title).IsEqualTo("File Tree");
         await Assert.That(tree.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Left);
         await Assert.That(tree.DefaultSize).IsEqualTo(32);
 
-        var tokens = new CellForgeTokenBreakdownPanel();
+        var tokens = new HarborTokenBreakdownPanel();
         await Assert.That(tokens.Id).IsEqualTo("token-breakdown");
         await Assert.That(tokens.Title).IsEqualTo("Token Breakdown");
         await Assert.That(tokens.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
         await Assert.That(tokens.DefaultSize).IsEqualTo(10);
 
-        var diags = new CellForgeDiagnosticsPanel();
+        var diags = new HarborDiagnosticsPanel();
         await Assert.That(diags.Id).IsEqualTo("diagnostics");
         await Assert.That(diags.Title).IsEqualTo("Diagnostics");
         await Assert.That(diags.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
         await Assert.That(diags.DefaultSize).IsEqualTo(10);
 
-        var logs = new CellForgeLogsPanel();
+        var logs = new HarborLogsPanel();
         await Assert.That(logs.Id).IsEqualTo("logs");
         await Assert.That(logs.Title).IsEqualTo("Logs");
         await Assert.That(logs.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
         await Assert.That(logs.DefaultSize).IsEqualTo(10);
 
-        var tools = new CellForgeToolsPanel();
+        var tools = new HarborToolsPanel();
         await Assert.That(tools.Id).IsEqualTo("tools");
         await Assert.That(tools.Title).IsEqualTo("Tools");
         await Assert.That(tools.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
         await Assert.That(tools.DefaultSize).IsEqualTo(10);
 
-        var terminal = new CellForgeTerminalPanel();
+        var terminal = new HarborTerminalPanel();
         await Assert.That(terminal.Id).IsEqualTo("terminal");
         await Assert.That(terminal.Title).IsEqualTo("Terminal");
         await Assert.That(terminal.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
@@ -118,7 +118,7 @@ public class CellForgeBuiltinPanelsTests
                 ToolCalls = [ToolCallSnapshot.Named("call-1", "bash")],
             },
         };
-        string text = WidgetFixtures.Joined(new CellForgeToolsPanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborToolsPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("Tools (1)");
         await Assert.That(text).Contains("bash");
     }
@@ -126,13 +126,13 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task TerminalPanel_RendersLiveSessionOrIdleHint()
     {
-        string idle = WidgetFixtures.Joined(new CellForgeTerminalPanel().Build(Ctx(new HarborUiState())));
+        string idle = WidgetFixtures.Joined(new HarborTerminalPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(idle).Contains("No live terminal session.");
 
         var session = new Harbor.Tui.CellForge.Widgets.FloatingTerminalSession();
         session.AppendOutput("hello terminal");
         string live = WidgetFixtures.Joined(
-            new CellForgeTerminalPanel(() => session).Build(Ctx(new HarborUiState())));
+            new HarborTerminalPanel(() => session).Build(Ctx(new HarborUiState())));
         await Assert.That(live).Contains("hello terminal");
     }
 
@@ -163,7 +163,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Clipping_ZeroGeometry_ReturnsEmpty()
     {
-        var panel = new CellForgeHelpPanel();
+        var panel = new HarborHelpPanel();
         await Assert.That(WidgetFixtures.Rows(panel.Build(Ctx(new HarborUiState(), width: 0, height: 24))).Count).IsEqualTo(0);
         await Assert.That(WidgetFixtures.Rows(panel.Build(Ctx(new HarborUiState(), width: 80, height: 0))).Count).IsEqualTo(0);
     }
@@ -171,7 +171,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Todo_Empty_RendersPlaceholder()
     {
-        string text = WidgetFixtures.Joined(new CellForgeTodoListPanel().Build(Ctx(new HarborUiState())));
+        string text = WidgetFixtures.Joined(new HarborTodoListPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("No todos yet.");
     }
 
@@ -180,7 +180,7 @@ public class CellForgeBuiltinPanelsTests
     {
         var state = WidgetFixtures.StateWithLines(new ChatLine(
             ChatRole.ToolResult, "[ ] Write code\n[x] Done thing\n[~] Doing other"));
-        string text = WidgetFixtures.Joined(new CellForgeTodoListPanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborTodoListPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("○");
         await Assert.That(text).Contains("Write code");
         await Assert.That(text).Contains("✓");
@@ -198,7 +198,7 @@ public class CellForgeBuiltinPanelsTests
     {
         var state = WidgetFixtures.StateWithLines(new ChatLine(
             ChatRole.ToolResult, "[ ] " + new string('a', 60)));
-        var rows = WidgetFixtures.Rows(new CellForgeTodoListPanel().Build(Ctx(state, width: 30, height: 24)));
+        var rows = WidgetFixtures.Rows(new HarborTodoListPanel().Build(Ctx(state, width: 30, height: 24)));
         await Assert.That(string.Join("\n", rows)).Contains("…");
         foreach (string line in rows)
         {
@@ -209,7 +209,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diff_Empty_RendersPlaceholder()
     {
-        string text = WidgetFixtures.Joined(new CellForgeDiffPreviewPanel().Build(Ctx(new HarborUiState())));
+        string text = WidgetFixtures.Joined(new HarborDiffPreviewPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("No file edits yet.");
     }
 
@@ -219,7 +219,7 @@ public class CellForgeBuiltinPanelsTests
         var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ +added line\n-removed line\n context", "tc1"));
-        string text = WidgetFixtures.Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborDiffPreviewPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("src/a.cs");
         await Assert.That(text).Contains("✓");
         await Assert.That(text).Contains("+added line");
@@ -232,7 +232,7 @@ public class CellForgeBuiltinPanelsTests
         var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a/very/deep/dir/" + file + "\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ ok", "tc1"));
-        string text = WidgetFixtures.Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state, width: 40, height: 24)));
+        string text = WidgetFixtures.Joined(new HarborDiffPreviewPanel().Build(Ctx(state, width: 40, height: 24)));
         await Assert.That(text).Contains(file);
         await Assert.That(text).Contains("…");
     }
@@ -243,7 +243,7 @@ public class CellForgeBuiltinPanelsTests
         var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ " + new string('b', 100), "tc1"));
-        var rows = WidgetFixtures.Rows(new CellForgeDiffPreviewPanel().Build(Ctx(state, width: 40, height: 24)));
+        var rows = WidgetFixtures.Rows(new HarborDiffPreviewPanel().Build(Ctx(state, width: 40, height: 24)));
         await Assert.That(string.Join("\n", rows)).Contains("…");
         foreach (string line in rows)
         {
@@ -268,7 +268,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diagnostics_Empty_RendersPlaceholder()
     {
-        string text = WidgetFixtures.Joined(new CellForgeDiagnosticsPanel().Build(Ctx(new HarborUiState())));
+        string text = WidgetFixtures.Joined(new HarborDiagnosticsPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("No diagnostics reported.");
     }
 
@@ -282,7 +282,7 @@ public class CellForgeBuiltinPanelsTests
             new ChatLine(ChatRole.ToolResult, "✗ warning: deprecated API used"),
             new ChatLine(ChatRole.Error, "error MSB3021: could not copy"));
 
-        string text = WidgetFixtures.Joined(new CellForgeDiagnosticsPanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborDiagnosticsPanel().Build(Ctx(state)));
 
         await Assert.That(text).Contains("No diagnostics reported.")
             .Because("the panel draws what the core classified. Re-deriving it from transcript text "
@@ -296,7 +296,7 @@ public class CellForgeBuiltinPanelsTests
         var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error,
                 "csharp", "src/a.cs", 3, "CS0001: something broke"));
-        string text = WidgetFixtures.Joined(new CellForgeDiagnosticsPanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborDiagnosticsPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("✗");
         await Assert.That(text).Contains("CS0001");
     }
@@ -307,7 +307,7 @@ public class CellForgeBuiltinPanelsTests
         var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.ToolOutput, DiagnosticIssueSeverity.Warning,
                 "node", null, 0, "deprecated API used"));
-        string text = WidgetFixtures.Joined(new CellForgeDiagnosticsPanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborDiagnosticsPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("▲");
     }
 
@@ -318,7 +318,7 @@ public class CellForgeBuiltinPanelsTests
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "first broke"),
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "second broke"),
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "third broke"));
-        var panel = new CellForgeDiagnosticsPanel();
+        var panel = new HarborDiagnosticsPanel();
         var ctx = Ctx(state);
 
         IReadOnlyList<string> initial = WidgetFixtures.Rows(panel.Build(ctx));
@@ -340,7 +340,7 @@ public class CellForgeBuiltinPanelsTests
     {
         var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "only"));
-        var panel = new CellForgeDiagnosticsPanel();
+        var panel = new HarborDiagnosticsPanel();
         var ctx = Ctx(state);
 
         await Assert.That(panel.OnKey(UiKey.ForChar('k'), ctx)).IsTrue();
@@ -358,7 +358,7 @@ public class CellForgeBuiltinPanelsTests
         var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Warning, "node", "src/b.cs", 2, "warning text"),
             Issue(DiagnosticIssueSource.ToolOutput, DiagnosticIssueSeverity.Error, "csharp", "src/a.cs", 7, "error text"));
-        var panel = new CellForgeDiagnosticsPanel();
+        var panel = new HarborDiagnosticsPanel();
         var ctx = Ctx(state, height: 24);
 
         await Assert.That(panel.OnKey(UiKey.ForChar('f'), ctx)).IsTrue();
@@ -375,7 +375,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diagnostics_OnKey_UnknownKey_NotConsumed()
     {
-        var panel = new CellForgeDiagnosticsPanel();
+        var panel = new HarborDiagnosticsPanel();
         await Assert.That(panel.OnKey(UiKey.ForChar('z'), Ctx(new HarborUiState()))).IsFalse();
     }
 
@@ -389,7 +389,7 @@ public class CellForgeBuiltinPanelsTests
                 Cost = new CostSnapshot(1500, 300, 0.0042m)
             }
         };
-        string text = WidgetFixtures.Joined(new CellForgeTokenBreakdownPanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborTokenBreakdownPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("Token Breakdown");
         await Assert.That(text).Contains("1.5K");
         await Assert.That(text).Contains("300");
@@ -400,14 +400,14 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task TokenBreakdown_ZeroCost_RendersWithoutThrowing()
     {
-        string text = WidgetFixtures.Joined(new CellForgeTokenBreakdownPanel().Build(Ctx(new HarborUiState())));
+        string text = WidgetFixtures.Joined(new HarborTokenBreakdownPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("total");
     }
 
     [Test]
     public async Task Help_NullServices_RendersHotkeysSlashAndFallback()
     {
-        string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(new HarborUiState(), services: null)));
+        string text = WidgetFixtures.Joined(new HarborHelpPanel().Build(Ctx(new HarborUiState(), services: null)));
         await Assert.That(text).Contains("Alt+1..9");
         await Assert.That(text).Contains("F12");
         await Assert.That(text).Contains("/model");
@@ -417,7 +417,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Help_RendersEverySharedKeymapRow()
     {
-        string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(new HarborUiState(), services: null)));
+        string text = WidgetFixtures.Joined(new HarborHelpPanel().Build(Ctx(new HarborUiState(), services: null)));
         foreach (HelpKeymap.Entry hotkey in HelpKeymap.Rows)
         {
             await Assert.That(text).Contains(hotkey.Gesture);
@@ -444,7 +444,7 @@ public class CellForgeBuiltinPanelsTests
         var registry = new PanelRegistry();
         _ = registry.Register(new TestPanelProvider("stub-a", "Stub A", "stub"));
         var services = new PanelServices { PanelRegistry = registry };
-        string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(new HarborUiState(), services: services)));
+        string text = WidgetFixtures.Joined(new HarborHelpPanel().Build(Ctx(new HarborUiState(), services: services)));
         await Assert.That(text).Contains("Stub A");
         await Assert.That(text).DoesNotContain("Stub A  Stub A");
         await Assert.That(text).DoesNotContain("(no panels)");
@@ -457,7 +457,7 @@ public class CellForgeBuiltinPanelsTests
         _ = registry.Register(new TestPanelProvider("help", "Help", "stub"));
         _ = registry.Register(new TestPanelProvider("diag-x", "Diagnostics", "stub"));
         var services = new PanelServices { PanelRegistry = registry };
-        string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(new HarborUiState(), width: 80, services: services)));
+        string text = WidgetFixtures.Joined(new HarborHelpPanel().Build(Ctx(new HarborUiState(), width: 80, services: services)));
         string[] rows = text.Split('\n');
 
         string helpRow = rows.First(row => row.Contains("Help", StringComparison.Ordinal) && !row.Contains("Harbor", StringComparison.Ordinal));
@@ -488,7 +488,7 @@ public class CellForgeBuiltinPanelsTests
             },
         });
         var services = new PanelServices { Store = store, PanelRegistry = registry };
-        string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(store.State, width: 80, services: services)));
+        string text = WidgetFixtures.Joined(new HarborHelpPanel().Build(Ctx(store.State, width: 80, services: services)));
         string[] rows = text.Split('\n');
         string helpRow = rows.First(row => row.Contains("  Help ", StringComparison.Ordinal));
         string todoRow = rows.First(row => row.Contains("Todo List", StringComparison.Ordinal));
@@ -504,7 +504,7 @@ public class CellForgeBuiltinPanelsTests
     {
         var store = SeededStore("help", 48);
         var services = new PanelServices { Store = store };
-        bool consumed = new CellForgeHelpPanel().OnKey(UiKey.ForChar('?'), Ctx(store.State, services: services));
+        bool consumed = new HarborHelpPanel().OnKey(UiKey.ForChar('?'), Ctx(store.State, services: services));
         await Assert.That(consumed).IsTrue();
         await Assert.That(store.State.Ui.PanelStates["help"]).IsEqualTo(TuiPanelState.Visible);
     }
@@ -512,21 +512,21 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Help_OnKey_WithoutStore_StillConsumed()
     {
-        bool consumed = new CellForgeHelpPanel().OnKey(UiKey.ForChar('?'), Ctx(new HarborUiState()));
+        bool consumed = new HarborHelpPanel().OnKey(UiKey.ForChar('?'), Ctx(new HarborUiState()));
         await Assert.That(consumed).IsTrue();
     }
 
     [Test]
     public async Task Help_OnKey_OtherKey_NotConsumed()
     {
-        bool consumed = new CellForgeHelpPanel().OnKey(UiKey.ForChar('x'), Ctx(new HarborUiState()));
+        bool consumed = new HarborHelpPanel().OnKey(UiKey.ForChar('x'), Ctx(new HarborUiState()));
         await Assert.That(consumed).IsFalse();
     }
 
     [Test]
     public async Task Logs_NullServices_RendersFallback()
     {
-        string text = WidgetFixtures.Joined(new CellForgeLogsPanel().Build(Ctx(new HarborUiState(), services: null)));
+        string text = WidgetFixtures.Joined(new HarborLogsPanel().Build(Ctx(new HarborUiState(), services: null)));
         await Assert.That(text).Contains("not registered");
     }
 
@@ -534,7 +534,7 @@ public class CellForgeBuiltinPanelsTests
     public async Task Logs_EmptyBuffer_RendersPlaceholder()
     {
         var services = new PanelServices { Diagnostics = new InMemoryDiagnosticsPanel() };
-        string text = WidgetFixtures.Joined(new CellForgeLogsPanel().Build(Ctx(new HarborUiState(), services: services)));
+        string text = WidgetFixtures.Joined(new HarborLogsPanel().Build(Ctx(new HarborUiState(), services: services)));
         await Assert.That(text).Contains("No log entries yet.");
     }
 
@@ -544,7 +544,7 @@ public class CellForgeBuiltinPanelsTests
         var diagnostics = new InMemoryDiagnosticsPanel();
         diagnostics.Log(LogLevel.Warning, "Harbor.Core.AgentLoop", "hello world");
         var services = new PanelServices { Diagnostics = diagnostics };
-        string text = WidgetFixtures.Joined(new CellForgeLogsPanel().Build(Ctx(new HarborUiState(), services: services)));
+        string text = WidgetFixtures.Joined(new HarborLogsPanel().Build(Ctx(new HarborUiState(), services: services)));
         await Assert.That(text).Contains("WARN");
         await Assert.That(text).Contains("AgentLoop");
         await Assert.That(text).Contains("hello world");
@@ -558,14 +558,14 @@ public class CellForgeBuiltinPanelsTests
         diagnostics.Log(LogLevel.Information, "Harbor.Core.Info", "info body");
         diagnostics.Log(LogLevel.Warning, "Harbor.Core.Warn", "warn body");
         diagnostics.Log(LogLevel.Error, "Harbor.Core.Error", "error body");
-        var panel = new CellForgeLogsPanel();
+        var panel = new HarborLogsPanel();
         var ctx = Ctx(
             new HarborUiState(),
             width: 80,
             height: 24,
             services: new PanelServices { Diagnostics = diagnostics });
 
-        IReadOnlyList<PanelLine> rows = panel.BuildLines(ctx);
+        IReadOnlyList<PanelLine> rows = panel.BuildRows(ctx);
         PanelLine filter = rows.Single(r => r.Text.StartsWith("filter:", StringComparison.Ordinal));
         await Assert.That(filter.Spans).IsNotNull();
         await Assert.That(filter.Spans!.Any(s => s.Text == "DEBUG " && s.Kind == PanelLineKind.Debug)).IsTrue();
@@ -599,7 +599,7 @@ public class CellForgeBuiltinPanelsTests
     {
         var store = SeededStore("logs", 10);
         var services = new PanelServices { Store = store };
-        bool consumed = new CellForgeLogsPanel().OnKey(new UiKey(UiKeyCode.F12), Ctx(store.State, services: services));
+        bool consumed = new HarborLogsPanel().OnKey(new UiKey(UiKeyCode.F12), Ctx(store.State, services: services));
         await Assert.That(consumed).IsTrue();
         await Assert.That(store.State.Ui.PanelStates["logs"]).IsEqualTo(TuiPanelState.Visible);
     }
@@ -607,14 +607,14 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Logs_OnKey_OtherKey_NotConsumed()
     {
-        bool consumed = new CellForgeLogsPanel().OnKey(UiKey.ForChar('x'), Ctx(new HarborUiState()));
+        bool consumed = new HarborLogsPanel().OnKey(UiKey.ForChar('x'), Ctx(new HarborUiState()));
         await Assert.That(consumed).IsFalse();
     }
 
     [Test]
     public async Task TokenBreakdown_OnKey_NeverConsumes()
     {
-        var panel = new CellForgeTokenBreakdownPanel();
+        var panel = new HarborTokenBreakdownPanel();
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), Ctx(new HarborUiState()))).IsFalse();
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), Ctx(new HarborUiState()))).IsFalse();
     }
@@ -624,7 +624,7 @@ public class CellForgeBuiltinPanelsTests
     {
         var state = WidgetFixtures.StateWithLines(new ChatLine(
             ChatRole.ToolResult, "[ ] Write code\n[x] Done thing\n[~] Doing other"));
-        var panel = new CellForgeTodoListPanel();
+        var panel = new HarborTodoListPanel();
         var ctx = Ctx(state, height: 24);
 
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
@@ -645,7 +645,7 @@ public class CellForgeBuiltinPanelsTests
         var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, body, "tc1"));
-        var panel = new CellForgeDiffPreviewPanel();
+        var panel = new HarborDiffPreviewPanel();
         var ctx = Ctx(state, width: 80, height: 12);
 
         string list = WidgetFixtures.Joined(panel.Build(ctx));
@@ -668,7 +668,7 @@ public class CellForgeBuiltinPanelsTests
         diagnostics.Log(LogLevel.Information, "Harbor.Core.First", "first message");
         diagnostics.Log(LogLevel.Warning, "Harbor.Core.Second", "second message");
         diagnostics.Log(LogLevel.Error, "Harbor.Core.Third", "third message");
-        var panel = new CellForgeLogsPanel();
+        var panel = new HarborLogsPanel();
         var ctx = Ctx(new HarborUiState(), services: new PanelServices { Diagnostics = diagnostics });
 
         await Assert.That(panel.OnKey(UiKey.ForChar('k'), ctx)).IsTrue();
@@ -701,7 +701,7 @@ public class CellForgeBuiltinPanelsTests
                 ],
             },
         };
-        var panel = new CellForgeToolsPanel();
+        var panel = new HarborToolsPanel();
         var ctx = Ctx(state, width: 80, height: 20);
 
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
@@ -729,7 +729,7 @@ public class CellForgeBuiltinPanelsTests
             session.AppendOutput("output-" + i);
         }
 
-        var panel = new CellForgeTerminalPanel(() => session);
+        var panel = new HarborTerminalPanel(() => session);
         var ctx = Ctx(new HarborUiState(), width: 80, height: 8);
 
         string tail = WidgetFixtures.Joined(panel.Build(ctx));
@@ -758,7 +758,7 @@ public class CellForgeBuiltinPanelsTests
                 FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot)
             },
         });
-        var panel = new CellForgeFileTreePanel();
+        var panel = new HarborFileTreePanel();
         var ctx = Ctx(store.State, services: new PanelServices { Store = store });
 
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
@@ -781,7 +781,7 @@ public class CellForgeBuiltinPanelsTests
                 .Add("stub-a", 32)
                 .Add("help", 48)));
         var services = new PanelServices { Store = store, PanelRegistry = registry };
-        var panel = new CellForgeHelpPanel();
+        var panel = new HarborHelpPanel();
         var ctx = Ctx(store.State, services: services);
 
         // First selectable action is the one listed panel.
@@ -801,14 +801,14 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task FileTree_Build_RendersHeader()
     {
-        string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(Ctx(new HarborUiState())));
+        string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("File Tree");
     }
 
     [Test]
     public async Task FileTree_OnKey_NavigationKeys_Consumed()
     {
-        var panel = new CellForgeFileTreePanel();
+        var panel = new HarborFileTreePanel();
         var ctx = Ctx(new HarborUiState());
         await Assert.That(panel.OnKey(UiKey.ForChar('j'), ctx)).IsTrue();
         await Assert.That(panel.OnKey(UiKey.ForChar('k'), ctx)).IsTrue();
@@ -820,14 +820,14 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task FileTree_OnKey_UnknownKey_NotConsumed()
     {
-        bool consumed = new CellForgeFileTreePanel().OnKey(UiKey.ForChar('z'), Ctx(new HarborUiState()));
+        bool consumed = new HarborFileTreePanel().OnKey(UiKey.ForChar('z'), Ctx(new HarborUiState()));
         await Assert.That(consumed).IsFalse();
     }
 
     [Test]
     public async Task FileTree_BuildAfterNavigationKeys_StaysConsistent()
     {
-        var panel = new CellForgeFileTreePanel();
+        var panel = new HarborFileTreePanel();
         var ctx = Ctx(new HarborUiState());
         _ = panel.OnKey(UiKey.ForChar('j'), ctx);
         _ = panel.OnKey(UiKey.ForChar('k'), ctx);
@@ -862,7 +862,7 @@ public class CellForgeBuiltinPanelsTests
             },
         };
 
-        string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(Ctx(state)));
         await Assert.That(text).Contains("alpha.txt");
     }
 
@@ -880,7 +880,7 @@ public class CellForgeBuiltinPanelsTests
             },
         };
 
-        string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(
+        string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(
             Ctx(state, services: new PanelServices { Store = store, FileTrees = loader })));
 
         await Assert.That(loader.Requests.Count).IsEqualTo(1);
@@ -896,7 +896,7 @@ public class CellForgeBuiltinPanelsTests
         // No IFileTreeLoader in the bag: the panel must still render, and must
         // not have quietly become a filesystem reader again.
         var store = HarborAppReducer.CreateStore();
-        string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(
+        string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(
             Ctx(new HarborUiState(), services: new PanelServices { Store = store })));
         await Assert.That(text).Contains("File Tree");
     }
@@ -907,7 +907,7 @@ public class CellForgeBuiltinPanelsTests
         // The degraded path has no loader to call, so nothing about the request
         // branch may dereference null. Two frames, to be sure it is stable and
         // not just survivable once.
-        var panel = new CellForgeFileTreePanel();
+        var panel = new HarborFileTreePanel();
         var store = HarborAppReducer.CreateStore();
         var services = new PanelServices { Store = store };
         _ = WidgetFixtures.Joined(panel.Build(Ctx(new HarborUiState(), services: services)));
@@ -935,7 +935,7 @@ public class CellForgeBuiltinPanelsTests
         };
 
         var services = new PanelServices { Store = store, FileTrees = new RecordingLoader() };
-        var panel = new CellForgeFileTreePanel();
+        var panel = new HarborFileTreePanel();
         var ctx = Ctx(state, services: services);
 
         await Assert.That(WidgetFixtures.Joined(panel.Build(ctx))).Contains("x");
@@ -966,7 +966,7 @@ public class CellForgeBuiltinPanelsTests
             },
         };
 
-        var panel = new CellForgeFileTreePanel();
+        var panel = new HarborFileTreePanel();
         var services = new PanelServices { Store = store };
         bool consumed = panel.OnKey(new UiKey(UiKeyCode.Enter), Ctx(state, services: services));
 
@@ -1000,7 +1000,7 @@ public class CellForgeBuiltinPanelsTests
             dir,
             [new FileTreeEntry("src", child, true, false)]));
 
-        var panel = new CellForgeFileTreePanel();
+        var panel = new HarborFileTreePanel();
         var services = new PanelServices { Store = store, FileTrees = new RecordingLoader() };
         var ctx = Ctx(store.State, services: services);
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
@@ -1038,12 +1038,12 @@ public class CellForgeBuiltinPanelsTests
             },
         };
 
-        string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(Ctx(state)));
         await Assert.That(text).Contains("├── a1");
         await Assert.That(text).Contains("└── b.txt");
         await Assert.That(text).Contains("│   └── leaf.txt");
 
-        _ = new CellForgeFileTreePanel().OnKey(UiKey.ForChar('r'), Ctx(state, services: new PanelServices { Store = store }));
+        _ = new HarborFileTreePanel().OnKey(UiKey.ForChar('r'), Ctx(state, services: new PanelServices { Store = store }));
         await Assert.That(store.State.Workspace.IsFileTreeNodeExpanded("file-tree", root + "/a")).IsTrue()
             .Because("refresh invalidates the listing, not which nodes the user opened");
     }
@@ -1064,7 +1064,7 @@ public class CellForgeBuiltinPanelsTests
             },
         };
 
-        string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(Ctx(state, width: 30)));
+        string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(Ctx(state, width: 30)));
         await Assert.That(text).DoesNotContain(longName);
         await Assert.That(text).Contains("…");
     }
@@ -1089,7 +1089,7 @@ public class CellForgeBuiltinPanelsTests
             },
         };
 
-        string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(Ctx(state)));
+        string text = WidgetFixtures.Joined(new HarborFileTreePanel().Build(Ctx(state)));
         await Assert.That(text).DoesNotContain("ghost.txt");
     }
 

@@ -11,7 +11,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///     <c>ElementId</c>, commit 249a963). One rule, three carriers:
 ///     <list type="bullet">
 ///         <item><description><see cref="IProjector{TState}.ScreenId"/>: the screen key.</description></item>
-///         <item><description><c>CellForgePanelBase.Id</c>: the panel key (dock, focus, Alt+1..9).</description></item>
+///         <item><description><c>PanelProviderBase.Id</c>: the panel key (dock, focus, Alt+1..9).</description></item>
 ///         <item><description><see cref="TimelineLayoutCache.PinAnchor"/>: the timeline key (a block reference).</description></item>
 ///     </list>
 ///     The key is a frame invariant: for one logical entity it never changes as a
@@ -87,15 +87,15 @@ public class KeyIdentityStabilityTests
 
     // ── Panel key ───────────────────────────────────────────────────────────
 
-    private static readonly CellForgePanelBase[] BuiltinPanels =
+    private static readonly PanelProviderBase[] BuiltinPanels =
     [
-        new CellForgeHelpPanel(),
-        new CellForgeTodoListPanel(),
-        new CellForgeDiffPreviewPanel(),
-        new CellForgeFileTreePanel(),
-        new CellForgeTokenBreakdownPanel(),
-        new CellForgeDiagnosticsPanel(),
-        new CellForgeLogsPanel(),
+        new HarborHelpPanel(),
+        new HarborTodoListPanel(),
+        new HarborDiffPreviewPanel(),
+        new HarborFileTreePanel(),
+        new HarborTokenBreakdownPanel(),
+        new HarborDiagnosticsPanel(),
+        new HarborLogsPanel(),
     ];
 
     [Test]
@@ -134,8 +134,8 @@ public class KeyIdentityStabilityTests
         // Routing follows the key captured at registration, not the provider's
         // identity. Moving a provider to another key is an explicit unregister
         // plus register, never a side effect of a frame.
-        var help = new CellForgeHelpPanel();
-        var logs = new CellForgeLogsPanel();
+        var help = new HarborHelpPanel();
+        var logs = new HarborLogsPanel();
         var registry = new PanelRegistry();
 
         await Assert.That(registry.Register(help).IsSuccess).IsTrue();

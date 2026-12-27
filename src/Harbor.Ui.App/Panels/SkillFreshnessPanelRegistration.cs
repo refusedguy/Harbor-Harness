@@ -1,11 +1,11 @@
 using Harbor.Ui.App.Projection;
 
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 // ── skill-freshness opt-in (issue #23 slice 2) ─────────────────────────────
 
 // KILLER_FEATURES §2.7 Feature 10 (Orca `SkillFreshnessStatusPill.tsx`):
-// host opt-in for `CellForgeSkillFreshnessPanel`. The panel is deliberately NOT
+// host opt-in for `HarborSkillFreshnessPanel`. The panel is deliberately NOT
 // a renderer builtin — `RegisterBuiltinPanels` keeps exactly the 9 panels in
 // Spectre Alt+1..9 slot order (pinned by `PanelWiringTests`), and this 10th
 // panel takes no Alt slot. Hosts opt in explicitly through the registration
@@ -14,7 +14,7 @@ namespace Harbor.Tui.CellForge.Panels;
 // The CLI wires it when `HARBOR_SKILL_FRESHNESS=1` (see
 // `SkillFreshnessStartup.TryRegisterPanel`); tests and other hosts call the
 // extension directly. Re-seeding after registration is safe:
-// `CellForgePanelRegistry.EnsureSeeded` preserves already-known panel states.
+// `HarborPanelCatalog.EnsureSeeded` preserves already-known panel states.
 
 /// <summary>
 ///     Opt-in registration for the skill-freshness panel (KILLER_FEATURES
@@ -27,15 +27,15 @@ public static class SkillFreshnessPanelRegistration
     public const string OptInVariable = "HARBOR_SKILL_FRESHNESS";
 
     /// <summary>
-    ///     Register <see cref="CellForgeSkillFreshnessPanel" /> over the
+    ///     Register <see cref="HarborSkillFreshnessPanel" /> over the
     ///     host-shared <paramref name="model" /> (in-place replace on
     ///     duplicate id, same rule as every other provider).
     /// </summary>
-    public static void RegisterSkillFreshness(this CellForgePanelRegistry panels, SkillFreshnessModel model)
+    public static void RegisterSkillFreshness(this HarborPanelCatalog panels, SkillFreshnessModel model)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(panels);
         Harbor.Abstractions.Extensions.Ensure.NotNull(model);
-        panels.Register(new CellForgeSkillFreshnessPanel(model));
+        panels.Register(new HarborSkillFreshnessPanel(model));
     }
 
     /// <summary>True when the host asked for the freshness panel via the environment.</summary>

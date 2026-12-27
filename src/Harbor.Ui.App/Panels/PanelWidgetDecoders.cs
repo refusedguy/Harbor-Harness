@@ -1,6 +1,5 @@
-using Harbor.Ui.App.Panels;
 
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Priority-ordered widget decoder: tries one widget shape and flattens it

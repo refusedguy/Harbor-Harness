@@ -1,10 +1,9 @@
-using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 // ── skill-freshness (Right/40, pure) ─────────────────────────────────────────
 
@@ -21,18 +20,18 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     <see cref="SkillFreshnessModel"/> (<c>✓ current</c> / <c>● changed</c> /
 ///     <c>? untracked</c> / <c>✗ missing</c>). Non-interactive.
 /// </summary>
-public sealed class CellForgeSkillFreshnessPanel : IPanelProvider
+public sealed class HarborSkillFreshnessPanel : IPanelProvider
 {
     private readonly SkillFreshnessModel _model;
 
     /// <summary>Create a panel with a fresh model (host registration path).</summary>
-    public CellForgeSkillFreshnessPanel()
+    public HarborSkillFreshnessPanel()
         : this(new SkillFreshnessModel())
     {
     }
 
     /// <summary>Create a panel over an explicit model (tests drive pills through it).</summary>
-    internal CellForgeSkillFreshnessPanel(SkillFreshnessModel model)
+    internal HarborSkillFreshnessPanel(SkillFreshnessModel model)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
     }

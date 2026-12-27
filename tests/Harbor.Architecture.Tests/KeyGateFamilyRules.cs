@@ -87,10 +87,10 @@
 //   consumed — the chord never reached the composer behind it.
 //     SetupChecklistOverlay.HandleKey        product input loop — LIVE
 //     WhichKeyHelpOverlay.HandleKey          '?', legacy ConsoleKeyInfo
-//     CellForgeHelpPanel.OnKey               mounted panel
-//     CellForgeFileTreePanel.OnKey           mounted panel
-//     CellForgeDiagnosticsPanel.OnKey        mounted panel
-//     CellForgeSubagentsPanel.OnKey          mounted panel
+//     HarborHelpPanel.OnKey               mounted panel
+//     HarborFileTreePanel.OnKey           mounted panel
+//     HarborDiagnosticsPanel.OnKey        mounted panel
+//     HarborSubagentsPanel.OnKey          mounted panel
 //
 //   THE SIXTH CORRECTION, AND IT OVERTURNED THE MODEL: those six are NOT a third
 //   family. Measured, none of the six holds a text buffer, and five of the six
@@ -473,24 +473,24 @@ public class KeyGateFamilyRules
         new("SetupChecklistOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SetupChecklistOverlay.cs"),
         new("ContextBreakdownOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/ContextBreakdownOverlay.cs"),
         new("WhichKeyHelpOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/WhichKeyHelpOverlay.cs"),
-        new("CellForgeHelpPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeHelpPanel.cs"),
-        new("CellForgeFileTreePanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeFileTreePanel.cs"),
-        new("CellForgeDiagnosticsPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeDiagnosticsPanel.cs"),
-        new("CellForgeSubagentsPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeSubagentsPanel.cs"),
+        new("HarborHelpPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborHelpPanel.cs"),
+        new("HarborFileTreePanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborFileTreePanel.cs"),
+        new("HarborDiagnosticsPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborDiagnosticsPanel.cs"),
+        new("HarborSubagentsPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborSubagentsPanel.cs"),
         // PR comment cards (#1488): j/k/space navigation with no text buffer;
         // the Char gate is the buffer one (refuse Ctrl/Alt/Meta, admit Shift's
         // J/K), the same family as the other navigable cell panels above.
-        new("CellForgePrCommentCardsPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgePrCommentCardsPanel.cs"),
+        new("HarborPrCommentCardsPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborPrCommentCardsPanel.cs"),
         // Panel list widgets with the shared command-modifier gate (refuse
         // Ctrl/Alt, admit Shift): Todo filters/selects, Logs filters/clears,
         // Tools filters/selects, Terminal scrolls, and the shared PanelKeys
         // helper they route through. All hold no text buffer and admit their
         // shifted runes (F/C/K/J).
-        new("CellForgeTodoListPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeTodoListPanel.cs"),
-        new("CellForgeLogsPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeLogsPanel.cs"),
-        new("CellForgeToolsPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeToolsPanel.cs"),
-        new("CellForgeTerminalPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeTerminalPanel.cs"),
-        new("PanelKeys", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/PanelView.cs"),
+        new("HarborTodoListPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborTodoListPanel.cs"),
+        new("HarborLogsPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborLogsPanel.cs"),
+        new("HarborToolsPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborToolsPanel.cs"),
+        new("HarborTerminalPanel", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/Providers/HarborTerminalPanel.cs"),
+        new("PanelKeys", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Panels/PanelView.cs"),
         // Live sub-agent card: j/k/space navigation plus Enter/Esc transcript
         // navigation with no text buffer; the Char gate is the buffer one
         // (refuse Ctrl/Alt, admit Shift), same family as the keyed panels above.
@@ -801,11 +801,11 @@ public class KeyGateFamilyRules
         _ = store.Dispatch(new HarborAppMsg.FocusPanel("help"));
         var ctx = new PanelContext(store.State, 80, 24, new PanelServices { Store = store });
 
-        await Assert.That(new CellForgeHelpPanel().OnKey(UiKey.ForChar('?'), ctx)).IsTrue()
+        await Assert.That(new HarborHelpPanel().OnKey(UiKey.ForChar('?'), ctx)).IsTrue()
             .Because("the plain '?' still toggles the help panel");
-        await Assert.That(new CellForgeHelpPanel().OnKey(UiKey.ForChar('?', KeyModifierSet.Ctrl), ctx)).IsFalse()
+        await Assert.That(new HarborHelpPanel().OnKey(UiKey.ForChar('?', KeyModifierSet.Ctrl), ctx)).IsFalse()
             .Because("Ctrl+? is a chord; the panel holds no buffer and must not claim it");
-        await Assert.That(new CellForgeHelpPanel().OnKey(UiKey.ForChar('?', KeyModifierSet.Shift), ctx)).IsTrue()
+        await Assert.That(new HarborHelpPanel().OnKey(UiKey.ForChar('?', KeyModifierSet.Shift), ctx)).IsTrue()
             .Because("'?' IS a shifted rune, so the gate must admit Shift — the same reason the setup guide "
                 + "keeps its '?' dismiss key");
 
@@ -816,9 +816,9 @@ public class KeyGateFamilyRules
         // would have measured the panel, not the gate.
         (IPanelProvider Panel, char Chord, char Shifted)[] cursors =
         [
-            (new CellForgeFileTreePanel(), 'j', 'J'),
-            (new CellForgeDiagnosticsPanel(), 'j', 'J'),
-            (new CellForgeSubagentsPanel(), 'r', 'R'),
+            (new HarborFileTreePanel(), 'j', 'J'),
+            (new HarborDiagnosticsPanel(), 'j', 'J'),
+            (new HarborSubagentsPanel(), 'r', 'R'),
         ];
 
         foreach ((IPanelProvider panel, char chord, char shifted) in cursors)

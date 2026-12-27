@@ -1,9 +1,8 @@
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native diagnostics panel: transcript errors classified via
@@ -11,7 +10,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     selectable with j/k/PgUp/PgDn, <c>f</c> limits the list to errors, and
 ///     Enter expands the selected issue's origin, producer and full message.
 /// </summary>
-public sealed class CellForgeDiagnosticsPanel : CellForgePanelBase
+public sealed class HarborDiagnosticsPanel : PanelProviderBase
 {
     private readonly object _gate = new();
     private readonly PanelCursorState _cursor = new("diagnostics");

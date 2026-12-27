@@ -1,10 +1,9 @@
-using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native todo-list panel: the freshest <c>[ ]</c> / <c>[~]</c> /
@@ -13,7 +12,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     <c>f</c> cycles the status filter and j/k/PgUp/PgDn scroll the visible
 ///     window without leaving the panel.
 /// </summary>
-public sealed class CellForgeTodoListPanel : CellForgePanelBase
+public sealed class HarborTodoListPanel : PanelProviderBase
 {
     private enum TodoFilter : byte
     {

@@ -10,6 +10,7 @@
 using System.Text;
 using EngineInput = Harbor.Tui.CellForge.Input;
 
+using Harbor.Ui.App.Panels;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -23,7 +24,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 ///     into <see cref="Lines"/>, which is what the headless attach/detach test
 ///     observes (VirtualInputSource-style, no real PTY).
 /// </summary>
-public sealed class FloatingTerminalSession
+public sealed class FloatingTerminalSession : ITerminalPanelSession
 {
     private const string Prompt = "$ ";
     private readonly List<string> _lines = [Prompt];

@@ -1,9 +1,8 @@
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native help panel: shared <see cref="HelpKeymap"/> hotkey rows, one
@@ -11,7 +10,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     Rows are selectable; Enter opens the selected panel or pre-fills the
 ///     selected slash command in the composer, and <c>?</c> closes the panel.
 /// </summary>
-public sealed class CellForgeHelpPanel : CellForgePanelBase
+public sealed class HarborHelpPanel : PanelProviderBase
 {
     private enum HelpActionKind : byte
     {

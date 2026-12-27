@@ -1,10 +1,9 @@
-using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native tools panel: the structured tool-call snapshots the reducer
@@ -12,7 +11,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     <c>f</c> filters by status, and Enter shows the call's arguments, result and
 ///     diff metadata in a scrollable detail block.
 /// </summary>
-public sealed class CellForgeToolsPanel : CellForgePanelBase
+public sealed class HarborToolsPanel : PanelProviderBase
 {
     private enum ToolFilter : byte
     {

@@ -7,31 +7,31 @@ using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-///     Contract tests for <see cref="CellForgeSkillFreshnessPanel" /> (issue #23,
+///     Contract tests for <see cref="HarborSkillFreshnessPanel" /> (issue #23,
 ///     skill freshness pill slice 1): identity (<c>skill-freshness</c> id),
 ///     <c>Build</c> rendering pill rows from an injected
 ///     <see cref="SkillFreshnessModel" />, and non-interactive <c>OnKey</c>.
 ///     The panel is host-registered (opt-in), not a renderer builtin.
 /// </summary>
-public class CellForgeSkillFreshnessPanelTests
+public class HarborSkillFreshnessPanelTests
 {
     private static PanelContext Ctx(HarborUiState state, int width = 80, int height = 24, PanelServices? services = null) =>
         new(state, width, height, services);
 
-    private static CellForgeSkillFreshnessPanel WithModel(out SkillFreshnessModel model)
+    private static HarborSkillFreshnessPanel WithModel(out SkillFreshnessModel model)
     {
         model = new SkillFreshnessModel();
         model.SetSkills([
             new SkillFreshnessEntry("code-review", "aa", "aa"),
             new SkillFreshnessEntry("drifted", "aa", "bb"),
         ]);
-        return new CellForgeSkillFreshnessPanel(model);
+        return new HarborSkillFreshnessPanel(model);
     }
 
     [Test]
     public async Task Contract_Id_Title_Placement_Size()
     {
-        var panel = new CellForgeSkillFreshnessPanel();
+        var panel = new HarborSkillFreshnessPanel();
         await Assert.That(panel.Id).IsEqualTo("skill-freshness");
         await Assert.That(panel.Title).IsEqualTo("Skills");
         await Assert.That(panel.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Right);
@@ -41,14 +41,14 @@ public class CellForgeSkillFreshnessPanelTests
     [Test]
     public async Task Build_Returns_CellRows_NotSpectreWidgets()
     {
-        object? widget = new CellForgeSkillFreshnessPanel().Build(Ctx(new HarborUiState()));
+        object? widget = new HarborSkillFreshnessPanel().Build(Ctx(new HarborUiState()));
         await Assert.That(widget is IReadOnlyList<string>).IsTrue();
     }
 
     [Test]
     public async Task Build_Empty_RendersPlaceholder()
     {
-        string text = WidgetFixtures.Joined(new CellForgeSkillFreshnessPanel().Build(Ctx(new HarborUiState())));
+        string text = WidgetFixtures.Joined(new HarborSkillFreshnessPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("Skills (0)");
         await Assert.That(text).Contains("No skills installed.");
     }

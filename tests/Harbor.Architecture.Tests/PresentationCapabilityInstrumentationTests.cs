@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Panels;
 // PresentationCapabilityInstrumentationTests.cs — the probe must read the
 // PRODUCT's IL, not the coverage instrumenter's.
 //
@@ -70,7 +71,7 @@ public sealed class PresentationCapabilityInstrumentationTests
     {
         var product = new TypeDefinition(
             "Harbor.Tui.CellForge.Panels",
-            "CellForgeFileTreePanel",
+            "HarborFileTreePanel",
             TypeAttributes.Class | TypeAttributes.Public);
 
         await Assert.That(IlCapabilityProbe.IsInstrumentationInjected(product)).IsFalse();
@@ -84,7 +85,7 @@ public sealed class PresentationCapabilityInstrumentationTests
         // skip removes is the instrumenter's body, never the product's.
         var product = new TypeDefinition(
             "Harbor.Tui.CellForge.Panels",
-            "CellForgeFileTreePanel",
+            "HarborFileTreePanel",
             TypeAttributes.Class | TypeAttributes.Public);
 
         await Assert.That(IlCapabilityProbe.IsInstrumentationInjected(product)).IsFalse();
@@ -125,7 +126,7 @@ public sealed class PresentationCapabilityInstrumentationTests
     {
         var product = new TypeDefinition(
             "Harbor.Tui.CellForge.Panels",
-            "CellForgeFileTreePanel",
+            "HarborFileTreePanel",
             TypeAttributes.Class | TypeAttributes.Public);
         var tracker = new TypeDefinition(
             TrackerNamespace,
@@ -160,7 +161,7 @@ public sealed class PresentationCapabilityInstrumentationTests
     ///         The two fixture types carry DIFFERENT capabilities — the tracker
     ///         writes files (that is what the real tracker does) and the product
     ///         type enumerates directories (that is what the real
-    ///         <c>CellForgeFileTreePanel</c> used to do) — so the two hits are
+    ///         <c>HarborFileTreePanel</c> used to do) — so the two hits are
     ///         told apart by the RULE that fired, not by the name of the type
     ///         they belong to.
     ///     </para>
@@ -191,7 +192,7 @@ public sealed class PresentationCapabilityInstrumentationTests
         TypeDefinition product = TypeWithAFieldOf(
             module,
             "Harbor.Tui.CellForge.Panels",
-            "CellForgeFileTreePanel",
+            "HarborFileTreePanel",
             "System.IO",
             "Directory");
 

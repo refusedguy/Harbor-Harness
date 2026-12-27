@@ -1,12 +1,8 @@
 using System.Collections.Immutable;
-using System.Text;
-using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.App.Panels;
-using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cards for PR review comments (#1488). Each card shows author,
@@ -35,10 +31,9 @@ namespace Harbor.Tui.CellForge.Panels;
 ///         <c>AssistantMarkdownBlock.IsExpanded</c>, and render-thread only.
 ///     </para>
 /// </remarks>
-public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
+public sealed class HarborPrCommentCardsPanel : PanelProviderBase
 {
     private readonly object _gate = new();
-    private readonly CodeSyntaxTokenizer _tokenizer = new();
     private int _fallbackCursor;
     private bool _expanded;
 
@@ -66,7 +61,7 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
             expanded = _expanded;
         }
 
-        List<string> text = Rows(cards, cursor, expanded, _tokenizer, ctx.Width);
+        List<string> text = Rows(cards, cursor, expanded, ctx.Width);
         var rows = new List<PanelLine>(text.Count);
         for (int i = 0; i < text.Count; i++)
         {
@@ -179,7 +174,6 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
         ImmutableArray<PrCommentCard> cards,
         int cursor,
         bool expanded,
-        CodeSyntaxTokenizer tokenizer,
         int width)
     {
         int contentWidth = Math.Max(1, width - 4);
@@ -223,18 +217,9 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
                 continue;
             }
 
-            var text = new StringBuilder();
-            bool inBlockComment = false;
             for (int c = 0; c < card.CodeContext.Length; c++)
             {
-                text.Clear().Append("  │ ");
-                var spans = tokenizer.TokenizeLine(card.CodeContext[c].AsSpan(), card.Language, ref inBlockComment);
-                for (int s = 0; s < spans.Count; s++)
-                {
-                    text.Append(spans[s].Text);
-                }
-
-                rows.Add(Clip(text.ToString(), contentWidth));
+                rows.Add(Clip("  │ " + card.CodeContext[c], contentWidth));
             }
         }
 

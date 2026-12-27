@@ -18,7 +18,7 @@ internal sealed class ReplPanelCoordinator(
     CellForgeReplRunner host,
     CellForgeOptionalServices optional)
 {
-    private CellForgePanelRegistry? _owner;
+    private HarborPanelCatalog? _owner;
     private PanelServices? _panelServices;
     private string _attachedPanelSignature = string.Empty;
     private bool _shellPanelKeyFocus;
@@ -51,15 +51,15 @@ internal sealed class ReplPanelCoordinator(
     private static string PanelFocusedHint(string title) =>
         $"Panel focused: {title} · Esc close · Tab back";
 
-    private CellForgePanelRegistry EnsureCreated()
+    private HarborPanelCatalog EnsureCreated()
     {
         if (_owner is not null)
         {
             return _owner;
         }
 
-        var owner = CellForgePanelRegistry.CreateDefault(optional.PanelRegistry);
-        owner.Register(new CellForgeTerminalPanel(() => host.Screen.FloatingTerminal.Session));
+        var owner = HarborPanelCatalog.CreateDefault(optional.PanelRegistry);
+        owner.Register(new HarborTerminalPanel(() => host.Screen.FloatingTerminal.Session));
         _owner = owner;
         _panelServices = new PanelServices
         {
@@ -79,7 +79,7 @@ internal sealed class ReplPanelCoordinator(
         return owner;
     }
 
-    private static HashSet<string> BuildEnabledPanelSet(CellForgePanelRegistry owner, UiSettings settings)
+    private static HashSet<string> BuildEnabledPanelSet(HarborPanelCatalog owner, UiSettings settings)
     {
         IReadOnlyList<IPanelProvider> all = owner.Registry.All;
         var enabled = new HashSet<string>(StringComparer.Ordinal);

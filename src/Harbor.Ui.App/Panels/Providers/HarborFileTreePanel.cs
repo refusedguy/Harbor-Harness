@@ -1,11 +1,10 @@
 using System.Collections.Immutable;
 using System.IO;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native file-tree panel: tree of the working directory, directories
@@ -14,7 +13,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     parent, r refreshes. Build only asks the injected loader; all I/O stays
 ///     off the render thread.
 /// </summary>
-public sealed class CellForgeFileTreePanel : CellForgePanelBase
+public sealed class HarborFileTreePanel : PanelProviderBase
 {
     private readonly PanelCursorState _cursor = new("file-tree");
 

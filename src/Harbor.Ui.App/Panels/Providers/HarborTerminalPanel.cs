@@ -1,29 +1,27 @@
-using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
-///     Cell-native terminal panel: shows the scrollback of the live floating
+///     Terminal panel: shows the scrollback of the live floating
 ///     terminal session when the host provides one, and an explicit idle state
 ///     otherwise. The provider never opens an OS process by itself; j/k/PgUp/PgDn
 ///     scroll the mirrored scrollback and End returns to the live tail.
 /// </summary>
-public sealed class CellForgeTerminalPanel : CellForgePanelBase
+public sealed class HarborTerminalPanel : PanelProviderBase
 {
-    private readonly Func<FloatingTerminalSession?>? _session;
+    private readonly Func<ITerminalPanelSession?>? _session;
     private readonly object _gate = new();
     private int _scroll;
 
     /// <summary>Create an idle terminal panel.</summary>
-    public CellForgeTerminalPanel()
+    public HarborTerminalPanel()
     {
     }
 
     /// <summary>Create a terminal panel with a live-session accessor.</summary>
-    public CellForgeTerminalPanel(Func<FloatingTerminalSession?> session)
+    public HarborTerminalPanel(Func<ITerminalPanelSession?> session)
     {
         _session = session;
     }
@@ -47,7 +45,7 @@ public sealed class CellForgeTerminalPanel : CellForgePanelBase
         {
             PanelView.Section("Terminal"),
         };
-        FloatingTerminalSession? session = _session?.Invoke();
+        ITerminalPanelSession? session = _session?.Invoke();
         if (session is null || !session.IsAlive)
         {
             rows.Add(PanelView.Rule(ctx.Width));
@@ -101,7 +99,7 @@ public sealed class CellForgeTerminalPanel : CellForgePanelBase
             return false;
         }
 
-        FloatingTerminalSession? session = _session?.Invoke();
+        ITerminalPanelSession? session = _session?.Invoke();
         if (session is null || !session.IsAlive)
         {
             return false;

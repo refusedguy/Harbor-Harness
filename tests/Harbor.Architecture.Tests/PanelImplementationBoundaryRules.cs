@@ -17,11 +17,11 @@
 //     prose of both files, at the exact lines the audit cited.
 //   * Zero `ctx.Services?.GetService<T>()` calls remain. The only occurrence of
 //     the string "ctx.Services" anywhere under a Panels directory is a comment at
-//     the `CellForgeSubagentsPanel` summary explaining that the locator is gone.
+//     the `HarborSubagentsPanel` summary explaining that the locator is gone.
 //   * The panels ARE unit-tested, with a hand-built bag and no container:
 //     tests/Harbor.Tui.CellForge.Tests/CellForgeBuiltinPanelsTests.cs builds
 //     `new PanelServices { Diagnostics = … }` and asserts on rendered rows;
-//     CellForgeSubagentsPanelTests.cs builds
+//     HarborSubagentsPanelTests.cs builds
 //     `new PanelServices { SessionStore = store, Sessions = manager, Store = uiStore }`.
 //   * The cited `ChatScreen` / `CellForgeDockPanel` methods "5 more methods the
 //     provider is threaded through" are comments and layout arithmetic. The file
@@ -137,7 +137,7 @@
 //     (`FromContainer_StillTakesTheContainerAtCompositionTime`), and this file does
 //     not touch it. `PanelServices` is not an `IPanelProvider`, so it is not swept
 //     here either.
-//   * `IPanelProvider` itself is an interface and is not swept; `CellForgePanelBase`
+//   * `IPanelProvider` itself is an interface and is not swept; `PanelProviderBase`
 //     is abstract and is not swept. Both are excluded by construction, not by name.
 //
 // NON-VACUITY
@@ -383,7 +383,7 @@ public sealed class PanelImplementationBoundaryRules
     {
         Type[] panels =
         [
-            .. typeof(CellForgePanelBase).Assembly
+            .. typeof(PanelProviderBase).Assembly
                 .GetExportedTypes()
                 .Where(t => !t.IsAbstract && typeof(IPanelProvider).IsAssignableFrom(t))
         ];
@@ -450,7 +450,7 @@ public sealed class PanelImplementationBoundaryRules
     {
         Type[] inTree =
         [
-            .. typeof(CellForgePanelBase).Assembly
+            .. typeof(PanelProviderBase).Assembly
                 .GetExportedTypes()
                 .Where(t => !t.IsAbstract && typeof(IPanelProvider).IsAssignableFrom(t))
         ];
@@ -528,7 +528,7 @@ public sealed class PanelImplementationBoundaryRules
         await Assert.That(typed.ToArray()).IsEmpty()
             .Because(
                 "a panel that reads its collaborators from the typed bag — exactly what "
-                + "CellForgeSubagentsPanel and every other panel does — is the SHAPE THE RULE IS FOR, and "
+                + "HarborSubagentsPanel and every other panel does — is the SHAPE THE RULE IS FOR, and "
                 + "must never be reported. A predicate broad enough to flag it would be pushed to 'no "
                 + "dependencies at all', which is not a better rule; it is a rule that blocks the fix. Read: "
                 + (typed.Count == 0 ? "(none)" : string.Join(" | ", typed)));

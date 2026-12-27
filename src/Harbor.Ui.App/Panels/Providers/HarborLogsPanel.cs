@@ -1,13 +1,12 @@
 using Harbor.Ui.Framework.Diagnostics;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native logs panel: live <c>ILogger</c> output surfaced from
@@ -16,7 +15,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     filter, <c>c</c> clears the buffer, Enter expands the selected message,
 ///     and <c>F12</c> toggles the panel.
 /// </summary>
-public sealed class CellForgeLogsPanel : CellForgePanelBase
+public sealed class HarborLogsPanel : PanelProviderBase
 {
     private enum LogFilter : byte
     {
