@@ -1,11 +1,15 @@
 # Demo GIFs — generation and intentional updates
 
-The README leads with four animated GIFs. They are not hand-made and they are not
-committed by hand: they are recorded by the `demo-gifs` workflow
-([`.github/workflows/demo.yml`](../.github/workflows/demo.yml)) from four VHS
-tapes, normalised onto a fixed frame cadence, checked against a numeric baseline
-manifest, and published to the workflow-owned `demo-gifs/regenerate` branch,
-which opens or updates a pull request against `dev`/`master`.
+The README leads with four animated GIFs of the real W16 **CellForge** shell.
+They are not hand-made and they are not committed by hand: the `demo-gifs`
+workflow ([`.github/workflows/demo.yml`](../.github/workflows/demo.yml)) runs
+four VHS tapes that present deterministic real-shell storyboards
+(`demo/storyboards.py`) through `harbor ui-debug --present`, normalises each
+capture against the scene's exact frame schedule, checks the result against a
+numeric baseline manifest, and publishes the assets to the workflow-owned
+`demo-gifs/regenerate` branch. The workflow opens or updates a PR when its token
+allows it; otherwise a tracking issue and `tools/open-demo-gifs-pr.sh` carry the
+same branch and commit.
 
 This document is the maintainer guide for **updating them on purpose**. It exists
 because "a regenerated GIF appeared in a commit" is ambiguous: it can mean a
@@ -22,27 +26,36 @@ already cost this repository a rollback.
 
 ## The four GIFs and where they land
 
-Each tape drives `harbor --demo`, which boots an **in-process mock LLM** and a
-throw-away `HOME`. No API key is involved and none is needed;
-[`demo/run-scene.sh`](../demo/run-scene.sh) unsets every `*_API_KEY` before the
-CLI starts, so a tape that accidentally reached a live provider would fail rather
-than record a model-dependent GIF.
+Each tape runs `demo/run-scene.sh <scene> cellforge`, which unsets every
+`*_API_KEY` before `harbor ui-debug <prepared-scenario> --present` paints the
+real W16 shell into the alternate screen. No API key, LLM or network is involved;
+the scenario uses the mock `demo/harbor-1` model identity and deterministic
+fixtures only.
 
-| Tape | GIF | Scene / renderer | README slot |
+| Tape | GIF | Real-shell storyboard | README slot |
 |---|---|---|---|
-| [`demo/hero.tape`](../demo/hero.tape) | `assets/demo/hero-compressed.gif` | `hero` on CellForge | the full-width lead image at the top of the README |
-| [`demo/markdown.tape`](../demo/markdown.tape) | `assets/demo/markdown-compressed.gif` | `markdown` on CellForge | left cell of the two-up row |
-| [`demo/approval.tape`](../demo/approval.tape) | `assets/demo/approval-compressed.gif` | `approval` on CellForge | right cell of the same two-up row |
-| [`demo/plain.tape`](../demo/plain.tape) | `assets/demo/plain-compressed.gif` | `hero` on the plain renderer | left cell of the row below |
+| [`demo/hero.tape`](../demo/hero.tape) | `assets/demo/hero-compressed.gif` | `hero`: animated welcome stage → workspace shell (sessions sidebar, context rail, composer) → typed prompt → streamed markdown → edit tool card → bash approval gate → settled | full-width lead image |
+| [`demo/markdown.tape`](../demo/markdown.tape) | `assets/demo/markdown-compressed.gif` | `markdown`: streaming markdown answer (heading, list, code, table) + docked Diff Preview panel resized live | left cell of the two-up row |
+| [`demo/approval.tape`](../demo/approval.tape) | `assets/demo/approval-compressed.gif` | `approval`: running bash card → permission gate → approve → test result → streamed summary | right cell of the same two-up row |
+| [`demo/plain.tape`](../demo/plain.tape) | `assets/demo/plain-compressed.gif` | `plain`: top-strip preset with open tabs and context rail, grouped Ctrl+P palette search, Settings (Appearance/Panels), full-page Diagnostics panel, context breakdown and model picker | left cell of the row below |
 
-Three of the four drive the **CellForge** backend, which is a cell-diff renderer:
-it owns the alternate screen and paints whole frames through a single backend
-write, so no output pipe may sit between it and the terminal. `run-scene.sh`
-therefore skips the scrub-and-pace stage for those three and gets the same
-guarantees one level down — the demo prints no nondeterministic tokens at all, and
-its playback holds each painted frame for `DEMO_CELLFORGE_STEP_MS`
-([`demo/toolchain.lock`](../demo/toolchain.lock)). Only `plain.tape` goes through
-the pipe.
+All four tapes drive the production **CellForge** screen stack
+(`ChatScreen`, `LayoutTree`, `ScreenSession`, `UiStore`, panel registry,
+overlays, settings, welcome stage) through `harbor ui-debug --present`. No
+`--demo` scaffold is painted and no LLM, network or API key is involved; the
+storyboard feeds deterministic state events into the same widgets the
+interactive TUI uses. The historical `plain-compressed.gif` filename is kept
+for asset-path compatibility; its content is the real shell in the top-strip
+preset, not the old line renderer.
+
+`demo/prepare-storyboards.sh` renders each scene headlessly once to coalesce
+consecutive identical frames into an exact schedule
+(`assets/demo/storyboard/<scene>.schedule.json`, gitignored scratch).
+`run-scene.sh` then presents the prepared scenario into the alternate screen
+with no pipe between it and the tty. Each scheduled motion frame advances
+synthetic time by 33 ms and occupies one 30 fps GIF frame; static screens are
+one painted frame with a multi-frame hold. Wall-clock holds only let VHS sample
+each painted screen; they never decide GIF timing.
 
 **Frames are scratch, never deliverables.** `TuiDemoRecorder` writes
 `assets/demo/frames/<scene>/`, and that directory is gitignored
@@ -59,16 +72,14 @@ that changes the tape or the README.
 
 | GIF | Promised state | Where the promise is recorded | Who checks |
 |---|---|---|---|
-| `hero` | Streaming markdown: headings, fenced code and an ordered list | README alt text; header of `demo/hero.tape` | Human, reading the step summary. The drift gate checks frames and duration only. |
-| `hero` | Tool call card on the timeline | README alt text; header of `demo/hero.tape` | Human |
-| `hero` | Approval gate, bash ask on CellForge | README alt text; header of `demo/hero.tape` | Human |
-| `hero` | Settled final screen after the run | tail of `demo/hero.tape`, set by `DEMO_TAPE_TAIL_SECONDS` | Machine, the reproducibility check compares the final screen |
-| `markdown` | Markdown streamed line by line into the timeline block | README alt text; header of `demo/markdown.tape` | Human |
-| `approval` | `ApprovalGateView` card held for a fixed number of frames, then committed | README alt text; header of `demo/approval.tape` | Human |
-| `approval` | Tool result rendered after the gate auto-approves | header of `demo/approval.tape` | Human |
-| `plain` | The hero scene through the plain renderer, with no frame painting | README alt text; header of `demo/plain.tape` | Human |
+| `hero` | Animated W16 welcome stage (scene, water, particles, docked mascot) with real motion | header of `demo/hero.tape`; `scene_hero` in `demo/storyboards.py` | Human; schedule count + VHS screen sequence |
+| `hero` | Workspace shell: sessions sidebar, right context rail, composer, tabs/tab strip per preset | tape header; storyboard | Human |
+| `hero` | Typed prompt, streaming markdown with code block, edit tool card with diff, bash approval gate, settled result | tape header; storyboard | Human |
+| `markdown` | Real shell streaming markdown (heading, list, code, table) and docked Diff Preview panel resized live | README alt text; `demo/markdown.tape` | Human |
+| `approval` | Running bash card, `ApprovalGateView` held for reading, approve decision, tool result, streamed summary | README alt text; `demo/approval.tape` | Human |
+| `plain` | Top-strip tabs + context rail, grouped Ctrl+P palette search, Settings Appearance/Panels, full-page Diagnostics panel, context breakdown, model picker | README alt text; `demo/plain.tape` | Human |
 | all four | The same distinct screens in the same order on two passes | `tools/gates/demo-repro/` | Machine, CI runs `reproducibility=true` when dispatched |
-| all four | Frame count, duration and size inside the baseline envelope | `assets/demo/baseline.json` | Machine, the CI drift gate |
+| all four | Recording screens match the scene schedule; frame count, duration and size inside the baseline envelope | `assets/demo/storyboard/*.schedule.json`; `assets/demo/baseline.json` | Machine: normalize fails on schedule mismatch; CI drift gate |
 
 The machine checks are narrower than the table suggests. The `demo-repro`
 reproducibility mode records each tape twice and checks that the two passes agree
@@ -95,51 +106,43 @@ and are out of scope here.
 
 ## Measured shape of the four GIFs
 
-The drift gate reports bytes, frame count and duration, but it does not explain
-why 12 fps is the right cadence or how much of a GIF is actual motion. The
-numbers below were measured on 2026-11-18 against the committed artifacts (the
-four blobs under `assets/demo/` had not changed since 2026-09-29). They are a
-dated snapshot, not a baseline: the gate's envelope lives in
-[`assets/demo/baseline.json`](../assets/demo/baseline.json) and is rewritten by
-the workflow on `dev`, never by a pull request.
+The recording envelope is pinned in
+[`demo/toolchain.lock`](../demo/toolchain.lock): **30 fps**, **1620×940**
+(exactly 140×40 terminal cells at JetBrains Mono 17 with 24 px padding), and a
+hard ceiling of **432 frames** (14.4 s) per GIF. GIF stores delays in
+centiseconds, so 30 fps frames carry alternating 3 cs (33.3 ms) and 4 cs
+(40 ms) delays whose mean is the pinned cadence; `demo-repro measure` reports
+the delay set and the exact duration.
 
-All four GIFs are 1200x620. GIF stores delays in centiseconds: two thirds of the
-frames carry 8 cs and one third carry 9 cs, mean 8.333 cs, which is exactly
-12 fps. `ffprobe` prints `avg_frame_rate=25/2` because it rounds the 9 cs frames
-down to 8 cs. That is a container artifact, not a frame-rate change; the real
-cadence is the `GIF_FPS=12` pinned in
-[`demo/toolchain.lock`](../demo/toolchain.lock) and the `Set Framerate 12` in
-every tape.
+Every committed GIF is re-paced from the visual screen sequence of its VHS
+capture against the scene schedule, not from wall-clock capture timing. That
+is what makes a motion recording deterministic: a 33 ms synthetic animation
+step becomes one GIF frame, a static hold becomes a scheduled run of identical
+frames, and VHS only has to capture each painted screen at least once. The
+schedule also collapses consecutive frames whose rendered grid is identical
+(e.g. typing a trailing space or a markdown chunk that the stream buffer has
+not revealed yet), so the schedule length always equals the number of visual
+screens in the capture; normalize fails loudly when they disagree.
 
-| GIF | Bytes | Frames | Duration | Real fps | Delays (cs) | Unique screens | Transitions/s | Frames with a new screen |
-|---|---:|---:|---:|---:|---|---:|---:|---:|
-| `hero` | 286 432 | 216 | 18 000 ms | 12.0 | 8: 144, 9: 72 | 17 | 1.72 | 7.87 % |
-| `markdown` | 240 094 | 204 | 17 000 ms | 12.0 | 8: 136, 9: 68 | 16 | 1.71 | 7.84 % |
-| `approval` | 267 129 | 312 | 26 000 ms | 12.0 | 8: 208, 9: 104 | 25 | 1.81 | 8.01 % |
-| `plain` | 169 574 | 132 | 11 000 ms | 12.0 | 8: 88, 9: 44 | 10 | 1.55 | 7.58 % |
+The concrete bytes, frames, duration, `uniqueFrames` and content hashes of the
+committed artifacts live in
+[`assets/demo/baseline.json`](../assets/demo/baseline.json) and are reported by
+`harbor-gates demo-repro report --dir assets/demo`. The size envelope remains
+`baseline +20 %` and the 5 MiB absolute budget per GIF; the four scenes are
+kept under the 432-frame ceiling by trimming static holds, not motion frames.
+A recording with real motion has fewer repeated frames than the old stepwise
+scaffold recordings (the old 12 fps scenes repeated a screen for roughly 92 %
+of frames); the 30 fps scenes intentionally include sustained runs of unique
+frames during welcome animation, typing, streaming and palette search.
 
-The total is 963 229 B (940.7 KiB). The largest file is 5.5 % of the 5 MiB
-absolute budget, so the `+20 %` relative limit is the binding byte check.
+Size cannot be pinned the way frame count can. The encoder's 256-colour
+palette, `stats_mode=diff` and Bayer dither 3 are set in
+`tools/gates/demo-repro/`, and the recorded bytes still vary slightly run to
+run for identical pixels. That is why the gate checks only `+20 %` and 5 MiB
+and why there is no byte-size ratchet.
 
-Playback is event-driven. About 92 % of frames repeat a screen that is already
-on the timeline; roughly one new screen and 1.5 to 1.8 screen transitions happen
-per second. The screen changes when the mock LLM emits another line, when an
-approval card is painted or when the scene settles. Lowering the frame rate would
-shorten the holds without adding states, and it is a recording-input change:
-it needs a full re-record and a green drift gate, so it is not a local edit.
-
-Size cannot be pinned the way frame count can. Twenty-five recordings of one
-unchanged tape produced 22 distinct `hero` sizes (287 428 to 303 650 B, a 5.64 %
-spread) and 23 distinct frame digests at identical pixels. That is why the gate
-checks only `+20 %` and 5 MiB and why there is no byte-size ratchet. There is no
-separate size optimizer either: the encoder's 256-color palette,
-`stats_mode=diff` and Bayer dither 3 are set in `tools/gates/demo-repro/`, and
-growth in the history came from deterministic pacing and the CellForge switch
-(#639), not from an omitted optimization step.
-
-To reproduce the walk, ask the compiled gate for one GIF's shape; it is the
-single GIF reader, so the python checks delegate to it instead of walking
-blocks again:
+To inspect one GIF's shape, ask the compiled gate — it is the single GIF
+reader, so the Python checks delegate to it:
 
 ```bash
 for name in hero markdown approval plain; do
@@ -147,15 +150,14 @@ for name in hero markdown approval plain; do
     --input assets/demo/${name}-compressed.gif
 done
 
-# Cross-check the raster, frame count and the two frame-rate columns.
+# Cross-check the raster and frame timing.
 ffprobe -v error -select_streams v:0 \
   -show_entries stream=width,height,nb_frames,r_frame_rate,avg_frame_rate,duration \
   -of default=noprint_wrappers=1 assets/demo/hero-compressed.gif
 ```
 
 `measure` prints `bytes`, `width`, `height`, `frames`, `durationMs`, `delays`,
-`uniqueFrames`, `fileSha256` and `framesSha256` as JSON. Everything else in the
-table above is arithmetic over those fields.
+`uniqueFrames`, `fileSha256` and `framesSha256` as JSON.
 
 ## What an "intentional update" actually is
 
@@ -229,15 +231,17 @@ for it either.
    `harbor demo` code. Never hand-edit a `.gif`, and never commit a `.gif` that
    your commit does not explain.
 3. **Let the workflow regenerate.** Merge to `dev`. If the change is on the
-   trigger surface the `demo-gifs` workflow records all four tapes, gates the
-   result, commits the GIFs with the subject
+   trigger surface the `demo-gifs` workflow prepares the real-shell storyboards
+   (`demo/prepare-storyboards.sh`), records all four tapes, normalises them
+   against their schedules, gates the result, commits the GIFs with the subject
    `chore(demo): regenerate README GIFs [skip ci]`, pushes them to the
    workflow-owned `demo-gifs/regenerate` branch and opens or updates a pull
    request from that branch against `dev`. **Merge that pull request** — the
    GIFs never arrive in your working tree, and a direct push to `dev` is
    rejected by the branch ruleset. When the token is not allowed to open a pull
    request, the run records the same branch and commit in a tracking issue
-   instead, and nothing is dropped silently.
+   instead, and nothing is dropped silently; a maintainer can open the same PR
+   with `tools/open-demo-gifs-pr.sh` without changing repository settings.
 4. **Read the step summary before you read the diff.** The
    `Drift gate (size / frames / duration vs baseline)` step prints one table row
    per GIF and an explicit verdict list. That table is the evidence; the GIF bytes
@@ -251,7 +255,11 @@ for it either.
    This forces `enforce=false` for that run, so it can never both bless a change
    and pass on it; it refuses to write a partial manifest (all four GIFs must be
    present). The rewritten `baseline.json` is published on the same
-   `demo-gifs/regenerate` branch and arrives through its pull request.
+   `demo-gifs/regenerate` branch and arrives through its pull request. A large
+   intentional recording change (for example the real-shell 30 fps storyboards,
+   which change raster, frame count, duration and size at once) needs this
+   dispatch once after the recording-input PR merges; the ordinary push run
+   correctly refuses to bless it silently.
 6. **Say what you did in the PR**, using the two axes a reviewer cannot otherwise
    recover from a diff: which recording input changed, and which GIFs moved and by
    how much.
@@ -463,15 +471,18 @@ Work down this list in order. Do not start by relaxing a threshold.
    of an unexplained uniform size change across all four GIFs. The pinned ffmpeg
    version is printed into the step summary and recorded in the manifest, so a
    toolchain bump shows up as visible provenance rather than as silent byte drift.
-4. **Bisect the tape.** Each tape's `Sleep` at the end has to cover the whole run
-   (currently `DEMO_TAPE_TAIL_SECONDS=34`). A tail that is too short does not
+4. **Bisect the tape.** Each tape's trailing `Sleep` has to cover the whole
+   storyboard run (hero currently sleeps 42 s; the other tapes sleep 36/22/22 s,
+   and the CLI keeps the alternate screen held past the tape end). A tail that is too short does not
    merely look worse — the recorder stops mid-scene and the GIF is silently
    missing most of its output, which the gate sees as **lost frames** and
    correctly fails. Note that a shortened tail also moves the duration, so one
    fault produces two findings.
-5. **Check the frame budget.** `GIF_STATE_FRAMES=6`, `GIF_TAIL_FRAMES=24`,
-   `GIF_FRAMES=432` as the hard ceiling. A scene that outgrows the ceiling fails
-   loudly instead of being silently truncated.
+5. **Check the frame budget.** The scene schedule's frame sum is checked against
+   `GIF_FRAMES=432` (hard ceiling) and the GIF is encoded at `GIF_FPS=30`; the
+   fallback state/tail holds are `GIF_STATE_FRAMES=6` / `GIF_TAIL_FRAMES=60`. A
+   scene that outgrows the ceiling fails loudly instead of being silently
+   truncated.
 6. **Only now** decide whether the gate's thresholds are wrong. Change them in the
    dispatch invocation or in the workflow defaults, and say which in the PR — a
    threshold raised to make a specific failure disappear is indistinguishable, six
@@ -533,7 +544,10 @@ evidence.
 | All four GIFs grew | font or ffmpeg moved | `demo/toolchain.lock`; `fc-match "JetBrains Mono"` in the install step |
 | One GIF grew, others flat | that tape's scene outgrew its budget | the `Normalise frame pacing` step's table; `GIF_FRAMES` |
 | Wrong renderer in the output | the tape passes the wrong backend | `run-scene.sh <scene> <backend>` inside the tape |
-| Blank or frozen frames | CellForge path broken — no pipe may sit between it and the tty | the tape header comment and `run-scene.sh`; do not add scrubbing to the CellForge tapes |
+| Blank or frozen frames | CellForge path broken — no pipe may sit between it and the tty, or the storyboard schedule/sequence diverged | the tape header comment and `run-scene.sh`; do not add scrubbing to the CellForge tapes |
+| `has N visual screens but the schedule ... lists M` | a storyboard frame was dropped, an unexpected screen entered the capture, or the dry-render coalescing is stale | run `demo/prepare-storyboards.sh <scene>` against the same CLI build, then re-record |
+| `missing assets/demo/storyboard/...` | tapes were run before preparing the real-shell storyboards | `demo/prepare-storyboards.sh` (or `demo/prepare-storyboards.sh <scene>`) |
+| Actions could not open the PR (`not permitted to create or approve pull requests`) | repository Actions PR permission is off | run `tools/open-demo-gifs-pr.sh` with a maintainer token, or enable "Allow GitHub Actions to create and approve pull requests" |
 | `could not publish regenerated GIFs to demo-gifs/regenerate after 5 attempts` | five lost races against the workflow-owned branch | re-run; if it persists, the commit conflicts on the binaries |
 | `rebase onto origin/… conflicts` | two GIF changes raced | a human resolves; re-record rather than force-pushing |
 | Job skipped with `Last success … (<1h) — throttled` | the hourly throttle | wait, or `gh workflow run demo.yml` |
@@ -549,10 +563,12 @@ gh workflow run demo.yml -f reproducibility=true     # record twice and compare
 
 # Local — record one tape by hand. Requires the pinned toolchain.
 demo/install-toolchain.sh
+demo/prepare-storyboards.sh hero
 vhs demo/hero.tape
 tools/bin/harbor-gates-linux-x64 demo-repro normalize \
   --input assets/demo/hero-raw.gif \
-  --output assets/demo/hero-compressed.gif
+  --output assets/demo/hero-compressed.gif \
+  --schedule assets/demo/storyboard/hero.schedule.json
 tools/bin/harbor-gates-linux-x64 demo-repro report --dir assets/demo
 
 # Local — is baseline.json well-formed enough for the drift gate to mean
@@ -599,18 +615,17 @@ is worse than a short one.
   pins it. Note the asymmetry: `DemoGifTriggerSurfaceTests` still declines to
   compute the changed-file list *in-process*, because a TUnit job checks out at
   depth 1; the shell job above is where depth can be chosen.
-- **The manifest is stale, and has been since the recorder's output moved.** It
-  records `hero` at 216/18000 and `approval` at 312/26000 against consistent
-  recordings of 204/17000 and 264/22000, so the drift gate fails on roughly 92 %
-  of runs and the commit step never runs — the README GIFs have been frozen since
-  2026-09-29 for the same reason. Nothing in the repository detects *that*: the
-  gate cannot tell "this render regressed" from "this reference was never
-  re-declared", and there is no run-history signal to compare against. The repair
-  is `gh workflow run demo.yml -f record_baseline=true`, and it needs an owner
-  because it publishes regenerated binaries through a bot-branch pull request. Recorded here
-  because a permanent red that is documented is at least not mistaken for a
-  passing gate — see
-  [The manifest is currently stale](#the-manifest-is-currently-stale-and-that-is-why-every-run-is-red).
+- **The baseline must be re-recorded after a large intentional recording change.**
+  The real-shell 30 fps storyboards change raster (1620×940), frame schedules,
+  duration and size at once, so the first push run after the recording-input PR
+  merges correctly fails the drift gate instead of silently blessing the new
+  artifacts. The repair is one deliberate dispatch:
+  `gh workflow run demo.yml -f record_baseline=true`. That publishes the new
+  `baseline.json` and all four GIFs to `demo-gifs/regenerate`; when the workflow
+  token cannot open the PR, run `tools/open-demo-gifs-pr.sh` with a maintainer
+  token (or enable the repository Actions PR setting) and merge that bot-branch
+  PR. The drift gate cannot tell "the renderer changed" from "the reference was
+  never re-declared", so the dispatch stays an explicit, reviewed owner action.
 - **`bytes` and `framesSha256` cannot be gated at all.** They are not
   reproducible: 22 distinct byte sizes and 23 distinct content hashes for one
   unchanged `hero` across 25 runs. Any threshold over them measures the encoder.

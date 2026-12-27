@@ -59,6 +59,8 @@ command -v ffmpeg >/dev/null || die "ffmpeg is required to re-pace the captures"
 [[ -x apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli ]] \
   || die "the Release CLI is missing — run: dotnet build apps/Harbor.App.Cli -c Release"
 
+demo/prepare-storyboards.sh "${TAPES[@]}"
+
 record() { # record <tape> <outdir>
   local tape="$1" outdir="$2"
   mkdir -p "$outdir"
@@ -68,7 +70,8 @@ record() { # record <tape> <outdir>
   echo "== recording demo/$tape.tape"
   vhs "$staged"
   tools/bin/harbor-gates-linux-x64 demo-repro normalize \
-    --input "$outdir/$tape-raw.gif" --output "$outdir/$tape.gif"
+    --input "$outdir/$tape-raw.gif" --output "$outdir/$tape.gif" \
+    --schedule "assets/demo/storyboard/$tape.schedule.json"
 }
 
 if [[ "$TWICE" == true ]]; then

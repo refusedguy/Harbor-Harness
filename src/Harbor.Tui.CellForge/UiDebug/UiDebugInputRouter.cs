@@ -160,11 +160,14 @@ internal sealed class UiDebugInputRouter
         }
 
         ComposerAction action = _host.Composer.HandleKey(key);
-        if (action == ComposerAction.Submitted
-            && string.Equals(_host.Composer.Buffer.SnapshotText().Trim(), "/settings", StringComparison.Ordinal))
+        if (action == ComposerAction.Submitted)
         {
+            string submitted = _host.Composer.Buffer.SnapshotText().Trim();
             _host.Composer.Buffer.Clear();
-            _host.SettingsWindow.Open();
+            if (string.Equals(submitted, "/settings", StringComparison.Ordinal))
+            {
+                _host.SettingsWindow.Open();
+            }
         }
     }
 

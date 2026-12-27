@@ -21,8 +21,10 @@
 #              Liberation — the extra fontconfig candidates are what made the
 #              reflow unpredictable.
 #
-# The tapes drive `harbor --demo` only. No fzf, no vim, no neovim, no shell
-# plugin is executed anywhere in the demo path, so there is nothing else to pin.
+# The README tapes drive `harbor ui-debug <prepared-storyboard> --present` only
+# (the legacy `harbor --demo` line path is not used by any tape). No fzf, no
+# vim, no neovim, no shell plugin is executed anywhere in the demo path, so
+# there is nothing else to pin.
 #
 # Recording constants (the deterministic envelope — see tools/gates/demo-repro/):
 #   GIF_FPS/GIF_FRAMES   every committed GIF is normalised to exactly
@@ -67,31 +69,24 @@ FONT_ARCHIVE=JetBrainsMono-2.304.zip
 FONT_URL=https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip
 FONT_SHA256=6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf
 
-GIF_FPS=24
-GIF_WIDTH=1200
-GIF_HEIGHT=620
+GIF_FPS=30
+GIF_WIDTH=1620
+GIF_HEIGHT=940
 
-# The committed GIF is re-paced from the *screen sequence* of the capture, not
-# from its wall-clock frame timing: each distinct screen is held for exactly
-# GIF_STATE_FRAMES frames and the settled screen for GIF_TAIL_FRAMES. Both are
-# constants of the toolchain, so the frame count, the duration and the frame
-# hashes are identical on every run and on every machine.
-#   GIF_FRAMES is the hard ceiling — a scene that outgrows it fails loudly instead
-#   of silently changing the envelope. Headroom over the current largest scene
-#   (markdown, 50 screens) is deliberate: a scene may grow, and growing into the
-#   ceiling is the signal to re-tune rather than to let the GIF drift.
-#
-# Playback cadence, measured on the committed GIFs (2026-12-21): decoded pixels
-# show each visible screen held for 12 frames at 12 fps — 1000 ms — because the
-# raw capture carries two encoder runs per painted screen and the normaliser
-# holds each run for GIF_STATE_FRAMES frames. At 24 fps with the same
-# GIF_STATE_FRAMES=6 the visible hold halves to ~500 ms and the settled tail
-# (GIF_TAIL_FRAMES=48) stays at ~2 s. The tape sampling rate stays 12 fps: a
-# painted screen is held for 750 ms in the source playback, so 12 samples per
-# second already catch every screen several times, and raising the sampling
-# rate cannot create screens the source never painted.
+# Real-shell storyboards (demo/storyboards.py) under assets/demo/storyboard/.
+# Every committed GIF is normalised by `harbor-gates demo-repro normalize`
+# against the scene's schedule JSON:
+#   * the schedule names the exact output frame count for every visual screen
+#     (1 frame for each 33 ms motion step, N frames for a static hold);
+#   * normalize decodes the VHS capture to visual screens (consecutive frames
+#     differing past the dither noise floor), verifies the count matches the
+#     schedule, and re-encodes at GIF_FPS;
+#   * GIF_FRAMES is the hard frame ceiling per GIF. A scene that outgrows it
+#     fails loudly in normalize instead of silently truncating.
+# 1620x940 at FontSize 17 / Padding 24 is exactly 140x40 terminal cells, the
+# W16 shell layout that shows the left sidebar, chat and right context rail.
 GIF_STATE_FRAMES=6
-GIF_TAIL_FRAMES=48
+GIF_TAIL_FRAMES=60
 GIF_FRAMES=432
 
 # Minimum DISTINCT screens each recorded scene must still show (issue #2509).
@@ -102,15 +97,6 @@ GIF_FRAMES=432
 # state down. Change a floor when the scene deliberately changes, or when a
 # measurement shows it was pinned to an unrepresentative sample; never to make
 # an unexplained red run green.
-#
-# Hero was re-declared after the machine-generated re-baseline in #2515
-# (run 44262738743, manifest commit 484111bd). Across 11 CI recordings of the
-# unchanged scene hero showed 15 distinct screens in 8, 16 in 2, and 17 in 1;
-# the old floor of 17 came from a single minority sample in the stale manifest
-# (32 screens / 216 frames / 18000 ms) and was a maximum, not a minimum. 15 is
-# the lowest screen count a normal recording produces, so every real recording
-# clears it while a flattened GIF (1 screen) still fails; see the self-test in
-# docs.yml. The other three scenes are constant in all 11 runs.
 GIF_MIN_SCREENS_HERO=15
 GIF_MIN_SCREENS_MARKDOWN=16
 GIF_MIN_SCREENS_APPROVAL=25
@@ -121,48 +107,26 @@ DEMO_TAIL_SECONDS=3
 DEMO_END_MARKER="harbor demo finished"
 DEMO_PROMPT="harbor-demo\$ "
 
-# Seconds each output line is held before the next is printed. The recorder
-# samples the terminal on a wall clock, so whether a given screen is caught at
-# all depends on where the sampler fires relative to the write. Holding each line
-# for several whole 1/GIF_FPS intervals guarantees every screen is sampled on
-# every pass, which is what makes two recordings byte-identical (measured:
-# byte-identical at 0.25 s, drifting at 0.167 s and at no pacing at all).
-# 0 disables pacing — faster locally, but the frames are then not reproducible.
-#
-# The pacing multiplies the scene length: a 12-line scene becomes 3 s of output on
-# top of the CLI's ~7 s boot, so the tapes' trailing Sleep has to cover the whole
-# run or the recording is cut off mid-scene. DEMO_TAPE_TAIL_SECONDS is that
-# value; a 2 s tail left only the first 3 lines in the GIF.
+# Legacy line renderer pacing (demo/run-scene.sh <scene> ansi|plain). The four
+# README tapes are real-shell CellForge storyboards and do not use these.
 DEMO_LINE_HOLD=0.25
 
-# CellForge (canonical cell-diff backend) playback — issue #440.
-#
-# `harbor demo --tui cellforge` paints whole frames into the alternate screen
-# instead of writing lines, so it cannot be paced by demo/run-scene.sh: a pipe
-# would replace the measured window with the renderer's 80x24 fallback grid and
-# `scrub`/`pace` would write into the middle of a painted frame. The pacing
-# therefore lives where the frames are produced — the playback holds each painted
-# frame for HARBOR_DEMO_STEP_MS, which run-scene.sh exports from the value below.
-#
-# The same frame-locked rule as DEMO_LINE_HOLD: one step must be a whole number
-# of sampling intervals, or a screen slips between two captures and the two
-# passes of the record-twice check end up comparing different screen
-# sequences. 250 ms = 3 x the 12 fps tape sampling interval, and also 6 x the
-# 24 fps playback interval (1/GIF_FPS), the same multiple DEMO_LINE_HOLD uses.
+# Legacy `harbor --demo --tui cellforge` playback step (not used by the README
+# tapes; kept for the scripted demo command and its E2E recorder).
 DEMO_CELLFORGE_STEP_MS=250
 
-# The cell-diff path holds after the CLI exits, before the script returns.
-# Optional override: when set, run-scene.sh sleeps this many seconds instead of
-# the derived default (DEMO_TAPE_TAIL_SECONDS + 30). The shell prompt the
-# recorder's terminal prints afterwards repaints the restored console, and
-# whether a sampling tick lands before or after it is a race - one pass would
-# show the prompt, the next would not. Holding past the tape's trailing Sleep
-# means the prompt can only ever arrive after the recorder has stopped, so it
-# costs nothing.
+# Real-shell storyboard playback wall-clock holds (ui-debug --present). The
+# scenario schedule owns the final GIF frame timing; these only keep each
+# painted screen on the tty long enough for VHS to sample it at least once.
+# Motion frames repaint most of the 140x40 grid and need a longer hold than a
+# small terminal diff.
+DEMO_PLAYBACK_HOLD_MS=220
+DEMO_MOTION_HOLD_MS=600
+DEMO_START_HOLD_MS=5000
+DEMO_STORY_LINGER_MS=30000
 
-# Trailing Sleep every tape records. The cell-diff scenes are longer than the
-# line ones (boot plus a fixed number of held frames, not one held line each),
-# so this covers the whole run: a tail that is too short does not merely look
-# worse, the recorder stops mid-scene and the GIF is silently missing most of
-# the output.
-DEMO_TAPE_TAIL_SECONDS=34
+# Trailing Sleep of the longest tape (hero). Each tape sleeps long enough for
+# its own storyboard to paint the final frame; the CLI keeps the alternate
+# screen alive past that point so the restored shell prompt never enters the
+# recording.
+DEMO_TAPE_TAIL_SECONDS=50

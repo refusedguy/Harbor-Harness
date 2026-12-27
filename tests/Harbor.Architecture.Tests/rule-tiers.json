@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96899,
+    "tree_lines": 96901,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -1006,7 +1006,7 @@
       "kind": "guard",
       "note": null,
       "tests": 5,
-      "file_lines": 456,
+      "file_lines": 458,
       "subject": "The demo-recording trigger surface is what the README says it is.",
       "checks": "Reads the demo tooling and the CI workflow and asserts that the surface named in the README is the surface that exists.",
       "defect_signal": "The README named a trigger that no longer existed, so the README told a reader to run something dead.",

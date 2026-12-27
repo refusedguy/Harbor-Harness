@@ -115,6 +115,11 @@ internal sealed partial class UiDebugStepExecutor
 
         switch (op)
         {
+            case "redraw":
+            case "damageall":
+                _host.RequestFullRedraw();
+                return Result.Success();
+
             case "frame":
             {
                 int count = Math.Max(1, step.Count ?? 1);
