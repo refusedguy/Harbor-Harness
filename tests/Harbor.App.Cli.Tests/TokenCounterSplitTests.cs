@@ -7,6 +7,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.TestKit;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

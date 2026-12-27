@@ -414,6 +414,19 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > renderer paint/key-routing adapters. The CLI keeps its infrastructure
 > `SessionPromptHistory` adapter and `PromptPipeline` host wiring.
 
+> **ADR-088 S9 shell chrome/sidebar slice (2026-12-27).** `Harbor.Ui.App/Shell/`
+> owns `ShellUiState`/`ShellMsg`/`ShellReducer` (sidebar mode/collapse/config,
+> resize previews, focus/search/query/selection, rename/delete arming, hint and
+> rail icon, viewport and clock-bucket geometry), `ShellRowProjection`/
+> `ShellProjectionCache` (cached sidebar/header rows keyed by revision, cols,
+> rows, settings and clock bucket) and the moved sidebar/shell snapshot models,
+> `SideBarState`, `SideBarProjection` and `SideBarProjectionCache`. Stored in
+> `HarborUiState.Shell` and folded through `HarborAppMsg.Shell`. The CLI
+> `ReplShellCoordinator` is a thin adapter that dispatches messages, applies
+> resolved geometry and performs host I/O; the CellForge `ShellSidebarLayout`
+> memoizes the paint/hit plan so steady sidebar frames allocate nothing. No
+> project references changed.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |

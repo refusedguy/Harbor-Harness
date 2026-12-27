@@ -3,6 +3,7 @@ using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>

@@ -9,6 +9,7 @@ using Harbor.Tui.CellForge.Widgets;
 using UIR = Harbor.Ui.Framework.Rendering;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -168,8 +169,7 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
             && header.Rect.Width > 0
             && header.Rect.Contains(mouse.Column, mouse.Row))
         {
-            ShellSidebarHit hit = ShellSidebarView.HitTestHeader(
-                header.Rect, header.HeaderState, mouse.Column, mouse.Row);
+            ShellSidebarHit hit = header.HitTestShellHeader(mouse.Column, mouse.Row);
             if ((hit.Zone is ShellSidebarZone.Session or ShellSidebarZone.SessionClose)
                 && hit.Id.Length > 0)
             {
@@ -182,10 +182,7 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
             && sidebar.Rect.Width > 0
             && sidebar.Rect.Contains(mouse.Column, mouse.Row))
         {
-            ShellSidebarHit hit = ShellSidebarView.HitTest(
-                sidebar.Rect,
-                sidebar.DisplayMode,
-                sidebar.ShellState,
+            ShellSidebarHit hit = sidebar.HitTestShell(
                 mouse.Column,
                 mouse.Row,
                 host.Screen.Shell.Config.ShowHints,

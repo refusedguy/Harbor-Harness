@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Shell;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -97,6 +98,10 @@ public static class HarborAppReducer
         HarborAppMsg.ModelPicker message => HarborEffects.NoOp(state with
         {
             ModelPicker = ModelPickerReducer.Reduce(state.ModelPicker, message.Message),
+        }),
+        HarborAppMsg.Shell message => HarborEffects.NoOp(state with
+        {
+            Shell = ShellReducer.Reduce(state.Shell, message.Message),
         }),
         _ => HarborEffects.NoOp(state)
     };

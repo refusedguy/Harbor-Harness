@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Services;
 using TUnit.Core;
 
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

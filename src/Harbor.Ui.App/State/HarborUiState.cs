@@ -9,6 +9,7 @@ using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Onboarding;
+using Harbor.Ui.App.Shell;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
 
@@ -137,6 +138,9 @@ public sealed record HarborUiState
 
     /// <summary>Composer/prompt state slice (draft snapshot, history, queue, vim, dictation).</summary>
     public ComposerUiState Composer { get; init; } = ComposerUiState.Empty;
+
+    /// <summary>Shell chrome state (sidebar mode/collapse/focus/search/selection/hints and geometry inputs).</summary>
+    public ShellUiState Shell { get; init; } = ShellUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.

@@ -7,6 +7,7 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

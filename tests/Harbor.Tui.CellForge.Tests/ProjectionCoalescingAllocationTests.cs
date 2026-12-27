@@ -13,6 +13,7 @@ using TUnit.Core;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

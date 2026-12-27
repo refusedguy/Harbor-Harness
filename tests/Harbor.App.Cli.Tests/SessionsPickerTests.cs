@@ -16,6 +16,7 @@ using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Tests;
 
 public class SessionsPickerTests

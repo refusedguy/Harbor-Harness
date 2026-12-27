@@ -2,15 +2,14 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
-namespace Harbor.Tui.CellForge;
+namespace Harbor.Ui.App.Shell;
 
 /// <summary>
 ///     Projects <see cref="HarborUiState"/> session data into a <see cref="SideBarState"/>.
 ///     The active session's chrome (title, id, model, tokens, cost) populates the
 ///     top-level sidebar fields; the full session list is attached for the
-///     sessions section rendered by <see cref="SideBarView"/>.
+///     sessions section rendered by the sidebar view.
 /// </summary>
 public static class SideBarProjection
 {
@@ -18,7 +17,7 @@ public static class SideBarProjection
     ///     Projects <see cref="HarborUiState"/> session data into a <see cref="SideBarState"/>
     ///     without a cache. The active session's chrome (title, id, model, tokens,
     ///     cost) populates the top-level sidebar fields; the full session list is
-    ///     attached for the sessions section rendered by <see cref="SideBarView"/>.
+    ///     attached for the sessions section rendered by the sidebar view.
     /// </summary>
     public static SideBarState ProjectFromStore(HarborUiState state) => Project(state, null);
 

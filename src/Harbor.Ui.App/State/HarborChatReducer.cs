@@ -222,7 +222,11 @@ public static class HarborChatReducer
         // session chrome and the agent binding are all part of what a clear
         // is meant to drop.
         HarborAppMsg.Reset => HarborEffects.NoOp(
-            new HarborUiState { Chat = ChatDomainState.Empty with { TabStrip = state.Chat.TabStrip } }),
+            new HarborUiState
+            {
+                Chat = ChatDomainState.Empty with { TabStrip = state.Chat.TabStrip },
+                Shell = state.Shell,
+            }),
 
         HarborAppMsg.KeyInput k => OnKeyInput(state, k),
         HarborAppMsg.ProviderAuth pa => HarborEffects.NoOp(state with

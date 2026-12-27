@@ -3,6 +3,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Tests;
 
 public class SideBarViewTests
@@ -508,4 +509,14 @@ public class SideBarViewTests
 
         return sb.ToString();
     }
+    [Test]
+    public async Task SideBarLayout_Area_AndPolicy_StayWithLayoutOwner()
+    {
+        Rect area = SideBarLayout.Area(160, 40);
+        await Assert.That(area.Width).IsEqualTo(SideBarLayout.DefaultWidth);
+        await Assert.That(area.Height).IsEqualTo(40);
+        await Assert.That(SideBarLayout.ShouldShow(SideBarLayout.AutoShowMinWidth, SideBarLayout.AutoShowMinHeight)).IsTrue();
+        await Assert.That(SideBarLayout.ClampWidth(SideBarLayout.MaxWidth + 10)).IsEqualTo(SideBarLayout.MaxWidth);
+    }
+
 }

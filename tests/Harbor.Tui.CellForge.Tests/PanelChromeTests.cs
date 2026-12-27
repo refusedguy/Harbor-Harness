@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Core;
 
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Tests;
 
 // #58: serialized vs theme tests — rendering reads global TerminalColorPalette.

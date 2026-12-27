@@ -272,11 +272,14 @@ internal sealed class ChatShellLayout
         {
             header.Shell = config;
             header.DisplayMode = ShellSidebarDisplayMode.Header;
-            header.HeaderState = header.HeaderState with
+            if (header.HeaderState.Mode != config.Mode || header.HeaderState.IsCompact != narrow)
             {
-                Mode = config.Mode,
-                IsCompact = narrow,
-            };
+                header.HeaderState = header.HeaderState with
+                {
+                    Mode = config.Mode,
+                    IsCompact = narrow,
+                };
+            }
             _screen.Tree.SetVisible(SideBarPanel.HeaderId, showHeader);
             if (showHeader)
             {
