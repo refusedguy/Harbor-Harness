@@ -124,7 +124,14 @@ adapt agent events, `BridgeLlmEventVisitor` adapts LLM deltas, `HistoryReplay`
 owns replay bookkeeping and `HistoryVisitor` replays messages into the timeline,
 and `InlineImageAdapter` owns pending inline-image payloads. `ToolCardTracker`
 owns tool/task/read-group state with `ToolArgsShaper` and `ToolDiffExtractor`
-holding args shaping and diff extraction.
+holding args shaping and diff extraction. The headless UI debug harness keeps
+`UiDebugSession` as its composition entrypoint: `UiDebugHost` owns the screen,
+overlay, panel and settings wiring; `UiDebugStepExecutor` applies scenario
+steps; `UiDebugInputRouter` routes scripted keys and mouse input;
+`UiDebugFrameRenderer` renders frames and damage; `UiDebugSnapshotCapturer`
+and `UiDebugTreeBuilder` capture snapshots; and `UiDebugCopyTracker`,
+`UiDebugStepParser`, `UiDebugCaptureHelpers` and `UiDebugHostSupport` own the
+clipboard, DSL parsing, screen matching and runtime clock state.
 
 - **Presets**: Left (default 28-column sidebar), Right (same sidebar on the
   right edge, also selectable through `Sidebar side`), Top (single-line strip),
