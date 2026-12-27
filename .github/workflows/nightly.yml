@@ -205,9 +205,14 @@ jobs:
   # that stopped being covered, and a row that is no longer needed. It
   # fails on NO number: the numbers stay report-only, and the pull
   # request path has no coverage in it at all since #1923.
-  # Excluded suites: ui (Avalonia-headless flakes amplified under
-  # instrumentation), e2e/load (slow, need display). Scope is stated in the
-  # summary so numbers are never misread as whole-repo coverage.
+  # Excluded suites: the ui and e2e shards (headless UI runs historically
+  # excluded after flakes amplified under instrumentation, #423) plus the
+  # load/perf projects (slow, need a display). This is the nightly coverage
+  # lane only; the mandatory PR `test (ui)` and `test (e2e)` shards still run
+  # those suites and gate pull requests. CellForge is the TUI product in
+  # src/; the Avalonia desktop tree is quarantined under
+  # contrib/desktop-avalonia/. Scope is stated in the summary so numbers are
+  # never misread as whole-repo coverage.
   #
   # The projects of the covered shards that the coverage job does NOT measure
   # are named one by one, each with the reason, in the one source of the CI
