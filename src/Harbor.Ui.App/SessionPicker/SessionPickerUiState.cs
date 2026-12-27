@@ -40,8 +40,14 @@ public sealed class SessionPickerUiState
     private bool _awaitingApproval;
     private string _activeSessionId = string.Empty;
 
+    /// <summary>Creates picker state without host actions.</summary>
+    public SessionPickerUiState()
+        : this(null)
+    {
+    }
+
     /// <summary>Creates picker state over the supplied semantic actions.</summary>
-    public SessionPickerUiState(ISessionPickerActions? actions = null)
+    public SessionPickerUiState(ISessionPickerActions? actions)
     {
         _actions = actions;
     }
