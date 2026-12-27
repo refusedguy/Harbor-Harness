@@ -75,7 +75,6 @@ public class ReadmeCoverageTests
         ("Harbor.Extensions", new[] { "wiring", "usage", "limits" }),
         ("Harbor.Ipc.Abstractions", new[] { "public", "wiring", "usage", "deps", "limits" }),
         ("Harbor.Ipc.Client", new[] { "usage", "deps" }),
-        ("Harbor.Ipc.InProcess", new[] { "usage", "deps" }),
         ("Harbor.Ipc.Server", new[] { "usage", "deps" }),
         ("Harbor.Plugins.Abstractions", new[] { "what", "wiring", "limits" }),
         ("Harbor.Plugins.Compilation", new[] { "what", "wiring", "limits" }),

@@ -48,13 +48,27 @@ Hosts the AgentLoop + registries and exposes them via MessagePack RPC over Named
 |------------------------------------|-----------------------------------------------------------------------------------|
 | `HarborIpcServer.cs`               | `IHarborServer` impl. Composes transport + dispatcher + broadcaster.              |
 | `HarborIpcServerExtensions.cs`     | `UseHarborIpcServer()` DI helper.                                                 |
-| `Protocol/RequestDispatcher.cs`    | Dispatches `HarborRequest` → `HarborResponse` via the host's DI services.         |
+| `Protocol/RequestDispatcher.cs`    | Dispatches `HarborRequest` → `HarborResponse` via the host's DI services; connection teardown releases leases and fails the owner's pending interactions closed. |
 | `Protocol/MessagePackRpcServer.cs` | Per-client request loop; concurrent multi-client.                                 |
-| `Protocol/EventBroadcaster.cs`     | Subscribes to `IEventBus`, pushes `HarborEvent`s to all connected client streams. Projection via `AgentEventProjector` (shared with the in-process client, #495); lease routing reads the projector's state, it never writes it. |
+| `Protocol/EventBroadcaster.cs`     | Subscribes to `IEventBus`, pushes `HarborEvent`s to all connected client streams. Projection via `AgentEventProjector` (shared with the in-process client, #495); lease routing reads the projector's state, it never writes it. Also publishes owner-addressed `InteractionRequested` envelopes through `PublishInteractionAsync`. |
+| `Protocol/RequestHandlers.cs`      | Request handlers, including `RespondApprovalRequestHandler` and `RespondQuestionRequestHandler` through `InteractionBroker`, and the handshake capability that advertises `interactions` only when a broker is wired. |
 | `Protocol/ResilientFrameReader.cs` | Fault-tolerant frame reading across flaky connections.                            |
 | `Protocol/SessionLeaseRegistry.cs` | Session ownership tracking for multi-client access.                               |
 | `Transport/ServerPipeTransport.cs` | Named Pipe (Windows) / Unix Domain Socket (Linux/Mac) accept loop.                |
 | `Transport/TcpServerTransport.cs`  | TCP accept loop for cross-host clients.                                           |
+
+## Interactions
+
+When the container registers an `InteractionBroker`, the server resolves it once,
+attaches the `SessionLeaseRegistry` owner resolver and its `EventBroadcaster`
+publisher, routes `InteractionRequested` only to the client that owns the
+session lease, and serves `RespondApprovalRequest` / `RespondQuestionRequest`
+through the broker. Replies from any other client or with a stale identity
+return the typed `stale` outcome and never touch the pending interaction. Owner
+disconnect fails that owner's pending interactions closed (approval `Deny`,
+question `Unavailable`); server stop fails every pending interaction closed. A
+host without a broker keeps the reply handlers explicitly `UNSUPPORTED` and
+omits the `interactions` handshake capability.
 
 ## Registration
 

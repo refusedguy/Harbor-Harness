@@ -308,6 +308,74 @@ public sealed class EventBroadcaster : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    ///     Publish one owner-addressed interaction request. Only the client
+    ///     whose connection id matches <paramref name="ownerClientId" /> can
+    ///     receive it; returns false when no matching subscriber exists, so the
+    ///     caller can fail closed instead of hanging.
+    /// </summary>
+    public async ValueTask<bool> PublishInteractionAsync(
+        HarborEvent.InteractionRequested requested,
+        string ownerClientId,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(requested);
+        if (string.IsNullOrWhiteSpace(ownerClientId))
+        {
+            return false;
+        }
+
+        HarborEventData data = HarborEventMapping.ToData(requested);
+        byte[] eventBytes = WireCodec.SerializeEventData(data, ct);
+        var envelope = new EventEnvelope
+        {
+            EventBytes = eventBytes,
+            Sequence = Interlocked.Increment(ref _sequence),
+            TargetClientId = ownerClientId
+        };
+
+        AppendRing(envelope);
+
+        ClientRegistration[] snapshot;
+        lock (_clientsLock)
+        {
+            snapshot = new ClientRegistration[_clients.Count];
+            for (int i = 0; i < _clients.Count; i++)
+            {
+                snapshot[i] = _clients[i];
+            }
+        }
+
+        bool delivered = false;
+        ClientRegistration? overflow = null;
+        for (int i = 0; i < snapshot.Length; i++)
+        {
+            if (!string.Equals(snapshot[i].ClientId, ownerClientId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (snapshot[i].TryDeliver(envelope))
+            {
+                delivered = true;
+            }
+            else
+            {
+                overflow ??= snapshot[i];
+            }
+        }
+
+        if (overflow is not null)
+        {
+            EmitOverflowDebug(overflow.ClientId);
+            EventBroadcasterLog.EvictingFullClient(_logger);
+            await EvictAsync(overflow).ConfigureAwait(false);
+            return false;
+        }
+
+        return delivered;
+    }
+
     private async ValueTask OnEventAsync(AgentEvent evt, CancellationToken ct)
     {
         var projection = AgentEventProjector.Project(evt, _projection);

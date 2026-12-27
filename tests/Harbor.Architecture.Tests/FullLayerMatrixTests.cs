@@ -683,6 +683,8 @@ public class FullLayerMatrixTests
         ["Harbor.Ipc.Operations"] = new(Layer.Infrastructure,
             [
                 "Harbor.Ipc.Abstractions", "Harbor.Abstractions", "Harbor.Application",
+                // ADR-088 I3: InteractionBroker attaches to the concrete PermissionService.
+                "Harbor.Permissions",
                 "Harbor.Intelligence", "Harbor.PolicyConfig", "Harbor.SessionContext",
                 "Harbor.Ui.Framework.Abstractions",
             ]),

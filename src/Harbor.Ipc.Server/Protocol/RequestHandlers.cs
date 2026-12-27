@@ -255,21 +255,107 @@ internal sealed class SubscribeToEventsRequestHandler(EventBroadcaster broadcast
     }
 }
 
+// ── Interactions ─────────────────────────────────────────────────────────────
+
+/// <summary>Handles <see cref="RespondApprovalRequest" /> through the daemon interaction broker.</summary>
+internal sealed class RespondApprovalRequestHandler(InteractionBroker? broker) : IRequestHandler<RespondApprovalRequest>
+{
+    public async Task<HarborResponse> HandleAsync(
+        RespondApprovalRequest request,
+        RequestContext context,
+        CancellationToken ct)
+    {
+        if (broker is null)
+        {
+            return new ErrorResponse
+            {
+                RequestId = request.RequestId,
+                Message = $"{HarborClientErrors.Unsupported}:{nameof(RespondApprovalRequest)}: interaction broker is not wired."
+            };
+        }
+
+        var reply = new ApprovalReply(
+            request.SessionId,
+            request.ApprovalId,
+            request.InvocationId,
+            request.Generation,
+            request.Approved,
+            request.PersistDecision);
+        Result<InteractionReplyResult> result = await broker
+            .ReplyApprovalAsync(reply, context.ClientId, ct)
+            .ConfigureAwait(false);
+        return OperationResponses.From(request, result, value => WireCodec.SerializeDomain(value, ct));
+    }
+}
+
+/// <summary>Handles <see cref="RespondQuestionRequest" /> through the daemon interaction broker.</summary>
+internal sealed class RespondQuestionRequestHandler(InteractionBroker? broker) : IRequestHandler<RespondQuestionRequest>
+{
+    public async Task<HarborResponse> HandleAsync(
+        RespondQuestionRequest request,
+        RequestContext context,
+        CancellationToken ct)
+    {
+        if (broker is null)
+        {
+            return new ErrorResponse
+            {
+                RequestId = request.RequestId,
+                Message = $"{HarborClientErrors.Unsupported}:{nameof(RespondQuestionRequest)}: interaction broker is not wired."
+            };
+        }
+
+        QuestionReply? reply;
+        try
+        {
+            reply = QuestionReplyCodec.Deserialize(request.ReplyBytes, ct);
+        }
+        catch (MessagePackSerializationException)
+        {
+            return new ErrorResponse
+            {
+                RequestId = request.RequestId,
+                Message = $"{HarborClientErrors.InvalidRequest}: invalid question reply payload."
+            };
+        }
+
+        if (reply is null
+            || !string.Equals(reply.SessionId, request.SessionId, StringComparison.Ordinal)
+            || !string.Equals(reply.RequestId, request.QuestionRequestId, StringComparison.Ordinal))
+        {
+            return new ErrorResponse
+            {
+                RequestId = request.RequestId,
+                Message = $"{HarborClientErrors.InvalidRequest}: question reply payload does not match the request identity."
+            };
+        }
+
+        Result<InteractionReplyResult> result = await broker
+            .ReplyQuestionAsync(reply, context.ClientId, ct)
+            .ConfigureAwait(false);
+        return OperationResponses.From(request, result, value => WireCodec.SerializeDomain(value, ct));
+    }
+}
+
 // ── Handshake ─────────────────────────────────────────────────────────────────
 
 /// <summary>Handles <see cref="ConnectRequest" /> — the ack plus the daemon liveness handshake payload.</summary>
-internal sealed class ConnectRequestHandler : IRequestHandler<ConnectRequest>
+internal sealed class ConnectRequestHandler(bool interactionsSupported) : IRequestHandler<ConnectRequest>
 {
-    private static readonly DaemonHandshakeInfo Handshake = CreateHandshake();
+    private static readonly string[] CapabilitiesWithoutInteractions = HarborProtocol.SupportedCapabilities
+        .Where(static capability => !string.Equals(capability, HarborProtocol.Interactions, StringComparison.Ordinal))
+        .ToArray();
+
+    private readonly DaemonHandshakeInfo _handshake = CreateHandshake(interactionsSupported);
 
     public Task<HarborResponse> HandleAsync(ConnectRequest request, RequestContext context, CancellationToken ct)
         => Task.FromResult<HarborResponse>(new OkResponse
         {
             RequestId = request.RequestId,
-            Payload = WireCodec.SerializeDaemonHandshake(Handshake)
+            Payload = WireCodec.SerializeDaemonHandshake(_handshake)
         });
 
-    private static DaemonHandshakeInfo CreateHandshake()
+    private static DaemonHandshakeInfo CreateHandshake(bool interactionsSupported)
     {
         long startedUnixMs = 0;
         try
@@ -288,7 +374,7 @@ internal sealed class ConnectRequestHandler : IRequestHandler<ConnectRequest>
             version,
             startedUnixMs,
             HarborProtocol.CurrentVersion,
-            HarborProtocol.SupportedCapabilities);
+            interactionsSupported ? HarborProtocol.SupportedCapabilities : CapabilitiesWithoutInteractions);
     }
 }
 

@@ -31,14 +31,29 @@ Infrastructure (the IPC family).
   services or unknown kinds.
 - `SessionTitleRegenerator` — the shared title regeneration used by both the
   `RetitleSession` operation and the CLI retitle runner.
+- `InteractionBroker` — daemon-side approvals/questions broker. It attaches to
+  `PermissionService`/`UserQuestionService` as the fallback asker/presenter,
+  publishes owner-addressed `InteractionRequested` events through one or more
+  subscribed transports, and validates every `ApprovalReply`/`QuestionReply`
+  against the exact session, interaction id, invocation id (approvals),
+  generation (approvals) and owning client id. Timeout, cancellation, abort,
+  owner disconnect and shutdown fail closed (`Deny` / `Unavailable`) once and
+  remove the pending entry. A disconnecting owner fails pending interactions
+  closed; a reconnecting client can answer only interactions raised after it
+  re-acquires the session lease.
 
 ## Wiring
 
-`Harbor.Hosting` registers one `HarborDaemonOperations` singleton. The
-`HarborIpcServer` resolves it from the host container (falling back to a minimal
-instance over the core services when a test host does not register one), and
-`InProcessHarborClient` accepts it as an optional constructor dependency with the
-same minimal fallback.
+`Harbor.Hosting` registers one `HarborDaemonOperations` singleton and one
+`InteractionBroker` singleton. The `HarborIpcServer` resolves them from the host
+container (falling back to a minimal operations instance when a test host does
+not register one; an absent broker leaves interaction replies explicitly
+`UNSUPPORTED` and omits the `interactions` handshake capability). The server
+attaches the session-lease owner resolver and the broadcaster publisher to the
+broker, and connection teardown fails the disconnecting owner's pending
+interactions. `InProcessHarborClient` accepts the operations and broker as
+optional constructor dependencies; without a broker its interaction replies stay
+explicitly fail-closed.
 
 ## Usage
 
@@ -56,7 +71,9 @@ Result<SessionPage> page = await operations.ListSessionsPageAsync(
 
 - `Harbor.Ipc.Abstractions` — role DTOs and wire codecs
 - `Harbor.Abstractions` — domain service contracts and models
-- `Harbor.Application` — diagnostics, turn-change and filesystem services
+- `Harbor.Application` — diagnostics, turn-change, filesystem and
+  `UserQuestionService`
+- `Harbor.Permissions` — the concrete `PermissionService` the broker attaches to
 - `Harbor.Intelligence` — provider health probe, git query and file-tree policy
 - `Harbor.PolicyConfig` — config store, auth store and provider presets
 - `Harbor.SessionContext` — session fork service
@@ -69,5 +86,7 @@ Result<SessionPage> page = await operations.ListSessionsPageAsync(
   and updates naming it fail with `UNSUPPORTED`.
 - `LogsTail` needs an `IDiagnosticsPanel`; a host without one answers
   `UNSUPPORTED`, never an empty/fake log.
-- Interaction approvals and questions stay fail-closed until the InteractionBroker
-  slice wires them.
+- Interaction owner handoff is fail-closed: a disconnect denies/cancels pending
+  approvals/questions instead of migrating the live prompt to another connection.
+  The reconnecting client can answer only interactions raised after it acquires
+  the session lease.

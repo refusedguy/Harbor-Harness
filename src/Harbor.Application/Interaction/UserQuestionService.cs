@@ -56,6 +56,7 @@ public sealed class UserQuestionService : IUserQuestionService
     ///     <see cref="UserQuestionStatus.Unavailable" />.
     /// </summary>
     private Func<UserQuestionRequest, CancellationToken, Task<UserQuestionOutcome>>? _presenter;
+    private Func<UserQuestionRequest, CancellationToken, Task<UserQuestionOutcome>>? _fallbackPresenter;
 
     /// <summary>
     ///     Construct a service with no presenter. The host attaches one with
@@ -90,6 +91,19 @@ public sealed class UserQuestionService : IUserQuestionService
         Volatile.Write(ref _presenter, presenter);
     }
 
+    /// <summary>
+    ///     Attach a fallback presenter used only when no primary presenter is
+    ///     attached. The daemon interaction broker registers through this door
+    ///     so a local console/fullscreen presenter keeps priority.
+    /// </summary>
+    /// <param name="presenter">The fallback presenter.</param>
+    public void AttachFallbackPresenter(
+        Func<UserQuestionRequest, CancellationToken, Task<UserQuestionOutcome>> presenter)
+    {
+        ArgumentNullException.ThrowIfNull(presenter);
+        Volatile.Write(ref _fallbackPresenter, presenter);
+    }
+
     /// <inheritdoc />
     public async Task<UserQuestionOutcome> AskAsync(
         UserQuestionRequest request,
@@ -97,7 +111,7 @@ public sealed class UserQuestionService : IUserQuestionService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var presenter = Volatile.Read(ref _presenter);
+        var presenter = Volatile.Read(ref _presenter) ?? Volatile.Read(ref _fallbackPresenter);
         if (presenter is null)
         {
             UserQuestionServiceLog.NoPresenter(_logger, request.Questions.Count);

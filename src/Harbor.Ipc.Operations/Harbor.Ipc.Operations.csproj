@@ -16,8 +16,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Ipc.Operations</PackageId>
-    <Description>Harbor IPC shared daemon operations — session, run, settings, auth and panel-data implementations used by both the IPC server handlers and the in-process client.</Description>
-    <PackageTags>harbor;ipc;daemon;operations;sessions;settings;panel-data</PackageTags>
+    <Description>Harbor IPC shared daemon operations — session, run, settings, auth, panel-data and approval/question interaction broker implementations used by both the IPC server handlers and the in-process client.</Description>
+    <PackageTags>harbor;ipc;daemon;operations;sessions;settings;panel-data;interactions</PackageTags>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
   </PropertyGroup>
 
@@ -25,6 +25,8 @@
     <ProjectReference Include="..\Harbor.Ipc.Abstractions\Harbor.Ipc.Abstractions.csproj"/>
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
     <ProjectReference Include="..\Harbor.Application\Harbor.Application.csproj"/>
+    <!-- ADR-088 I3: the interaction broker registers as the fallback asker on PermissionService. -->
+    <ProjectReference Include="..\Harbor.Permissions\Harbor.Permissions.csproj"/>
     <ProjectReference Include="..\Harbor.Intelligence\Harbor.Intelligence.csproj"/>
     <ProjectReference Include="..\Harbor.PolicyConfig\Harbor.PolicyConfig.csproj"/>
     <ProjectReference Include="..\Harbor.SessionContext\Harbor.SessionContext.csproj"/>

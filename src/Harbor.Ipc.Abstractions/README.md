@@ -18,6 +18,7 @@ Shared contract for Harbor's IPC layer. Referenced by **both** the in-process cl
 | `Protocol/HarborResponse.cs`  | MessagePack `[UnionTag]` of three response shapes: `OkResponse`, `ErrorResponse`, `EventEnvelope`.     |
 | `Protocol/HarborEventData.cs` | MessagePack `[UnionTag]` of event wire DTOs (mirror of `HarborEvent`).                                 |
 | `Protocol/WireCodec.cs`       | Length-prefixed MessagePack framing + `SerializeDomain<T>` / `DeserializeDomain<T>` helpers.          |
+| `Protocol/HarborProtocol.cs`  | Protocol version and handshake capability names; `interactions` is advertised when the daemon wires an `InteractionBroker`. |
 
 ## Wire format
 
