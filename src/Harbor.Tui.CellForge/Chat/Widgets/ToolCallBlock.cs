@@ -116,11 +116,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     /// (<c>↻ read 1/3</c>), or the finished tally (<c>· 3 toolcalls</c>).
     /// Null/empty hides the suffix — non-task cards never set it, so their
     /// header paint stays byte-identical.</summary>
-    public string? LiveSuffix
-    {
-        get => State.LiveSuffix;
-        set => State.LiveSuffix = value;
-    }
+    public string? LiveSuffix { get => State.LiveSuffix; set => State.LiveSuffix = value; }
 
     /// <summary>True while <see cref="LiveSuffix"/> reports a retry — painted
     /// in <c>ChatPalette.ToolError</c> (red) instead of dim.</summary>
