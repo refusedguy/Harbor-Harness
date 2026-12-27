@@ -284,6 +284,8 @@ public sealed class ShellStateTests
             {
                 StoreSessions = ImmutableArray<SessionInfo>.Empty,
                 SidebarSessions = null,
+                ActiveSessionId = null,
+                SidebarSessionId = null,
                 SidebarSessionTitle = "Sidebar title",
                 FallbackSessionId = "active",
                 FallbackSessionTitle = "Fallback title",
