@@ -58,6 +58,10 @@ public sealed class RequestDispatcher
     ///     releases a connection's leases through this object on teardown.
     /// </param>
     /// <param name="logger">Logger for the unhandled-request boundary.</param>
+    /// <param name="interactions">
+    ///     Optional interaction broker; connection teardown fails the
+    ///     disconnecting owner's pending approvals/questions closed.
+    /// </param>
     /// <exception cref="InvalidOperationException">
     ///     <b>The startup boundary.</b> At least one member of the
     ///     <see cref="HarborRequest" /> union has neither a handler here nor an
