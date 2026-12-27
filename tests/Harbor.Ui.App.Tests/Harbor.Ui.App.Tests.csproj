@@ -12,6 +12,7 @@
       Harbor.Ui.Framework* and core TestKit references.
     -->
     <ProjectReference Include="../../src/Harbor.Ui.App/Harbor.Ui.App.csproj"/>
+    <ProjectReference Include="../../src/Harbor.Ipc.Abstractions/Harbor.Ipc.Abstractions.csproj"/>
     <ProjectReference Include="../../src/Harbor.Ui.Framework/Harbor.Ui.Framework.csproj"/>
     <ProjectReference Include="../../src/Harbor.Ui.Framework.Rendering/Harbor.Ui.Framework.Rendering.csproj"/>
     <ProjectReference Include="../../src/Harbor.Ui.Framework.Abstractions/Harbor.Ui.Framework.Abstractions.csproj"/>
@@ -20,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="MessagePack"/>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 

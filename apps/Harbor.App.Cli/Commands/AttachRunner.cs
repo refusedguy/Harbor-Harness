@@ -10,7 +10,6 @@ using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Repl;
-using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Ipc;
@@ -19,7 +18,9 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -68,31 +69,30 @@ internal static class AttachRunner
 
         ModelRef modelRef = modelRefResult.Value;
         Session placeholderSession = BuildPlaceholderSession(config, modelRef);
-        AttachClientRuntime runtime = services.GetService<AttachClientRuntime>()
-            ?? new AttachClientRuntime(services.GetRequiredService<IHarborClient>(), loggerFactory);
+        HarborClientHost? registeredHost = services.GetService<HarborClientHost>();
+        bool ownsHost = registeredHost is null;
+        HarborClientHost clientHost = registeredHost ?? new HarborClientHost(
+            services.GetRequiredService<IHarborClient>(),
+            services.GetService<HarborUiStore>(),
+            loggerFactory);
+        IHarborClient client = clientHost.Client;
+        clientHost.Sessions.SetReady(false);
         CellForgeScreens? screens = null;
-        ThinAttachAgent? remoteAgent = null;
+        HarborClientHostAgent? attachAgent = null;
         Task<int>? runTask = null;
         Task? bootstrapTask = null;
-        EventHandler<ConnectionStatusChangedEventArgs>? statusHandler = null;
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
         try
         {
-            var clientAgents = new ClientAgentRegistry(placeholderSession);
-            var clientProviders = new ClientProviderRegistry(runtime.Reconnecting);
+            var clientAgents = new ClientAgentRegistry(placeholderSession, client);
+            var clientProviders = new ClientProviderRegistry(client);
             var clientTools = new ClientToolRegistry();
-            var sessionStore = new AttachSessionStore(
-                new RemoteSessionStore(runtime.Reconnecting),
-                runtime.Reconnecting);
+            var sessionStore = new HarborClientHostSessionStore(clientHost);
 
-            CellForgeScreens builtScreens = BuildScreens(services, runtime.EventBus);
+            CellForgeScreens builtScreens = BuildScreens(services, clientHost);
             screens = builtScreens;
-            var attachAgent = new ThinAttachAgent(new RemoteAgent(
-                runtime.Reconnecting,
-                runtime.EventBus,
-                loggerFactory.CreateLogger<RemoteAgent>()));
-            remoteAgent = attachAgent;
+            attachAgent = new HarborClientHostAgent(clientHost);
             attachAgent.Initialize(placeholderSession, BuildPlaceholderAgent(placeholderSession, modelRef));
 
             Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? userAsker = null;
@@ -131,25 +131,32 @@ internal static class AttachRunner
                 services.GetService<ITerminalModeController>()
                 ?? TerminalModeControllers.CreateForCurrentPlatform();
 
+            CellForgeOptionalServices optional =
+                CliInfrastructure.CreateCellForgeOptionalServices(services, sessionStore) with
+                {
+                    ClientHost = clientHost,
+                };
             var runner = new CellForgeReplRunner(
                 new CellForgeCoreServices(
                     configStore,
                     clientProviders,
                     clientAgents,
                     authStore,
-                    runtime.EventBus,
+                    clientHost,
                     attachAgent,
                     slashes,
                     loggerFactory.CreateLogger<CellForgeReplRunner>()),
-                CliInfrastructure.CreateCellForgeOptionalServices(services, sessionStore),
+                optional,
                 builtScreens,
                 placeholderSession,
-                modeController);
+                modeController,
+                clientHost.Store);
 
-            runtime.Reconnecting.BeginConnecting();
-            runner.Connection.Apply(runtime.Reconnecting.ConnectionState);
-            statusHandler = (_, args) => runner.Connection.Apply(args.Status);
-            runtime.Reconnecting.ConnectionStateChanged += statusHandler;
+            clientHost.StartEventStream();
+            if (client is ReconnectingHarborClient reconnecting)
+            {
+                reconnecting.BeginConnecting();
+            }
 
             Task<int> activeRunTask = runner.RunAsync(linkedCts.Token);
             runTask = activeRunTask;
@@ -159,12 +166,11 @@ internal static class AttachRunner
             {
                 await firstFrameTask.ConfigureAwait(false);
                 bootstrapTask = BootstrapAsync(
-                    runtime,
+                    clientHost,
                     options,
                     config,
                     modelRef,
                     clientAgents,
-                    sessionStore,
                     attachAgent,
                     runner,
                     builtScreens,
@@ -177,10 +183,6 @@ internal static class AttachRunner
         finally
         {
             linkedCts.Cancel();
-            if (statusHandler is not null)
-            {
-                runtime.Reconnecting.ConnectionStateChanged -= statusHandler;
-            }
 
             if (bootstrapTask is not null)
             {
@@ -213,27 +215,30 @@ internal static class AttachRunner
             }
 
             screens?.Bridge.Dispose();
-            remoteAgent?.Dispose();
-            await runtime.DisposeAsync().ConfigureAwait(false);
+            attachAgent?.Dispose();
+            if (ownsHost)
+            {
+                await clientHost.DisposeAsync().ConfigureAwait(false);
+            }
+
             StartupProbe.EndAttach();
         }
     }
 
     private static async Task BootstrapAsync(
-        AttachClientRuntime runtime,
+        HarborClientHost clientHost,
         AttachOptions options,
         HarborConfig config,
         ModelRef modelRef,
         ClientAgentRegistry clientAgents,
-        AttachSessionStore sessionStore,
-        ThinAttachAgent remoteAgent,
+        HarborClientHostAgent attachAgent,
         CellForgeReplRunner runner,
         CellForgeScreens screens,
         ILogger logger,
         CancellationToken ct)
     {
         var connectWatch = Stopwatch.StartNew();
-        await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false);
+        await clientHost.Connection.ConnectWithRetryAsync(ct).ConfigureAwait(false);
         if (ct.IsCancellationRequested)
         {
             return;
@@ -247,8 +252,7 @@ internal static class AttachRunner
         {
             try
             {
-                Result<Session> sessionResult = await ResolveSessionAsync(
-                    runtime.Reconnecting,
+                Result<Session> sessionResult = await clientHost.Sessions.ResolveAsync(
                     options.SessionId,
                     Environment.CurrentDirectory,
                     config.Agent,
@@ -266,8 +270,8 @@ internal static class AttachRunner
                 Session session = sessionResult.Value;
                 clientAgents.SetSession(session);
                 AgentDefinition agentDefinition = ResolveAgentDefinition(session, clientAgents, logger);
-                Result bind = await runtime.Reconnecting
-                    .StartAgentAsync(session.Id, agentDefinition.Name.Value, ct)
+                Result bind = await clientHost.Run
+                    .BindAsync(session.Id, agentDefinition.Name.Value, ct)
                     .ConfigureAwait(false);
                 if (bind.IsFailure)
                 {
@@ -276,12 +280,12 @@ internal static class AttachRunner
                     return;
                 }
 
-                sessionStore.MarkReady();
+                clientHost.Sessions.MarkReady();
+                clientHost.StartEventStream();
                 await runner.PostFrameActionAsync(async token =>
                 {
                     clientAgents.SetSession(session);
-                    remoteAgent.Initialize(session, agentDefinition);
-                    runtime.EventBus.Attach(session.Id);
+                    attachAgent.Initialize(session, agentDefinition);
                     await runner.Sessions.SwitchToSessionAsync(session.Id, token).ConfigureAwait(false);
                     runner._status.Model = $"{session.ProviderId}/{session.Model}";
                     historyWatch.Stop();
@@ -299,8 +303,16 @@ internal static class AttachRunner
             catch (Exception ex) when (IsTransientConnectionFailure(ex))
             {
                 AttachRunnerLog.ConnectionLost(logger, ex);
-                await runtime.Reconnecting.DisconnectAndWaitForReconnectAsync(ct).ConfigureAwait(false);
-                await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false);
+                if (clientHost.Client is ReconnectingHarborClient reconnecting)
+                {
+                    await reconnecting.DisconnectAndWaitForReconnectAsync(ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await clientHost.Connection.DisconnectAsync(ct).ConfigureAwait(false);
+                }
+
+                await clientHost.Connection.ConnectWithRetryAsync(ct).ConfigureAwait(false);
                 if (ct.IsCancellationRequested)
                 {
                     return;
@@ -425,7 +437,7 @@ internal static class AttachRunner
     ///     <paramref name="newSession" /> asks for a fresh one, otherwise a new
     ///     session created on the daemon.
     /// </summary>
-    internal static async Task<Result<Session>> ResolveSessionAsync(
+    internal static Task<Result<Session>> ResolveSessionAsync(
         IHarborClient client,
         string? sessionId,
         string directory,
@@ -436,58 +448,15 @@ internal static class AttachRunner
         CancellationToken ct = default)
     {
         Ensure.NotNull(client);
-        if (!string.IsNullOrWhiteSpace(sessionId))
-        {
-            Result<Session> existing = await client.GetSessionAsync(sessionId, ct).ConfigureAwait(false);
-            return existing.MapError(error => $"session '{sessionId}' not found: {error}");
-        }
-
-        if (!newSession)
-        {
-            Result<IReadOnlyList<Session>> listed = await client.ListSessionsAsync(ct).ConfigureAwait(false);
-            if (!listed.IsSuccess)
-            {
-                return listed
-                    .MapError(error => $"could not list sessions: {error}")
-                    .ConvertFailure<Session>();
-            }
-
-            string normalizedDirectory = NormalizeDirectory(directory);
-            Session? mostRecent = null;
-            IReadOnlyList<Session> sessions = listed.Value;
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                Session candidate = sessions[i];
-                if (candidate.IsSubagent()
-                    || !string.Equals(NormalizeDirectory(candidate.Directory), normalizedDirectory, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (mostRecent is null || candidate.UpdatedAt > mostRecent.UpdatedAt)
-                {
-                    mostRecent = candidate;
-                }
-            }
-
-            if (mostRecent is not null)
-            {
-                return Result.Success(mostRecent);
-            }
-        }
-
-        return await client.CreateSessionAsync(directory, agent, provider, model, ct).ConfigureAwait(false);
-    }
-
-    private static string NormalizeDirectory(string directory)
-    {
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            return string.Empty;
-        }
-
-        string trimmed = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return trimmed.Length == 0 ? directory : trimmed;
+        return SessionController.ResolveAsync(
+            client,
+            sessionId,
+            directory,
+            agent,
+            provider,
+            model,
+            newSession,
+            ct);
     }
 
     internal static Result ApplyModelOverride(HarborConfig config, string? envModel, ILogger logger)

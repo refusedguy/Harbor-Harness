@@ -399,13 +399,16 @@ public class FullLayerMatrixTests
         // SessionContext.StatusText and the moved VMs bind StatusMappers in this
         // assembly (F4). DesignSystem supplies RgbColor to the moved StyledSpan;
         // DiffViewModelBase binds Rendering.Widgets.LineDiff/UnifiedDiffParser,
-        // hence the Rendering edge. It may reference Domain and the generic
-        // Ui.Framework modules only; App boundary rules enforce it.
+        // hence the Rendering edge. ADR-088 S6 moves the client host/controllers
+        // here over the IHarborClient role contracts in Harbor.Ipc.Abstractions;
+        // the concrete IPC implementations stay out. It may reference Domain and
+        // the generic Ui.Framework modules only; App boundary rules enforce it.
         // Harbor.Ui.Framework.Sessions retired in F2 and Projection in F3.
         ["Harbor.Ui.App"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.DesignSystem", "Harbor.Extensions", "Harbor.Ui.Framework.Abstractions",
-             "Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.Services",
-             "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.ViewModels"]),
+            ["Harbor.Abstractions", "Harbor.DesignSystem", "Harbor.Extensions", "Harbor.Ipc.Abstractions",
+             "Harbor.Ui.Framework.Abstractions", "Harbor.Ui.Framework.Rendering",
+             "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.State",
+             "Harbor.Ui.Framework.ViewModels"]),
         // #450: "Harbor.Terminal.Abstractions" and "Harbor.Ui.Framework" were both
         // permitted but never referenced. Terminal.Abstractions is dead permission
         // (no file names the ITuiRenderer/ITuiView vocabulary); Ui.Framework is an

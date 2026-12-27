@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Client;
 using Microsoft.Extensions.DependencyInjection;
 namespace Harbor.Hosting;
 
@@ -33,6 +34,7 @@ public static class Registration
         services.AddHarborTui(ctx);
         options.StartupCheckpoint?.Invoke("tui");
         services.AddHarborIpc(ctx);
+        services.AddHarborClientHost();
         options.StartupCheckpoint?.Invoke("ipc-module");
 
         // #562: the two state members a module owns (EventBus, Registries) refuse

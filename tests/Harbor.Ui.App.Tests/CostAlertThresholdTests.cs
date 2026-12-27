@@ -2,9 +2,9 @@
 // pin the observable parse result, the comparison and the canonical rendering,
 // without reading config, starting a process or touching the TUI.
 
-using Harbor.Tools.Builtin;
+using Harbor.Ui.App.Client;
 
-namespace Harbor.Tools.Builtin.Tests;
+namespace Harbor.Ui.App.Tests;
 
 public class CostAlertThresholdTests
 {
@@ -111,5 +111,23 @@ public class CostAlertThresholdTests
         bool bad = CostAlertThreshold.TryParse("nope", out var failed);
         await Assert.That(bad).IsFalse();
         await Assert.That(failed).IsNull();
+    }
+
+    [Test]
+    public async Task Monitor_AppliesThreshold_AndWarnsOncePerCrossing()
+    {
+        var monitor = new CostAlertMonitor();
+        string setLine = monitor.Apply("1.50");
+        await Assert.That(setLine).Contains("set to $1.50");
+
+        var written = new List<string>();
+        var stats = new Harbor.Abstractions.Events.SessionStatsEvent(
+            "s1",
+            Harbor.Abstractions.Models.SessionMetadata.Empty with { Cost = 2.00m });
+        monitor.Notify(stats, written.Add);
+        monitor.Notify(stats, written.Add);
+
+        await Assert.That(written.Count).IsEqualTo(1);
+        await Assert.That(written[0]).Contains("$2.00");
     }
 }

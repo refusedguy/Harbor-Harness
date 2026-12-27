@@ -67,14 +67,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     private string? _lastConnectionBanner;
     private bool _attachConnectedOnce;
 
-    private static bool IsThinAttach(CellForgeReplRunner runner)
-    {
-#if HARBOR_WITH_DAEMON
-        return runner.Agent is Harbor.App.Cli.Commands.ThinAttachAgent;
-#else
-        return false;
-#endif
-    }
+    private static bool IsThinAttach(CellForgeReplRunner runner) =>
+        runner.ClientHost is not null;
 
     /// <summary>
     ///     Runs the REPL until quit. Returns the exit code
@@ -366,7 +360,10 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 if (!childEvent)
                 {
                     host.Pipeline.ObserveEvent(agentEvt);
-                    host._replStore.Dispatch(new HarborAppMsg.Agent(agentEvt));
+                    if (host.ClientHost is null)
+                    {
+                        host._replStore.Dispatch(new HarborAppMsg.Agent(agentEvt));
+                    }
                     if (agentEvt is CompactionCompletedEvent completedEvent)
                     {
                         ApplyCompactionCompleted(completedEvent);

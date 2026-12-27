@@ -17,6 +17,8 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Client;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -257,10 +259,11 @@ public class AttachTests
             DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, SessionMetadata.Empty);
 
         var client = new RemoteFakeClient(sessionModel);
-        using var eventBus = new IpcEventBus(client, sessionModel.Id, NullLogger<IpcEventBus>.Instance);
-        using var remoteAgent = new RemoteAgent(client, eventBus, NullLogger<RemoteAgent>.Instance);
+        using var eventBus = new HarborClientHost(client);
+        eventBus.Sessions.SetActiveSession(sessionModel);
+        var remoteAgent = new HarborClientHostAgent(eventBus);
         remoteAgent.Initialize(sessionModel, agentDef);
-        var sessionStore = new RemoteSessionStore(client);
+        var sessionStore = new HarborClientHostSessionStore(eventBus);
 
         using var bridge = new ChatScreenBridge(
             eventBus, screen.Timeline, status, autoSubscribe: false);
@@ -281,15 +284,20 @@ public class AttachTests
                 sessionStore,
                 new OnboardingWizard(configStore, authStore),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
+        var optional = new CellForgeOptionalServices(sessionStore, null, null, null, null, null, null, null)
+        {
+            ClientHost = eventBus,
+        };
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore, providerRegistry, agentRegistry, authStore, eventBus, remoteAgent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(sessionStore, null, null, null, null, null, null, null),
+            optional,
             new CellForgeScreens(
                 screenSession, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            eventBus.Store);
         runner.WelcomeTransitionEnabled = false;
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));

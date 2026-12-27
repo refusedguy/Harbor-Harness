@@ -3,6 +3,7 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Tools;
+using Harbor.Ui.App.Client;
 using Microsoft.Extensions.Logging;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -74,7 +75,8 @@ internal sealed class HarborEffectHandlerRegistry
 /// </remarks>
 public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
 {
-    private readonly IAgentRunner _agent;
+    private readonly IAgentRunner? _agent;
+    private readonly HarborClientHost? _clientHost;
     private readonly CancellationToken _appCt;
     private readonly ILogger<HarborEffectHost>? _logger;
     private readonly Func<string, Task>? _slash;
@@ -102,6 +104,7 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
         Func<Task>? openSession = null)
     {
         _agent = agent;
+        _clientHost = null;
         _store = store;
         _slash = slash;
         _appCt = appCt;
@@ -110,13 +113,46 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
         _activateSession = activateSession;
         _openSession = openSession;
 
-        _handlers = new HarborEffectHandlerRegistry();
-        _handlers.Register(new PromptAgentHandler(this));
-        _handlers.Register(new RunSlashHandler(this));
-        _handlers.Register(new AbortAgentHandler(this));
-        _handlers.Register(new QuitAppHandler(this));
-        _handlers.Register(new ActivateSessionHandler(this));
-        _handlers.Register(new RequestOpenSessionHandler(this));
+        _handlers = RegisterHandlers();
+    }
+
+    /// <summary>
+    ///     Construct an effect runner over a <see cref="HarborClientHost" /> so
+    ///     prompt and abort effects take the client-role path instead of a local
+    ///     <see cref="IAgentRunner" />.
+    /// </summary>
+    public HarborEffectHost(
+        HarborClientHost clientHost,
+        HarborUiStore store,
+        Func<string, Task>? slash = null,
+        CancellationToken appCt = default,
+        ILogger<HarborEffectHost>? logger = null,
+        Func<string, Task>? activateSession = null,
+        Func<Task>? openSession = null)
+    {
+        _clientHost = clientHost ?? throw new ArgumentNullException(nameof(clientHost));
+        _agent = null;
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _slash = slash;
+        _appCt = appCt;
+        _logger = logger;
+        _coordinator = null;
+        _activateSession = activateSession;
+        _openSession = openSession;
+
+        _handlers = RegisterHandlers();
+    }
+
+    private HarborEffectHandlerRegistry RegisterHandlers()
+    {
+        var handlers = new HarborEffectHandlerRegistry();
+        handlers.Register(new PromptAgentHandler(this));
+        handlers.Register(new RunSlashHandler(this));
+        handlers.Register(new AbortAgentHandler(this));
+        handlers.Register(new QuitAppHandler(this));
+        handlers.Register(new ActivateSessionHandler(this));
+        handlers.Register(new RequestOpenSessionHandler(this));
+        return handlers;
     }
 
     public void RebindStore(HarborUiStore newStore)
@@ -265,7 +301,9 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
 
         try
         {
-            var result = await _agent.PromptAsync(text, _appCt).ConfigureAwait(false);
+            var result = _clientHost is not null
+                ? await _clientHost.Run.PromptAsync(text, _appCt).ConfigureAwait(false)
+                : await _agent!.PromptAsync(text, _appCt).ConfigureAwait(false);
 
             // CRITICAL: check Result — if failure, set status to "error" and
             // reset IsAgentRunning so the UI doesn't hang in "thinking" forever.
@@ -329,15 +367,36 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
         // belongs to the session that owned the abort, even if a rebind lands
         // while WaitForIdleAsync is parked.
         var store = Volatile.Read(ref _store);
+        if (_clientHost is not null)
+        {
+            _clientHost.Run.RequestAbort();
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await _clientHost.Run.WaitForIdleAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (_appCt.IsCancellationRequested)
+            {
+            }
+            catch (Exception ex)
+            {
+                store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.Error, ex.Message));
+            }
+
+            _clientHost.Run.ResetAbortSource();
+            store.Dispatch(new HarborAppMsg.AgentEnded("idle"));
+            return;
+        }
+
         // #49 PR1: single cancellation ingress. Null (tests, contrib hosts
         // without the coordinator) falls back to the direct cancel.
         if (_coordinator is not null)
         {
-            _coordinator.RequestCancel(_agent);
+            _coordinator.RequestCancel(_agent!);
         }
         else
         {
-            _agent.RequestAbort();
+            _agent!.RequestAbort();
         }
         try
         {
@@ -347,7 +406,7 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
             // session manager uses a 3s bound on its own switches; here we
             // give the user-initiated Stop a slightly longer fuse.
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await _agent.WaitForIdleAsync(timeout.Token).ConfigureAwait(false);
+            await _agent!.WaitForIdleAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_appCt.IsCancellationRequested)
         {
@@ -367,7 +426,7 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
         // #91: the reset is generation-guarded — if the bounded wait above
         // timed out while the run is still alive, this is a no-op and the next
         // PromptAsync self-heals once idle instead of orphaning the zombie run.
-        _agent.ResetAbortSource();
+        _agent!.ResetAbortSource();
 
         store.Dispatch(new HarborAppMsg.AgentEnded("idle"));
     }

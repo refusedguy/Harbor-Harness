@@ -1,8 +1,10 @@
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.State;
+
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -10,73 +12,19 @@ namespace Harbor.App.Cli.Repl;
 ///     the sidebar. The TEA store's <see cref="CostSnapshot" /> is the single
 ///     live source (fed by <c>SessionStatsEvent</c> on local and attach paths);
 ///     both surfaces therefore show the same tokens, cache and cost before and
-///     after a reattach.
+///     after a reattach. The pure metadata conversions live in
+///     <see cref="SessionUsageProjection" /> in the app layer.
 /// </summary>
 internal static class SideBarUsageSync
 {
-    /// <summary>
-    ///     Pick the session totals to display on hydration: persisted session
-    ///     metadata when the store has any, otherwise summed assistant usage from
-    ///     replayed history (older stores that did not persist metadata).
-    /// </summary>
-    internal static SessionMetadata SeedMetadata(Session session, IReadOnlyList<AgentMessage>? history = null)
-    {
-        SessionMetadata metadata = session.Metadata;
-        if (HasUsage(metadata) || history is null || history.Count == 0)
-        {
-            return metadata;
-        }
-
-        long input = 0;
-        long output = 0;
-        long cacheRead = 0;
-        long cacheWrite = 0;
-        int count = 0;
-        for (int i = 0; i < history.Count; i++)
-        {
-            count++;
-            if (history[i] is AssistantMessage assistant)
-            {
-                input += assistant.Usage.InputTokens;
-                output += assistant.Usage.OutputTokens;
-                cacheRead += assistant.Usage.CacheReadTokens ?? 0;
-                cacheWrite += assistant.Usage.CacheWriteTokens ?? 0;
-            }
-        }
-
-        return new SessionMetadata(
-            Cost: 0m,
-            TokensInput: ClampToInt(input),
-            TokensOutput: ClampToInt(output),
-            TokensReasoning: 0,
-            TokensCacheRead: ClampToInt(cacheRead),
-            TokensCacheWrite: ClampToInt(cacheWrite),
-            MessageCount: count,
-            TimeCompacting: null,
-            IsCostKnown: true);
-    }
+    internal static SessionMetadata SeedMetadata(Session session, IReadOnlyList<AgentMessage>? history = null) =>
+        SessionUsageProjection.SeedMetadata(session, history);
 
     internal static CostSnapshot CostFromMetadata(SessionMetadata metadata) =>
-        new(
-            metadata.TokensInput,
-            metadata.TokensOutput,
-            metadata.Cost,
-            !metadata.IsCostKnown,
-            ContextTokens: 0,
-            metadata.TokensCacheRead,
-            metadata.TokensCacheWrite);
+        SessionUsageProjection.CostFromMetadata(metadata);
 
     internal static SessionMetadata MetadataFromCost(CostSnapshot cost, int messageCount) =>
-        new(
-            cost.CostUsd,
-            ClampToInt(cost.TokensIn),
-            ClampToInt(cost.TokensOut),
-            0,
-            ClampToInt(cost.TokensCacheRead),
-            ClampToInt(cost.TokensCacheWrite),
-            messageCount,
-            null,
-            IsCostKnown: !cost.IsCostUnpriced);
+        SessionUsageProjection.MetadataFromCost(cost, messageCount);
 
     internal static void ApplyToStatus(StatusViewModel status, CostSnapshot cost)
     {
@@ -115,15 +63,4 @@ internal static class SideBarUsageSync
                 : SideBarDirectory.TailTruncate(directory),
         };
     }
-
-    private static bool HasUsage(SessionMetadata metadata) =>
-        metadata.TokensInput > 0
-        || metadata.TokensOutput > 0
-        || metadata.TokensCacheRead > 0
-        || metadata.TokensCacheWrite > 0
-        || metadata.Cost != 0m
-        || metadata.MessageCount > 0;
-
-    private static int ClampToInt(long value) =>
-        value <= 0 ? 0 : value >= int.MaxValue ? int.MaxValue : (int)value;
 }

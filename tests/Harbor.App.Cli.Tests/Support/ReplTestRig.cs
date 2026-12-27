@@ -63,9 +63,11 @@ internal sealed class ReplTestRig : IDisposable
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
         Harbor.Ui.App.Panels.IPanelSessionGateway? panelSessions = null,
         Harbor.Ui.App.Panels.IPanelRegistry? panelRegistry = null,
-        IProviderHealthCheck? healthCheck = null)
+        IProviderHealthCheck? healthCheck = null,
+        Harbor.Ui.App.Client.HarborClientHost? clientHost = null)
     {
         _bus = bus;
+        ClientHost = clientHost;
         SessionStore = sessionStore;
         SessionModel = sessionModel;
         AgentDef = agentDef;
@@ -104,6 +106,7 @@ internal sealed class ReplTestRig : IDisposable
                 FileTrees = fileTrees,
                 Diagnostics = diagnostics,
                 PanelSessions = panelSessions,
+                ClientHost = clientHost,
             },
             new CellForgeScreens(
                 screenSession,
@@ -113,7 +116,8 @@ internal sealed class ReplTestRig : IDisposable
                 backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            clientHost?.Store);
         Runner.WelcomeTransitionEnabled = false;
         agent.Initialize(sessionModel, agentDef);
     }
@@ -133,6 +137,7 @@ internal sealed class ReplTestRig : IDisposable
     public ChatScreenBridge Bridge { get; }
     public TerminalInputSource Input { get; }
     public ISessionStore? SessionStore { get; }
+    public Harbor.Ui.App.Client.HarborClientHost? ClientHost { get; }
     public CellForgeReplRunner Runner { get; }
 
     internal static Session MakeSession(string id, string title, string agent = "code", string model = "test-model", string provider = "test") =>
@@ -165,7 +170,8 @@ internal sealed class ReplTestRig : IDisposable
         Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
         Harbor.Ui.App.Panels.IPanelSessionGateway? panelSessions = null,
         Harbor.Ui.App.Panels.IPanelRegistry? panelRegistry = null,
-        IProviderHealthCheck? healthCheck = null)
+        IProviderHealthCheck? healthCheck = null,
+        Harbor.Ui.App.Client.HarborClientHost? clientHost = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
@@ -207,7 +213,8 @@ internal sealed class ReplTestRig : IDisposable
             diagnostics,
             panelSessions,
             panelRegistry,
-            healthCheck);
+            healthCheck,
+            clientHost);
         rig.Agent.Initialize(rig.SessionModel, rig.AgentDef);
         return rig;
     }

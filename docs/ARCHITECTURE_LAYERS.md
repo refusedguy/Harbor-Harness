@@ -335,7 +335,15 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
 > `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
-> enforced.
+> enforced. S6 adds `Harbor.Ui.App/Client/`: `HarborClientHost` and its connection,
+> run, session/paging/hydration, interaction, queue, turn-change, cost-alert and event
+> projection controllers are wired through the `IHarborClient` roles in
+> `Harbor.Ipc.Abstractions`, so `Harbor.Ui.App` now takes that Domain contract edge
+> while still forbidding the concrete `Ipc.Client`/`Ipc.InProcess` implementations.
+> The old attach `RemoteAgent`, `RemoteSessionStore`, `ThinAttachAgent`,
+> `AttachSessionStore`, `IpcEventBus` and `DeferredEventBus` shims are deleted; the
+> CellForge runner uses minimal app-host adapters until the TUI host extraction
+> (H1-H2).
 
 > **ADR-088 F7 packaging note (2026-12-27).** `Harbor.Ui.Framework` is the generic
 > meta-package over `Abstractions`, `State`, `ViewModels` and `Services`;
