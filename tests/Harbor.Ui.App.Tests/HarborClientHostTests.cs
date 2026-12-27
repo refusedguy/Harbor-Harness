@@ -345,7 +345,9 @@ public class HarborClientHostTests
         client.Publish(new HarborEvent.InteractionRequested(
             InteractionRequest.ForQuestion("s2", "q1", [new InteractionQuestion("choice", "Pick?")])));
 
-        await WaitUntilAsync(() => host.Interactions.PendingInteractions.Count == 2, "two interactions pending");
+        await WaitUntilAsync(
+            () => host.Interactions.PendingInteractions.Count == 2 && requested.Count == 2,
+            "two interactions pending and presented");
         await Assert.That(requested.Count).IsEqualTo(2);
         await Assert.That(host.Interactions.PendingForSession("s1").Single().RequestId).IsEqualTo("ap1");
         await Assert.That(host.Interactions.PendingForSession("s2").Single().RequestId).IsEqualTo("q1");
