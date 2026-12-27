@@ -475,15 +475,15 @@ public sealed class OverlayWidgetStateTests
         state = LeaderKeyReducer.Arm(state, 1000);
         await Assert.That(state.IsPending).IsTrue();
         await Assert.That(LeaderKeyReducer.Arm(state, 1500)).IsEqualTo(state);
-        await Assert.That(state.IsWithinWindow(1000 + LeaderKeyReducer.TimeoutMs)).IsTrue();
-        await Assert.That(LeaderKeyReducer.ExpireIfNeeded(state, 1000 + LeaderKeyReducer.TimeoutMs + 1).IsPending).IsFalse();
+        await Assert.That(state.IsWithinWindow(1000 + LeaderKeyUiState.TimeoutMs)).IsTrue();
+        await Assert.That(LeaderKeyReducer.ExpireIfNeeded(state, 1000 + LeaderKeyUiState.TimeoutMs + 1).IsPending).IsFalse();
 
         (LeaderKeyUiState resolved, bool within) = LeaderKeyReducer.Resolve(state, 1200);
         await Assert.That(within).IsTrue();
         await Assert.That(resolved.IsPending).IsFalse();
         (LeaderKeyUiState expired, bool expiredWithin) = LeaderKeyReducer.Resolve(
             LeaderKeyReducer.Arm(LeaderKeyUiState.Empty, 0),
-            LeaderKeyReducer.TimeoutMs + 1);
+            LeaderKeyUiState.TimeoutMs + 1);
         await Assert.That(expiredWithin).IsFalse();
         await Assert.That(expired.IsPending).IsFalse();
 
