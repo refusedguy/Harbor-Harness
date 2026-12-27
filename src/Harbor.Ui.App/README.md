@@ -24,7 +24,8 @@ implementations.
 | `Strings/` | `UiStrings`, `UiStringsCatalog` and their neutral/Russian resources - the product string catalogue and DI singleton. |
 | `Services/` | `UiStringsRegistration.AddUiStrings`, `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker` - Harbor file-tree loading, git status projection, session status projection and string registration. |
 | `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` plus the plugin, provider, session-list, session-sidebar, session-tree and worktree-jump palette models. |
-| `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`, `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`, `SessionContext`, `SessionLog`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`, `ISessionQueries` and `ISessionStatusTracker` - the full harbor session orchestration cluster. |
+| `Projection/` | `IUiProjector`, `DefaultUiProjector`, `IUiViewport`, `UiScreenModel` record hierarchy, `UiRenderedLine`, `StyledSpan`, `StatusProjector`, `StatusBarFacts`, `StatusSegmentOrdering`, `ChatStreamingPresenter`, `PanelRows`, `PanelExtractors`, `PanelDescriptorRegistry`, `SubagentsModel`, `SetupChecklistModel`, `SkillFreshnessModel` and their supporting records - the Harbor-specific projection layer moved from `Harbor.Ui.Framework.Projection` by ADR-088 F3. |
+| `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`, `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`, `SessionContext`, `SessionLog`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`, `ISessionQueries`, `ISessionStatusTracker` - the full harbor session orchestration cluster. |
 
 ## Public API
 
@@ -48,6 +49,10 @@ implementations.
 - `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker`
   own Harbor file-tree demand loading, git status mapping, session git info and
   session status projection.
+- `IUiProjector.Project(UiState)` / `DefaultUiProjector`, `IUiViewport`,
+  `UiScreenModel` and the `Harbor.Ui.App.Projection` records own the
+  renderer-agnostic projection of `UiState` into screen, status, panel and
+  streaming-presentation models.
 - `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`,
   `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`,
   `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`,
@@ -78,6 +83,7 @@ string title = UiStrings.Get("Settings_Title", "en");
 | Project | Why |
 |---------|-----|
 | `Harbor.Abstractions` | Agent, session, git, filesystem, permission and model contracts |
+| `Harbor.DesignSystem` | `RgbColor` used by track styles and theme-aware projection models |
 | `Harbor.Extensions` | Shared guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
 | `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
@@ -103,3 +109,6 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
 - Generic framework state and view-model types move here in ADR-088 F4/F5; this
   project still depends on the temporary generic `Harbor.Ui.Framework.State` and
   `Harbor.Ui.Framework.ViewModels` shapes.
+- The projection layer moved here in ADR-088 F3; the separate
+  `Harbor.Ui.Framework.Projection` project is gone and `RgbColor` keeps its
+  historical `Harbor.Ui.Framework.Projection` namespace inside `Harbor.DesignSystem`.

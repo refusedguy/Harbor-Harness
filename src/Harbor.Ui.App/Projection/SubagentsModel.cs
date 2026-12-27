@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Models;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     One running (or finished) sub-agent row in the <c>subagents</c> panel:
@@ -91,7 +91,7 @@ public static class SubagentsModel
     ///         The divergence is recorded rather than collapsed, because it cannot
     ///         be collapsed from here: the canonical table lives in
     ///         <c>Harbor.Ui.Framework.ViewModels</c>, and this file's project —
-    ///         <c>Harbor.Ui.Framework.Projection</c> — is a Presentation-layer
+    ///         <c>Harbor.Ui.App.Projection</c> — is a Presentation-layer
     ///         sibling that may not reference it (the matrix in
     ///         <c>docs/ARCHITECTURE_LAYERS.md</c> §2). The exception is listed with
     ///         its reason in <c>SessionStatusTableRule.KnownDuplicates</c>

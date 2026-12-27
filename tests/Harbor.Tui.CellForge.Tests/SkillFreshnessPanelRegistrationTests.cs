@@ -1,6 +1,6 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Panels;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.Tui.CellForge.Tests;

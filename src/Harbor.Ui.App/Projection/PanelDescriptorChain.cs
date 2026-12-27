@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Dsl;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Ordered chain of panel rules: local rules first, global rules second,

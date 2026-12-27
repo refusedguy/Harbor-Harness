@@ -601,7 +601,7 @@ public sealed class TuiDriver : IE2eDriver
     ///         Named <c>StripWhitespace</c>, not <c>CollapseWhitespace</c>, and the
     ///         distinction is load-bearing rather than cosmetic. The other
     ///         whitespace helper in this repo is
-    ///         <c>PanelText.SingleLine</c> (src/Harbor.Ui.Framework.Projection),
+    ///         <c>PanelText.SingleLine</c> (src/Harbor.Ui.App/Projection),
     ///         which <b>substitutes</b> CR/LF with a space so a multi-line log
     ///         message fits one display row — it preserves length and every other
     ///         character. This one <b>deletes</b> every whitespace character so a

@@ -3,7 +3,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Microsoft.Extensions.Logging;

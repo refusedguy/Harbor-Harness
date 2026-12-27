@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Models;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Semantic colour bucket for a <see cref="ChatRole" />.

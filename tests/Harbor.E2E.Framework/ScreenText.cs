@@ -28,7 +28,7 @@
 //
 // The name is `StripWhitespace`, not `CollapseWhitespace`, and the difference
 // is load-bearing rather than cosmetic. The other whitespace helper in this
-// repo is `PanelText.SingleLine` (src/Harbor.Ui.Framework.Projection), which
+// repo is `PanelText.SingleLine` (src/Harbor.Ui.App/Projection), which
 // SUBSTITUTES CR/LF with a space so a multi-line log message fits one display
 // row — it preserves length and every other character. This one DELETES every
 // whitespace character so a pattern still matches after a renderer tore the

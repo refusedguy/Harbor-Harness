@@ -20,7 +20,7 @@
 # WHAT WAS CONVERTED, AND WHAT THE CONVERSION WAS
 #
 #   src/Harbor.Tui.CellForge.Engine/Input/BindingsMap.cs   47 labels -> 2 tables
-#   src/Harbor.Ui.Framework.Projection/Projection/PanelRows.cs  4 -> 1 table
+#   src/Harbor.Ui.App/Projection/PanelRows.cs  4 -> 1 table
 #   src/Harbor.Tui.CellForge.Engine/Capabilities/InlineImageProbe.cs  3 -> 1 table
 #   src/Harbor.Hosting/Modules/TelemetryModule.cs             4 -> 1 table
 #

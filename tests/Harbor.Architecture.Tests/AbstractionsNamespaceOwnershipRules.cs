@@ -59,7 +59,7 @@
 //   Harbor.Ipc.Client          -> Harbor.Ipc.Protocol      (one protocol
 //   Harbor.Ipc.Server          -> Harbor.Ipc.Transport     namespace shared by
 //   Harbor.Ipc.Abstractions    -> Harbor.Ipc               the IPC family)
-//   Harbor.Ui.Framework.Projection -> Harbor.Ui.Framework.Rendering
+//   Harbor.DesignSystem            -> Harbor.Ui.Framework.Projection (RgbColor compat)
 //   Harbor.Ui.Framework.Services     -> Harbor.Ui.Framework.Overlays
 //   Harbor.Tui.CellForge.Engine    -> Harbor.Tui.CellForge.Rendering
 //   Harbor.Diagnostics.Abstractions -> Harbor.Diagnostics
@@ -382,7 +382,7 @@ public class AbstractionsNamespaceOwnershipRules
             ("Harbor.Ipc.Client", "Harbor.Ipc.Protocol"),
             ("Harbor.Ipc.Server", "Harbor.Ipc.Transport"),
             ("Harbor.Ipc.Abstractions", "Harbor.Ipc"),
-            ("Harbor.Ui.Framework.Projection", "Harbor.Ui.Framework.Rendering"),
+            ("Harbor.DesignSystem", "Harbor.Ui.Framework.Projection"),
             ("Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.Overlays"),
             ("Harbor.Tui.CellForge.Engine", "Harbor.Tui.CellForge.Rendering"),
             ("Harbor.Diagnostics.Abstractions", "Harbor.Diagnostics"),

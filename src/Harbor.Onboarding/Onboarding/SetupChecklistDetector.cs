@@ -8,7 +8,7 @@ namespace Harbor.Application.Configuration;
 //
 // Detection lives here (the Harbor.Onboarding leaf, #1614) and stays free of
 // any UI-framework reference — the CLI composition root maps the signals onto
-// the framework `SetupChecklistModel` (Harbor.Ui.Framework.Projection), exactly
+// the app-layer `SetupChecklistModel` (Harbor.Ui.App.Projection), exactly
 // like `SkillFreshnessSeeder` maps snapshots onto `SkillFreshnessEntry`. That
 // keeps `Harbor.Application`'s Domain-only contract intact and the
 // FullLayerMatrixTests row (Application layer, one-way leaf) green.

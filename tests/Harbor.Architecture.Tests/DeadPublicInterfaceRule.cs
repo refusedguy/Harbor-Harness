@@ -221,6 +221,7 @@ internal static class DeadPublicInterfaceProbe
         "src/Harbor.Ui.App/Forking",
         "src/Harbor.Ui.App/Navigation",
         "src/Harbor.Ui.App/Overlays",
+        "src/Harbor.Ui.App/Projection",
         "src/Harbor.Ui.App/Services",
         "src/Harbor.Ui.App/Sessions",
         "src/Harbor.Ui.App/Strings",

@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using Harbor.Ui.Framework.State;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Projects the chrome regions of <see cref="UiState" />. The status bar is

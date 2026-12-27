@@ -4,7 +4,7 @@ using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Widgets;

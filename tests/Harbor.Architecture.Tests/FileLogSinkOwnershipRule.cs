@@ -65,7 +65,7 @@
 // "Every provider must be named from another project" looks like the stronger
 // rule and is not, because the duplicate defeats it: the dead Avalonia copy IS
 // named from `apps/Harbor.App.Cli/Commands/LogsCommand.cs` and
-// `src/Harbor.Ui.Framework.Projection/Projection/PanelRows.cs`, in prose about
+// `src/Harbor.Ui.App/Projection/PanelRows.cs`, in prose about
 // "the FileLogger copies" and in `<see cref="…"/>` doc comments. Counting
 // comments makes the dead copy look referenced; stripping them makes the LIVE
 // copy look unreferenced (its own callers all use `var`). A rule that passes

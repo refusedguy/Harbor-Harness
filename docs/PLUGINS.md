@@ -1044,7 +1044,7 @@ public sealed class LspDiagnosticsPanel : IPanelProvider
         }
         // Clip to the dock yourself: the builtins call
         // PanelText.Clip(rows, ctx.Width, ctx.Height), which lives in
-        // Harbor.Ui.Framework.Projection.
+        // Harbor.Ui.App.Projection.
         return rows;
     }
 

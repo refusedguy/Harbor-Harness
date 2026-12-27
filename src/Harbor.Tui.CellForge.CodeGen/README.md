@@ -21,7 +21,7 @@ children, claim state). The dump needs no renderer, so snapshot tests can compar
 
 ## Panel descriptors
 
-`IPanelDescriptor` declares `StateType`, `Match(object)` and `Build(object)`. `Harbor.Ui.Framework.Projection` holds `PanelDescriptorRegistry`, which resolves a state by trying local rules, then global rules, then a fallback. `PanelDescriptorProjector` calls the matched rule's `Build` instead of switching on the state type. Rule matching uses declared types only, so the chain needs no dynamic code under AOT.
+`IPanelDescriptor` declares `StateType`, `Match(object)` and `Build(object)`. `Harbor.Ui.App.Projection` holds `PanelDescriptorRegistry`, which resolves a state by trying local rules, then global rules, then a fallback. `PanelDescriptorProjector` calls the matched rule's `Build` instead of switching on the state type. Rule matching uses declared types only, so the chain needs no dynamic code under AOT.
 
 ## Grammar
 

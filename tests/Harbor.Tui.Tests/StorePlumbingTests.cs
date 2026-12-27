@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;

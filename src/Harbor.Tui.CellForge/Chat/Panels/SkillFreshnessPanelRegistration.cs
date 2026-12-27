@@ -1,4 +1,4 @@
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 
 namespace Harbor.Tui.CellForge.Panels;
 

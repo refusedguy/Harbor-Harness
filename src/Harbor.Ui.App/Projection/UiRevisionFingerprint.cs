@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Allocation-free change signal carried by <see cref="UiScreenModel.StateRevision" />

@@ -37,7 +37,7 @@
 // already-honest surfaces print, so the panel and the status bar cannot drift
 // apart again.
 
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 

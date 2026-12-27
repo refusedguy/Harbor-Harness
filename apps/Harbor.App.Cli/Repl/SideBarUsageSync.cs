@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 

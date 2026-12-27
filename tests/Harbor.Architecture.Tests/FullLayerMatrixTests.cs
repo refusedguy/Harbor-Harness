@@ -161,7 +161,6 @@ public class FullLayerMatrixTests
         "Harbor.Ui.Framework.State",
         "Harbor.Ui.Framework.Services",
         "Harbor.Ui.Framework.ViewModels",
-        "Harbor.Ui.Framework.Projection",
         "Harbor.Ui.Framework.Rendering",
         "Harbor.DesignSystem",
         "Harbor.Tui.AnsiPlain",
@@ -369,11 +368,6 @@ public class FullLayerMatrixTests
         ["Harbor.Ui.Framework.ViewModels"] = new(Layer.Presentation,
             [ "Harbor.Abstractions.Contracts", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Services",
               "Harbor.Ui.Framework.Abstractions", "Harbor.Ui.Framework.Rendering"]),
-        ["Harbor.Ui.Framework.Projection"] = new(Layer.Presentation,
-            [ "Harbor.Abstractions.Contracts", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Abstractions",
-             // RgbColor is defined in the standalone DesignSystem package but
-             // keeps its historical Projection namespace for compatibility.
-             "Harbor.DesignSystem", "Harbor.Extensions"]),
         // Renderer-agnostic shared layer: cell/screen primitives, input
         // vocabulary and chat widgets consumed by every renderer backend.
         // Leaf Presentation library over the HDS token catalog (DesignSystem)
@@ -383,8 +377,9 @@ public class FullLayerMatrixTests
         // #33 T1: KeyEventMapper (Input/) translates raw keys to the BCL-only
         // UiKeyDto vocabulary (IKeyVocabulary) so every renderer shares one key
         // meaning — State consumes it via KeyEventAdapter, hence NO State edge
-        // (and no Projection edge: unrealized, and State→Rendering plus
-        // Rendering→Projection→State would be an MSBuild cycle).
+        // (and no Harbor.Ui.App edge: State→Rendering plus Rendering→Ui.App
+        // would be an MSBuild cycle; the old Projection edge was unrealized and
+        // its project retired in ADR-088 F3).
         ["Harbor.Ui.Framework.Rendering"] = new(Layer.Presentation,
             ["Harbor.DesignSystem", // #75: canonical ctx% helper (ContextUsage) — Presentation → Domain is rule-conforming.
                 "Harbor.Abstractions.Contracts", "Harbor.Extensions"]),
@@ -393,15 +388,18 @@ public class FullLayerMatrixTests
         // namespace) plus the cell-style primitives and ChatPalette, so
         // Projection/Rendering/CellForge/apps all resolve them from here.
         ["Harbor.DesignSystem"] = new(Layer.Presentation, []),
-        // ADR-088 F1/F2: Harbor UI application layer — non-packable Presentation
+        // ADR-088 F1/F2/F3: Harbor UI application layer — non-packable Presentation
         // row holding Harbor ports, strings, slash commands, overlay ids, the
-        // session orchestration cluster, palettes and Harbor file-tree/git/status
-        // services. SessionContext.StatusText binds StatusMappers through
-        // ViewModels (the #663 edge moved with SessionContext). It may reference
-        // Domain and the generic Ui.Framework modules only; App boundary rules
-        // enforce it. Harbor.Ui.Framework.Sessions retired into this row in F2.
+        // session orchestration cluster, palettes, Harbor file-tree/git/status
+        // services and the projection layer (IUiProjector, DefaultUiProjector,
+        // UiScreenModel, PanelRows, status facts, ...). SessionContext.StatusText
+        // binds StatusMappers through ViewModels (the #663 edge moved with
+        // SessionContext); DesignSystem supplies RgbColor to the moved StyledSpan.
+        // It may reference Domain and the generic Ui.Framework modules only; App
+        // boundary rules enforce it. Harbor.Ui.Framework.Sessions retired in F2 and
+        // Harbor.Ui.Framework.Projection retired in F3.
         ["Harbor.Ui.App"] = new(Layer.Presentation,
-            ["Harbor.Abstractions", "Harbor.Extensions", "Harbor.Ui.Framework.Abstractions",
+            ["Harbor.Abstractions", "Harbor.DesignSystem", "Harbor.Extensions", "Harbor.Ui.Framework.Abstractions",
              "Harbor.Ui.Framework.Services", "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.ViewModels"]),
         // #450: "Harbor.Terminal.Abstractions" and "Harbor.Ui.Framework" were both
         // permitted but never referenced. Terminal.Abstractions is dead permission
@@ -442,9 +440,9 @@ public class FullLayerMatrixTests
         // streaming buffers (StreamingSync/ChunkedBuffer) and the shared
         // renderer-agnostic layer. Terminal.Abstractions supplies the
         // ITuiRenderer/BaseTuiRenderer adapter surface (Phase 2).
-        // DesignSystem supplies the HDS v1 token catalog for ChatPalette;
-        // Desktop.Animations supplies the motion tokens (PanelFx); the
-        // projection edge is RgbColor's AssemblyRef via that same bridge.
+        // DesignSystem supplies the HDS v1 token catalog for ChatPalette and
+        // RgbColor; Desktop.Animations supplies the motion tokens (PanelFx);
+        // the projection layer moved to Harbor.Ui.App in ADR-088 F3.
         // TOP-1 #27 (CF-A-001 follow-up): Services/ViewModels/Sessions (sibling
         // Presentation modules: toasts/dialogs/overlays, shared VMs, session
         // orchestration) + Ui.Framework.Abstractions (Domain contracts) are the
@@ -457,7 +455,6 @@ public class FullLayerMatrixTests
                 // Wave 5: the chat shell binds the extracted generic primitive layer.
                 "Harbor.Tui.CellForge.Primitives",
                 "Harbor.Ui.Framework.State",
-                "Harbor.Ui.Framework.Projection",
                 "Harbor.Ui.Framework.Rendering",
                 "Harbor.Ui.Framework.Services",
                 "Harbor.Ui.Framework.ViewModels",
@@ -520,8 +517,9 @@ public class FullLayerMatrixTests
         ["Harbor.Tui.CellForge.Raster"] = new(Layer.Presentation, ["Harbor.Tui.CellForge.Engine"]),
         // ADR-088 Phase 1: Harbor.Tui.CellForge.UiDebug — the non-packable
         // headless UI debug harness. Presentation-layer dev harness over the
-        // CellForge renderer family, the shared UI framework vocabulary and the
-        // Domain contracts; the shipping renderer has no edge back to it.
+        // CellForge renderer family, the shared UI framework vocabulary, the
+        // moved Harbor projection layer in Harbor.Ui.App and the Domain
+        // contracts; the shipping renderer has no edge back to it.
         ["Harbor.Tui.CellForge.UiDebug"] = new(Layer.Presentation,
             [
                 "Harbor.Abstractions",
@@ -531,8 +529,8 @@ public class FullLayerMatrixTests
                 "Harbor.Tui.CellForge.Primitives",
                 "Harbor.Tui.CellForge.Raster",
                 "Harbor.Terminal.Abstractions",
+                "Harbor.Ui.App",
                 "Harbor.Ui.Framework.Abstractions",
-                "Harbor.Ui.Framework.Projection",
                 "Harbor.Ui.Framework.Rendering",
                 "Harbor.Ui.Framework.Services",
                 "Harbor.Ui.Framework.State",

@@ -324,16 +324,18 @@ internal static class DefaultInterfaceMemberProbe
 /// <summary>
 ///     Guard for docs/PATTERNS.md §"Default interface members": every default
 ///     interface member in <c>Harbor.Abstractions*</c>,
-///     <c>Harbor.Terminal.Abstractions</c> and <c>Harbor.Ui.Framework.*</c> is
-///     on a reviewed list, and the direction it actually fails in matches the
-///     direction the list claims.
+///     <c>Harbor.Terminal.Abstractions</c>, <c>Harbor.Ui.Framework.*</c> and
+///     <c>Harbor.Ui.App*</c> is on a reviewed list, and the direction it
+///     actually fails in matches the direction the list claims.
 /// </summary>
 public sealed class DefaultInterfaceMemberRule
 {
     /// <summary>
     ///     Assembly prefixes the convention governs, with the reason each is in
     ///     scope. Prefixes rather than exact names on purpose: a new
-    ///     <c>Harbor.Ui.Framework.*</c> project is covered the day it lands.
+    ///     <c>Harbor.Ui.Framework.*</c> project is covered the day it lands, and
+    ///     <c>Harbor.Ui.App</c> holds the Harbor UI contracts moved there by
+    ///     ADR-088 F1-F3.
     /// </summary>
     private static readonly string[] GovernedPrefixes =
     [
@@ -341,6 +343,7 @@ public sealed class DefaultInterfaceMemberRule
         "Harbor.Abstractions.Contracts",
         "Harbor.Terminal.Abstractions",
         "Harbor.Ui.Framework.",
+        "Harbor.Ui.App",
     ];
 
     private static readonly Lazy<IReadOnlyDictionary<string, Assembly>> LoadedAssemblies =

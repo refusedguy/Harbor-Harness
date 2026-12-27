@@ -2,7 +2,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 
 namespace Harbor.App.Cli.Repl.Commands;
 

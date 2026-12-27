@@ -1,6 +1,6 @@
 // UiAppLayerBoundaryRules.cs — ADR-088 boundary for Harbor.Ui.App*.
-// The project was added by ADR-088 F1 and now holds Harbor services and
-// session orchestration too (F2); the rules discover src/Harbor.Ui.App* by
+// The project was added by ADR-088 F1 and now holds Harbor services, session
+// orchestration (F2) and the projection layer (F3); the rules discover src/Harbor.Ui.App* by
 // directory name, fail if the live project disappears from discovery, and
 // planted synthetic project graphs and synthetic sources prove every rule can
 // fire while today's tree stays green.

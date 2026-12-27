@@ -17,7 +17,7 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -158,7 +158,7 @@ internal static class CliInfrastructure
         IPermissionService permissions,
         Harbor.Hosting.PluginReloadService? pluginReload,
         Harbor.Hosting.Rendering.IRendererPipeline? rendererPipeline,
-        Func<IReadOnlyList<Harbor.Ui.Framework.Projection.SkillFreshnessEntry>>? skillRefresh,
+        Func<IReadOnlyList<Harbor.Ui.App.Projection.SkillFreshnessEntry>>? skillRefresh,
         Func<IReadOnlyList<string>, Task<Harbor.Application.Skills.SkillUpdateReport>>? skillUpdate) =>
         new SlashCommandDispatcher(
             logger,

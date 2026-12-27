@@ -7,7 +7,7 @@ using Harbor.Application.Hooks;
 using Harbor.Hosting;
 using Harbor.Logging;
 using Harbor.Telemetry;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

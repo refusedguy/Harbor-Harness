@@ -12,7 +12,7 @@
 //       "edit" => "✎" … "web_fetch" => "🌍"
 //   * apps/Harbor.App.Avalonia/Services/UiRenderEngine.cs
 //       "edit" => "✎" … "web_fetch" => "⇣"    ← same ten names, different glyphs
-//   * src/Harbor.Ui.Framework.Projection/Projection/PanelRows.cs
+//   * src/Harbor.Ui.App/Projection/PanelRows.cs
 //       a four-arm subset with its own default
 //
 // And all three keyed the web-fetch tool as "web_fetch", while the tool itself is

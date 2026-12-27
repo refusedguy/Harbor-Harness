@@ -121,9 +121,9 @@ It is present in a full build because `src/Harbor.Hosting` and
 `apps/Harbor.App.Cli` reference the CellForge stack above it.
 
 Layout (from issue #33 T1): this is a **leaf** over `Harbor.DesignSystem` and
-`Harbor.Desktop.Animations`. `State` consumes it via `KeyEventAdapter`; the
-`Rendering → Projection → State` chain that would have been circular was never
-realised and was removed.
+`Harbor.Desktop.Animations`. `State` consumes it via `KeyEventAdapter`; the old
+`Rendering → Projection → State` chain was never realised, and the projection
+layer now lives in `Harbor.Ui.App` (ADR-088 F3).
 
 The assembly exposes `InternalsVisibleTo` to `Harbor.Tui.CellForge`,
 `Harbor.Tui.CellForge.Engine` and `Harbor.Tui.CellForge.Tests` — the CellForge
@@ -189,10 +189,9 @@ set is pinned by `tests/Harbor.Architecture.Tests`.
 
 - **Not a renderer.** There is no `ITuiRenderer`, no console output and no
   platform interop here. Painting is the backend's job.
-- **No `State`/`Projection` edge, by design.** Consumers wanting the widget
-  *state* models need `Harbor.Ui.Framework.State`; this project carries only the
-  drawing primitives. The old `Rendering → Projection` reference was removed as
-  unrealised.
+- **No `State`/projection edge, by design.** Consumers wanting the widget
+  *state* models need `Harbor.Ui.Framework.State`, and projection types live in
+  `Harbor.Ui.App` after ADR-088 F3; this project carries only the drawing primitives.
 - **`InternalsVisibleTo` is a real coupling.** The zero-alloc paths are consumed
   from CellForge via internals, so a rename inside this assembly is not
   automatically a compile error at the call site.

@@ -5,7 +5,7 @@ using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Application.Skills;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;

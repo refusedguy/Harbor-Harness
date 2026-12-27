@@ -16,10 +16,10 @@
     <ProjectReference Include="..\Harbor.Abstractions.Contracts\Harbor.Abstractions.Contracts.csproj"/>
     <!-- #33 T1: leaf over DesignSystem/Animations/Contracts. The key vocabulary
          is the BCL-only UiKeyDto (Input/UiKeyDto.cs) — State consumes it
-         via KeyEventAdapter, so neither State nor Projection is referenced here
-         (State→Rendering plus the old Rendering→Projection→State chain would be
-         an MSBuild circular dependency; the Projection edge was unrealized —
-         no .cs ever used that namespace). -->
+         via KeyEventAdapter, so neither State nor Harbor.Ui.App is referenced
+         here (State→Rendering plus a Rendering→Ui.App edge would be a cycle;
+         the old Projection edge was unrealized and the project retired in
+         ADR-088 F3). -->
     <ProjectReference Include="..\Harbor.DesignSystem\Harbor.DesignSystem.csproj"/>
     <!-- #1553 batch 3: Ensure.NotNull/NotBlank guard helpers. -->
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>

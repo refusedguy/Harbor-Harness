@@ -18,7 +18,7 @@ composition root (extraction #1614, from `Harbor.Application/Configuration/`).
 
 ## Wiring
 
-Registered by the composition root: `Harbor.Hosting/Modules/CoreModule.cs` adds `OnboardingWizard` as a singleton. `SetupChecklistDetector` is constructed by the REPL hosts (`apps/Harbor.App.Cli` `SetupChecklistController` / `CellForgeOnboardingController`), which map `SetupChecklistSignals` onto the UI-framework `SetupChecklistModel` (`Harbor.Ui.Framework.Projection`). No env var, no feature flag.
+Registered by the composition root: `Harbor.Hosting/Modules/CoreModule.cs` adds `OnboardingWizard` as a singleton. `SetupChecklistDetector` is constructed by the REPL hosts (`apps/Harbor.App.Cli` `SetupChecklistController` / `CellForgeOnboardingController`), which map `SetupChecklistSignals` onto the app-layer `SetupChecklistModel` (`Harbor.Ui.App.Projection`). No env var, no feature flag.
 
 ## Usage
 

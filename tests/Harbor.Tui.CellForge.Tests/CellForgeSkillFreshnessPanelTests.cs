@@ -1,6 +1,6 @@
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Tests;

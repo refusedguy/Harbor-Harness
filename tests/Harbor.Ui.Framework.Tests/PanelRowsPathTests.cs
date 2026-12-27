@@ -1,6 +1,6 @@
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 
 namespace Harbor.Ui.Framework.Tests;
 

@@ -1,4 +1,4 @@
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using TUnit.Assertions;
 
 namespace Harbor.Ui.Framework.Tests;

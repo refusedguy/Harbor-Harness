@@ -1,9 +1,9 @@
 // UiFrameworkPollutionRules.cs — ADR-088 Phase 0 shrink-only anti-pollution
 // ledger for the reusable Harbor.Ui.Framework* library.
 //
-// Today's tree is not generic: the live inventory has 84 files and 144
+// Today's tree is not generic: the live inventory has 64 files and 101
 // top-level Harbor-specific types under src/Harbor.Ui.Framework* (after ADR-088
-// F1/F2 moved Abstractions/Services/Sessions debt to Harbor.Ui.App). Moving it
+// F1/F2/F3 moved Abstractions/Services/Sessions/Projection debt to Harbor.Ui.App). Moving it
 // is the F3-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
 // assembly reference, forbidden project/package edge or InternalsVisibleTo
 // friend can land before the migration. Every ledger row names the exact file,
@@ -19,8 +19,6 @@ namespace Harbor.Architecture.Tests;
 /// <summary>Harbor-specificity detector for the generic framework source scan.</summary>
 internal static class UiFrameworkPollutionProbe
 {
-    internal const string ProjectionProject = "Harbor.Ui.Framework.Projection";
-
     /// <summary>References to the Harbor domain facade or its contract models.</summary>
     private static readonly Regex HarborDomainReference = new(
         @"Harbor\.Abstractions(?:\.|\b)",
@@ -60,27 +58,9 @@ internal static class UiFrameworkPollutionProbe
         + @"(?:(?:class|struct|interface|enum)\s+|record\s+(?:(?:class|struct)\s+)?)(?<name>[A-Za-z_][A-Za-z0-9_]*)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    internal static string ProjectOf(string repoRelativePath)
-    {
-        string normalized = repoRelativePath.Replace('\\', '/');
-        const string Prefix = "src/";
-        if (!normalized.StartsWith(Prefix, StringComparison.Ordinal))
-        {
-            return string.Empty;
-        }
-
-        int slash = normalized.IndexOf('/', Prefix.Length);
-        return slash < 0 ? normalized[Prefix.Length..] : normalized[Prefix.Length..slash];
-    }
-
     internal static bool IsHarborSpecific(string repoRelativePath, string rawSource)
     {
-        string project = ProjectOf(repoRelativePath);
-        if (project is ProjectionProject)
-        {
-            return true;
-        }
-
+        _ = repoRelativePath;
         string stripped = SourceScan.StripComments(rawSource);
         return HarborDomainReference.IsMatch(stripped) || ProductVocabulary.IsMatch(stripped);
     }
@@ -175,20 +155,11 @@ public sealed class UiFrameworkPollutionRules
         ["Harbor.Ui.Framework"] =
         [
             "Harbor.Ui.Framework.Abstractions",
-            "Harbor.Ui.Framework.Projection",
             "Harbor.Ui.Framework.Services",
             "Harbor.Ui.Framework.State",
             "Harbor.Ui.Framework.ViewModels",
         ],
         ["Harbor.Ui.Framework.Abstractions"] = ["Harbor.Extensions"],
-        ["Harbor.Ui.Framework.Projection"] =
-        [
-            "Harbor.Abstractions",
-            "Harbor.DesignSystem",
-            "Harbor.Extensions",
-            "Harbor.Ui.Framework.Abstractions",
-            "Harbor.Ui.Framework.State",
-        ],
         ["Harbor.Ui.Framework.Rendering"] = ["Harbor.Abstractions.Contracts", "Harbor.DesignSystem", "Harbor.Extensions"],
         ["Harbor.Ui.Framework.Services"] =
         [
@@ -215,7 +186,6 @@ public sealed class UiFrameworkPollutionRules
     {
         ["Harbor.Ui.Framework"] = [],
         ["Harbor.Ui.Framework.Abstractions"] = ["Microsoft.Extensions.Logging.Abstractions"],
-        ["Harbor.Ui.Framework.Projection"] = ["Microsoft.Extensions.Logging.Abstractions"],
         ["Harbor.Ui.Framework.Rendering"] = [],
         ["Harbor.Ui.Framework.Services"] = ["CSharpFunctionalExtensions"],
         ["Harbor.Ui.Framework.State"] =
@@ -239,15 +209,6 @@ public sealed class UiFrameworkPollutionRules
                     "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui",
                 ],
                 "Legacy pre-split desktop and contrib friend list on the generic contracts; trim to documented friends in ADR-088 F7."
-            ),
-            ["Harbor.Ui.Framework.Projection"] =
-            (
-                [
-                    "Harbor.App.Avalonia", "Harbor.App.Avalonia.Tests", "Harbor.App.Blazor", "Harbor.App.Cli",
-                    "Harbor.App.Maui", "Harbor.App.Wpf", "Harbor.E2E.App.Avalonia", "Harbor.Tui.RazorConsole",
-                    "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui",
-                ],
-                "Legacy pre-split desktop and contrib friend list; the project retires with the F3 projection move."
             ),
             ["Harbor.Ui.Framework.Rendering"] =
             (
@@ -314,9 +275,9 @@ public sealed class UiFrameworkPollutionRules
 
         await Assert.That(sources.Count).IsGreaterThan(100)
             .Because($"the Ui.Framework source walk must see >100 files; saw {sources.Count}");
-        await Assert.That(current.Count).IsGreaterThanOrEqualTo(80)
-            .Because($"the Harbor-specificity detector must see the frozen debt (84 files today); saw {current.Count}");
-        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(140)
+        await Assert.That(current.Count).IsGreaterThanOrEqualTo(64)
+            .Because($"the Harbor-specificity detector must see the frozen debt (64 files today); saw {current.Count}");
+        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(101)
             .Because("the detector must still find the Harbor-specific types in the frozen ledger");
 
         var unlistedFiles = current.Keys
@@ -392,8 +353,7 @@ public sealed class UiFrameworkPollutionRules
     [Test]
     public async Task Detector_FiresOnPlantedHarborSpecificCode_AndStaysQuietOnGenericCode()
     {
-        // Positive controls: domain namespace reference, marker vocabulary, and a
-        // type in a project the ADR moves wholesale (Projection).
+        // Positive controls: domain namespace reference and product marker vocabulary.
         await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(
                 "src/Harbor.Ui.Framework.State/Probe.cs",
                 "using Harbor.Abstractions.Models;\npublic sealed record ProbeState;"))
@@ -403,11 +363,6 @@ public sealed class UiFrameworkPollutionRules
                 "src/Harbor.Ui.Framework.Services/Probe.cs",
                 "public sealed record OverlayIds;"))
             .IsTrue().Because("product vocabulary (OverlayIds) is Harbor-specific even without a using");
-
-        await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(
-                "src/Harbor.Ui.Framework.Projection/Projection/Probe.cs",
-                "public sealed record GenericScreenModel;"))
-            .IsTrue().Because("the whole Projection project is frozen debt in the ledger");
 
         // Negative controls: generic primitives, comments and the allowed helper leaf.
         await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(

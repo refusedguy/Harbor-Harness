@@ -34,11 +34,12 @@
 // does not provide is a defect").
 //
 // SCOPE, deliberately narrow. The doc scan covers src/Harbor.Ui.Framework*
-// (where the projector lives and where this defect class is owned); the
-// registration scan covers apps/*/Hosting (the composition roots that do the
-// registering). Both sides are scanned from the tree rather than a hard-coded
-// name list, so a NEW render-thread-only singleton in the UI layer is caught
-// without anyone editing this file. The other "not thread-safe" doc comments
+// and src/Harbor.Ui.App* (the projector moved to Harbor.Ui.App/Projection in
+// ADR-088 F3 and where this defect class is owned); the registration scan
+// covers apps/*/Hosting (the composition roots that do the registering). Both
+// sides are scanned from the tree rather than a hard-coded name list, so a NEW
+// render-thread-only singleton in the UI layer is caught without anyone
+// editing this file. The other "not thread-safe" doc comments
 // in the repo (CellForge render-thread widgets, ISessionStore,
 // PluginLoadHostAdapter) are outside the scanned set on purpose: widening it
 // would make the gate red on a tree this change is not touching.
@@ -55,9 +56,9 @@ using System.Text.RegularExpressions;
 namespace Harbor.Architecture.Tests;
 
 /// <summary>
-///     Asserts that no type under <c>src/Harbor.Ui.Framework*/</c> both
-///     documents itself as not thread-safe and is registered as a DI singleton
-///     by a shipped composition root.
+///     Asserts that no type under <c>src/Harbor.Ui.Framework*/</c> or
+///     <c>src/Harbor.Ui.App*/</c> both documents itself as not thread-safe and
+///     is registered as a DI singleton by a shipped composition root.
 /// </summary>
 public class UiSingletonThreadSafetyRules
 {
@@ -109,8 +110,9 @@ public class UiSingletonThreadSafetyRules
     }
 
     /// <summary>
-    ///     Every <c>.cs</c> file under <c>src/Harbor.Ui.Framework*</c>, sorted
-    ///     for a stable failure message.
+    ///     Every <c>.cs</c> file under <c>src/Harbor.Ui.Framework*</c> and
+    ///     <c>src/Harbor.Ui.App*</c> (the projection layer moved there in ADR-088
+    ///     F3), sorted for a stable failure message.
     /// </summary>
     private static IReadOnlyList<string> EnumerateUiFrameworkSources()
     {
@@ -126,7 +128,8 @@ public class UiSingletonThreadSafetyRules
         }
 
         var found = new List<string>();
-        foreach (string dir in Directory.GetDirectories(src, "Harbor.Ui.Framework*"))
+        foreach (string dir in Directory.GetDirectories(src, "Harbor.Ui.Framework*")
+                     .Concat(Directory.GetDirectories(src, "Harbor.Ui.App*")))
         {
             found.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir));
         }
@@ -197,9 +200,10 @@ public class UiSingletonThreadSafetyRules
     private static string PlainText(string doc) => Regex.Replace(doc, @"<[^>]+>", " ");
 
     /// <summary>
-    ///     No type under <c>src/Harbor.Ui.Framework*/</c> is both documented
-    ///     as not thread-safe and registered as a DI singleton by a shipped
-    ///     composition root under <c>apps/</c>.
+    ///     No type under <c>src/Harbor.Ui.Framework*/</c> or
+    ///     <c>src/Harbor.Ui.App*/</c> is both documented as not thread-safe and
+    ///     registered as a DI singleton by a shipped composition root under
+    ///     <c>apps/</c>.
     /// </summary>
     [Test]
     public async Task TypesDocumentedAsNotThreadSafe_AreNotRegisteredAsSingletons()

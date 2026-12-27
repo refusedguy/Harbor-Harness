@@ -63,4 +63,5 @@ This project references `Harbor.Ui.Framework.Services`,
 `Harbor.Ui.App` (the session orchestration and git-info types used by
 `FakeSessionManager`), `Harbor.Terminal.Abstractions` and
 `Harbor.Tui.CellForge.Engine`. `Harbor.Ui.App` replaced the deleted
-`Harbor.Ui.Framework.Sessions` project in ADR-088 F2.
+`Harbor.Ui.Framework.Sessions` project in ADR-088 F2 and holds the projection
+layer moved from `Harbor.Ui.Framework.Projection` in F3.

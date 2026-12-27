@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.ViewModels;
 
