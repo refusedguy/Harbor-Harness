@@ -8,6 +8,7 @@
 
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Harbor.Storage.Jsonl;
 
