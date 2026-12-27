@@ -176,24 +176,25 @@ public class InputHistoryTests
         // the constant first argument; see the policy in
         // tests/Directory.Build.props.
 #pragma warning disable TUnitAssertions0005 // the default-capacity constant is the subject: the test pins its numeric value
-        await Assert.That(PromptHistory.DefaultCapacity).IsEqualTo(50);
+        await Assert.That(PromptHistoryState.DefaultCapacity).IsEqualTo(50);
 #pragma warning restore TUnitAssertions0005
 
-        var history = new PromptHistory();
+        PromptHistoryState history = PromptHistoryState.Empty;
         for (int i = 0; i < 55; i++)
         {
-            history.Push($"item-{i:00}");
+            history = history.Push($"item-{i:00}");
         }
 
         await Assert.That(history.Count).IsEqualTo(50);
 
         // Newest recalled first, oldest surviving entry is item-05.
-        await Assert.That(history.TryRecallPrevious("draft", out var newest)).IsTrue();
+        await Assert.That(history.TryRecallPrevious("draft", out history, out var newest)).IsTrue();
         await Assert.That(newest).IsEqualTo("item-54");
 
         string oldest = string.Empty;
-        while (history.TryRecallPrevious(string.Empty, out var entry))
+        while (history.TryRecallPrevious(string.Empty, out PromptHistoryState next, out var entry))
         {
+            history = next;
             oldest = entry;
         }
 
@@ -202,15 +203,16 @@ public class InputHistoryTests
         // Walk back forward: newest again, then the captured draft exactly once.
         string last = string.Empty;
         int steps = 0;
-        while (history.TryRecallNext(out var entry))
+        while (history.TryRecallNext(out PromptHistoryState next, out var entry))
         {
+            history = next;
             last = entry;
             steps++;
         }
 
         await Assert.That(steps).IsEqualTo(50);
         await Assert.That(last).IsEqualTo("draft");
-        await Assert.That(history.TryRecallNext(out _)).IsFalse();
+        await Assert.That(history.TryRecallNext(out _, out _)).IsFalse();
     }
 
     [Test]

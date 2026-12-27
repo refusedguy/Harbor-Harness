@@ -928,16 +928,14 @@ public class KeyGateFamilyRules
     public async Task VimComposer_Mode_Flag_Picks_The_Family_Not_The_Type()
     {
         // Normal mode + unmodified rune: a command, and the buffer stays empty.
-        var normal = NormalModeComposer();
-        var normalComposer = new ComposerController();
+        (var normal, var normalComposer) = NormalModeComposer();
         _ = normal.HandleKey(KeyEvent.Char(new Rune('j')), normalComposer);
         await Assert.That(normalComposer.Buffer.SnapshotText()).IsEqualTo(string.Empty)
             .Because("in normal mode 'j' is history recall, not text (VimComposerMode.HandleNormal)");
 
         // Same widget, normal mode, Shift held: the command gate is skipped and
         // the key falls through to the composer, which TYPES it.
-        var shifted = NormalModeComposer();
-        var shiftedComposer = new ComposerController();
+        (var shifted, var shiftedComposer) = NormalModeComposer();
         _ = shifted.HandleKey(KeyEvent.Char(new Rune('J'), KeyModifiers.Shift), shiftedComposer);
         await Assert.That(shiftedComposer.Buffer.SnapshotText()).IsEqualTo("J")
             .Because("Shift+J fails the 'Modifiers == None' test, so it is not a command — and the "
@@ -945,8 +943,7 @@ public class KeyGateFamilyRules
                 + "decided by NormalMode: the fourth proof the family is not a per-type property");
 
         // …and the buffer half still refuses a command modifier.
-        var ctrl = NormalModeComposer();
-        var ctrlComposer = new ComposerController();
+        (var ctrl, var ctrlComposer) = NormalModeComposer();
         _ = ctrl.HandleKey(KeyEvent.Char(new Rune('j'), KeyModifiers.Ctrl), ctrlComposer);
         await Assert.That(ctrlComposer.Buffer.SnapshotText()).IsEqualTo(string.Empty)
             .Because("Ctrl+j is a chord the composer's gate refuses (ComposerController.HandleKey)");
@@ -1020,11 +1017,13 @@ public class KeyGateFamilyRules
     /// family is not a per-type property: one type, two answers, decided by a
     /// mode flag.
     /// </summary>
-    private static VimComposerMode NormalModeComposer()
+    private static (VimComposerMode Vim, ComposerController Composer) NormalModeComposer()
     {
-        var vim = new VimComposerMode { Enabled = true };
-        _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), new ComposerController());
-        return vim;
+        var composer = new ComposerController();
+        composer.SetVimEnabled(true);
+        var vim = new VimComposerMode();
+        _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
+        return (vim, composer);
     }
 
     /// <summary>

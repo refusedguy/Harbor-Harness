@@ -13,7 +13,10 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.State;
 
 namespace Harbor.App.Cli.Hosting;
 
@@ -92,7 +95,12 @@ internal static class CellForgeModule
         // A real backend replaces THIS registration only; the composer and the
         // Ctrl+D route stay untouched.
         services.AddSingleton<ISpeechToText>(new OfflineSpeechToText());
-        services.AddSingleton<ComposerController>();
+        // ADR-088 S7: the composer slice lives on the shared HarborUiStore;
+        // reuse the host store when TuiModule already registered one.
+        services.TryAddSingleton<HarborUiStore>(_ => HarborAppReducer.CreateStore());
+        services.AddSingleton(sp => new ComposerController(
+            sp.GetRequiredService<HarborUiStore>(),
+            sp.GetService<ISpeechToText>()));
         services.AddSingleton<StatusViewModel>();
 
         services.AddSingleton(sp =>

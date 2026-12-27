@@ -564,7 +564,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
     internal void ApplyStartupSettings()
     {
         UiSettings current = Current;
-        host._vim.Enabled = current.VimEnabled;
+        host._composer.SetVimEnabled(current.VimEnabled);
         ApplyHintsSetting(current.Hints);
         UpdateSidebarTokenMode(current.TokenMode);
         host.Shell.ApplySettings(current, startup: true);
@@ -588,14 +588,14 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
     {
         UiSettings next = e.Current;
         ApplyHintsSetting(next.Hints);
-        if (!next.VimEnabled && host._vim.Enabled)
+        if (!next.VimEnabled && host._composer.VimEnabled)
         {
-            host._vim.Enabled = false;
-            host._vim.Reset();
+            host._composer.SetVimEnabled(false);
+            host._composer.ResetVim();
         }
         else
         {
-            host._vim.Enabled = next.VimEnabled;
+            host._composer.SetVimEnabled(next.VimEnabled);
         }
 
         UpdateSidebarTokenMode(next.TokenMode);

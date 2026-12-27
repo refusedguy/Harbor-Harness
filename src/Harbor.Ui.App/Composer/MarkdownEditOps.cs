@@ -1,10 +1,6 @@
-// #1620 adapted slice 3: this leaf was moved from
-// Harbor.Tui.CellForge/Chat/Rendering/MarkdownEditOps.cs (now deleted). The body
-// and namespace are byte-equal; what changed is its binding home. Its three
-// type dependencies (PromptBuffer, EditOutcome, EditOutcomeKind) live in this
-// same namespace beside it. No alias-bound vocabulary and no body logic change.
-// Wave 4 moved this leaf out of the engine into the CellForge assembly.
-namespace Harbor.Tui.CellForge.Rendering;
+// ADR-088 S7: renderer-neutral markdown editing operations moved out of
+// CellForge into Harbor.Ui.App beside PromptBuffer/EditOutcome.
+namespace Harbor.Ui.App.Composer;
 
 /// <summary>
 ///     Terminal-native markdown editing helpers for the inline composer. Ops work

@@ -28,7 +28,7 @@ internal sealed class UiDebugHost : IDisposable
     private readonly DebugRecordingBackend _backend = new();
     private readonly AnsiWriter _writer;
     private readonly ScreenSession _session;
-    private readonly ComposerController _composer = new();
+    private readonly ComposerController _composer;
     private readonly StatusViewModel _statusVm;
     private readonly ChatScreen _screen;
     private readonly HarborUiStore _store = HarborAppReducer.CreateStore();
@@ -86,6 +86,7 @@ internal sealed class UiDebugHost : IDisposable
         ISyncTerminalBackend? liveBackend = null)
     {
         _scenario = scenario ?? throw new ArgumentNullException(nameof(scenario));
+        _composer = new ComposerController(_store);
         _customPack = customPack;
         _cols = scenario.Cols;
         _rows = scenario.Rows;

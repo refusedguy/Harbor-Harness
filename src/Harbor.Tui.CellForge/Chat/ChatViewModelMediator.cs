@@ -42,7 +42,7 @@ public interface IChatViewModelMediator
 /// </summary>
 public sealed class ChatViewModelMediator : IChatViewModelMediator
 {
-    private readonly ComposerController _composer = new();
+    private readonly ComposerController _composer;
     private readonly QuickSwitchSlots _quickSwitchSlots = new();
     private readonly ChatScreenProjector _chatProjector;
 
@@ -67,11 +67,13 @@ public sealed class ChatViewModelMediator : IChatViewModelMediator
         string busyPlaceholder,
         StatusBarViewModel? statusVm = null,
         ChatHistoryViewModel? chatVm = null,
-        InputViewModel? inputVm = null)
+        InputViewModel? inputVm = null,
+        HarborUiStore? store = null)
     {
         var resolvedStatus = statusVm ?? viewModels.Get<StatusBarViewModel>("status-bar")!;
         var resolvedChat = chatVm ?? viewModels.Get<ChatHistoryViewModel>("chat-history")!;
         var resolvedInput = ResolveInputVm(inputVm, viewModels);
+        _composer = new ComposerController(store);
         _chatProjector = new ChatScreenProjector(
             resolvedStatus, resolvedChat, resolvedInput, _composer, _quickSwitchSlots,
             screen, idlePlaceholder, busyPlaceholder);

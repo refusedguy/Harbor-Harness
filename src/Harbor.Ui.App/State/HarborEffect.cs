@@ -49,6 +49,21 @@ public abstract record HarborEffect
     ///     same contract as <see cref="ActivateSession" />.
     /// </summary>
     public sealed record RequestOpenSession : HarborEffect;
+
+    /// <summary>
+    ///     Start one dictation session for the composer (ADR-088 S7). Emitted by
+    ///     <see cref="Harbor.Ui.App.Composer.ComposerReducer"/> when the state
+    ///     transitions idle -> listening; the host/controller owns the speech
+    ///     backend and a host without dictation wiring ignores it.
+    /// </summary>
+    public sealed record StartDictation : HarborEffect;
+
+    /// <summary>
+    ///     Stop the active dictation session (ADR-088 S7); the backend may still
+    ///     deliver a final transcript that <see cref="Harbor.Ui.App.Composer.ComposerReducer"/>
+    ///     commits once.
+    /// </summary>
+    public sealed record StopDictation : HarborEffect;
 }
 
 /// <summary>Harbor reducer helpers that pair a state with the no-op effect.</summary>

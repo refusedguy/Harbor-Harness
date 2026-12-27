@@ -32,5 +32,6 @@ global using UiKeyKind = Harbor.Ui.Framework.Rendering.Input.UiKeyKind;
 global using UiKeyMods = Harbor.Ui.Framework.Rendering.Input.UiKeyMods;
 
 global using Harbor.Tui.CellForge.Widgets;
+global using Harbor.Ui.App.Composer;
 global using Harbor.Ui.App.Settings;
 global using Harbor.Ui.App.ModelPicker;

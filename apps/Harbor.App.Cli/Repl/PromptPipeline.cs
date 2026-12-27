@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Composer;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -139,47 +140,52 @@ internal sealed class PromptPipeline(
 
     public async Task SubmitAsync(CancellationToken ct)
     {
-        string text = host.Composer.Buffer.TakeText().Trim();
-        if (text.Length == 0)
+        // Pure classification (S7): empty drop, local shell escape, busy queue,
+        // slash routing or model prompt. The host effects stay below.
+        PromptSubmitDecision decision = PromptSubmitPolicy.Classify(
+            host.Composer.TakeText(),
+            host.Agent.IsRunning() || _promptInFlight);
+
+        if (decision.Kind == PromptSubmitKind.Empty)
         {
             return;
         }
 
         // Local shell escape (!cmd): runs in the session directory and paints
         // its output; it is never sent to the model and never consumes a turn.
-        if (text.Length >= 1 && text[0] == '!' && !text.StartsWith("!=", StringComparison.Ordinal))
+        if (decision.Kind == PromptSubmitKind.LocalShell)
         {
-            await RunLocalShellAsync(text[1..].Trim(), ct).ConfigureAwait(false);
+            await RunLocalShellAsync(decision.Payload, ct).ConfigureAwait(false);
             return;
         }
 
         // Queued prompts (claude-style): typing while busy appends to the
         // queue instead of refusing — drained in order when the loop idles.
         // Slash commands still resolve immediately (UI ops, no model turn).
-        if (host.Agent.IsRunning() || _promptInFlight)
+        if (decision.Kind == PromptSubmitKind.QueueWhileBusy)
         {
-            if (!text.StartsWith('/'))
-            {
-                host.Composer.EnqueueQueued(text);
-                host.Bridge.SetQueuedCount(host.Composer.QueuedCount);
-                host.Bridge.AppendSystemLine($"⏳ queued ({host.Composer.QueuedCount}) — will send when idle");
-                host.WakeUp();
-                return;
-            }
+            host.Composer.EnqueueQueued(decision.Text);
+            host.Bridge.SetQueuedCount(host.Composer.QueuedCount);
+            host.Bridge.AppendSystemLine($"⏳ queued ({host.Composer.QueuedCount}) — will send when idle");
+            host.WakeUp();
+            return;
+        }
 
+        if (decision.Kind == PromptSubmitKind.BusySlash)
+        {
             host.Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
             host.WakeUp();
             return;
         }
 
-        if (text.StartsWith('/'))
+        if (decision.Kind == PromptSubmitKind.SlashCommand)
         {
-            await SubmitSlashAsync(text, ct).ConfigureAwait(false);
+            await SubmitSlashAsync(decision.Payload, ct).ConfigureAwait(false);
             return;
         }
 
         // Fresh abort token per prompt (no-op guard while a run is active).
-        StartPromptRun(text, ct);
+        StartPromptRun(decision.Text, ct);
     }
 
     private async Task RunLocalShellAsync(string command, CancellationToken ct)

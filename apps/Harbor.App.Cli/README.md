@@ -159,6 +159,13 @@ the non-CellForge line fallback for the classic verbs. `/model` dispatches to th
 app handler; `ReplModelPickerController` is the CLI host port over the shared
 store and `IHarborCatalogClient`, and `TuiModelPalette` keeps the fallback
 palette path for hosts without the unified picker.
+the non-CellForge line fallback for the classic verbs.
+Composer/prompt state (draft buffer, history, queue, vim flags, dictation,
+submit classification and session prompt-history binding) lives in
+`Harbor.Ui.App.Composer` (ADR-088 S7); the CellForge `ComposerController` is
+the TUI key-routing adapter and `apps/Harbor.App.Cli/Repl` keeps only the
+spoken-backend/infrastructure adapters (`SessionPromptHistory`,
+`PromptPipeline`).
 
 | Surface / key       | Command                         | Description                                                       |
 |---------------------|---------------------------------|-------------------------------------------------------------------|

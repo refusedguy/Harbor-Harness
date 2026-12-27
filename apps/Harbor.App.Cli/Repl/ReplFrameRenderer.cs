@@ -151,8 +151,8 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Screen.Composer.NowMs = nowMs;
 
         host.Screen.Composer.AgentBusy = host.Bridge.IsStreaming || host._status.Mode == StatusBarMode.Running;
-        host.Screen.Composer.VimEnabled = host._vim.Enabled;
-        host.Screen.Composer.VimNormalMode = host._vim.NormalMode;
+        host.Screen.Composer.VimEnabled = host._composer.VimEnabled;
+        host.Screen.Composer.VimNormalMode = host._composer.VimNormalMode;
         host.Screen.Composer.WindowFocused = host._windowFocused;
         host.Screen.Status.WindowFocused = host._windowFocused;
         if (host.Screen.Mascot is { } mascotPanel)
@@ -277,7 +277,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Issue #2219: DECSCUSR mirrors the vim composer mode — steady block
         // in NORMAL, steady bar in insert. The emitter is inert unless the
         // probe confirmed support and dedupes repeated shapes.
-        DecscusrCursorShape.Shape cursorShape = host._vim.Enabled && host._vim.NormalMode
+        DecscusrCursorShape.Shape cursorShape = host._composer.VimEnabled && host._composer.VimNormalMode
             ? DecscusrCursorShape.Shape.SteadyBlock
             : DecscusrCursorShape.Shape.SteadyBar;
         host.ScreenSession.CursorShape.Set(cursorShape);

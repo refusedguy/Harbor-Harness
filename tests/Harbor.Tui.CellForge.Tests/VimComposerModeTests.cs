@@ -12,8 +12,9 @@ public class VimComposerModeTests
 {
     private static (VimComposerMode Vim, ComposerController Composer) New(bool enabled)
     {
-        var vim = new VimComposerMode { Enabled = enabled };
-        return (vim, new ComposerController());
+        var composer = new ComposerController();
+        composer.SetVimEnabled(enabled);
+        return (new VimComposerMode(), composer);
     }
 
     private static KeyEvent Char(char c, KeyModifiers mods = KeyModifiers.None) =>
@@ -26,7 +27,7 @@ public class VimComposerModeTests
         _ = vim.HandleKey(Char('h'), composer);
 
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("h");
-        await Assert.That(vim.NormalMode).IsFalse();
+        await Assert.That(composer.VimNormalMode).IsFalse();
     }
 
     [Test]
@@ -38,7 +39,7 @@ public class VimComposerModeTests
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("h");
 
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
-        await Assert.That(vim.NormalMode).IsTrue();
+        await Assert.That(composer.VimNormalMode).IsTrue();
     }
 
     [Test]
@@ -92,7 +93,7 @@ public class VimComposerModeTests
         _ = vim.HandleKey(Char('a'), composer); // append: caret after 'c'
         _ = vim.HandleKey(Char('d'), composer);
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("bcd");
-        await Assert.That(vim.NormalMode).IsFalse();
+        await Assert.That(composer.VimNormalMode).IsFalse();
 
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
         _ = vim.HandleKey(Char('I'), composer); // line start
@@ -117,8 +118,8 @@ public class VimComposerModeTests
     public async Task NormalMode_JK_RecallHistory()
     {
         (var vim, var composer) = New(enabled: true);
-        composer.History.Push("older draft");
-        composer.History.Push("newest draft");
+        composer.PushSubmitted("older draft");
+        composer.PushSubmitted("newest draft");
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
 
         _ = vim.HandleKey(Char('k'), composer); // recall previous
@@ -164,14 +165,14 @@ public class VimComposerModeTests
         // Disabled: no chords are matched, not even Escape.
         (var vim, var composer) = New(enabled: false);
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
-        await Assert.That(vim.NormalMode).IsFalse();
+        await Assert.That(composer.VimNormalMode).IsFalse();
         _ = vim.HandleKey(Char('h'), composer);
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("h");
 
         // Enabled: Escape enters NORMAL, and an unbound letter still types through.
         (vim, composer) = New(enabled: true);
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
-        await Assert.That(vim.NormalMode).IsTrue();
+        await Assert.That(composer.VimNormalMode).IsTrue();
         _ = vim.HandleKey(Char('X'), composer);
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("X");
     }
@@ -186,7 +187,7 @@ public class VimComposerModeTests
         _ = composer.Buffer.InsertText("one two");
         _ = composer.Buffer.MoveToLineStart(); // caret 0
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
-        await Assert.That(vim.NormalMode).IsTrue();
+        await Assert.That(composer.VimNormalMode).IsTrue();
 
         // motions: w/b/h/l move the caret, text untouched
         _ = vim.HandleKey(Char('w'), composer); // 0 -> 3 (past "one")
@@ -214,21 +215,21 @@ public class VimComposerModeTests
 
         // insert-exit chords: i / a / A / I all leave NORMAL
         _ = vim.HandleKey(Char('i'), composer);
-        await Assert.That(vim.NormalMode).IsFalse();
+        await Assert.That(composer.VimNormalMode).IsFalse();
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
         _ = vim.HandleKey(Char('a'), composer);
-        await Assert.That(vim.NormalMode).IsFalse();
+        await Assert.That(composer.VimNormalMode).IsFalse();
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
         _ = vim.HandleKey(Char('A'), composer);
-        await Assert.That(vim.NormalMode).IsFalse();
+        await Assert.That(composer.VimNormalMode).IsFalse();
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
         _ = vim.HandleKey(Char('I'), composer);
-        await Assert.That(vim.NormalMode).IsFalse();
+        await Assert.That(composer.VimNormalMode).IsFalse();
 
         // history: j/k delegate to the composer's own Up/Down path
         (vim, composer) = New(enabled: true);
-        composer.History.Push("older draft");
-        composer.History.Push("newest draft");
+        composer.PushSubmitted("older draft");
+        composer.PushSubmitted("newest draft");
         _ = vim.HandleKey(KeyEvent.Simple(KeyCode.Escape), composer);
         _ = vim.HandleKey(Char('k'), composer); // recall previous
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("newest draft");

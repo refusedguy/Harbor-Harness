@@ -3,6 +3,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Ui.App.Auth;
+using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -232,8 +233,18 @@ public static class HarborChatReducer
         {
             Onboarding = OnboardingReducer.Reduce(state.Onboarding, on.Message)
         }),
+        HarborAppMsg.Composer composer => ReduceComposer(state, composer.Message),
         _ => null
     };
+
+    private static ReduceResult<HarborUiState, HarborEffect> ReduceComposer(HarborUiState state, ComposerMsg message)
+    {
+        ReduceResult<ComposerUiState, HarborEffect> reduced = ComposerReducer.Reduce(state.Composer, message);
+        HarborUiState next = ReferenceEquals(reduced.State, state.Composer)
+            ? state
+            : state with { Composer = reduced.State };
+        return new ReduceResult<HarborUiState, HarborEffect>(next, reduced.Effect);
+    }
 
     /// <summary>
     ///     Fold chat bookkeeping on top of a transition the generic reducer

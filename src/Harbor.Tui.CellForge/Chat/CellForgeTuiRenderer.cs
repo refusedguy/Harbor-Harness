@@ -208,7 +208,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         Panels = CellForgePanelRegistry.CreateDefault(PanelDeps.PanelRegistry);
         _mediator = new ChatViewModelMediator(
             ViewModels, () => Screen, IdlePlaceholder, BusyPlaceholder,
-            statusVm, chatVm, inputVm);
+            statusVm, chatVm, inputVm, store: _store);
         _chatProjector = _mediator.ChatProjector;
         Projectors = new ScreenProjectorRegistry();
         Projectors.Register(_chatProjector);
