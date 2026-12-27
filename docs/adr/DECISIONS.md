@@ -2122,3 +2122,29 @@ PR #3032 (slice `55d11d5a`).
 
 - Полный текст, таблица по восьми item и условия пересмотра:
   [ADR-087](ADR-087-kilocode-part2-eight-slices-post-verdict.md).
+
+## ADR-088: Generic UI library, Harbor UI app layer, CellForge primitives and replaceable renderers
+
+Baseline: `origin/dev` `39a79c6e` (2026-12-27, includes #4416). ADR-088 adopts Option A:
+`Harbor.Ui.Framework*` is the strict generic, Harbor-domain-free UI library; a new
+non-packable `Harbor.Ui.App` owns Harbor UI state, reducers, effects, projections,
+view-models, sessions, services, panels, strings and commands, including
+`HarborUiState`/`HarborAppMsg`/`HarborEffect`/`HarborUiStore` and later
+`HarborClientHost`. `Harbor.Tui.CellForge` keeps a primitive/widget layer and a store
+adapter that projects `HarborUiState` snapshots into renderer models; primitives receive
+props and semantic messages, never the store or domain. The TUI host moves to
+`Harbor.Tui.CellForge.Host`; UiDebug moves to non-packable
+`Harbor.Tui.CellForge.UiDebug`, which CellForge must not reference and which is excluded
+from AOT and shipping publish by conditional build. Generic TEA types are
+`UiStore<TState,TMsg,TEffect>`, `IUiReducer`, `IReducerPlugin`, `ReduceResult`,
+`IEffectRunner`, with revision in the store and event args and one store root. Raw
+provider/onboarding keys never enter UI state or snapshots. `IHarborClient` splits into
+role contracts in `Harbor.Ipc.Abstractions`; `InteractionBroker` routes owner-bound
+approvals/questions and fails closed. Settings split into daemon-owned
+`IHarborSettingsClient` and client-local `IClientPreferencesStore`. Phase 0 adds the
+shrink-only `Ui.Framework` pollution ledger and reference/IVT freeze, future
+`Harbor.Ui.App` boundary rules, state-secret rules and sentinel scaffold, UiDebug
+renderer ownership rules and workflow filter coverage, with no product behavior change.
+
+- Full text, target graph, phase roadmap and open owner callouts:
+  [ADR-088](ADR-088-generic-ui-library-harbor-ui-app-and-cellforge-primitives.md).

@@ -295,6 +295,15 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `UI FRAMEWORK` box, which has no counterpart in the gate's five layers, are declared
 > holes in that file's header rather than things it pretends to check.
 
+> **ADR-088 planned UI split (2026-12-27).**
+> [ADR-088](adr/ADR-088-generic-ui-library-harbor-ui-app-and-cellforge-primitives.md)
+> records the planned split of `Harbor.Ui.Framework` into a generic library and the new
+> `Harbor.Ui.App`, plus the CellForge widget, host and UiDebug boundaries. No new project
+> exists in this tree yet; the Phase 0 guardrails (`UiFrameworkPollutionRules`,
+> `UiAppLayerBoundaryRules`, `StateSecretRules`, `UiRendererOwnershipRules`,
+> `UiWorkflowFilterCoverageTests`) activate the future boundaries without adding matrix
+> rows here.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |
