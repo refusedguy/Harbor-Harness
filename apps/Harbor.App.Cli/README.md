@@ -205,7 +205,9 @@ drag directly, with widths persisted. Inside a focused panel, lists share
 `j/k` or arrows, `PgUp/PgDn`, and `Home/End`; each panel shows its own Enter,
 filter, refresh, and detail keys in its footer hint. Panels paint on the
 sidebar `Panel` surface with accent section headings, muted hints, status
-colors, and a `▌` selection bar.
+colors, and a `▌` selection bar. Panel rows come from
+`Harbor.Ui.App.Panels.PanelRowCatalog`; `/jump` worktree rows and panel data
+cross the `IHarborPanelDataClient` role through `HarborClientHost.PanelData`.
 
 The `Ctrl+P` palette shows one section header per category (`Panels`,
 `Workspace`, `App`) with compact title, detail, and right-aligned shortcut

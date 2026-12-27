@@ -314,24 +314,26 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
     {
         Result<PanelDataResult> allResult = await panelData.QueryPanelDataAsync(
             new PanelDataQuery(PanelDataKind.Subagents, Limit: 100)).ConfigureAwait(false);
-        if (allResult.IsFailure)
-        {
-            return allResult.ConvertFailure<IReadOnlyList<Session>>();
-        }
+        return await allResult.Match(
+            payload => PanelDataDocuments.ParseSubagents(payload.DataJson).Match(
+                document => BuildSessionsFromDocumentAsync(panelData, activeSessionId, document),
+                error => Task.FromResult(Result.Failure<IReadOnlyList<Session>>(error))),
+            error => Task.FromResult(Result.Failure<IReadOnlyList<Session>>(error))).ConfigureAwait(false);
+    }
 
-        Result<SubagentsPanelDocument> allDocument = PanelDataDocuments.ParseSubagents(allResult.Value.DataJson);
-        if (allDocument.IsFailure)
-        {
-            return allDocument.ConvertFailure<IReadOnlyList<Session>>();
-        }
-
-        var sessions = new List<Session>(allDocument.Value.Subagents.Length + 4);
+    private static async Task<Result<IReadOnlyList<Session>>> BuildSessionsFromDocumentAsync(
+        IPanelDataGateway panelData,
+        string? activeSessionId,
+        SubagentsPanelDocument first)
+    {
+        var sessions = new List<Session>(first.Subagents.Length + 4);
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        AppendSessions(sessions, seen, allDocument.Value.Subagents);
+        AppendSessions(sessions, seen, first.Subagents);
         if (!string.IsNullOrWhiteSpace(activeSessionId))
         {
             Result<PanelDataResult> childrenResult = await panelData.QueryPanelDataAsync(
-                new PanelDataQuery(PanelDataKind.Subagents, SessionId: activeSessionId, Limit: 100)).ConfigureAwait(false);
+                new PanelDataQuery(PanelDataKind.Subagents, SessionId: activeSessionId, Limit: 100))
+                .ConfigureAwait(false);
             if (childrenResult.IsSuccess)
             {
                 Result<SubagentsPanelDocument> childrenDocument =

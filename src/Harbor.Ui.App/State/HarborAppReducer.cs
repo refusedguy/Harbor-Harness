@@ -155,7 +155,6 @@ public static class HarborAppReducer
         {
             Panels = PanelsReducer.Reduce(state.Panels, message.Message),
         }),
-        }),
         _ => HarborEffects.NoOp(state)
     };
 
