@@ -283,7 +283,8 @@ public class ClientContractsTests
             .ToDictionary(a => a.CaseType!, a => a.Tag);
         await Assert.That(eventTags.Count).IsEqualTo(15);
         await Assert.That(eventTags[typeof(HarborEventInteractionRequested)]).IsEqualTo(14);
-        await Assert.That((int)HarborEventKind.InteractionRequested).IsEqualTo(14);
+        int interactionKind = (int)HarborEventKind.InteractionRequested;
+        await Assert.That(interactionKind).IsEqualTo(14);
     }
 
     [Test]
