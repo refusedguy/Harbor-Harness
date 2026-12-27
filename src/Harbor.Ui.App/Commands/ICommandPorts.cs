@@ -60,40 +60,34 @@ public interface ICommandPorts
     Task SwitchToSessionAsync(string sessionId, CancellationToken ct);
 
     /// <summary>Daemon-owned settings/auth client used by auth commands, or null when absent.</summary>
-    IHarborSettingsClient? SettingsClient => null;
+    IHarborSettingsClient? SettingsClient { get; }
 
     /// <summary>Static provider catalogue metadata supplied by the host.</summary>
-    IReadOnlyList<ProviderAuthPreset> ProviderAuthPresets => Array.Empty<ProviderAuthPreset>();
+    IReadOnlyList<ProviderAuthPreset> ProviderAuthPresets { get; }
 
     /// <summary>True when the host owns the master-detail provider auth modal.</summary>
-    bool HasProviderAuthModal => false;
+    bool HasProviderAuthModal { get; }
 
     /// <summary>Opens the host's provider auth modal.</summary>
-    Task OpenProviderAuthModalAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
+    Task OpenProviderAuthModalAsync(string? providerId, CancellationToken ct);
 
     /// <summary>Shows a host menu and invokes <paramref name="onCommit" /> with the chosen id.</summary>
     void ShowMenu(
         string title,
         string breadcrumb,
         IReadOnlyList<CommandMenuItem> items,
-        Func<string, CancellationToken, Task> onCommit)
-    {
-    }
+        Func<string, CancellationToken, Task> onCommit);
 
     /// <summary>Shows a host text-input frame and invokes <paramref name="onSubmit" /> with the text.</summary>
     void ShowPromptInput(
         string title,
         string breadcrumb,
         string placeholder,
-        Func<string, CancellationToken, Task> onSubmit)
-    {
-    }
+        Func<string, CancellationToken, Task> onSubmit);
 
     /// <summary>Opens the interactive onboarding wizard.</summary>
-    Task OpenOnboardingAsync(CancellationToken ct) => Task.CompletedTask;
+    Task OpenOnboardingAsync(CancellationToken ct);
 
     /// <summary>Shows the read-only setup checklist overlay.</summary>
-    void OpenSetupChecklist()
-    {
-    }
+    void OpenSetupChecklist();
 }

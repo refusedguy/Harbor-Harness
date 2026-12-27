@@ -135,7 +135,15 @@ public sealed class ProviderAuthControllerTests
         await Assert.That(controller.State.SelectedProviderId).IsEqualTo("ollama");
         await Assert.That(controller.State.Focus).IsEqualTo(ProviderAuthFocusTarget.OpenKeyPage);
 
-        controller.Show(providers);
+        ProviderAuthProvider[] queryProviders =
+        [
+            new ProviderAuthProvider("kilocode", "Kilocode", "Gateway", true),
+            Keyed("openrouter"),
+            new ProviderAuthProvider("groq", "Groq", "Fast inference", true),
+            new ProviderAuthProvider("saved", "Saved", "Configured provider", true, hasKey: true),
+            Local(),
+        ];
+        controller.Show(queryProviders);
         foreach (char c in "openr")
         {
             controller.AppendQueryChar(new Rune(c));

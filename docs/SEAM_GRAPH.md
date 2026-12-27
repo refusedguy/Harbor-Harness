@@ -130,8 +130,8 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `IInlineImageSink` | [`src/Harbor.Ui.Framework.Rendering/InlineImageSink.cs`](../src/Harbor.Ui.Framework.Rendering/InlineImageSink.cs) | `InlineImageLayer`, `UiDebugInlineImageSink` / `RecordingSink (Harbor.Tui.CellForge.Tests)`, `PlaceOnlySink`, `RecordingImageSink` | 14 | none | 2 |
 | `INode` | [`src/Harbor.Tui.CellForge.Engine/Rendering/INode.cs`](../src/Harbor.Tui.CellForge.Engine/Rendering/INode.cs) | `ContainerNode`, `LeafNode`, `PanelNodeAdapter` / `SpyNode`, `GlyphNode`, `SparseNode` (+2 more) | 13 | none | 3 |
 | `ILspService` | [`src/Harbor.Abstractions/Lsp/ILspService.cs`](../src/Harbor.Abstractions/Lsp/ILspService.cs) | `LspManager` / `FakeLspService`, `RecordingLspService` | 13 | none | 0 |
+| `IHarborSettingsClient` | [`src/Harbor.Ipc.Abstractions/IHarborSettingsClient.cs`](../src/Harbor.Ipc.Abstractions/IHarborSettingsClient.cs) | none / `StoreBackedSettingsClient`, `RecordingSettingsClient` | 13 | none | 0 |
 | `ICompactionEventStore` | [`src/Harbor.Abstractions/Sessions/ICompactionEventStore.cs`](../src/Harbor.Abstractions/Sessions/ICompactionEventStore.cs) | none / `RecordingCompactionStore` | 12 | none | 0 |
-| `ICompactionService` | [`src/Harbor.Abstractions/Sessions/ICompactionService.cs`](../src/Harbor.Abstractions/Sessions/ICompactionService.cs) | `CompactionService`, `IContextBudgetCompactionService` / `CountingCompactionService`, `FoldingCompactionService`, `NonShrinkingCompactionService` (+6 more) | 10 | a factory | 2 |
 
 ## 3. Three seams in detail
 

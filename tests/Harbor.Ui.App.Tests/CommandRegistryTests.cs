@@ -181,5 +181,15 @@ public class CommandRegistryTests
             SwitchedSessions.Add(sessionId);
             return Task.CompletedTask;
         }
+
+        public Harbor.Ipc.IHarborSettingsClient? SettingsClient => null;
+        public IReadOnlyList<Harbor.Ui.App.Auth.ProviderAuthPreset> ProviderAuthPresets =>
+            Array.Empty<Harbor.Ui.App.Auth.ProviderAuthPreset>();
+        public bool HasProviderAuthModal => false;
+        public Task OpenProviderAuthModalAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
+        public void ShowMenu(string title, string breadcrumb, IReadOnlyList<CommandMenuItem> items, Func<string, CancellationToken, Task> onCommit) { }
+        public void ShowPromptInput(string title, string breadcrumb, string placeholder, Func<string, CancellationToken, Task> onSubmit) { }
+        public Task OpenOnboardingAsync(CancellationToken ct) => Task.CompletedTask;
+        public void OpenSetupChecklist() { }
     }
 }

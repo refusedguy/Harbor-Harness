@@ -370,6 +370,10 @@ public class KeyGateFamilyRules
         // focused (Shift types, Ctrl/Alt/Meta chords fall through) and treats
         // runes as text in both states — never as bare o/c shortcuts.
         new("ProviderAuthOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/ProviderAuthOverlay.cs"),
+        // OnboardingController owns the wizard's typed prompt editing and the
+        // masked auth-key buffer: chars extend the prompt/buffer through the
+        // typed-char gate, chords navigate/cancel. Buffer family.
+        new("OnboardingController", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Onboarding/OnboardingController.cs"),
         // AnchoredMenu (#2377): arrows/vim keys navigate, Right/Left open and
         // close submenus, Enter activates, Alt+mnemonic fires a hotkey slot.
         // No text buffer, no fuzzy query, and Shift/chords are refused.

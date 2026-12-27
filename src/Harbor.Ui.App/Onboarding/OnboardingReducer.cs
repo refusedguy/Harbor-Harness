@@ -226,12 +226,13 @@ public static class OnboardingReducer
         string message = string.IsNullOrEmpty(error)
             ? $"Default model: {defaultModel}\nPress Enter for default, or type a model name."
             : $"{error}\nDefault model: {defaultModel}\nPress Enter for default, or type a model name.";
+        string prefill = state.SelectedProvider?.DefaultModel ?? string.Empty;
         return state with
         {
             Step = OnboardingStep.Model,
-            ModelPrefill = state.SelectedProvider?.DefaultModel ?? string.Empty,
+            ModelPrefill = prefill,
             Dialog = OnboardingDialogState.ShowPrompt(
-                $"Pick a model — {providerId}", message, state.ModelPrefill, "Done", "Cancel"),
+                $"Pick a model — {providerId}", message, prefill, "Done", "Cancel"),
         };
     }
 
