@@ -26,7 +26,7 @@ public sealed class MegaConstructorDoneStateTests
     private const string CellForgeRunnerRelative = "apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs";
     private const string CellForgeRunnerType = "CellForgeReplRunner";
 
-    private const string LifecycleRelative = "src/Harbor.Ui.Framework.Sessions/Sessions/SessionLifecycleService.cs";
+    private const string LifecycleRelative = "src/Harbor.Ui.App/Sessions/SessionLifecycleService.cs";
     private const string LifecycleType = "SessionLifecycleService";
 
     [Test]

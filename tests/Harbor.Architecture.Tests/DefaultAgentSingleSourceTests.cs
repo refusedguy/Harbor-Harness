@@ -74,6 +74,7 @@
 // The same limitation, and the same argument, is documented in
 // DefaultModelSingleSourceTests.cs (issue #599), whose shape this file follows.
 
+using Harbor.Ui.App.Sessions;
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
@@ -98,7 +99,7 @@ public sealed class DefaultAgentSingleSourceTests
     ///     default-agent policy may live. Named, not globbed, because the rule is about
     ///     this specific project.
     /// </summary>
-    private const string SessionsProjectDir = "Harbor.Ui.Framework.Sessions";
+    private const string SessionsProjectDir = "Harbor.Ui.App";
 
     /// <summary>
     ///     The file that owns <see cref="AgentName" />, and therefore the one place the

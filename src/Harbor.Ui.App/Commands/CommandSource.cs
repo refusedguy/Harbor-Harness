@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Commands;
+namespace Harbor.Ui.App.Commands;
 
 /// <summary>
 ///     Where a slash command comes from (#2686 Q06). A command can be declared by

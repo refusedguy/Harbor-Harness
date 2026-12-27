@@ -986,7 +986,7 @@ public sealed class LayerClaimMatchesMatrixRules
             int start = from + match.Index;
             int end = start + match.Length;
 
-            // `Harbor.Ui.Framework.Configuration.ICommonConfigModelRefReader` is a
+            // `Harbor.Ui.App.Configuration.ICommonConfigModelRefReader` is a
             // TYPE inside a namespace, not a project. Trim the match to the
             // longest prefix that IS a matrix row, so the subject is a project.
             string? project = LongestMatrixProject(match.Value);

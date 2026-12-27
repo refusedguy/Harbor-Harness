@@ -823,7 +823,7 @@ public sealed class PresentationCapabilityRules
         // Ui.Framework.Sessions, which cannot see Harbor.Hosting, so the seam did not
         // survive as a sibling of the move. The two contracts this note used to link
         // are now `ICommonConfigStore` (the port that stayed in the leaf) and
-        // `ICommonConfigModelRefReader` in Ui.Framework.Abstractions (the read-only
+        // `ICommonConfigModelRefReader` in Ui.App (the read-only
         // half, which carries a `Maybe<ModelRef>`); `CommonConfigContractRules` is
         // the guard for that pair. Referenced here because this comment is the
         // history of why `ICommonConfigStore` is a PORT in the

@@ -4,7 +4,7 @@ Platform service abstractions and implementations for the Harbor UI Framework â€
 
 ## Layer
 
-**Presentation (framework services).** Depends on `Harbor.Ui.Framework.State`, `Harbor.Ui.Framework.Abstractions`, and `Harbor.Abstractions`.
+**Presentation (framework services).** Depends on `Harbor.Ui.Framework.State`, `Harbor.Extensions`, and `Harbor.Abstractions`.
 
 ## What's in it
 
@@ -41,7 +41,6 @@ Platform service abstractions and implementations for the Harbor UI Framework â€
 |---------|---------|
 | `Harbor.Abstractions` | Domain types |
 | `Harbor.Ui.Framework.State` | State records |
-| `Harbor.Ui.Framework.Abstractions` | Contracts |
 
 ## Tests
 

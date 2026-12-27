@@ -3,7 +3,7 @@ namespace Harbor.Ui.Framework.Sessions;
 /// <summary>
 ///     Per-session status tracking: get/set status plus message-count pushes.
 ///     Implemented by <see cref="SessionStatusService" /> (and forwarded by
-///     the <see cref="SessionManager" /> facade) — depend on this instead of
+///     the <c>SessionManager</c> facade) — depend on this instead of
 ///     the full <see cref="ISessionManager" /> when only status is needed
 ///     (ISP: issue #189).
 /// </summary>

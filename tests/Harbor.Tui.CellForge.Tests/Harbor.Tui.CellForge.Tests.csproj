@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Prompts\Harbor.Tui.CellForge.Prompts.csproj"/>
     <!-- #462: PaletteCatalogTests derives its expectations from SlashCommandCatalog. -->
     <ProjectReference Include="..\..\src\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
+    <ProjectReference Include="..\..\src\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.CodeGen\Harbor.CodeGen.csproj"/>
     <!--
       #2425: the markup generator runs over THIS project's sample .harbor-ui.

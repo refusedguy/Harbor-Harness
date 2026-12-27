@@ -4,7 +4,7 @@ namespace Harbor.Ui.Framework.Sessions;
 /// <summary>
 ///     Read-only session queries: the active session, per-session contexts
 ///     for event routing, and cached git info. Implemented by
-///     <see cref="SessionManager" /> (facade) — depend on this instead of
+///     <c>SessionManager</c> (facade) — depend on this instead of
 ///     the full <see cref="ISessionManager" /> when no lifecycle or status
 ///     writes are needed (ISP: issue #189).
 /// </summary>

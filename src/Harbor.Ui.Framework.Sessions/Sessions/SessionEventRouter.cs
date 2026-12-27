@@ -3,7 +3,7 @@ using Harbor.Abstractions.Models;
 namespace Harbor.Ui.Framework.Sessions;
 /// <summary>
 ///     Owns the per-session <see cref="SessionContext" /> registry and the
-///     active-session pointer. Extracted from the <see cref="SessionManager" />
+///     active-session pointer. Extracted from the <c>SessionManager</c>
 ///     facade (issue #189): context routing (which store an agent event lands
 ///     in) is now independent of lifecycle orchestration and status tracking.
 /// </summary>

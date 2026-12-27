@@ -373,24 +373,31 @@ public sealed class UiWorkflowFilterCoverageTests
         Dictionary<string, string[]> filters = UiWorkflowFilterProbe.ParseCiFilters(
             File.ReadAllText(Path.Combine(root, ".github", "workflows", "ci.yml")));
 
-        const string futureSource = "src/Harbor.Ui.App/Harbor.Ui.App.csproj";
-        const string futureTest = "tests/Harbor.Ui.App.Tests/Harbor.Ui.App.Tests.csproj";
+        const string futureSource = "src/Harbor.Ui.Future/Harbor.Ui.Future.csproj";
+        const string futureTest = "tests/Harbor.Ui.Future.Tests/Harbor.Ui.Future.Tests.csproj";
+
+        await Assert.That(UiWorkflowFilterProbe.IsCovered(filters["ui"], "src/Harbor.Ui.App/probe.cs")).IsTrue()
+            .Because("the current ui filter must cover the Harbor.Ui.App project added by ADR-088 F1");
+        await Assert.That(UiWorkflowFilterProbe.IsCovered(filters["ui_artifacts"], "src/Harbor.Ui.App/probe.cs")).IsTrue()
+            .Because("the current ui_artifacts filter must cover the Harbor.Ui.App project added by ADR-088 F1");
+        await Assert.That(UiWorkflowFilterProbe.IsCovered(filters["aot"], "src/Harbor.Ui.App/probe.cs")).IsTrue()
+            .Because("the current aot filter must cover the Harbor.Ui.App project added by ADR-088 F1");
 
         await Assert.That(UiWorkflowFilterProbe.IsCovered(filters["ui"], futureSource)).IsFalse()
-            .Because("Harbor.Ui.App is not matched by today's UI.Framework-only filter; the PR that adds the "
-                + "project must extend the filter, and this control is the red signal's positive case");
+            .Because("a new UI project outside the current globs must fail coverage; this control is the red "
+                + "signal's positive case for the next project added after Harbor.Ui.App");
         await Assert.That(UiWorkflowFilterProbe.IsCovered(filters["ui_artifacts"], futureSource)).IsFalse()
-            .Because("Harbor.Ui.App is not matched by today's ui_artifacts filter");
+            .Because("a new UI project outside the current globs must fail ui_artifacts coverage");
         await Assert.That(UiWorkflowFilterProbe.IsCovered(filters["ui"], futureTest)).IsFalse()
-            .Because("a new Harbor.Ui.App.Tests project is not matched by today's ui filter");
+            .Because("a new UI test project outside the current globs must fail ui-filter coverage");
 
         await Assert.That(UiWorkflowFilterProbe.IsCovered(
-                filters["ui"].Append("src/Harbor.Ui.App/**"), futureSource)).IsTrue()
+                filters["ui"].Append("src/Harbor.Ui.Future/**"), futureSource)).IsTrue()
             .Because("adding the project path to the filter must satisfy the coverage predicate");
 
         (string Name, string ProbePath)[] plantedProjects =
         [
-            ("Harbor.Ui.App", "src/Harbor.Ui.App/probe.cs"),
+            ("Harbor.Ui.Future", "src/Harbor.Ui.Future/probe.cs"),
         ];
         List<string> plantedGap = UiWorkflowFilterProbe.FindAotCoverageGaps(
             plantedProjects,
@@ -400,7 +407,7 @@ public sealed class UiWorkflowFilterCoverageTests
 
         List<string> covered = UiWorkflowFilterProbe.FindAotCoverageGaps(
             plantedProjects,
-            filters["aot"].Append("src/Harbor.Ui.App/**"));
+            filters["aot"].Append("src/Harbor.Ui.Future/**"));
         await Assert.That(covered).IsEmpty()
             .Because("the same project is covered once the filter includes it");
 
@@ -409,7 +416,7 @@ public sealed class UiWorkflowFilterCoverageTests
             filters["aot"],
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                ["Harbor.Ui.App"] = "Planted exemption control with a stated reason."
+                ["Harbor.Ui.Future"] = "Planted exemption control with a stated reason."
             });
         await Assert.That(exempted).IsEmpty()
             .Because("an explicit exemption row satisfies the predicate; a real row also needs a reason");

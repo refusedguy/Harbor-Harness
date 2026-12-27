@@ -216,6 +216,13 @@ internal static class DeadPublicInterfaceProbe
         "src/Harbor.Terminal.Abstractions",
         "src/Harbor.Ui.Framework.Abstractions",
         "src/Harbor.Ui.Framework.Services",
+        "src/Harbor.Ui.App/Commands",
+        "src/Harbor.Ui.App/Configuration",
+        "src/Harbor.Ui.App/Forking",
+        "src/Harbor.Ui.App/Navigation",
+        "src/Harbor.Ui.App/Overlays",
+        "src/Harbor.Ui.App/Services",
+        "src/Harbor.Ui.App/Strings",
         "src/Harbor.Diagnostics.Abstractions",
     ];
 
@@ -918,10 +925,10 @@ public sealed class DeadPublicInterfaceRule
             + "desktop stack returns or the owner trims the published surface.",
             "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
         new(
-            "Harbor.Ui.Framework.Navigation.IWorkspaceCommands",
+            "Harbor.Ui.App.Navigation.IWorkspaceCommands",
             "The only implementor was AvaloniaWorkspaceCommands, evicted to contrib/desktop-avalonia "
-            + "with the desktop app. The contract stays frozen in Harbor.Ui.Framework.Abstractions "
-            + "until the desktop stack returns or the owner trims the published surface.",
+            + "with the desktop app. The contract moved to Harbor.Ui.App and stays reserved "
+            + "until the desktop stack returns or the owner trims the surface.",
             "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
         new(
             "Harbor.Ui.Framework.Services.IDialogService",

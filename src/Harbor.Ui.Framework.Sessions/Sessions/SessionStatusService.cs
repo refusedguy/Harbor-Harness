@@ -4,7 +4,7 @@ namespace Harbor.Ui.Framework.Sessions;
 /// <summary>
 ///     Per-session status + message-count tracking behind the narrow
 ///     <see cref="ISessionStatusTracker" /> contract. Extracted from the
-///     <see cref="SessionManager" /> facade (issue #189): a thin adapter
+///     <c>SessionManager</c> facade (issue #189): a thin adapter
 ///     over the shared <see cref="SessionStatusTracker" /> singleton so
 ///     status subscribers never need the full session manager.
 /// </summary>

@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Navigation;
+namespace Harbor.Ui.App.Navigation;
 
 /// <summary>
 ///     Canonical overlay identifiers passed to <see cref="IShellChrome.OpenOverlay" />

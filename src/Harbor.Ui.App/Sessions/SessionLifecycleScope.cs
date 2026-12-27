@@ -1,4 +1,6 @@
-namespace Harbor.Ui.Framework.Sessions;
+using Harbor.Ui.Framework.Sessions;
+
+namespace Harbor.Ui.App.Sessions;
 
 /// <summary>
 ///     The session-cluster collaborators a lifecycle run needs (issue #486

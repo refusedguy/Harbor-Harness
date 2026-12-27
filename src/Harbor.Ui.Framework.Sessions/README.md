@@ -4,7 +4,7 @@ Session orchestration for the Harbor UI Framework — session factory, manager, 
 
 ## Layer
 
-**Presentation (framework sessions).** Depends on `Harbor.Ui.Framework.State`, `Harbor.Ui.Framework.Services`, `Harbor.Ui.Framework.ViewModels`, `Harbor.Ui.Framework.Abstractions`, and `Harbor.Abstractions`.
+**Presentation (framework sessions).** Depends on `Harbor.Ui.Framework.State`, `Harbor.Ui.Framework.Services`, `Harbor.Ui.Framework.ViewModels`, `Harbor.Extensions`, and `Harbor.Abstractions`.
 
 ## What's in it
 
@@ -50,7 +50,6 @@ Session orchestration for the Harbor UI Framework — session factory, manager, 
 | `Harbor.Ui.Framework.State` | `UiStore`, state records |
 | `Harbor.Ui.Framework.Services` | `SessionStatusTracker`, `GitService` |
 | `Harbor.Ui.Framework.ViewModels` | View models |
-| `Harbor.Ui.Framework.Abstractions` | Contracts |
 
 ## Tests
 

@@ -367,8 +367,9 @@
     <ProjectReference Include="..\..\src\Harbor.Hosting\Harbor.Hosting.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Logging\Harbor.Logging.csproj"/>
     <!-- #462: SlashCommandDispatcher binds handlers to the shared
-         SlashCommandCatalog (Ui.Framework.Abstractions, Domain) instead of
-         owning the only copy of the command list. -->
+         SlashCommandCatalog (Harbor.Ui.App.Commands) instead of owning the
+         only copy of the command list. -->
+    <ProjectReference Include="..\..\src\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Storage.Jsonl\Harbor.Storage.Jsonl.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Storage.Memory\Harbor.Storage.Memory.csproj"/>

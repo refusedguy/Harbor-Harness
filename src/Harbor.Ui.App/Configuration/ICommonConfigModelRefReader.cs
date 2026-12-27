@@ -15,7 +15,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
 
-namespace Harbor.Ui.Framework.Configuration;
+namespace Harbor.Ui.App.Configuration;
 
 /// <summary>
 ///     Read-only contract for the ONE thing session bootstrap needs out of the

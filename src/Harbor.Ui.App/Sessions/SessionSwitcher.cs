@@ -2,9 +2,10 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
-namespace Harbor.Ui.Framework.Sessions;
+namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Handles session-switching logic: bind the agent + replay persisted
 ///     message history into the per-session <see cref="UiStore" />.

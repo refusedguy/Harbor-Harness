@@ -78,6 +78,7 @@
 // exemption stops matching anything, so a stale exemption cannot sit there silently
 // letting the pattern back in.
 
+using Harbor.Ui.App.Sessions;
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
@@ -271,13 +272,14 @@ public sealed class MapErrorFailureShapeTests
     public async Task SessionsSlice_HasNoHandBuiltFailureMessage()
     {
         const string slice = "src/Harbor.Ui.Framework.Sessions/";
+        const string appSlice = "src/Harbor.Ui.App/Sessions/";
 
         int scanned = 0;
         var hits = new List<string>();
 
         foreach ((string relative, string text) in ScanGuardedTrees())
         {
-            if (!relative.StartsWith(slice, StringComparison.Ordinal))
+            if (!relative.StartsWith(slice, StringComparison.Ordinal) && !relative.StartsWith(appSlice, StringComparison.Ordinal))
             {
                 continue;
             }
@@ -319,7 +321,7 @@ public sealed class MapErrorFailureShapeTests
     [Test]
     public async Task SessionsSlice_ExemptionIsGoneOnceItsLastSiteWasConverted()
     {
-        const string converted = "src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs";
+        const string converted = "src/Harbor.Ui.App/Sessions/SessionFactory.cs";
 
         await Assert.That(HandBuiltMessageExemptions.ContainsKey(converted)).IsFalse()
             .Because(

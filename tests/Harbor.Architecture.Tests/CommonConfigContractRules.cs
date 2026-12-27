@@ -488,7 +488,7 @@ public sealed class CommonConfigContractRules
     }
 
     private static bool IsDeclaration(string relativePath)
-        => string.Equals(relativePath, $"src/Harbor.Ui.Framework.Abstractions/Configuration/{NarrowSeamName}.cs", StringComparison.Ordinal);
+        => string.Equals(relativePath, $"src/Harbor.Ui.App/Configuration/{NarrowSeamName}.cs", StringComparison.Ordinal);
 
     /// <summary>
     ///     Whether a file <b>implements</b> the port, as opposed to naming it.
@@ -609,7 +609,7 @@ public sealed class CommonConfigContractRules
     {
         await Assert.That(PortAssemblyIsVisible()).IsTrue().Because(
             NarrowSeamName + " must be resolvable by name from this test project's loaded "
-            + "assemblies — it is declared in Harbor.Ui.Framework.Abstractions, which this "
+            + "assemblies — it is declared in Harbor.Ui.App, which this "
             + "project references. If this fails, the by-name rules in this file are reporting "
             + "absence rather than a verdict, and the file's non-vacuity claims are void. Note the "
             + "asymmetry that forces the split: the port is visible, its IMPLEMENTER is in "

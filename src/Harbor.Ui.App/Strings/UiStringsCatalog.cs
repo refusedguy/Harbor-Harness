@@ -1,7 +1,8 @@
 using System.Globalization;
 using System.Resources;
+using Harbor.Ui.Framework.Strings;
 
-namespace Harbor.Ui.Framework.Strings;
+namespace Harbor.Ui.App.Strings;
 
 /// <summary>
 ///     The DI singleton behind <see cref="IUiStrings" /> (issue #1573): owns the

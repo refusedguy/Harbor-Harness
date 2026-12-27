@@ -3,8 +3,8 @@ using Harbor.Abstractions.Models;
 namespace Harbor.Ui.Framework.Sessions;
 /// <summary>
 ///     Session lifecycle: create/open/branch/delete/rename plus git refresh
-///     and config rebind. Implemented by <see cref="SessionLifecycleService" />
-///     (and forwarded by the <see cref="SessionManager" /> facade) — depend
+///     and config rebind. Implemented by <c>SessionLifecycleService</c>
+///     (and forwarded by the <c>SessionManager</c> facade) — depend
 ///     on this instead of the full <see cref="ISessionManager" /> when only
 ///     lifecycle operations are needed (ISP: issue #189).
 /// </summary>

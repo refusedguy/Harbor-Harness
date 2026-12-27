@@ -1,4 +1,5 @@
 using Harbor.Ui.Framework.Strings;
+using Harbor.Ui.App.Strings;
 
 namespace Harbor.Ui.Framework.Tests;
 

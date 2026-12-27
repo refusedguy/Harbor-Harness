@@ -108,6 +108,7 @@
 // documented in DefaultAgentSingleSourceTests (#683) and DefaultModelSingleSourceTests
 // (#599), whose shape this file follows.
 
+using Harbor.Ui.App.Sessions;
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
@@ -135,7 +136,7 @@ public sealed class SessionAgentResolutionTests
     ///     agent-resolution policy may live. Named, not globbed, because the rule is about
     ///     this specific project.
     /// </summary>
-    private const string SessionsProjectDir = "Harbor.Ui.Framework.Sessions";
+    private const string SessionsProjectDir = "Harbor.Ui.App";
 
     /// <summary>
     ///     The one file allowed to read <c>IAgentRegistry.GetAllAgents()</c>. It is the file

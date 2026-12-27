@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 
-namespace Harbor.Ui.Framework.Commands;
+namespace Harbor.Ui.App.Commands;
 
 /// <summary>
 ///     One entry of the canonical slash-command registry (issue #462).

@@ -1104,7 +1104,7 @@ public sealed class DeadPublicMemberRule
             + "returns or the owner retires it.",
             "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
         new(
-            "Harbor.Ui.Framework.Navigation.OverlayIds",
+            "Harbor.Ui.App.Navigation.OverlayIds",
             "FocusSession",
             "Only the evicted Avalonia desktop app consumed this overlay id. It moved to "
             + "contrib/desktop-avalonia with the desktop stack; the frozen public constant remains "

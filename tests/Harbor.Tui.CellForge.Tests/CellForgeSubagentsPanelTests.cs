@@ -4,7 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Panels;
-using Harbor.Ui.Framework.Navigation;
+using Harbor.Ui.App.Navigation;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Services;

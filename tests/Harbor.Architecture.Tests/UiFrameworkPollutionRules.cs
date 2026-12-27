@@ -181,7 +181,7 @@ public sealed class UiFrameworkPollutionRules
             "Harbor.Ui.Framework.State",
             "Harbor.Ui.Framework.ViewModels",
         ],
-        ["Harbor.Ui.Framework.Abstractions"] = ["Harbor.Abstractions", "Harbor.Extensions"],
+        ["Harbor.Ui.Framework.Abstractions"] = ["Harbor.Extensions"],
         ["Harbor.Ui.Framework.Projection"] =
         [
             "Harbor.Abstractions",
@@ -195,14 +195,11 @@ public sealed class UiFrameworkPollutionRules
         [
             "Harbor.Abstractions",
             "Harbor.Extensions",
-            "Harbor.Ui.Framework.Abstractions",
             "Harbor.Ui.Framework.State",
         ],
         ["Harbor.Ui.Framework.Sessions"] =
         [
             "Harbor.Abstractions",
-            "Harbor.Extensions",
-            "Harbor.Ui.Framework.Abstractions",
             "Harbor.Ui.Framework.Services",
             "Harbor.Ui.Framework.State",
             "Harbor.Ui.Framework.ViewModels",

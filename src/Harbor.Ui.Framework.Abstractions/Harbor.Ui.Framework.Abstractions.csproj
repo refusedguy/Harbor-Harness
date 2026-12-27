@@ -5,12 +5,11 @@
     <!-- Non-packable: intermediate module, ships to NuGet via the Harbor.Ui.Framework meta-package. (#429) -->
     <IsPackable>false</IsPackable>
     <PackageId>Harbor.Ui.Framework.Abstractions</PackageId>
-    <Description>Harbor UI Framework — contracts and abstractions (configuration, navigation, diagnostics).</Description>
+    <Description>Harbor UI Framework — generic contracts and abstractions (diagnostics, shell navigation, locale, tool-call state).</Description>
     <NoWarn>$(NoWarn);MA0046</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
     <!-- #1553 batch 3: Ensure.NotNull/NotBlank guard helpers. -->
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
   </ItemGroup>

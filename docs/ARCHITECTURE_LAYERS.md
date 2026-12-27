@@ -27,6 +27,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - contrib/desktop-avalonia (the moved desktop GUI and the      │
 │    moved desktop projects; see the update note below)           │
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
+│  - Harbor.Ui.App (Harbor UI application layer — ports, strings, │
+│    slash commands, overlay ids; non-packable)                   │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
 │    .Primitives) / Harbor.Tui.CellForge.Effects /                │
@@ -59,8 +61,6 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    Services/   (IDispatcherAdapter, IThemeService,              │
 │                 IToastService, GitService,                      │
 │                 SessionStatusTracker)                           │
-│    Configuration/ (ICommonConfigModelRefReader — read-only half │
-│                    of the shared-config contract pair)          │
 │  Depends on: Abstractions + Ui.Framework siblings               │
 │              (circular-dep workaround: #453, ADR-009)           │
 └─────────────────────────────────────────────────────────────────┘
@@ -130,8 +130,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    `Harbor.Abstractions.Models`. Бывший `Harbor.Domain.dll` —   │
 │    переименован в F1 decoupling (ADR-007, commit fa8d3ae).      │
 │  - Harbor.Ipc.Abstractions (IPC contracts)                      │
-│  - Harbor.Ui.Framework.Abstractions (the read-only config port) │
-│    — the read-only half of the shared-config contract pair)     │
+│  - Harbor.Ui.Framework.Abstractions (generic diagnostics,      │
+│    shell navigation, locale and tool-call contracts)            │
 │  - Harbor.Diagnostics.Abstractions, Harbor.Extensions (leaves)  │
 │  Depends on: Harbor.Abstractions.Contracts ONLY, plus BCL +     │
 │              CSharpFunctionalExtensions +                       │
@@ -300,7 +300,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > records the planned split of `Harbor.Ui.Framework` into a generic library and the new
 > `Harbor.Ui.App`, plus the CellForge widget, host and UiDebug boundaries. Phase 1 has
 > extracted `Harbor.Tui.CellForge.UiDebug` into its own non-packable Presentation row;
-> `Harbor.Ui.App` and the CellForge host stay future rows. The Phase 0 guardrails
+> F1 creates the non-packable `Harbor.Ui.App` row and moves Harbor ports, strings,
+> slash commands and overlay ids into it; the CellForge host stays a future row. The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
 > `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
 > enforced.
@@ -312,7 +313,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 | `Harbor.Abstractions` | Pure contract surface for the agent harness (LLM, tools, sessions, events, permissions, plugins). A headless consumer (CLI script, MCP bridge, test harness) can reference just this. | Contracts only — `Harbor.Abstractions.Contracts` and the BCL, no I/O. |
 | `Harbor.Abstractions.Contracts` | Holds the concrete model types (`Session`, `ContentPart`, `ToolResult`, `Usage`, etc.). They declare `namespace Harbor.Abstractions.Models` so consumers don't need a second `using`. Бывший `Harbor.Domain.dll` — переименован в F1 decoupling (ADR-007, commit fa8d3ae, 2026-08-24). | Pure data + formatters — no I/O. |
 | `Harbor.Ipc.Abstractions` | IPC contracts for the daemon/remote transport, so a client can be referenced without `Harbor.Ipc.Server` / `Harbor.Ipc.Client`. | Contracts only — `Harbor.Abstractions`, no I/O. |
-| `Harbor.Ui.Framework.Abstractions` | Holds `ICommonConfigModelRefReader`, the narrow read-only port `Harbor.Ui.Framework.Sessions` needs for session bootstrap (#453, ADR-009). It is Domain so the port can sit *below* its consumer instead of beside it. | One narrow contract, no I/O. |
+| `Harbor.Ui.Framework.Abstractions` | Generic UI contracts: diagnostics, shell chrome, navigation hosts, locale/string interfaces and tool-call state. ADR-088 F1 moved the Harbor-specific ports, strings, slash commands and overlay ids to `Harbor.Ui.App`. | Contracts only, no I/O. |
 | `Harbor.Diagnostics.Abstractions`, `Harbor.Extensions` | Telemetry contracts (`ITracer`, `IMetrics`, `CorrelationContext`) and small cross-cutting helpers. | Zero Harbor references — leaves over BCL. |
 
 Projects named `-Abstractions` that are **not** in this layer: `Harbor.Terminal.Abstractions`
@@ -341,8 +342,8 @@ references `Harbor.Ui.Framework` at all — it references
 still the reason the narrow port exists; what changed is that the leaf no
 longer carries the edge the cycle was about.
 
-**Fix**: declared `ICommonConfigModelRefReader` in
-`Harbor.Ui.Framework.Abstractions/Configuration/` with a narrow contract (just
+**Fix**: `ICommonConfigModelRefReader` lives in
+`Harbor.Ui.App/Configuration/` with a narrow contract (just
 `ReadModelRefAsync`). Each platform app implements it as an adapter over its own
 `ICommonConfigStore` (e.g. `CommonConfigReaderAdapter` in Avalonia).
 
@@ -375,13 +376,12 @@ fork sessions itself, and the copy drifted until a desktop fork set no
 `ParentSessionId`, persisted no title, and regenerated every copied message id — a
 fork the user could not recognise as a fork. The same answer as the config seam
 above applies: declared **`ISessionForker`** in
-`Harbor.Ui.Framework.Abstractions/Forking/`, a Domain project the UI framework
-already references, and had the composition root adapt it —
+`Harbor.Ui.App/Forking/` (moved there from `Harbor.Ui.Framework.Abstractions` by
+ADR-088 F1), and had the composition root adapt it —
 `SessionForkerAdapter` in Avalonia forwards to `SessionForkService`, which is
-where `Harbor.App.Cli` already called it from. **Zero new `ProjectReference`s**:
-the port adds Domain→nothing, the framework edge Presentation→Domain already
-existed, and the adapter sits in a `CompositionRoot`, which the matrix permits
-unrestricted.
+where `Harbor.App.Cli` already called it from. The port and its consumer are
+Presentation siblings in `Harbor.Ui.App`, and the adapter sits in a
+`CompositionRoot`, which the matrix permits unrestricted.
 
 `SessionFactory`'s constructor takes the port as a **required** parameter. That is
 the load-bearing part: a required dependency means a host that wants to fork names
@@ -479,7 +479,7 @@ inner layers never reference outer layers. The Domain layer has no inbound
 arrows from outside itself — only outbound to BCL / third-party NuGet packages, plus
 Domain-to-Domain edges *within* the layer (`Harbor.Abstractions` →
 `Harbor.Abstractions.Contracts`, `Harbor.Ipc.Abstractions` → `Harbor.Abstractions`,
-`Harbor.Ui.Framework.Abstractions` → `Harbor.Abstractions.Contracts`).
+`Harbor.Ui.Framework.Abstractions` → `Harbor.Extensions`).
 
 
 ### Why so many projects in the Domain layer? (the split, not the count)

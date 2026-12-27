@@ -89,13 +89,9 @@ public sealed class EnforcerIntegrityTests
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         new("Harbor.Ui.Framework.Projection", "Harbor.Abstractions",
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
-        // #1186: the (Services → Abstractions) exemption that sat here is GONE —
-        // SystemCommandProvider reuses OverlayIds (from Ui.Framework.Abstractions),
-        // so the edge binds real types in IL. DeclaredButUnboundProjectReferences_
-        // AreReallyUnbound fails the moment an exempt edge turns out to be
-        // live, so the exemption was removed and the edge justified in the
-        // matrix instead (the Services row in FullLayerMatrixTests.Matrix).
-        // Same shape as #567 (ViewModels → Abstractions) and #663.
+        // ADR-088 F1 moved SystemCommandProvider and UiStringsRegistration out
+        // of Harbor.Ui.Framework.Services, so that project no longer declares or
+        // binds Harbor.Ui.Framework.Abstractions.
         // #663: the (Sessions → ViewModels) exemption is GONE. It was a #450
         // dead edge until SessionContext.StatusText began calling
         // StatusMappers.SessionStatusToText rather than carrying its own
@@ -114,8 +110,6 @@ public sealed class EnforcerIntegrityTests
         // fails the moment an exempt edge turns out to be live, so the exemption
         // was removed and the edge justified in the matrix instead (the ViewModels
         // row in FullLayerMatrixTests.Matrix).
-        new("Harbor.Ui.Framework.Abstractions", "Harbor.Abstractions",
-            "#450: declared but binds no type — the assembly's contracts are BCL-only, so the edge produces no IL."),
         new("Harbor.Terminal.Abstractions", "Harbor.Ui.Framework",
             "#450/#542: declared but binds no type — Harbor.Ui.Framework is an empty assembly (see issue #542)."),
         // #1738: the (Hosting -> Storage) exemption is GONE. It was a #450
