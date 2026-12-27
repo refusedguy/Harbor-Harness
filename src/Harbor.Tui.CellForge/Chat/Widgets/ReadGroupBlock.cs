@@ -16,10 +16,11 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <c>ripgrep</c> cards collapse into one feed line
 /// (<c>◇ gathered context · N read · M search</c>). Enter/click expands to one
 /// summary row per member card (tool + args + outcome). Member
-/// <see cref="ToolCallBlock"/> paint is untouched — this block only owns the
-/// group header and the per-member rows. Coalescing lives in
-/// <c>ToolCardTracker</c> (card-creation path); completed member outputs stay
-/// on the members, full text remains in session history.
+/// <see cref="ToolCallBlock" /> paint is untouched: this block only owns the
+/// member views and hit geometry, while group membership, counts and expansion
+/// live in the renderer-neutral <see cref="ReadGroupState" /> coalesced by
+/// <see cref="ToolCardStream" /> (card-creation path). Completed member outputs
+/// stay on the members; full text remains in session history.
 /// </summary>
 public sealed class ReadGroupBlock : ICollapsibleChatBlock
 {

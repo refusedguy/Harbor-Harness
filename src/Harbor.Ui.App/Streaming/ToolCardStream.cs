@@ -286,24 +286,24 @@ public sealed class ToolCardStream
             summary,
             argsFull: output,
             restampStarted: false,
-            ReadGroupNeighbor.None);
+            neighbor: ReadGroupNeighbor.None);
         ToolCardEnsureResult? newCard = ensured.Created ? ensured : null;
         if (!_cards.TryGetValue(id, out Entry? entry))
         {
-            return new ToolCardErrorResult(Handled: false, TaskFinished: false, newCard, Card: null);
+            return new ToolCardErrorResult(Handled: false, TaskFinished: false, NewCard: newCard, Card: null);
         }
 
         ToolCallCardState card = entry.Card;
         if (_tasks.TryGetValue(id, out TaskCardState? taskState))
         {
             ToolCallCardState? finished = FinishTaskCard(id, taskState, output, isError: true, TimeSpan.Zero, diffText: null);
-            return new ToolCardErrorResult(finished is not null, TaskFinished: true, newCard, finished);
+            return new ToolCardErrorResult(Handled: finished is not null, TaskFinished: true, NewCard: newCard, Card: finished);
         }
 
         card.Complete(new ToolResultBody(output, true, TimeSpan.Zero));
         card.SetExpanded(false);
         _cards.Remove(id);
-        return new ToolCardErrorResult(Handled: true, TaskFinished: false, newCard, card);
+        return new ToolCardErrorResult(Handled: true, TaskFinished: false, NewCard: newCard, Card: card);
     }
 
     /// <summary>
@@ -347,7 +347,7 @@ public sealed class ToolCardStream
                 result.IsError,
                 elapsed,
                 ToolDiffExtractor.TryExtractDiff(result));
-            return new ToolCardCompletionResult(finished is not null, TaskFinished: true, finished);
+            return new ToolCardCompletionResult(Handled: finished is not null, TaskFinished: true, Card: finished);
         }
 
         if (!_cards.TryGetValue(id, out Entry? entry))
@@ -372,7 +372,7 @@ public sealed class ToolCardStream
             diffText,
             diffHeader));
         _cards.Remove(id);
-        return new ToolCardCompletionResult(Handled: true, TaskFinished: false, card);
+        return new ToolCardCompletionResult(Handled: true, TaskFinished: false, Card: card);
     }
 
     private ToolCallCardState? FinishTaskCard(

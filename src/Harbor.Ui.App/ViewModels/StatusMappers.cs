@@ -61,7 +61,7 @@ public static class StatusMappers
     ///         for the one still waiting — which is the resource-key mirror of
     ///         the cell-side split (<c>ChatPalette.Dim</c> vs
     ///         <c>ChatPalette.ToolRunning</c>, see
-    ///         <c>ToolCallCardState.StatusGlyphStyle</c>). The guard that pins this
+    ///         <c>ToolCallCardPalette.StatusGlyphStyle</c>). The guard that pins this
     ///         is <c>ToolCallStateGuardTests.Terminal_States_Never_Borrow_The_Live_Presentation</c>.
     ///     </para>
     /// </remarks>

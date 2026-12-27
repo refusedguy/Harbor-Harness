@@ -463,8 +463,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > (tool-card lifecycle, task-card child-run tallies/transcript, read-group
 > coalescing and expansion), `ToolCallCardState`/`ToolCallInfo`/`ToolResultBody`,
 > `TaskCardState`, `ReadGroupState`, `ToolArgsShaper`, `ToolDiffExtractor`,
-> `SubAgentCardTracker`/`SubAgentEventFeed` (child entries, activity, transcript
-> and child-traffic maps) and `AgentEventAdaptationState` (parent session id,
+> `SubAgentCardTracker`/`SubAgentEventFeed`/`SubAgentCardViewState` (child entries, activity, transcript, child-traffic maps and card collapse/selection state) and `AgentEventAdaptationState` (parent session id,
 > error card sequence, child/foreign gates). `StreamingController` publishes the
 > immutable `HarborUiState.Streaming` slice through `HarborAppMsg.Streaming` and
 > `StreamingReducer`, store-backed or standalone. The CellForge bridge, tracker,

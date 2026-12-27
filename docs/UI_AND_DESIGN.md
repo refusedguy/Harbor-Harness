@@ -117,16 +117,22 @@ sidebar projection (`SideBarProjection`), while `ShellSidebarLayout` caches the
 paint/hit plan for the projected rows. `TabStripLayout` owns
 the pure tab-strip fit and overflow plan while `SessionTabStripPanel` paints
 and hit-tests it; `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.
-`ToolCallCardState` owns tool-call lifecycle/result state, `ToolCallCardPainter`
-owns card paint and collapse-budget math, and `DiffRenderer` keeps the single
-tool-card diff blitter; `SubAgentCardTracker` owns sub-agent entries, activity
-and transcripts while `SubAgentCardFeed` folds child events into it and
-`SubAgentCardBlock` paints the card. `AgentEventVisitor` and `AgentEventDispatcher`
-adapt agent events, `BridgeLlmEventVisitor` adapts LLM deltas, `HistoryReplay`
-owns replay bookkeeping and `HistoryVisitor` replays messages into the timeline,
-and `InlineImageAdapter` owns pending inline-image payloads. `ToolCardTracker`
-owns tool/task/read-group state with `ToolArgsShaper` and `ToolDiffExtractor`
-holding args shaping and diff extraction. The headless UI debug harness in
+`Harbor.Ui.App/Streaming` owns tool-call lifecycle/result state
+(`ToolCallCardState`, `ToolCallInfo`, `ToolResultBody`), task child runs
+(`TaskCardState`), read-group coalescing and collapse (`ReadGroupState`),
+tool/task/read-group transitions (`ToolCardStream`), args shaping and diff
+extraction (`ToolArgsShaper`, `ToolDiffExtractor`), sub-agent entries and feed
+maps (`SubAgentCardTracker`, `SubAgentEventFeed`) plus agent-event adaptation
+gates (`AgentEventAdaptationState`), published as `HarborUiState.Streaming` by
+`StreamingController`. `ToolCallCardPainter` owns card paint and collapse-budget
+math, `ToolCallCardPalette` maps lifecycle states to cell styles, and
+`DiffRenderer` keeps the single tool-card diff blitter; `SubAgentCardBlock`
+paints the card over the shared tracker and `ToolCardTracker` keeps timeline
+block binding, clocks, dirty marking and key/click routing. `AgentEventVisitor`
+and `AgentEventDispatcher` adapt agent events, `BridgeLlmEventVisitor` adapts LLM
+deltas, `HistoryReplay` owns replay bookkeeping and `HistoryVisitor` replays
+messages into the timeline, and `InlineImageAdapter` owns pending inline-image
+payloads. The headless UI debug harness in
 `Harbor.Tui.CellForge.UiDebug` keeps `UiDebugSession` as its composition
 entrypoint: `UiDebugHost` owns the screen,
 overlay, panel and settings wiring; `UiDebugStepExecutor` applies scenario

@@ -47,6 +47,9 @@ public sealed class SubAgentCardTracker
 
     public object Gate { get; } = new();
 
+    /// <summary>Card-level collapse/selection/transcript state painted by the sub-agent card.</summary>
+    public SubAgentCardViewState View { get; } = new();
+
     private readonly List<SubAgentEntry> _entries = new();
     private DateTimeOffset _now;
 

@@ -237,4 +237,46 @@ public sealed class SubAgentCardTrackerTests
             new SessionMetadata(0.005m, 1000, 500, 0, 0, 0, 1, null, true)) { Timestamp = Start.AddSeconds(7) });
         await Assert.That(feed.LastEventWasChild).IsFalse();
     }
+
+    [Test]
+    public async Task ViewState_OwnsCollapseSelectionAndTranscriptScroll()
+    {
+        var tracker = new SubAgentCardTracker();
+        tracker.StartSubAgent("sub-a", "explore", "m", Start);
+        tracker.StartSubAgent("sub-b", "plan", "m", Start);
+        SubAgentCardViewState view = tracker.View;
+
+        await Assert.That(view.IsExpanded).IsTrue();
+        view.ToggleExpanded();
+        await Assert.That(view.IsExpanded).IsFalse();
+        view.SetExpanded(true);
+        await Assert.That(view.IsExpanded).IsTrue();
+
+        view.MoveSelection(1, 2);
+        await Assert.That(view.SelectedIndex).IsEqualTo(1);
+        view.MoveSelection(5, 2);
+        await Assert.That(view.SelectedIndex).IsEqualTo(1);
+        view.SelectIndex(9, 2);
+        await Assert.That(view.SelectedIndex).IsEqualTo(1);
+        view.SelectIndex(-4, 2);
+        await Assert.That(view.SelectedIndex).IsEqualTo(0);
+
+        view.OpenTranscript("sub-a");
+        await Assert.That(view.IsTranscriptOpen).IsTrue();
+        await Assert.That(view.TranscriptSessionId).IsEqualTo("sub-a");
+        await Assert.That(view.TranscriptScroll).IsEqualTo(0);
+        await Assert.That(view.IsExpanded).IsTrue();
+        view.ScrollTranscript(-1, 3);
+        await Assert.That(view.TranscriptScroll).IsEqualTo(0);
+        view.ScrollTranscript(1, 3);
+        await Assert.That(view.TranscriptScroll).IsEqualTo(1);
+        view.SetTranscriptScroll(99, 3);
+        await Assert.That(view.TranscriptScroll).IsEqualTo(3);
+        view.ClampTranscriptScroll(1);
+        await Assert.That(view.TranscriptScroll).IsEqualTo(1);
+        view.CloseTranscript();
+        await Assert.That(view.IsTranscriptOpen).IsFalse();
+        await Assert.That(view.TranscriptSessionId).IsNull();
+        await Assert.That(view.TranscriptScroll).IsEqualTo(0);
+    }
 }

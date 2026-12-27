@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
 using Harbor.Ui.App.Streaming;
+using Harbor.Tui.CellForge.Streaming;
 
 namespace Harbor.Tui.CellForge.Widgets;
 

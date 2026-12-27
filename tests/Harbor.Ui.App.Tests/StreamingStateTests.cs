@@ -15,7 +15,7 @@ namespace Harbor.Ui.App.Tests;
 public sealed class StreamingStateTests
 {
     private static ToolCardEnsureResult Ensure(ToolCardStream stream, string id, string tool, string summary = "")
-        => stream.EnsureCard(id, tool, summary, argsFull: null, restampStarted: false, ReadGroupNeighbor.None);
+        => stream.EnsureCard(id, tool, summary, argsFull: null, restampStarted: false, neighbor: ReadGroupNeighbor.None);
 
     [Test]
     public async Task ToolCards_OwnLifecycleRestampErrorStopAndLateEnd()
@@ -27,7 +27,7 @@ public sealed class StreamingStateTests
         await Assert.That(created.Card.Status).IsEqualTo(ToolCallState.Running);
         await Assert.That(stream.IsKnownCard("t1")).IsTrue();
 
-        ToolCardEnsureResult existing = stream.EnsureCard("t1", "bash", "{\"cmd\":\"ls\"}", argsFull: null, restampStarted: true, ReadGroupNeighbor.None);
+        ToolCardEnsureResult existing = stream.EnsureCard("t1", "bash", "{\"cmd\":\"ls\"}", argsFull: null, restampStarted: true, neighbor: ReadGroupNeighbor.None);
         await Assert.That(existing.Created).IsFalse();
         await Assert.That(existing.Restamped).IsTrue();
 
@@ -75,7 +75,7 @@ public sealed class StreamingStateTests
             "x",
             argsFull: null,
             restampStarted: false,
-            ReadGroupNeighbor.OfReadOnlyCard("r1", "read"));
+            neighbor: ReadGroupNeighbor.OfReadOnlyCard("r1", "read"));
         await Assert.That(second.Placement).IsEqualTo(ToolCardPlacement.CreateReadGroup);
         await Assert.That(second.PreviousCardId).IsEqualTo("r1");
         await Assert.That(second.Group).IsNotNull();
@@ -89,7 +89,7 @@ public sealed class StreamingStateTests
             "y",
             argsFull: null,
             restampStarted: false,
-            ReadGroupNeighbor.OfGroup(second.GroupId!));
+            neighbor: ReadGroupNeighbor.OfGroup(second.GroupId!));
         await Assert.That(third.Placement).IsEqualTo(ToolCardPlacement.JoinReadGroup);
         await Assert.That(third.Group!.Members.Count).IsEqualTo(3);
         await Assert.That(third.Group.HeaderText()).Contains("2 search");
@@ -120,7 +120,7 @@ public sealed class StreamingStateTests
         await Assert.That(task.Card.LiveSuffix).Contains("1/3");
         await Assert.That(task.Card.LiveSuffixIsError).IsTrue();
 
-        await Assert.That(stream.NoteTaskChildEnd("task1", "c1", isError: false, TimeSpan.FromMilliseconds(50))).IsTrue();
+        await Assert.That(stream.NoteTaskChildEnd("task1", "c1", isError: false, elapsed: TimeSpan.FromMilliseconds(50))).IsTrue();
         await Assert.That(task.Card.LiveSuffix).IsEqualTo("· 1 toolcall");
         await Assert.That(task.Card.LiveSuffixIsError).IsFalse();
 
@@ -147,10 +147,10 @@ public sealed class StreamingStateTests
     {
         var store = HarborAppReducer.CreateStore();
         var controller = new StreamingController(store);
-        _ = controller.Cards.EnsureCard("t1", "edit", "f.cs", argsFull: "full", restampStarted: false, ReadGroupNeighbor.None);
+        _ = controller.Cards.EnsureCard("t1", "edit", "f.cs", argsFull: "full", restampStarted: false, neighbor: ReadGroupNeighbor.None);
         controller.Cards.CompleteCard("t1", ToolResult.Success("ok"), TimeSpan.FromMilliseconds(5));
-        _ = controller.Cards.EnsureCard("r1", "read", "a.cs", argsFull: null, restampStarted: false, ReadGroupNeighbor.None);
-        _ = controller.Cards.EnsureCard("r2", "read", "b.cs", argsFull: null, restampStarted: false, ReadGroupNeighbor.OfReadOnlyCard("r1", "read"));
+        _ = controller.Cards.EnsureCard("r1", "read", "a.cs", argsFull: null, restampStarted: false, neighbor: ReadGroupNeighbor.None);
+        _ = controller.Cards.EnsureCard("r2", "read", "b.cs", argsFull: null, restampStarted: false, neighbor: ReadGroupNeighbor.OfReadOnlyCard("r1", "read"));
         controller.Agent.OnAgentStart("parent");
         _ = controller.Publish();
 
