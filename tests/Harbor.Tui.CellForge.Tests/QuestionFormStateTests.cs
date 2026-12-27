@@ -2,12 +2,12 @@ using System.Collections.Immutable;
 using System.Text;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
+using Harbor.Tui.CellForge.Widgets;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
-namespace Harbor.Ui.Framework.Tests;
+namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
 ///     #2627: the question form's answers are an immutable slice of UiState,

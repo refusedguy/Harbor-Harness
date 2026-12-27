@@ -67,6 +67,9 @@ public sealed class CellForgeWidgetStateRules
         // area after the move-out; the tree follows the file so the widget
         // surface stays governed where it moved to.
         "src/Harbor.Tui.CellForge/Chat/Mascot",
+        // ADR-088 F6: Harbor cell widgets moved out of generic Rendering into
+        // their own primitive/widget layer; the widget-state contract follows.
+        "src/Harbor.Tui.CellForge/Widgets",
         // Engine/Widgets stays governed for the remaining engine widgets
         // (BreadcrumbTrail etc.); FloatingTerminalSession moved out of the
         // engine in Wave 4, so its nullable-state exemption moved with it.
@@ -109,6 +112,7 @@ public sealed class CellForgeWidgetStateRules
     /// </remarks>
     private static readonly Dictionary<string, string> AllowedNullableProperties = new(StringComparer.Ordinal)
     {
+        ["ApprovalGateView.InvocationId"] = "host identity binding; null marks a legacy gate that resolves through the gate-only path",
         ["BreadcrumbTrail.Current"] = "content value — null when the trail is empty; the current node of a present trail; Maybe<T> is unavailable in the BCL-only engine",
         ["CellForgeDockPanel.Services"] = "host-wired typed panel dependencies; #63 replaced the IServiceProvider/Store pair",
         ["CellForgeDockPanel.View"] = "host-wired read-only panel snapshot",
@@ -129,6 +133,11 @@ public sealed class CellForgeWidgetStateRules
         ["StatusPanel.ProjectedElapsed"] = "optional value type; projection opt-in alongside ProjectedState",
         ["StatusPanel.ProjectedRetry"] = "precomputed retry text; null when no retry is pending",
         ["StatusPanel.ProjectedState"] = "when set, the row projects from this snapshot instead of the view model",
+        ["StatusViewModel.Cache"] = "content value — null when the session has no cache activity yet",
+        ["StatusViewModel.ContextTokensUsed"] = "content value — null until a provider request reports a context reading; TryGetContextTokens owns the absence branch",
+        ["StatusViewModel.Cost"] = "content value — null when the core could not price the session or cost is zero",
+        ["StatusViewModel.Retry"] = "content value — null when no retry is pending",
+        ["StatusViewModel.Tokens"] = "content value — null until a usage feed arrives",
         ["ToolCallBlock.LiveSuffix"] = "settable one-shot status suffix; empty draws nothing",
         ["ToolResultBody.DiffText"] = "'this tool produced no diff' is data about a present result body",
         ["VirtualizedChatTimeline.InlineImages"] = "host-injected image sink",

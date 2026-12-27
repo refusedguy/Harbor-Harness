@@ -47,6 +47,28 @@ the store revision so the stale-drop guard and fingerprint keep store ordering.
 - In model: one `ToolCallCardModel` with `Status = Pending | Running | Done | Error`.
 - Forbidden: view looks for "next line as result" by index.
 
+## CellForge store adapter and primitive composition (ADR-088 F6)
+
+CellForge owns the TUI store adapter and screen composition, not the generic
+rendering package:
+
+- `Harbor.Tui.CellForge` declares `IProjector<in TState>` and
+  `ScreenProjectorRegistry` (`Chat/Projection/ScreenProjectors.cs`). The chat
+  projector is `ChatScreenProjector : IProjector<UiState>`; the neutral screen
+  projector is `GenericScreenProjector : IProjector<UiState>`.
+- `CellForgeViewport : IUiViewport` (`Chat/Adapters/CellForgeViewport.cs`)
+  consumes the projected `UiScreenModel` without copying its lines.
+- The Harbor cell widgets live in `Harbor.Tui.CellForge/Widgets` under
+  `Harbor.Tui.CellForge.Widgets`: `StatusViewModel`/`StatusBarWidget`,
+  `MascotPhases` (`AgentPhase`, `MascotReaction`), `ApprovalGateView` and
+  `QuestionFormView`. They receive plain view data or immutable snapshots
+  (`QuestionFormState`) plus semantic callbacks, paint through the generic
+  `Harbor.Ui.Framework.Rendering` primitives (`ScreenBuffer`, `Rect`, `IChatBlock`,
+  `IFocusTarget`, `StatusBarLayout`), and never read the store, projection, IPC
+  or daemon directly.
+- `CellForgeWidgetLayerRules` and `CellWidgetLayerCompositionTests` pin the
+  boundary and the composition contract.
+
 ## Fields
 
 ### UiHeaderModel

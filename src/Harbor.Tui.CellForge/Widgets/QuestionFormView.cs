@@ -1,67 +1,9 @@
-using System.Collections.Immutable;
 using System.Text;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering;
+using Harbor.Ui.Framework.State;
 
-namespace Harbor.Ui.Framework.Rendering.Widgets;
-
-/// <summary>One selectable answer of a <see cref="QuestionItem" />.</summary>
-public sealed class QuestionOption
-{
-    public QuestionOption(string label, string? description = null)
-    {
-        Label = string.IsNullOrWhiteSpace(label) ? "?" : label.Trim();
-        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
-    }
-
-    /// <summary>Option label (sanitized, never empty).</summary>
-    public string Label { get; }
-
-    /// <summary>Optional one-line elaboration (<see langword="null" /> when absent).</summary>
-    public string? Description { get; }
-}
-
-/// <summary>
-/// One question of a <see cref="QuestionFormView" /> batch form: a title (the
-/// tab), a prompt, and an enumerated option set plus an optional free-text
-/// custom answer (the kilocode QuestionDock / crush batch-form pattern).
-/// Immutable config. Interactive answers live in an immutable
-/// <see cref="QuestionFormState" /> snapshot (#2627), not in the widget.
-/// </summary>
-public sealed class QuestionItem
-{
-    public QuestionItem(
-        string title,
-        string prompt,
-        IReadOnlyList<QuestionOption>? options = null,
-        bool multiSelect = true,
-        bool allowCustom = true)
-    {
-        Title = string.IsNullOrWhiteSpace(title) ? "?" : title.Trim();
-        Prompt = (prompt ?? string.Empty).Trim();
-        Options = options is null ? [] : [.. options];
-        MultiSelect = multiSelect;
-        AllowCustom = allowCustom;
-    }
-
-    /// <summary>Tab title (sanitized, never empty).</summary>
-    public string Title { get; }
-
-    /// <summary>Question prompt.</summary>
-    public string Prompt { get; }
-
-    /// <summary>Enumerated options in host order (possibly empty when free-text only).</summary>
-    public IReadOnlyList<QuestionOption> Options { get; }
-
-    /// <summary>True = checkbox set (Space toggles), false = radio (Space selects exclusively).</summary>
-    public bool MultiSelect { get; }
-
-    /// <summary>Whether the trailing custom-answer row is offered.</summary>
-    public bool AllowCustom { get; }
-}
-
-/// <summary>Submitted answers of one <see cref="QuestionItem" /> (host consumption + audit).</summary>
-public sealed record QuestionAnswer(int QuestionIndex, ImmutableArray<string> SelectedLabels, string CustomAnswer);
+namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
 /// Inline question form in the chat timeline ([PRIM13], issue #309): a batch

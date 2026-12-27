@@ -260,7 +260,7 @@ public class DialogKeyReleaseTests
     {
         string dialog = ReadRepoFile("src", "Harbor.Tui.CellForge", "Chat", "Widgets", "DialogOverlay.cs");
         string mapper = ReadRepoFile("src", "Harbor.Ui.Framework.Rendering", "Input", "KeyEventMapper.cs");
-        string gate = ReadRepoFile("src", "Harbor.Ui.Framework.Rendering", "Widgets", "ApprovalGateView.cs");
+        string gate = ReadRepoFile("src", "Harbor.Tui.CellForge", "Widgets", "ApprovalGateView.cs");
 
         // The vocabulary and an existing consumer of it are both still there.
         await Assert.That(mapper).Contains("KeyEventType.Release")

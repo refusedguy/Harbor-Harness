@@ -1,12 +1,12 @@
 // UiFrameworkPollutionRules.cs — ADR-088 Phase 0 shrink-only anti-pollution
 // ledger for the reusable Harbor.Ui.Framework* library.
 //
-// Today's tree is not generic: the live inventory has 54 files and 86
+// Today's tree is not generic: the live inventory has 49 files and 78
 // top-level Harbor-specific types under src/Harbor.Ui.Framework* (after ADR-088
-// F1/F2/F3/F4 moved Abstractions/Services/Sessions/Projection and Harbor
-// view-model debt to Harbor.Ui.App, and F5a moved the generic TEA engine
-// contracts out of the Harbor debt). Moving it
-// is the F5b-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
+// F1/F2/F3/F4/F6 moved Abstractions/Services/Sessions/Projection, Harbor
+// view-model debt and the Rendering cell widgets to Harbor.Ui.App / CellForge,
+// and F5a moved the generic TEA engine contracts out of the Harbor debt). Moving
+// it is the F5b-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
 // assembly reference, forbidden project/package edge or InternalsVisibleTo
 // friend can land before the migration. Every ledger row names the exact file,
 // exact top-level types and why the debt exists; removing or moving a type
@@ -162,7 +162,7 @@ public sealed class UiFrameworkPollutionRules
             "Harbor.Ui.Framework.ViewModels",
         ],
         ["Harbor.Ui.Framework.Abstractions"] = ["Harbor.Extensions"],
-        ["Harbor.Ui.Framework.Rendering"] = ["Harbor.Abstractions.Contracts", "Harbor.DesignSystem", "Harbor.Extensions"],
+        ["Harbor.Ui.Framework.Rendering"] = ["Harbor.DesignSystem", "Harbor.Extensions"],
         ["Harbor.Ui.Framework.Services"] =
         [
             "Harbor.Ui.Framework.State",
@@ -272,10 +272,10 @@ public sealed class UiFrameworkPollutionRules
 
         await Assert.That(sources.Count).IsGreaterThan(100)
             .Because($"the Ui.Framework source walk must see >100 files; saw {sources.Count}");
-        await Assert.That(current.Count).IsGreaterThanOrEqualTo(54)
-            .Because($"the Harbor-specificity detector must see the frozen debt (54 files today); saw {current.Count}");
-        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(86)
-            .Because("the detector must still find the Harbor-specific types in the frozen ledger (86 after F4 and F5a)");
+        await Assert.That(current.Count).IsGreaterThanOrEqualTo(49)
+            .Because($"the Harbor-specificity detector must see the frozen debt (49 files today); saw {current.Count}");
+        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(78)
+            .Because("the detector must still find the Harbor-specific types in the frozen ledger (78 after F4, F5a and F6)");
 
         var unlistedFiles = current.Keys
             .Where(file => !ledger.ContainsKey(file))

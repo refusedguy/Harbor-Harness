@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Threading;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.Rendering;
+using Harbor.Ui.Framework.Rendering.Widgets;
 
-namespace Harbor.Ui.Framework.Rendering.Widgets;
+namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
 /// Typed status payload (widgets §3.7, grok StatusLineContext): «нет данных ⇒

@@ -16,11 +16,11 @@ namespace Harbor.Ui.Framework.Rendering;
 public static class UnicodeWidth
 {
     /// <summary>Display width in terminal cells: 0 (combining/format/control), 1 or 2.</summary>
-    public static int Width(Rune r) => Harbor.Abstractions.Extensions.UnicodeDisplayWidth.Width(r);
+    public static int Width(Rune r) => UnicodeTable.Width(r);
 
     /// <summary>Sum of display widths of every rune in the span.</summary>
     public static int Width(ReadOnlySpan<char> text) =>
-        Harbor.Abstractions.Extensions.UnicodeDisplayWidth.Width(text);
+        UnicodeTable.Width(text);
 
     /// <summary>
     /// True when terminals disagree on how many columns <paramref name="symbol"/>
@@ -91,7 +91,7 @@ public static class UnicodeWidth
     /// </summary>
     public static int WidthCached(string text)
     {
-        Harbor.Abstractions.Extensions.Ensure.NotNull(text);
+        Ensure.NotNull(text);
         if (t_trackLookups)
         {
             t_widthLookups++;

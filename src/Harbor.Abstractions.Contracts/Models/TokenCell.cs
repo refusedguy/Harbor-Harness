@@ -10,7 +10,7 @@ namespace Harbor.Abstractions.Models;
 /// <remarks>
 ///     <para>
 ///         Before this type the same expression lived in two assemblies:
-///         <c>StatusViewModel.FormatCount</c> (Harbor.Ui.Framework.Rendering)
+///         <c>StatusViewModel.FormatCount</c> (Harbor.Tui.CellForge.Widgets)
 ///         and the per-message assistant header in Harbor.Tui.CellForge. Both
 ///         produced byte-identical text for every input, so the duplication
 ///         was drift, not a difference of reader, precision or placement.

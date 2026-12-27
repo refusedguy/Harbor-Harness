@@ -1,9 +1,67 @@
 using System.Collections.Immutable;
 
-namespace Harbor.Ui.Framework.Rendering.Widgets;
+namespace Harbor.Ui.Framework.State;
+
+/// <summary>One selectable answer of a <see cref="QuestionItem" />.</summary>
+public sealed class QuestionOption
+{
+    public QuestionOption(string label, string? description = null)
+    {
+        Label = string.IsNullOrWhiteSpace(label) ? "?" : label.Trim();
+        Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+    }
+
+    /// <summary>Option label (sanitized, never empty).</summary>
+    public string Label { get; }
+
+    /// <summary>Optional one-line elaboration (<see langword="null" /> when absent).</summary>
+    public string? Description { get; }
+}
 
 /// <summary>
-///     Interactive state of one question of a <see cref="QuestionFormView" />:
+/// One question of a question-form batch: a title (the tab), a prompt, and an
+/// enumerated option set plus an optional free-text custom answer (the
+/// kilocode QuestionDock / crush batch-form pattern). Immutable config.
+/// Interactive answers live in an immutable
+/// <see cref="QuestionFormState" /> snapshot (#2627), not in the widget.
+/// </summary>
+public sealed class QuestionItem
+{
+    public QuestionItem(
+        string title,
+        string prompt,
+        IReadOnlyList<QuestionOption>? options = null,
+        bool multiSelect = true,
+        bool allowCustom = true)
+    {
+        Title = string.IsNullOrWhiteSpace(title) ? "?" : title.Trim();
+        Prompt = (prompt ?? string.Empty).Trim();
+        Options = options is null ? [] : [.. options];
+        MultiSelect = multiSelect;
+        AllowCustom = allowCustom;
+    }
+
+    /// <summary>Tab title (sanitized, never empty).</summary>
+    public string Title { get; }
+
+    /// <summary>Question prompt.</summary>
+    public string Prompt { get; }
+
+    /// <summary>Enumerated options in host order (possibly empty when free-text only).</summary>
+    public IReadOnlyList<QuestionOption> Options { get; }
+
+    /// <summary>True = checkbox set (Space toggles), false = radio (Space selects exclusively).</summary>
+    public bool MultiSelect { get; }
+
+    /// <summary>Whether the trailing custom-answer row is offered.</summary>
+    public bool AllowCustom { get; }
+}
+
+/// <summary>Submitted answers of one <see cref="QuestionItem" /> (host consumption + audit).</summary>
+public sealed record QuestionAnswer(int QuestionIndex, ImmutableArray<string> SelectedLabels, string CustomAnswer);
+
+/// <summary>
+///     Interactive state of one question of the CellForge question form:
 ///     cursor row, selected option indices and the free-text custom answer.
 ///     Immutable value; the widget used to keep a mutable HashSet and
 ///     StringBuilder pair here (issue #2627).
@@ -18,8 +76,8 @@ public readonly record struct QuestionAnswerState(
 
 /// <summary>
 ///     Immutable answer state of a question form. This is the slice of
-///     UiState.Chat that QuestionFormView projects; the widget never owns a
-///     mutable answer buffer. Every transition returns a new snapshot (or
+///     UiState.Chat that the CellForge question form projects; the widget never
+///     owns a mutable answer buffer. Every transition returns a new snapshot (or
 ///     <c>this</c> for a no-op), so one state always paints the same card and
 ///     a replay of the store reproduces the picture exactly (#2627, FP-010).
 /// </summary>

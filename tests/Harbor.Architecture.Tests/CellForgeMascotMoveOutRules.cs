@@ -50,8 +50,9 @@
 // Wave 4 moved MascotMode/MascotModeEnv out of the engine into the CellForge
 // assembly (Generic/ChatLeaves/Widgets, see CellForgeEngineAtomicityRules
 // ChatDomainLeafMovesOut) so the BCL leaf carries no mascot vocabulary.
-// MascotReaction stays in Harbor.Ui.Framework.Rendering (it is the UIR's own
-// vocabulary, next to AgentPhase). Neither is part of this cluster.
+// MascotReaction moved into the CellForge widget layer (Widgets/, namespace
+// Harbor.Tui.CellForge.Widgets) with AgentPhase in ADR-088 F6. Neither is
+// part of this cluster.
 
 using System.Text.RegularExpressions;
 

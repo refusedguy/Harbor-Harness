@@ -382,8 +382,8 @@ public class FullLayerMatrixTests
         // would be an MSBuild cycle; the old Projection edge was unrealized and
         // its project retired in ADR-088 F3).
         ["Harbor.Ui.Framework.Rendering"] = new(Layer.Presentation,
-            ["Harbor.DesignSystem", // #75: canonical ctx% helper (ContextUsage) — Presentation → Domain is rule-conforming.
-                "Harbor.Abstractions.Contracts", "Harbor.Extensions"]),
+            ["Harbor.DesignSystem", // ChatPalette/PanelFx tokens live in the DesignSystem assembly.
+                "Harbor.Extensions"]), // #1553/#ADR-088 F6: Ensure + UnicodeDisplayWidth helpers.
         // HDS v1 token catalog — standalone leaf: ZERO Harbor references. The
         // design-system package ships RgbColor (under the historical Projection
         // namespace) plus the cell-style primitives and ChatPalette, so

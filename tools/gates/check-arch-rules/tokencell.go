@@ -111,7 +111,7 @@ var tokenHomes = []tokenHome{
 		Reason:          "The K branch of the same home; lowercase 'k' against uppercase 'K' is the open notation axis.",
 	},
 	{
-		RelativePath:    "src/Harbor.Ui.Framework.Rendering/Widgets/StatusViewModel.cs",
+		RelativePath:    "src/Harbor.Tui.CellForge/Widgets/StatusViewModel.cs",
 		Marker:          `Tokens = FormatCount(inputTokens) + "↑ " + FormatCount(outputTokens) + "↓";`,
 		ExpectedMatches: 2,
 		Reason:          "The cell composed from TokenCell.ToCompact, magnitude A, in SetUsage and its sibling.",
@@ -295,7 +295,7 @@ func tokenCsRule() archscan.ScanRule {
 		MustContain: []string{
 			"src/Harbor.Ui.Framework.State/State/StatusBarText.cs",
 			"src/Harbor.Abstractions.Contracts/Models/TokenCell.cs",
-			"src/Harbor.Ui.Framework.Rendering/Widgets/StatusViewModel.cs",
+			"src/Harbor.Tui.CellForge/Widgets/StatusViewModel.cs",
 			"src/Harbor.Ui.App/Projection/PanelRows.cs",
 			"src/Harbor.Tui.CellForge/Chat/Widgets/SideBarView.cs",
 			"src/Harbor.Terminal.Abstractions/ViewModels/TuiViewModels.cs",
