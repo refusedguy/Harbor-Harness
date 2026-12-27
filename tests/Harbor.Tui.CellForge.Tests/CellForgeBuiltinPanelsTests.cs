@@ -410,7 +410,7 @@ public class CellForgeBuiltinPanelsTests
         string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(new HarborUiState(), services: null)));
         await Assert.That(text).Contains("Alt+1..9");
         await Assert.That(text).Contains("F12");
-        await Assert.That(text).Contains("/help");
+        await Assert.That(text).Contains("/model");
         await Assert.That(text).Contains("(no panels)");
     }
 
