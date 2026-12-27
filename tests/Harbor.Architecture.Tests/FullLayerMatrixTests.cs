@@ -167,6 +167,9 @@ public class FullLayerMatrixTests
         "Harbor.Tui.AnsiPlain",
         "Harbor.Tui.CellForge.Engine",
         "Harbor.Tui.CellForge",
+        // ADR-088 Phase 1: non-packable headless UI debug harness extracted out
+        // of the shipping renderer.
+        "Harbor.Tui.CellForge.UiDebug",
         // #1617: the syntax-highlight + themes cluster (CodeSyntaxTokenizer /
         // ILanguageSupport family / CodeHighlightPalette / CodeTokenizer facade,
         // JsonThemeLoader / ThemeFileWatcher) as its own Presentation sibling.
@@ -532,6 +535,25 @@ public class FullLayerMatrixTests
         // W15: Harbor.Tui.CellForge.Raster — software 2D raster and welcome scene
         // contracts. Presentation sibling over the BCL-only Engine leaf.
         ["Harbor.Tui.CellForge.Raster"] = new(Layer.Presentation, ["Harbor.Tui.CellForge.Engine"]),
+        // ADR-088 Phase 1: Harbor.Tui.CellForge.UiDebug — the non-packable
+        // headless UI debug harness. Presentation-layer dev harness over the
+        // CellForge renderer family, the shared UI framework vocabulary and the
+        // Domain contracts; the shipping renderer has no edge back to it.
+        ["Harbor.Tui.CellForge.UiDebug"] = new(Layer.Presentation,
+            [
+                "Harbor.Abstractions",
+                "Harbor.DesignSystem",
+                "Harbor.Tui.CellForge",
+                "Harbor.Tui.CellForge.Engine",
+                "Harbor.Tui.CellForge.Primitives",
+                "Harbor.Tui.CellForge.Raster",
+                "Harbor.Terminal.Abstractions",
+                "Harbor.Ui.Framework.Abstractions",
+                "Harbor.Ui.Framework.Projection",
+                "Harbor.Ui.Framework.Rendering",
+                "Harbor.Ui.Framework.Services",
+                "Harbor.Ui.Framework.State",
+            ]),
 
         // ---- Application ----------------------------------------------------
         // #1625: the configuration family (Configuration/*) left this assembly

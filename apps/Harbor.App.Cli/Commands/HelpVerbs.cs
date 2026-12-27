@@ -43,6 +43,18 @@ internal static class HelpVerbs
     internal static int PrintHelp()
     {
         string usageVerbs = CliVerbCatalog.FormatUsageVerbs();
+        string uiDebugHelp = string.Empty;
+#if HARBOR_WITH_UI_DEBUG
+        uiDebugHelp =
+            "ui-debug --list | --all --out DIR | --scenario ID|GLOB | --group NAME | --validate\n"
+            + "                                            Headless CellForge UI debug/gallery driver (alias: ui, or `ui debug`).\n"
+            + "                                            Renders every screen/state/panel/modal/settings category/layout/\n"
+            + "                                            theme/size/interaction flow without an LLM to deterministic JSONL,\n"
+            + "                                            ANSI, PNG screenshots, contact sheets, index.html and manifest.json.\n"
+            + "                                            JSON scenario files keep working: ui-debug <scenario.json>\n"
+            + "                                            [--present] [--output FILE].\n"
+            + "                                            See docs/UI_DEBUG.md and docs/UI_ARTIFACTS.md.\n";
+#endif
         Console.WriteLine($"""
                           Harbor — modular AI coding agent.
                           Usage: harbor [{usageVerbs}] [--script <path>]
@@ -63,15 +75,7 @@ internal static class HelpVerbs
                                             The GIF recorder (tests/Harbor.E2E.Framework/TuiDemoRecorder)
                                             and the VHS tapes (demo/*.tape) drive this command.
 
-                          ui-debug --list | --all --out DIR | --scenario ID|GLOB | --group NAME | --validate
-                                            Headless CellForge UI debug/gallery driver (alias: ui, or `ui debug`).
-                                            Renders every screen/state/panel/modal/settings category/layout/
-                                            theme/size/interaction flow without an LLM to deterministic JSONL,
-                                            ANSI, PNG screenshots, contact sheets, index.html and manifest.json.
-                                            JSON scenario files keep working: ui-debug <scenario.json>
-                                            [--present] [--output FILE].
-                                            See docs/UI_DEBUG.md and docs/UI_ARTIFACTS.md.
-
+                          {uiDebugHelp}
                           --script <path>   Run a .js or .ts script at startup (registers tools via Harbor.registerTool).
                                             See docs/SCRIPTING.md for the full comparison of CS / Jint / SharpTS / MCP.
                           --loglevel <lvl>  Console log level (Trace/Debug/Information/Warning/Error/Critical).

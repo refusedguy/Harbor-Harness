@@ -215,7 +215,14 @@ internal static class UiWorkflowFilterProbe
 /// <summary>Trigger coverage for ui/ui_artifacts/aot filters, shards and demo paths.</summary>
 public sealed class UiWorkflowFilterCoverageTests
 {
-    internal static readonly Dictionary<string, string> AotFilterExemptions = new(StringComparer.Ordinal);
+    internal static readonly Dictionary<string, string> AotFilterExemptions = new(StringComparer.Ordinal)
+    {
+        ["Harbor.Tui.CellForge.UiDebug"] =
+            "ADR-088 Phase 1 dev-only harness: Harbor.App.Cli conditions its ProjectReference on HarborWithUiDebug, "
+            + "which is false for HarborWithAot=true and HARBOR_MINIMAL=true, and the shipping publish passes "
+            + "HarborWithUiDebug=false, so the AOT publish closure never contains this project. Its changes still "
+            + "run the normal build, ui shard and ui-artifacts lanes through the Tui path filters.",
+    };
 
     private static string RequireRoot() =>
         RepoPaths.RepoRoot ?? throw new InvalidOperationException(
@@ -347,6 +354,11 @@ public sealed class UiWorkflowFilterCoverageTests
         {
             violations.Add($"AotFilterExemptions['{exemption}']: stale row — project is not in the CLI closure");
         }
+
+        IReadOnlyList<string> badgeErrors = ExemptionReason.RowsWithoutAReason(
+            "UiWorkflowFilterCoverageTests.AotFilterExemptions",
+            AotFilterExemptions.Select(static pair => (pair.Key, new ExemptionReason.Row(pair.Value, null))));
+        violations.AddRange(badgeErrors);
 
         await Assert.That(violations).IsEmpty()
             .Because("every Harbor.Ui*/Harbor.Tui* src project needs ui/ui_artifacts/demo coverage, every UI/TUI "

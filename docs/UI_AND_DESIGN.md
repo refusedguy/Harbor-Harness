@@ -124,8 +124,9 @@ adapt agent events, `BridgeLlmEventVisitor` adapts LLM deltas, `HistoryReplay`
 owns replay bookkeeping and `HistoryVisitor` replays messages into the timeline,
 and `InlineImageAdapter` owns pending inline-image payloads. `ToolCardTracker`
 owns tool/task/read-group state with `ToolArgsShaper` and `ToolDiffExtractor`
-holding args shaping and diff extraction. The headless UI debug harness keeps
-`UiDebugSession` as its composition entrypoint: `UiDebugHost` owns the screen,
+holding args shaping and diff extraction. The headless UI debug harness in
+`Harbor.Tui.CellForge.UiDebug` keeps `UiDebugSession` as its composition
+entrypoint: `UiDebugHost` owns the screen,
 overlay, panel and settings wiring; `UiDebugStepExecutor` applies scenario
 steps; `UiDebugInputRouter` routes scripted keys and mouse input;
 `UiDebugFrameRenderer` renders frames and damage; `UiDebugSnapshotCapturer`

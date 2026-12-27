@@ -38,10 +38,10 @@ public sealed partial class VirtualizedChatTimeline
     /// <summary>Thin half-cell overlay scrollbar thumb used by the feed.</summary>
     public const char ScrollbarThumbGlyph = '▐';
 
-    private bool ChromeLayout => ShowSeparators || ShowScrollbar;
+    internal bool ChromeLayout => ShowSeparators || ShowScrollbar;
 
     /// <summary>Content column width for a feed rect: chromed padding plus the reading cap.</summary>
-    private static int ContentWidth(int rectWidth, bool chrome)
+    internal static int ContentWidth(int rectWidth, bool chrome)
     {
         if (rectWidth <= 0)
         {
@@ -57,7 +57,7 @@ public sealed partial class VirtualizedChatTimeline
         return Math.Min(width, MaxReadingWidth);
     }
 
-    private static int ContentX(int rectX, int rectWidth, bool chrome)
+    internal static int ContentX(int rectX, int rectWidth, bool chrome)
     {
         if (!chrome)
         {
@@ -68,6 +68,8 @@ public sealed partial class VirtualizedChatTimeline
     }
 
     private readonly TimelineLayoutCache _cache = new();
+
+    internal TimelineLayoutCache DebugLayoutCache => _cache;
 
     /// <summary>
     /// Windowed-render viewport (ENG8 #279, btea viewport pattern): owns the

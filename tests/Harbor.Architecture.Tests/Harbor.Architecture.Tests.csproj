@@ -185,6 +185,7 @@
          the matrix-coverage rule loads their assemblies. -->
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Effects\Harbor.Tui.CellForge.Effects.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Raster\Harbor.Tui.CellForge.Raster.csproj"/>
+    <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.UiDebug\Harbor.Tui.CellForge.UiDebug.csproj"/>
 
     <!-- ROP-D Z2: every remaining main-solution src project joins enforcement
          (previously ~28 projects had zero layer rules). Harbor.CodeGen is a

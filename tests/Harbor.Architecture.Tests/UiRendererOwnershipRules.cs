@@ -64,10 +64,11 @@ public sealed class UiRendererOwnershipRules
         "Harbor.App.Cli",
         "Harbor.App.Cli.Tests",
         "Harbor.Tui.CellForge.Tests",
+        "Harbor.Tui.CellForge.UiDebug",
     ];
 
     internal const string CellForgeIvTReason =
-        "Existing CellForge friends used by the CLI host and tests; any future UiDebug friend must be added here explicitly.";
+        "Existing CellForge friends used by the CLI host and tests plus the extracted UiDebug dev harness (ADR-088 Phase 1 seam); any future friend must be added here explicitly.";
 
     private static string RequireRoot() =>
         RepoPaths.RepoRoot ?? throw new InvalidOperationException(
@@ -111,6 +112,12 @@ public sealed class UiRendererOwnershipRules
                          .Where(UiArchitectureProjectFacts.IsUiDebugProjectName))
             {
                 findings.Add($"{cellForge.Name} assembly references UiDebug assembly '{reference}'");
+            }
+
+            foreach (Type type in cellForgeAssembly.GetTypes()
+                         .Where(t => t.Namespace?.StartsWith("Harbor.Tui.CellForge.UiDebug", StringComparison.Ordinal) == true))
+            {
+                findings.Add($"{cellForge.Name} still defines UiDebug type '{type.FullName}'");
             }
         }
 
@@ -205,9 +212,64 @@ public sealed class UiRendererOwnershipRules
 
         List<string> ivt = UiArchitectureProjectFacts.FindIvTDrift(
             UiDebugBoundaryProbe.CellForgeProject,
-            ["Harbor.App.Cli", "Harbor.Tui.CellForge.UiDebug"],
+            ["Harbor.App.Cli", "Harbor.Tui.CellForge.UiDebug", "Harbor.Tui.CellForge.UiDebugExtra"],
             FrozenCellForgeInternalsVisibleTo);
-        await Assert.That(ivt.Any(v => v.Contains("UiDebug", StringComparison.Ordinal))).IsTrue()
-            .Because("a new UiDebug friend must require an explicit allowlist update");
+        await Assert.That(ivt.Any(v => v.Contains("UiDebugExtra", StringComparison.Ordinal))).IsTrue()
+            .Because("a new InternalsVisibleTo friend beyond the frozen allowlist must be reported");
+    }
+
+    [Test]
+    public async Task UiDebugConsumers_AndCliConditionalBuild_AreWiredAsIntended()
+    {
+        string root = RequireRoot();
+        IReadOnlyList<UiProjectFact> projects = EnumerateSrcFacts().OrderBy(p => p.Name, StringComparer.Ordinal).ToList();
+        UiProjectFact cli = UiArchitectureProjectFacts.Read(
+            Path.Combine(root, "apps", "Harbor.App.Cli", "Harbor.App.Cli.csproj"));
+        UiProjectFact? cellForge = projects.FirstOrDefault(p => p.Name == UiDebugBoundaryProbe.CellForgeProject);
+        UiProjectFact? debug = projects.FirstOrDefault(p => p.Name == "Harbor.Tui.CellForge.UiDebug");
+        await Assert.That(cellForge).IsNotNull();
+        await Assert.That(debug).IsNotNull()
+            .Because("ADR-088 Phase 1 extracts UiDebug into its own src project");
+
+        var findings = new List<string>();
+        if (!cli.ProjectReferences.Contains("Harbor.Tui.CellForge.UiDebug", StringComparer.Ordinal))
+        {
+            findings.Add("Harbor.App.Cli must reference Harbor.Tui.CellForge.UiDebug for the dev ui-debug verb");
+        }
+
+        UiProjectFact tests = UiArchitectureProjectFacts.Read(
+            Path.Combine(root, "tests", "Harbor.Tui.CellForge.Tests", "Harbor.Tui.CellForge.Tests.csproj"));
+        if (!tests.ProjectReferences.Contains("Harbor.Tui.CellForge.UiDebug", StringComparer.Ordinal))
+        {
+            findings.Add("Harbor.Tui.CellForge.Tests must reference Harbor.Tui.CellForge.UiDebug for its debug tests");
+        }
+
+        UiProjectFact cliTests = UiArchitectureProjectFacts.Read(
+            Path.Combine(root, "tests", "Harbor.App.Cli.Tests", "Harbor.App.Cli.Tests.csproj"));
+        if (!cliTests.ProjectReferences.Contains("Harbor.Tui.CellForge.UiDebug", StringComparer.Ordinal))
+        {
+            findings.Add("Harbor.App.Cli.Tests must reference Harbor.Tui.CellForge.UiDebug for its gallery tests");
+        }
+
+        string cliXml = File.ReadAllText(Path.Combine(root, "apps", "Harbor.App.Cli", "Harbor.App.Cli.csproj"));
+        if (!cliXml.Contains("<HarborWithUiDebug Condition=\"'$(HarborWithAot)' == 'true'\">false</HarborWithUiDebug>", StringComparison.Ordinal)
+            || !cliXml.Contains("<HarborWithUiDebug Condition=\"'$(HARBOR_MINIMAL)' == 'true'\">false</HarborWithUiDebug>", StringComparison.Ordinal))
+        {
+            findings.Add("Harbor.App.Cli must force HarborWithUiDebug=false for HarborWithAot=true and HARBOR_MINIMAL=true");
+        }
+
+        if (!cliXml.Contains("<ItemGroup Condition=\"'$(HarborWithUiDebug)' == 'true'\">", StringComparison.Ordinal)
+            || !cliXml.Contains("<Compile Remove=\"Commands/UiDebugVerb.cs\"", StringComparison.Ordinal))
+        {
+            findings.Add("Harbor.App.Cli must condition the UiDebug ProjectReference and compile-remove its verb files when disabled");
+        }
+
+        string pilot = File.ReadAllText(Path.Combine(root, "apps", "Harbor.App.Cli", "Commands", "CafPilotVerbs.cs"));
+        if (!pilot.Contains("#if HARBOR_WITH_UI_DEBUG", StringComparison.Ordinal))
+        {
+            findings.Add("CafPilotVerbs must guard the ui-debug verb registration with HARBOR_WITH_UI_DEBUG");
+        }
+
+        await Assert.That(findings).IsEmpty().Because(string.Join(" | ", findings));
     }
 }

@@ -62,6 +62,12 @@ bundle. An external editor or test can still call `CafUiDebugCommands.Run`.
 
 ## Internal owners
 
+The harness lives in the non-packable `Harbor.Tui.CellForge.UiDebug` project
+(ADR-088 Phase 1). `Harbor.Tui.CellForge` does not reference it; the renderer
+grants the harness `InternalsVisibleTo` as the explicit seam, and
+`Harbor.App.Cli` references it only in developer builds (the AOT and shipping
+publish set `HarborWithUiDebug=false`).
+
 `UiDebugSession` is the composition entrypoint used by the gallery and CLI
 commands; its collaborators own the harness state:
 
@@ -73,14 +79,15 @@ commands; its collaborators own the harness state:
   routes keys, text, mouse and scroll; `UiDebugStepParser` parses and
   normalizes the scenario DSL.
 - `UiDebugFrameRenderer` owns the frame counter, damage tracker, viewport
-  scratch buffers and renderer statistics; `UiDebugSnapshotCapturer` and
-  `UiDebugTreeBuilder` capture snapshots, panels, damage and the ownership
-  tree; `UiDebugCaptureHelpers` holds shared text matching and geometry
-  helpers.
+  scratch buffers and renderer statistics; `UiDebugSnapshotCapturer`,
+  `UiDebugTreeBuilder` and `UiDebugTimelineCapture` capture snapshots, panels,
+  damage, timeline and the ownership tree; `UiDebugCaptureHelpers` holds shared
+  text matching and geometry helpers.
 - `UiDebugCopyTracker` owns copy hit regions and clipboard state;
   `UiDebugHostSupport` holds the deterministic clock, recording backends,
-  null event bus and palette overlay layer; `UiDebugKeybindings` holds the
-  shared keybinding reference rows.
+  null event bus and palette overlay layer. The shared keybinding reference
+  rows live in the renderer's `KeybindingsCatalog` (used by both the Ctrl+P
+  command and the debug palette).
 
 ## Output bundle
 
