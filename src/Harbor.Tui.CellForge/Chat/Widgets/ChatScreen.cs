@@ -139,7 +139,7 @@ public sealed record ChatScreen(
         if (shellMode)
         {
             sidebarSide = shell!.Side;
-            sidebarWidth = ShellChromeConfig.ClampWidth(shell.Width);
+            sidebarWidth = ShellChromeLayout.ClampWidth(shell.Width);
         }
         else
         {
@@ -212,7 +212,7 @@ public sealed record ChatScreen(
             tree.SetFixedSize(SideBarPanel.ShellSidebarId, sidebarWidth, SplitDir.Horizontal);
             tree.SetFixedSize(
                 SideBarPanel.DefaultId,
-                ShellChromeConfig.ClampWidth(shell!.ContextWidth),
+                ShellChromeLayout.ClampWidth(shell!.ContextWidth),
                 SplitDir.Horizontal);
             if (shell.Side == SidebarSide.Right)
             {

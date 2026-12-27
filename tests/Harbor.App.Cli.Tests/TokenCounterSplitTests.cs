@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
@@ -43,7 +44,7 @@ public class TokenCounterSplitTests
         }
 
         string footer = Footer(store.State);
-        SideBarState sidebar = SideBarView.ProjectFromStore(store.State);
+        SideBarState sidebar = SideBarProjection.ProjectFromStore(store.State);
 
         await Assert.That(footer).Contains("61.6K↑ 198↓");
         await Assert.That(sidebar.TokensIn).IsEqualTo(61_620);

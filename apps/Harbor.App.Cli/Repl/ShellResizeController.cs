@@ -67,7 +67,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
                 _sidebarResizeStartCol = host.Screen.Shell.Config.Side == SidebarSide.Right
                     ? shellSidebar.Rect.X
                     : shellSidebar.Rect.Right - 1;
-                int expanded = ShellChromeConfig.ClampWidth(host.SettingsFlow.Current.SidebarWidth);
+                int expanded = ShellChromeLayout.ClampWidth(host.SettingsFlow.Current.SidebarWidth);
                 _sidebarResizeStartWidth = host.Screen.Shell.Collapsed ? expanded : shellSidebar.Rect.Width;
                 _sidebarResizeWidth = host.Screen.Shell.Collapsed ? ShellChromeConfig.RailWidth : shellSidebar.Rect.Width;
                 return true;
@@ -101,7 +101,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
                 }
 
                 bool collapsed = host.Screen.Shell.Config.ContextCollapsed;
-                int expanded = ShellChromeConfig.ClampWidth(host.SettingsFlow.Current.ContextSidebarWidth);
+                int expanded = ShellChromeLayout.ClampWidth(host.SettingsFlow.Current.ContextSidebarWidth);
                 _sidebarResizeShell = false;
                 _sidebarResizeContext = true;
                 _sidebarResizing = true;
@@ -157,7 +157,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             int panelRows = host.ScreenSession.CurrentRows;
             int leftSidebar = host.Screen.ShellSidebar is { IsVisible: true } visibleSide
                 ? visibleSide.Rect.Width
-                : host.Screen.Shell.Config.ResolveSidebarColumns(panelCols, host.Screen.Shell.Collapsed);
+                : ShellChromeLayout.ResolveSidebarColumns(host.Screen.Shell.Config, panelCols, host.Screen.Shell.Collapsed);
             int maxForChat = panelCols - leftSidebar - ShellChromeConfig.MinChatColumns;
             int maxPanel = Math.Min(
                 ShellChromeConfig.MaxPanelWidth,
@@ -192,7 +192,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
                 return;
             }
 
-            int width = ShellChromeConfig.ClampWidth(raw);
+            int width = ShellChromeLayout.ClampWidth(raw);
             if (width == _sidebarResizeWidth && !host.Screen.Shell.Config.ContextCollapsed)
             {
                 return;
@@ -226,7 +226,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
                 return;
             }
 
-            int width = ShellChromeConfig.ClampWidth(raw);
+            int width = ShellChromeLayout.ClampWidth(raw);
             if (!host.Screen.Shell.Collapsed
                 && host.Screen.Shell.FindSideDock() is { } dock
                 && dock.Rect.Width > 0)
@@ -272,7 +272,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
         {
             _panelResizing = false;
             UiSettings current = host.SettingsFlow.Current;
-            int width = ShellChromeConfig.ClampPanelWidth(_panelResizeWidth);
+            int width = ShellChromeLayout.ClampPanelWidth(_panelResizeWidth);
             if (current.PanelWidth != width)
             {
                 _ = host.SettingsFlow.Controller.Update(current with { PanelWidth = width });
@@ -291,7 +291,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             if (!host.Screen.Shell.Config.ContextCollapsed)
             {
                 UiSettings current = host.SettingsFlow.Current;
-                int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
+                int width = ShellChromeLayout.ClampWidth(_sidebarResizeWidth);
                 if (current.ContextSidebarWidth != width)
                 {
                     _ = host.SettingsFlow.Controller.Update(current with { ContextSidebarWidth = width });
@@ -311,7 +311,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             if (!host.Screen.Shell.Collapsed)
             {
                 UiSettings current = host.SettingsFlow.Current;
-                int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
+                int width = ShellChromeLayout.ClampWidth(_sidebarResizeWidth);
                 if (current.SidebarWidth != width)
                 {
                     _ = host.SettingsFlow.Controller.Update(current with { SidebarWidth = width });

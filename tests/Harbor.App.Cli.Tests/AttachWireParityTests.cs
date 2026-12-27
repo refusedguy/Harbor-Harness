@@ -10,6 +10,7 @@ using Harbor.App.Cli.Commands;
 using Harbor.Ipc;
 using Harbor.Ipc.Protocol;
 using Harbor.TestKit;
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
@@ -164,7 +165,7 @@ public class AttachWireParityTests
         await Assert.That(footer).Contains("cache 25%");
         await Assert.That(footer).Contains("$0.0123");
 
-        SideBarState sidebarState = SideBarView.ProjectFromStore(store.State) with
+        SideBarState sidebarState = SideBarProjection.ProjectFromStore(store.State) with
         {
             ContextWindow = RunModel.ContextWindow,
             SessionTitle = "attached",

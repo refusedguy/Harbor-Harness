@@ -144,7 +144,7 @@ public static class ChatScreenPanelDock
 
         if (screen.Shell.SupportsShell)
         {
-            ShellPanelsPlacement placement = screen.Shell.Config.ResolvePanelsPlacement(viewportWidth);
+            ShellPanelsPlacement placement = ShellChromeLayout.ResolvePanelsPlacement(screen.Shell.Config, viewportWidth);
             if (placement == ShellPanelsPlacement.Page)
             {
                 AttachShellPage(screen, view, active, state, services, viewportWidth, viewportHeight);
@@ -227,7 +227,8 @@ public static class ChatScreenPanelDock
             Services = services,
             HostsAnyPlacement = true,
         };
-        int width = screen.Shell.Config.ResolvePanelDockColumns(Math.Max(1, viewportWidth), screen.Shell.Collapsed);
+        int width = ShellChromeLayout.ResolvePanelDockColumns(
+            screen.Shell.Config, Math.Max(1, viewportWidth), screen.Shell.Collapsed);
         ScreenBuilder.AttachLeaf(screen.Tree, ChatTimelinePanel.DefaultId, SplitDir.Horizontal, leaf, width, gap: 0);
         if (left)
         {
@@ -423,10 +424,10 @@ public static class ChatScreenPanelDock
         int h;
         if (shell is not null && shell.UsesShellChrome)
         {
-            ShellPanelsPlacement effective = shell.ResolvePanelsPlacement(Math.Max(1, width));
+            ShellPanelsPlacement effective = ShellChromeLayout.ResolvePanelsPlacement(shell, Math.Max(1, width));
             if (effective == ShellPanelsPlacement.Dock)
             {
-                w = ShellChromeConfig.ResolveDockWidth(Math.Max(1, width));
+                w = ShellChromeLayout.ResolveDockWidth(Math.Max(1, width));
                 h = Math.Max(1, height);
             }
             else

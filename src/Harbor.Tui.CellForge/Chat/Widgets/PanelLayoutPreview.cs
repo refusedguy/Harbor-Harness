@@ -28,15 +28,14 @@ public static class PanelLayoutPreview
     {
         ArgumentNullException.ThrowIfNull(settings);
         ShellChromeConfig config = settings.ToShellChrome();
-        bool narrow = ShellChromeConfig.IsNarrow(cols);
-        bool header = narrow || config.Mode is SidebarMode.Top or SidebarMode.Hidden;
+        bool header = ShellChromeLayout.ShouldShowHeader(config, cols);
         bool collapsed = config.Mode == SidebarMode.Rail;
-        int sidebarWidth = config.ResolveSidebarColumns(cols, collapsed);
-        ShellPanelsPlacement effective = config.ResolvePanelsPlacement(cols);
+        int sidebarWidth = ShellChromeLayout.ResolveSidebarColumns(config, cols, collapsed);
+        ShellPanelsPlacement effective = ShellChromeLayout.ResolvePanelsPlacement(config, cols);
         bool dock = effective == ShellPanelsPlacement.Dock;
-        int dockWidth = dock ? config.ResolvePanelDockColumns(cols, collapsed) : 0;
-        ShellContextSidebarLayout context = config.ResolveContextSidebar(
-            cols, rows, sidebarWidth, rightDockOpen: dock);
+        int dockWidth = dock ? ShellChromeLayout.ResolvePanelDockColumns(config, cols, collapsed) : 0;
+        ShellContextSidebarLayout context = ShellChromeLayout.ResolveContextSidebar(
+            config, cols, rows, sidebarWidth, rightDockOpen: dock);
         int contextWidth = context.Visible ? context.Width : 0;
         int mainWidth = Math.Max(0, cols - sidebarWidth - dockWidth - contextWidth);
 

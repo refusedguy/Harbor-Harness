@@ -318,7 +318,7 @@ internal sealed class ReplPanelCoordinator(
                 ? stored
                 : active.DefaultSize;
             signature = host.Screen.Shell.SupportsShell
-                ? $"{active.Id}:{size}:{host.Screen.Shell.Config.ResolvePanelsPlacement(host.ScreenSession.CurrentCols)}:{host.ScreenSession.CurrentCols}:{host.Screen.Shell.Config.Width}:{host.Screen.Shell.Config.PanelsSide}"
+                ? $"{active.Id}:{size}:{ShellChromeLayout.ResolvePanelsPlacement(host.Screen.Shell.Config, host.ScreenSession.CurrentCols)}:{host.ScreenSession.CurrentCols}:{host.Screen.Shell.Config.Width}:{host.Screen.Shell.Config.PanelsSide}"
                 : $"{active.Id}:{size}";
         }
 

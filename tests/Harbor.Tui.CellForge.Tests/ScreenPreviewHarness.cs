@@ -908,7 +908,7 @@ internal static class ScreenPreviewHarness
 
             if (screen.Sidebar is not null)
             {
-                screen.Sidebar.State = SideBarView.ProjectFromStore(projectedState);
+                screen.Sidebar.State = SideBarProjection.ProjectFromStore(projectedState);
             }
         }
         else if (screen.Sidebar is not null)

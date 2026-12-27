@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.Tui.CellForge.Streaming;
@@ -399,10 +400,10 @@ internal sealed class StreamCoalescer
         if (_msgTokensIn > 0 || _msgTokensOut > 0)
         {
             sb.Append(" · ");
-            sb.Append(SideBarView.FormatTokens(_msgTokensIn));
+            sb.Append(TokenCell.ToCompact(_msgTokensIn));
             sb.Append('↑');
             sb.Append(' ');
-            sb.Append(SideBarView.FormatTokens(_msgTokensOut));
+            sb.Append(TokenCell.ToCompact(_msgTokensOut));
             sb.Append('↓');
         }
 

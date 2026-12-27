@@ -85,7 +85,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
     }
 
     private static int StoredPanelWidth(int stored) =>
-        stored <= 0 ? 0 : ShellChromeConfig.ClampPanelWidth(stored);
+        stored <= 0 ? 0 : ShellChromeLayout.ClampPanelWidth(stored);
 
     private static Dictionary<string, string>? ToDictionary(IReadOnlyDictionary<string, string> shortcuts)
     {
@@ -145,7 +145,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 SessionsStyle = UiSettings.ToWire(settings.Sessions),
                 PanelsPlacement = UiSettings.ToWire(settings.Panels),
                 PanelSide = UiSettings.ToWire(settings.PanelSide),
-                PanelDockWidth = settings.PanelWidth <= 0 ? 0 : ShellChromeConfig.ClampPanelWidth(settings.PanelWidth),
+                PanelDockWidth = settings.PanelWidth <= 0 ? 0 : ShellChromeLayout.ClampPanelWidth(settings.PanelWidth),
                 DisabledPanels = settings.EffectiveDisabledPanels.Count > 0
                     ? [.. settings.EffectiveDisabledPanels]
                     : null,

@@ -154,7 +154,7 @@ public class ShellLayoutContractTests
             Rect sidebar = screen.ShellSidebar!.Rect;
             Rect mascot = screen.Shell.WelcomeMascotRect;
             int sidebarWidth = cols < 100 ? 0 : 28;
-            int dockWidth = ShellChromeConfig.ResolveDockWidth(cols);
+            int dockWidth = ShellChromeLayout.ResolveDockWidth(cols);
             await Assert.That(screen.Shell.PageActive).IsFalse();
             await Assert.That(sidebar.Width).IsEqualTo(sidebarWidth);
             await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId);
@@ -810,7 +810,7 @@ public class ShellLayoutContractTests
         await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.LeftId);
         await Assert.That(dock.Placement).IsEqualTo(TuiPanelPlacement.Left);
         await Assert.That(dock.Rect.X).IsEqualTo(ShellChromeConfig.DefaultWidth);
-        await Assert.That(dock.Rect.Width).IsEqualTo(ShellChromeConfig.ResolveDockWidth(cols));
+        await Assert.That(dock.Rect.Width).IsEqualTo(ShellChromeLayout.ResolveDockWidth(cols));
         Rect chat = screen.Shell.ChatRect;
         await Assert.That(chat.X).IsEqualTo(ShellChromeConfig.DefaultWidth + dock.Rect.Width);
         await Assert.That(chat.Width).IsEqualTo(cols - ShellChromeConfig.DefaultWidth - dock.Rect.Width);
@@ -832,7 +832,7 @@ public class ShellLayoutContractTests
         OpenDiagnostics(right, cols, rows);
         CellForgeDockPanel rightDock = right.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(rightDock.Rect.X).IsEqualTo(0);
-        await Assert.That(rightDock.Rect.Width).IsEqualTo(ShellChromeConfig.ResolveDockWidth(cols));
+        await Assert.That(rightDock.Rect.Width).IsEqualTo(ShellChromeLayout.ResolveDockWidth(cols));
         await Assert.That(right.Shell.ChatRect.X).IsEqualTo(rightDock.Rect.Width);
         await Assert.That(right.Shell.ChatRect.Width).IsEqualTo(cols - rightDock.Rect.Width - ShellChromeConfig.DefaultWidth);
         await Assert.That(right.ShellSidebar!.Rect.X).IsEqualTo(cols - ShellChromeConfig.DefaultWidth);
@@ -869,9 +869,10 @@ public class ShellLayoutContractTests
         }
 
         // Out-of-range explicit widths clamp to the 22..80 range.
-        await Assert.That((ShellChromeConfig.Default with { PanelWidth = 5 }).ResolvePanelDockWidth(140))
+        await Assert.That(ShellChromeLayout.ResolvePanelDockWidth(ShellChromeConfig.Default with { PanelWidth = 5 }, 140))
             .IsEqualTo(ShellChromeConfig.MinPanelWidth);
-        await Assert.That((ShellChromeConfig.Default with { PanelWidth = 200 }).ResolvePanelDockColumns(200, false))
+        await Assert.That(ShellChromeLayout.ResolvePanelDockColumns(
+                ShellChromeConfig.Default with { PanelWidth = 200 }, 200, false))
             .IsEqualTo(ShellChromeConfig.MaxPanelWidth);
     }
 
@@ -923,20 +924,20 @@ public class ShellLayoutContractTests
         await Assert.That(screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
         await Assert.That(screen.Shell.ChatRect.Width).IsEqualTo(cols - 28 - 24);
 
-        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(140, 40, 28, 36, collapsed: false)).IsTrue();
-        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(108, 34, 28, 36, collapsed: false)).IsFalse();
-        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(108, 34, 5, 36, collapsed: false)).IsTrue();
-        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(80, 24, 0, 36, collapsed: false)).IsFalse();
-        await Assert.That(ShellChromeConfig.ShouldShowContextSidebar(80, 24, 0, 36, collapsed: true)).IsTrue();
+        await Assert.That(ShellChromeLayout.ShouldShowContextSidebar(140, 40, 28, 36, collapsed: false)).IsTrue();
+        await Assert.That(ShellChromeLayout.ShouldShowContextSidebar(108, 34, 28, 36, collapsed: false)).IsFalse();
+        await Assert.That(ShellChromeLayout.ShouldShowContextSidebar(108, 34, 5, 36, collapsed: false)).IsTrue();
+        await Assert.That(ShellChromeLayout.ShouldShowContextSidebar(80, 24, 0, 36, collapsed: false)).IsFalse();
+        await Assert.That(ShellChromeLayout.ShouldShowContextSidebar(80, 24, 0, 36, collapsed: true)).IsTrue();
 
         // 108×34 with an expanded sidebar stays hidden to keep the 60-column
         // chat floor; 80×24 stays hidden as well.
         ShellChromeConfig config = ShellChromeConfig.Default;
-        ShellContextSidebarLayout at108 = config.ResolveContextSidebar(108, 34, 28);
+        ShellContextSidebarLayout at108 = ShellChromeLayout.ResolveContextSidebar(config, 108, 34, 28);
         await Assert.That(at108.Visible).IsFalse();
-        ShellContextSidebarLayout at80 = config.ResolveContextSidebar(80, 24, 0);
+        ShellContextSidebarLayout at80 = ShellChromeLayout.ResolveContextSidebar(config, 80, 24, 0);
         await Assert.That(at80.Visible).IsFalse();
-        ShellContextSidebarLayout at140 = config.ResolveContextSidebar(140, 40, 28);
+        ShellContextSidebarLayout at140 = ShellChromeLayout.ResolveContextSidebar(config, 140, 40, 28);
         await Assert.That(at140.Visible).IsTrue();
         await Assert.That(at140.Collapsed).IsFalse();
         await Assert.That(at140.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
@@ -972,14 +973,15 @@ public class ShellLayoutContractTests
                     if (expectsPage)
                     {
                         int sidebarWidth = cols < 100 ? 0 : preset == "left" ? 28 : preset == "rail" ? 5 : 0;
-                        ShellContextSidebarLayout context = config.ResolveContextSidebar(cols, rows, sidebarWidth);
+                        ShellContextSidebarLayout context = ShellChromeLayout.ResolveContextSidebar(
+                            config, cols, rows, sidebarWidth);
                         await Assert.That(panel.X).IsEqualTo(sidebarWidth).Because(label);
                         await Assert.That(panel.Width).IsEqualTo(cols - sidebarWidth - context.Width).Because(label);
                         await Assert.That(screen.Sidebar!.IsVisible).IsEqualTo(context.Visible).Because(label);
                     }
                     else
                     {
-                        int dockWidth = ShellChromeConfig.ResolveDockWidth(cols);
+                        int dockWidth = ShellChromeLayout.ResolveDockWidth(cols);
                         CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
                         await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId).Because(label);
                         await Assert.That(panel.Width).IsEqualTo(dockWidth).Because(label);

@@ -11,7 +11,7 @@ namespace Harbor.Abstractions.Models;
 ///     <para>
 ///         Before this type the same expression lived in two assemblies:
 ///         <c>StatusViewModel.FormatCount</c> (Harbor.Ui.Framework.Rendering)
-///         and <c>SideBarView.FormatTokens</c> (Harbor.Tui.CellForge). Both
+///         and the per-message assistant header in Harbor.Tui.CellForge. Both
 ///         produced byte-identical text for every input, so the duplication
 ///         was drift, not a difference of reader, precision or placement.
 ///         Both now call this one method; neither surface's output changed.

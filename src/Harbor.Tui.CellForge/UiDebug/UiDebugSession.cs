@@ -1452,7 +1452,7 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Status.ProjectedState = state;
         if (_screen.Sidebar is { } sidebar)
         {
-            SideBarState projected = SideBarView.Project(state, _sidebarCache);
+            SideBarState projected = SideBarProjection.Project(state, _sidebarCache);
             string? activeTitle = null;
             string? activeId = _activeSessionId;
             for (int i = 0; i < state.Chat.TabStrip.Tabs.Length; i++)

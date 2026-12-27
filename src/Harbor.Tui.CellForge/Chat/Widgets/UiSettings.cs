@@ -503,22 +503,22 @@ public sealed record UiSettings(
         return new(
             normalized.Sidebar,
             normalized.SidebarSide,
-            ShellChromeConfig.ClampWidth(normalized.SidebarWidth),
+            ShellChromeLayout.ClampWidth(normalized.SidebarWidth),
             normalized.Sessions,
             normalized.Panels)
         {
             ShowHints = normalized.Hints,
-            ContextWidth = ShellChromeConfig.ClampWidth(normalized.ContextSidebarWidth),
+            ContextWidth = ShellChromeLayout.ClampWidth(normalized.ContextSidebarWidth),
             ContextCollapsed = normalized.ContextSidebarCollapsed,
             PanelsSide = normalized.PanelSide,
-            PanelWidth = normalized.PanelWidth <= 0 ? 0 : ShellChromeConfig.ClampPanelWidth(normalized.PanelWidth),
+            PanelWidth = normalized.PanelWidth <= 0 ? 0 : ShellChromeLayout.ClampPanelWidth(normalized.PanelWidth),
         };
     }
 
     /// <summary>Applies one of the W16 presets (left/right/top/rail/off) to a settings snapshot.</summary>
     public UiSettings WithShellPreset(string? preset)
     {
-        int width = ShellChromeConfig.ClampWidth(SidebarWidth);
+        int width = ShellChromeLayout.ClampWidth(SidebarWidth);
         return preset?.Trim().ToLowerInvariant() switch
         {
             "left" => this with

@@ -129,11 +129,11 @@ internal static class CellForgeModule
                     ShellChromeConfig candidate = new(
                         sidebar,
                         UiSettings.ParseSidebarSide(stored.SidebarSide),
-                        ShellChromeConfig.ClampWidth(stored.SidebarWidth),
+                        ShellChromeLayout.ClampWidth(stored.SidebarWidth),
                         sessions,
                         UiSettings.ParsePanelsPlacement(stored.PanelsPlacement))
                     {
-                        ContextWidth = ShellChromeConfig.ClampWidth(stored.ContextSidebarWidth),
+                        ContextWidth = ShellChromeLayout.ClampWidth(stored.ContextSidebarWidth),
                         ContextCollapsed = stored.ContextSidebarCollapsed,
                     };
                     if (candidate.UsesShellChrome)

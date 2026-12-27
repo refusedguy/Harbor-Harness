@@ -4,12 +4,14 @@ using Harbor.Tui.CellForge.Rendering;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
-///     Owns the shell and dock layout state of a <see cref="ChatScreen"/>:
+///     Owns the live shell and dock layout state of a <see cref="ChatScreen"/>:
 ///     the W16 chrome config, collapse/page state, sidebar edge and side
 ///     order, welcome-sidebar visibility, dock width and the geometry queries
-///     the host and renderer read every frame. <see cref="ChatScreen"/> keeps
-///     composition and painting from this state; callers mutate the layout
-///     here instead of syncing fields through the screen.
+///     the host and renderer read every frame. Pure geometry math lives in
+///     <see cref="ShellChromeLayout" /> and this type applies it to the layout
+///     tree. <see cref="ChatScreen"/> keeps composition and painting from this
+///     state; callers mutate the layout here instead of syncing fields through
+///     the screen.
 /// </summary>
 internal sealed class ChatShellLayout
 {
@@ -260,11 +262,9 @@ internal sealed class ChatShellLayout
 
         _shellCols = cols;
         _shellRows = rows;
-        bool narrow = ShellChromeConfig.IsNarrow(cols);
+        bool narrow = ShellChromeLayout.IsNarrow(cols);
         ShellChromeConfig config = _shell;
-        bool topStrip = config.Mode == SidebarMode.Top && !narrow;
-        bool offHeader = config.Mode == SidebarMode.Hidden && !narrow;
-        bool showHeader = narrow || topStrip || offHeader;
+        bool showHeader = ShellChromeLayout.ShouldShowHeader(config, cols);
         if (_screen.Header is { } header)
         {
             header.Shell = config;
@@ -281,25 +281,15 @@ internal sealed class ChatShellLayout
             }
         }
 
-        bool sidebarMode = config.Mode is SidebarMode.Always or SidebarMode.Rail;
-        bool showSidebar = sidebarMode && !narrow && _screen.ShellSidebar is not null;
+        bool showSidebar = ShellChromeLayout.ShouldShowSidebar(config, cols, _screen.ShellSidebar is not null);
         _shellSidebarWidth = 0;
         if (_screen.ShellSidebar is { } sidebar)
         {
             sidebar.Shell = config;
             if (showSidebar)
             {
-                int width = config.ResolveSidebarColumns(cols, Collapsed);
-                if (!Collapsed && FindSideDock() is not null)
-                {
-                    int dockWidth = config.ResolvePanelDockColumns(cols, Collapsed);
-                    int maxSide = cols - dockWidth - ShellChromeConfig.MinChatColumns;
-                    if (maxSide >= ShellChromeConfig.MinWidth)
-                    {
-                        width = Math.Min(width, maxSide);
-                    }
-                }
-
+                int width = ShellChromeLayout.ResolveShellSidebarColumns(
+                    config, cols, Collapsed, FindSideDock() is not null);
                 _shellSidebarWidth = width;
                 sidebar.DisplayMode = Collapsed
                     ? ShellSidebarDisplayMode.Rail
@@ -316,7 +306,7 @@ internal sealed class ChatShellLayout
 
         if (FindSideDock() is { } dock)
         {
-            int dockWidth = config.ResolvePanelDockColumns(cols, Collapsed);
+            int dockWidth = ShellChromeLayout.ResolvePanelDockColumns(config, cols, Collapsed);
             _screen.Tree.SetFixedSize(dock.Id, dockWidth, SplitDir.Horizontal);
         }
 
@@ -355,7 +345,7 @@ internal sealed class ChatShellLayout
         bool sideDock = FindSideDock() is not null;
         ShellContextSidebarLayout context = welcome || sideDock
             ? ShellContextSidebarLayout.Hidden
-            : _shell.ResolveContextSidebar(_shellCols, _shellRows, _shellSidebarWidth);
+            : ShellChromeLayout.ResolveContextSidebar(_shell, _shellCols, _shellRows, _shellSidebarWidth);
         bool contextVisible = context.Visible;
         bool contextCollapsed = context.Collapsed;
         int contextWidth = context.Width;

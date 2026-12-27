@@ -476,7 +476,7 @@ public sealed partial class UiDebugSession
                 ? stored
                 : active.DefaultSize;
             signature = _screen.Shell.SupportsShell
-                ? $"{active.Id}:{size}:{_screen.Shell.Config.ResolvePanelsPlacement(_cols)}:{_cols}:{_screen.Shell.Config.Width}"
+                ? $"{active.Id}:{size}:{ShellChromeLayout.ResolvePanelsPlacement(_screen.Shell.Config, _cols)}:{_cols}:{_screen.Shell.Config.Width}"
                 : $"{active.Id}:{size}";
         }
 
