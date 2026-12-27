@@ -1,5 +1,6 @@
 using Harbor.Tui.CellForge.Rendering;
 
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>

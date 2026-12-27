@@ -17,6 +17,7 @@ using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Microsoft.Extensions.Logging.Abstractions;
+using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

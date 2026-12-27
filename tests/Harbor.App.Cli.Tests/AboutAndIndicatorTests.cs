@@ -13,6 +13,7 @@ using RenderKeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using Harbor.Ui.App.Settings;
 
+using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Tests;
 
 public class AboutAndIndicatorTests

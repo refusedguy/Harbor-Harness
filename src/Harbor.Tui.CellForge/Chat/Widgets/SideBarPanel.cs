@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.Tui.CellForge.Rendering;
-
+using Harbor.Ui.App.Shell;
+using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -15,6 +16,7 @@ public sealed class SideBarPanel : Panel
     public const string ShellSidebarId = "chat.shell.sidebar";
     public const string HeaderId = "chat.shell.header";
 
+    private readonly ShellSidebarLayout _shellLayout = new();
     private volatile SideBarState _state = SideBarState.Empty;
 
     public SideBarPanel(string id, int minWidth = SideBarLayout.DefaultWidth, int priority = 5)
@@ -82,7 +84,7 @@ public sealed class SideBarPanel : Panel
             return;
         }
 
-        ShellSidebarView.Paint(buffer, Rect, DisplayMode, ShellState, HeaderState, Shell);
+        _shellLayout.Paint(buffer, Rect, DisplayMode, ShellState, HeaderState, Shell);
     }
 
     private void PaintContextCollapseHandle(ScreenBuffer buffer)
@@ -113,4 +115,12 @@ public sealed class SideBarPanel : Panel
 
     /// <summary>True when (col, row) lands on the sidebar header/title row.</summary>
     public bool TryHitHeader(int col, int row) => SideBarView.TryHitHeader(Rect, col, row);
+
+    /// <summary>Hit-tests the shell sidebar/rail/header using this panel's cached paint plan.</summary>
+    public ShellSidebarHit HitTestShell(int col, int row, bool showHints, SidebarSide side) =>
+        _shellLayout.HitTest(Rect, DisplayMode, ShellState, col, row, showHints, side);
+
+    /// <summary>Hit-tests the shell top strip/header using this panel's cached segment plan.</summary>
+    public ShellSidebarHit HitTestShellHeader(int col, int row) =>
+        _shellLayout.HitTestHeader(Rect, HeaderState, col, row);
 }

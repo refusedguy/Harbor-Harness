@@ -7,6 +7,7 @@ using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge;
 
 /// <summary>
@@ -238,7 +239,7 @@ public sealed class ChatScreenProjector : IProjector<HarborUiState>, IDisposable
 
         if (_lastSessionSlice.Initialized
             && _lastSessionSlice.Sessions.Equals(state.Chat.Sessions)
-            && SideBarProjectionCache.SameId(_lastSessionSlice.ActiveSessionId, state.Chat.ActiveSessionId))
+            && SameSessionId(_lastSessionSlice.ActiveSessionId, state.Chat.ActiveSessionId))
         {
             return;
         }
@@ -279,6 +280,10 @@ public sealed class ChatScreenProjector : IProjector<HarborUiState>, IDisposable
             tabs.Strip = state.Chat.TabStrip;
         }
     }
+
+    private static bool SameSessionId(SessionId? a, SessionId? b) =>
+        ReferenceEquals(a, b)
+        || (a is not null && b is not null && string.Equals(a.Value, b.Value, StringComparison.Ordinal));
 
     /// <summary>Fingerprint of the status-bar slice's inputs (issue #466).</summary>
     private struct StatusSlice

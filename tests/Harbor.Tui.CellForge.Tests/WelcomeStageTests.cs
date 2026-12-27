@@ -11,6 +11,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.Settings;
 
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

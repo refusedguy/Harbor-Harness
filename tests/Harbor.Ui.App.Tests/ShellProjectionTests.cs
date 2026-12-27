@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
-namespace Harbor.Tui.CellForge.Tests;
+using Harbor.Ui.App.Shell;
+namespace Harbor.Ui.App.Tests;
 
 public class SideBarProjectionTests
 {
@@ -80,13 +80,4 @@ public class SideBarProjectionTests
         await Assert.That(cache.MissCount).IsEqualTo(3);
     }
 
-    [Test]
-    public async Task SideBarLayout_Area_AndPolicy_StayWithLayoutOwner()
-    {
-        Rect area = SideBarLayout.Area(160, 40);
-        await Assert.That(area.Width).IsEqualTo(SideBarLayout.DefaultWidth);
-        await Assert.That(area.Height).IsEqualTo(40);
-        await Assert.That(SideBarLayout.ShouldShow(SideBarLayout.AutoShowMinWidth, SideBarLayout.AutoShowMinHeight)).IsTrue();
-        await Assert.That(SideBarLayout.ClampWidth(SideBarLayout.MaxWidth + 10)).IsEqualTo(SideBarLayout.MaxWidth);
-    }
 }

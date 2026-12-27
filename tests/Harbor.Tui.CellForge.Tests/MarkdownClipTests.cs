@@ -3,6 +3,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Core;
 
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

@@ -10,6 +10,7 @@ using EngineCells = Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 internal sealed record UiDebugFrameCapture(
@@ -31,6 +32,7 @@ internal sealed class UiDebugFrameRenderer
     private readonly List<Rect> _damageRects = [];
     private readonly Rect[] _fxScratch = new Rect[VirtualizedChatTimeline.MaxFxDamage];
     private readonly SideBarProjectionCache _sidebarCache = new();
+    private readonly ShellProjectionCache _shellProjectionCache = new();
     private readonly WelcomeStageKittyTiles _welcomeTiles = new();
     private int _lastTotal = -1;
     private int _lastViewport = -1;
@@ -243,95 +245,53 @@ internal sealed class UiDebugFrameRenderer
             if (screen.Shell.SupportsShell)
             {
                 ShellChromeConfig config = screen.Shell.Config;
-                TabStripState strip = _host.Store.State.Chat.TabStrip;
-                ShellSidebarState shellSidebarState = BuildShellSidebarState(contextState, strip, activeId ?? string.Empty);
-                ShellHeaderState headerState = BuildShellHeaderState(contextState, strip, config, _host.Cols);
+                DateTimeOffset now = _host.Clock.Now;
+                long clockBucket = ShellClock.BucketOf(now);
+                var shellState = new ShellUiState
+                {
+                    Config = config,
+                    Cols = _host.Cols,
+                    Rows = _host.Rows,
+                    ClockBucket = clockBucket,
+                };
+                var inputs = new ShellProjectionInputs(
+                    Revision: _host.Store.Revision,
+                    Cols: _host.Cols,
+                    Rows: _host.Rows,
+                    Config: config,
+                    ClockBucket: clockBucket,
+                    Now: now,
+                    StoreSessions: _host.Store.State.Chat.Sessions,
+                    SidebarSessions: projected.Sessions,
+                    SidebarSessionId: activeId ?? string.Empty,
+                    SidebarSessionTitle: contextState.SessionTitle ?? _host.Scenario.SessionTitle,
+                    FallbackSessionTitle: _host.Scenario.SessionTitle,
+                    TabStrip: _host.Store.State.Chat.TabStrip,
+                    AgentRunning: _host.Bridge.IsStreaming,
+                    AwaitingApproval: false,
+                    IncludeFallbackRow: false,
+                    SortPinnedFirst: false,
+                    UnreadFromStoredStatus: true,
+                    TrimStoredTitles: true);
+                if (!_shellProjectionCache.TryGet(shellState, inputs, out ShellProjection shellProjection))
+                {
+                    shellProjection = ShellRowProjection.Project(shellState, inputs);
+                    _shellProjectionCache.Store(shellState, inputs, shellProjection);
+                }
+
                 if (screen.ShellSidebar is { } shellSidebar)
                 {
-                    shellSidebar.ShellState = shellSidebarState;
-                    shellSidebar.HeaderState = headerState;
+                    shellSidebar.ShellState = shellProjection.Sidebar;
+                    shellSidebar.HeaderState = shellProjection.Header;
                 }
 
                 if (screen.Header is { } header)
                 {
-                    header.ShellState = shellSidebarState;
-                    header.HeaderState = headerState;
+                    header.ShellState = shellProjection.Sidebar;
+                    header.HeaderState = shellProjection.Header;
                 }
             }
         }
-    }
-
-    private ShellSidebarState BuildShellSidebarState(
-        SideBarState projected,
-        TabStripState strip,
-        string activeSessionId)
-    {
-        DateTimeOffset now = _host.Clock.Now;
-        var rows = new List<ShellSessionRow>();
-        if (projected.Sessions is { Count: > 0 } sessions)
-        {
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                SessionInfo session = sessions[i];
-                if (session.IsSubagent)
-                {
-                    continue;
-                }
-
-                bool active = string.Equals(session.SessionId.Value, activeSessionId, StringComparison.Ordinal);
-                SessionTab? openTab = strip.Find(session.SessionId);
-                SessionPickerStatus status = active && _host.Bridge.IsStreaming
-                    ? SessionPickerStatus.Running
-                    : string.Equals(session.Status, "unread", StringComparison.OrdinalIgnoreCase)
-                        ? SessionPickerStatus.Unread
-                        : SessionPickerStatus.None;
-                string title = string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title.Trim();
-                rows.Add(new ShellSessionRow(
-                    session.SessionId.Value,
-                    title,
-                    SessionRowProjection.FormatCompactAge(session.LastActivityAt, now),
-                    string.Empty,
-                    active,
-                    IsOpenTab: openTab is not null,
-                    StatusKind: status));
-            }
-        }
-
-        return new ShellSidebarState(
-            Sessions: rows,
-            Panels: Array.Empty<ShellPanelRow>(),
-            SelectedIndex: -1,
-            IsFocused: false,
-            SearchFocused: false,
-            ActiveIcon: "sessions",
-            Hint: string.Empty);
-    }
-
-    private ShellHeaderState BuildShellHeaderState(
-        SideBarState projected,
-        TabStripState strip,
-        ShellChromeConfig config,
-        int cols)
-    {
-        var tabs = new List<ShellSessionRow>();
-        string activeTabId = strip.ActiveTabId?.Value ?? string.Empty;
-        for (int i = 0; i < strip.Tabs.Length; i++)
-        {
-            SessionTab tab = strip.Tabs[i];
-            bool active = string.Equals(tab.SessionId.Value, activeTabId, StringComparison.Ordinal);
-            tabs.Add(new ShellSessionRow(
-                tab.SessionId.Value,
-                tab.Title,
-                Status: active ? "●" : string.Empty,
-                IsActive: active));
-        }
-
-        return new ShellHeaderState(
-            Mode: config.Mode,
-            Title: projected.SessionTitle ?? _host.Scenario.SessionTitle,
-            Tabs: tabs,
-            IsCompact: ShellChromeLayout.IsNarrow(cols),
-            Hint: string.Empty);
     }
 
     private UiDebugDamage CaptureDamage(bool forceFullRedraw)

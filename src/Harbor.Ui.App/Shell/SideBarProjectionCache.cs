@@ -1,9 +1,8 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
-namespace Harbor.Tui.CellForge;
+namespace Harbor.Ui.App.Shell;
 
 /// <summary>
 ///     Single-slot memo for <see cref="SideBarProjection.ProjectFromStore"/>

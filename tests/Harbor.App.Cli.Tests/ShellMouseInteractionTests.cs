@@ -11,6 +11,7 @@ using EngineInput = Harbor.Tui.CellForge.Input;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

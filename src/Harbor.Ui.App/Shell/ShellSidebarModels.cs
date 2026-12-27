@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.SessionPicker;
+using Harbor.Ui.App.Settings;
 using Harbor.Ui.Framework.Panels;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Shell;
 
 /// <summary>Hit-test result for the shell sidebar/rail/header.</summary>
 public enum ShellSidebarZone : byte
@@ -52,8 +52,8 @@ public sealed record ShellPanelRow(
 /// <summary>Immutable snapshot painted by the shell sidebar and activity rail.</summary>
 public sealed record ShellSidebarState(
     string Query = "",
-    IReadOnlyList<ShellSessionRow> Sessions = null!,
-    IReadOnlyList<ShellPanelRow> Panels = null!,
+    IReadOnlyList<ShellSessionRow>? Sessions = null,
+    IReadOnlyList<ShellPanelRow>? Panels = null,
     int SelectedIndex = -1,
     bool IsFocused = false,
     bool SearchFocused = false,
@@ -91,7 +91,7 @@ public sealed record ShellSidebarState(
 public sealed record ShellHeaderState(
     SidebarMode Mode = SidebarMode.Always,
     string Title = "",
-    IReadOnlyList<ShellSessionRow> Tabs = null!,
+    IReadOnlyList<ShellSessionRow>? Tabs = null,
     bool IsCompact = false,
     string Hint = "")
 {
@@ -102,14 +102,4 @@ public sealed record ShellHeaderState(
     /// <summary>Open tabs.</summary>
     public IReadOnlyList<ShellSessionRow> TabRows =>
         Tabs ?? Array.Empty<ShellSessionRow>();
-}
-
-/// <summary>Draw mode for the reusable sidebar panel leaf.</summary>
-public enum ShellSidebarDisplayMode : byte
-{
-    Context = 0,
-    Expanded = 1,
-    Rail = 2,
-    Header = 3,
-    ContextRail = 4,
 }

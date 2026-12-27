@@ -28,7 +28,8 @@ implementations.
 | `Navigation/` | `IWorkspaceCommands` and `OverlayIds` - Harbor workspace command and overlay identifier contracts. |
 | `ModelPicker/` | `ModelPickerUiState`, `ModelPickerMsg`, `ModelPickerReducer`, `ModelPickerKeyRouter`, `ModelPickerController`, `IModelPickerHostPort`, `IModelPickerCatalogProjector` and the model/provider/entry display records - the unified model picker's renderer-neutral state, pure messages, key routing, catalog loading through `IHarborCatalogClient` and selection effects through host ports. Stored in `HarborUiState.ModelPicker`; the CellForge `ModelPickerOverlay` paints, hit-tests and forwards keys only. |
 | `Strings/` | `UiStrings`, `UiStringsCatalog` and their neutral/Russian resources - the product string catalogue and DI singleton. |
-| `State/` | `HarborUiState` (`Ui` framework shell + `Workspace` Harbor workspace + `Chat` domain + `ProviderAuth`/`Onboarding`/`Composer` slices), `HarborWorkspaceState`, `ChatDomainState`, `HarborAppMsg` (+ chat/auth/composer arms), `HarborAppReducer`, `HarborChatReducer`, `HarborEffect`, `HarborEffectHost`, `HarborUiStore`, `ChatKeyMap`, `InputModel`, `StatusBarText`, `ShellStatus`, `AgentReducer`, `SessionReducer`, `TabStripReducer`, `MarkupReducer`, `DiffPreview`, `ToolCallState`/`ToolCallStateExtensions`, and the session/tool/file-tree/PR state records moved from `Harbor.Ui.Framework.State` in ADR-088 F5b/F5d (tool-call vocabulary moved from `Harbor.Ui.Framework.Abstractions` in F7). |
+| `Shell/` | `ShellUiState` / `ShellMsg` / `ShellReducer` (sidebar mode/collapse/config, resize previews, focus/search/query/selection, inline rename/delete arming, hint and active rail icon, viewport and clock-bucket inputs), `ShellRowProjection` / `ShellProjectionCache` (cached sidebar/header row snapshots keyed by revision, geometry, settings, clock bucket and session/tab inputs), `SideBarState` / `SideBarProjection` / `SideBarProjectionCache`, `McpServerState`/`McpServerStatus` and the `ShellSidebarState`/`ShellHeaderState`/`ShellSessionRow`/`ShellPanelRow`/`ShellSidebarHit` row models. Stored in `HarborUiState.Shell`; CellForge paints and hit-tests the projected rows through `ShellSidebarLayout` and keeps only layout geometry. |
+| `State/` | `HarborUiState` (`Ui` framework shell + `Workspace` Harbor workspace + `Chat` domain + `ProviderAuth`/`Onboarding`/`Composer`/`Shell` slices), `HarborWorkspaceState`, `ChatDomainState`, `HarborAppMsg` (+ chat/auth/composer/shell arms), `HarborAppReducer`, `HarborChatReducer`, `HarborEffect`, `HarborEffectHost`, `HarborUiStore`, `ChatKeyMap`, `InputModel`, `StatusBarText`, `ShellStatus`, `AgentReducer`, `SessionReducer`, `TabStripReducer`, `MarkupReducer`, `DiffPreview`, `ToolCallState`/`ToolCallStateExtensions`, and the session/tool/file-tree/PR state records moved from `Harbor.Ui.Framework.State` in ADR-088 F5b/F5d (tool-call vocabulary moved from `Harbor.Ui.Framework.Abstractions` in F7). |
 | `Panels/` | `IPanelRegistry`, `PanelRegistry`, `IPanelProvider`, `PanelContext`, `PanelServices`, `ITuiPanelPlugin`, `IFileTreeLoader`, `IPanelSessionGateway` and `HelpKeymap` moved from `Harbor.Ui.Framework.State` in ADR-088 F5b. The generic `TuiPanel`/`TuiPanelPlacement`/`TuiPanelState` layout vocabulary stayed in `Harbor.Ui.Framework.State/Panels` (ADR-088 F5c). |
 | `Services/` | `UiStringsRegistration.AddUiStrings`, `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker` - Harbor file-tree loading, git status projection, session status projection and string registration. |
 | `Settings/` | `UiSettings`, `SettingsCatalog`, `SettingsController`, `SettingsUiState` and the `IClientPreferencesStore` port - persisted UI preferences, settings categories/rows, staged validation and dialog state; `ShellChromeConfig`/`ShellChromeLayout`, `PanelShortcuts` and the `MascotMode`/`MascotQuipMode` preference enums moved with them. The CellForge `SettingsWindow` paints and hit-tests this state; the CLI composition root implements `IClientPreferencesStore` over `IConfigStore`. |
@@ -101,6 +102,10 @@ implementations.
   `HarborUiState.ModelPicker`, catalog loading through `IHarborCatalogClient`,
   host-port selection application and key routing; `ModelCommand` opens it
   through `ICommandPorts` and the CLI adapter keeps the fallback palette path.
+- `ShellUiState`, `ShellReducer`, `ShellRowProjection` and
+  `ShellProjectionCache` own shell chrome semantics, cached sidebar/header row
+  projections and the viewport/clock/settings cache key; `SideBarProjection`
+  and `SideBarProjectionCache` own the context-sidebar projection.
 - `HarborClientHost` owns the client role facade, connection lifecycle, one
   event subscription/resume cursor and the renderer-facing event bus;
   `ConnectionController`, `RunController`, `SessionController`,
@@ -199,3 +204,8 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
   `VimComposerMode` stay TUI paint/key-routing adapters. The CLI keeps the
   `SessionPromptHistory` infrastructure-store adapter and `PromptPipeline`
   host wiring.
+- ADR-088 S9 moved shell chrome semantics (`ShellUiState`, `ShellMsg`,
+  `ShellReducer`), row projections/cache and the sidebar/shell snapshot models
+  here. `ReplShellCoordinator` dispatches shell messages and applies resolved
+  geometry only; `ShellSidebarLayout` paints/hit-tests cached plans; semantic
+  coordinator fields are gone. S10-S14 remain follow-ups.

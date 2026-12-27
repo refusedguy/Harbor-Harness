@@ -7,6 +7,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>

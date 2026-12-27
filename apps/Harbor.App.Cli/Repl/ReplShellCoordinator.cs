@@ -1,33 +1,27 @@
-using System.Collections.Immutable;
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.SessionPicker;
+using Harbor.Ui.App.Shell;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
+
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     Owns the CellForge REPL's shell chrome state: sidebar/context collapse
-///     and last-mode tracking, the legacy sidebar spring resize policy, sidebar focus/search/selection/rename/delete
-///     interaction state, the hint and active rail icon, shell sidebar/header
-///     snapshots, and shell-chrome config sync onto the screen.
+///     Thin CellForge adapter for the shell chrome: dispatches semantic
+///     transitions into <see cref="ShellUiState" /> in the shared store,
+///     projects cached sidebar/header rows through
+///     <see cref="ShellProjectionCache" />, applies resolved geometry to the
+///     screen and performs host I/O (settings persistence, session rename/delete
+///     and picker/command actions).
 /// </summary>
 internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
 {
-    private bool _collapsed;
-    private SidebarMode _lastMode = SidebarMode.Auto;
-    private bool _sidebarFocused;
-    private bool _searchFocused;
-    private string _query = string.Empty;
-    private int _selectedIndex = -1;
-    private string? _renameSessionId;
-    private string _renameDraft = string.Empty;
-    private string? _deleteArmedSessionId;
+    private readonly ShellProjectionCache _projectionCache = new();
 
     /// <summary>Width the sidebar spring policy was last applied for (P1.6
     /// spring resize): 0 until the first frame so cold start snaps instead
@@ -42,51 +36,45 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
     /// afterwards are animated.</summary>
     private bool _sidebarPolicyWasApplied;
 
-    internal string Hint { get; set; } = string.Empty;
+    private ShellUiState ShellState => host._replStore.State.Shell;
 
-    internal string ActiveIcon { get; set; } = "sessions";
+    private void Send(ShellMsg msg) => _ = host._replStore.Dispatch(new HarborAppMsg.Shell(msg));
 
-    internal bool SidebarFocused => _sidebarFocused;
+    internal string Hint
+    {
+        get => ShellState.Hint;
+        set => Send(new ShellMsg.SetHint(value));
+    }
 
-    internal bool SearchFocused => _searchFocused;
+    internal string ActiveIcon
+    {
+        get => ShellState.ActiveIcon;
+        set => Send(new ShellMsg.SetActiveIcon(value));
+    }
 
-    internal bool IsSessionRenaming => _renameSessionId is not null;
+    internal bool SidebarFocused => ShellState.SidebarFocused;
 
-    internal bool HasArmedSessionDelete => _deleteArmedSessionId is not null;
+    internal bool SearchFocused => ShellState.SearchFocused;
+
+    internal bool IsSessionRenaming => ShellState.IsSessionRenaming;
+
+    internal bool HasArmedSessionDelete => ShellState.HasArmedSessionDelete;
 
     internal bool HasSessionSelection => SelectedShellSession(out _) is not null;
 
-    internal void ClearSidebarFocus()
-    {
-        _sidebarFocused = false;
-        _searchFocused = false;
-    }
+    internal void ClearSidebarFocus() => Send(new ShellMsg.ClearSidebarFocus());
 
-    internal void ClearSidebarFilter()
-    {
-        _selectedIndex = -1;
-        _query = string.Empty;
-    }
+    internal void ClearSidebarFilter() => Send(new ShellMsg.ClearSidebarFilter());
 
     /// <summary>Applies sidebar settings to the shell (or legacy resize policy) after a settings edit.</summary>
     internal void ApplySettings(UiSettings next, bool startup)
     {
-        if (startup)
-        {
-            _lastMode = next.Sidebar;
-            _collapsed = next.Sidebar == SidebarMode.Rail;
-        }
-
+        Send(new ShellMsg.ApplySettings(next.ToShellChrome(), startup));
+        ShellUiState shell = ShellState;
         if (host.Screen.Shell.SupportsShell)
         {
-            if (!startup && _lastMode != next.Sidebar)
-            {
-                _lastMode = next.Sidebar;
-                _collapsed = next.Sidebar == SidebarMode.Rail;
-            }
-
-            host.Screen.Shell.SetConfig(next.ToShellChrome());
-            host.Screen.Shell.SetCollapsed(_collapsed);
+            host.Screen.Shell.SetConfig(shell.EffectiveConfig);
+            host.Screen.Shell.SetCollapsed(shell.Collapsed);
         }
         else if (!startup)
         {
@@ -115,7 +103,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
         SidebarSide side = current.SidebarSide;
         if (mode == SidebarMode.Rail || mode == SidebarMode.Top)
         {
-            // W16 presets are owned by the shell layout in ReplShellCoordinator.Sync.
+            // W16 presets are owned by the shell layout in Sync.
             return;
         }
         if (cols == _sidebarPolicyCols && mode == _sidebarPolicyMode
@@ -174,11 +162,12 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
     {
         if (host.Screen.Shell.SupportsShell)
         {
-            SidebarMode mode = host.Screen.Shell.Config.Mode;
+            SidebarMode mode = ShellState.Config.Mode;
             if (mode is SidebarMode.Always or SidebarMode.Rail)
             {
-                _collapsed = !_collapsed;
-                Hint = _collapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
+                bool collapsed = !ShellState.Collapsed;
+                Send(new ShellMsg.SetCollapsed(collapsed));
+                Send(new ShellMsg.SetHint(collapsed ? "Sidebar: icon rail" : "Sidebar: expanded"));
             }
             else if (mode == SidebarMode.Hidden)
             {
@@ -188,21 +177,21 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
                     Sidebar = SidebarMode.Always,
                     Sessions = ShellSessionsStyle.List,
                 }).NormalizeShell();
-                _collapsed = false;
+                Send(new ShellMsg.SetCollapsed(false));
                 if (host.SettingsFlow.Controller.Update(restored))
                 {
-                    Hint = restored.SidebarSide == SidebarSide.Right
+                    Send(new ShellMsg.SetHint(restored.SidebarSide == SidebarSide.Right
                         ? "Sidebar: right"
-                        : "Sidebar: left";
+                        : "Sidebar: left"));
                 }
                 else
                 {
-                    Hint = "Sidebar: off";
+                    Send(new ShellMsg.SetHint("Sidebar: off"));
                 }
             }
             else
             {
-                Hint = "Sidebar: top strip";
+                Send(new ShellMsg.SetHint("Sidebar: top strip"));
             }
 
             host._replStore.DamageAll();
@@ -221,15 +210,16 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
         host._wake.Writer.TryWrite(null);
     }
 
-    internal void SetCollapsed(bool collapsed) => _collapsed = collapsed;
+    internal void SetCollapsed(bool collapsed) => Send(new ShellMsg.SetCollapsed(collapsed));
 
     /// <summary>Double-click border toggle: flips the sidebar between expanded and icon rail.</summary>
     internal void ToggleCollapsed()
     {
-        if (host.Screen.Shell.SupportsShell && host.Screen.Shell.Config.Mode is SidebarMode.Always or SidebarMode.Rail)
+        if (host.Screen.Shell.SupportsShell && ShellState.Config.Mode is SidebarMode.Always or SidebarMode.Rail)
         {
-            _collapsed = !_collapsed;
-            Hint = _collapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
+            bool collapsed = !ShellState.Collapsed;
+            Send(new ShellMsg.SetCollapsed(collapsed));
+            Send(new ShellMsg.SetHint(collapsed ? "Sidebar: icon rail" : "Sidebar: expanded"));
             host._replStore.DamageAll();
             host._wake.Writer.TryWrite(null);
         }
@@ -243,9 +233,9 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
             return;
         }
 
-        bool next = !host.Screen.Shell.Config.ContextCollapsed;
+        bool next = !ShellState.Config.ContextCollapsed;
         SetContextSidebarCollapsed(next);
-        Hint = next ? "Context sidebar: rail" : "Context sidebar: expanded";
+        Send(new ShellMsg.SetHint(next ? "Context sidebar: rail" : "Context sidebar: expanded"));
         host._replStore.DamageAll();
         host._frameDirtySeq++;
         host._wake.Writer.TryWrite(null);
@@ -272,9 +262,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
             host.Panels.ExitShellPanelFocus();
         }
 
-        _sidebarFocused = true;
-        _searchFocused = false;
-        Hint = "Sidebar: ↑↓ move · Enter open · p pin · r rename · d delete · / search · Esc back";
+        Send(new ShellMsg.FocusSidebar());
     }
 
     internal void BeginSearch()
@@ -284,38 +272,22 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
             host.Panels.ExitShellPanelFocus();
         }
 
-        _sidebarFocused = true;
-        _searchFocused = true;
-        _renameSessionId = null;
-        _renameDraft = string.Empty;
-        _deleteArmedSessionId = null;
-        ActiveIcon = "search";
-        Hint = "Search sessions: type to filter · Esc clear";
+        Send(new ShellMsg.BeginSearch());
     }
 
-    internal void ExitFocus()
-    {
-        _sidebarFocused = false;
-        _searchFocused = false;
-        _query = string.Empty;
-        _selectedIndex = -1;
-        _renameSessionId = null;
-        _renameDraft = string.Empty;
-        _deleteArmedSessionId = null;
-        Hint = string.Empty;
-        ActiveIcon = "sessions";
-    }
+    internal void ExitFocus() => Send(new ShellMsg.ExitFocus());
 
     private ShellSessionRow? SelectedShellSession(out int sessionIndex)
     {
         sessionIndex = -1;
-        if (_selectedIndex < 2)
+        int selected = ShellState.SelectedIndex;
+        if (selected < 2)
         {
             return null;
         }
 
         ShellSidebarState state = BuildSidebarState();
-        int index = _selectedIndex - 2;
+        int index = selected - 2;
         if (index < 0 || index >= state.SessionRows.Count)
         {
             return null;
@@ -343,10 +315,12 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
         }
 
         host.Overlays.SessionPicker.TogglePin(row.Id);
-        _deleteArmedSessionId = null;
+        Send(new ShellMsg.ClearDeleteArm());
         ShellSidebarState after = BuildSidebarState();
-        _selectedIndex = 2 + IndexOfShellSession(after, row.Id);
-        Hint = host.Overlays.SessionPicker.IsPinned(row.Id) ? $"Pinned: {row.Title}" : $"Unpinned: {row.Title}";
+        Send(new ShellMsg.SetSelectedIndex(2 + IndexOfShellSession(after, row.Id)));
+        Send(new ShellMsg.SetHint(host.Overlays.SessionPicker.IsPinned(row.Id)
+            ? $"Pinned: {row.Title}"
+            : $"Unpinned: {row.Title}"));
         RefreshShellSidebar();
     }
 
@@ -373,66 +347,63 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
             return;
         }
 
-        _renameSessionId = row.Id;
-        _renameDraft = row.Title;
-        _deleteArmedSessionId = null;
-        Hint = "Rename session: type · Enter save · Esc cancel";
+        Send(new ShellMsg.BeginRename(row.Id, row.Title));
         RefreshShellSidebar();
     }
 
     internal void RenameAppend(char c)
     {
-        if (_renameSessionId is null || _renameDraft.Length >= SessionListSearchModel.MaxTitleLength)
+        ShellUiState shell = ShellState;
+        if (!shell.IsSessionRenaming || shell.RenameDraft.Length >= SessionListSearchModel.MaxTitleLength)
         {
             return;
         }
 
-        _renameDraft += c;
+        Send(new ShellMsg.RenameAppend(c));
         RefreshShellSidebar();
     }
 
     internal void RenameBackspace()
     {
-        if (_renameSessionId is null || _renameDraft.Length == 0)
+        ShellUiState shell = ShellState;
+        if (!shell.IsSessionRenaming || shell.RenameDraft.Length == 0)
         {
             return;
         }
 
-        _renameDraft = _renameDraft[..^1];
+        Send(new ShellMsg.RenameBackspace());
         RefreshShellSidebar();
     }
 
     internal void CancelSessionInteraction()
     {
-        _renameSessionId = null;
-        _renameDraft = string.Empty;
-        _deleteArmedSessionId = null;
-        Hint = "Sidebar: ↑↓ move · Enter open · p pin · r rename · d delete · / search · Esc back";
+        Send(new ShellMsg.CancelSessionInteraction());
         RefreshShellSidebar();
     }
 
     internal async Task CommitSessionRenameAsync(CancellationToken ct)
     {
-        if (_renameSessionId is not { } id)
+        ShellUiState shell = ShellState;
+        if (!shell.IsSessionRenaming)
         {
             return;
         }
 
-        string draft = _renameDraft.Trim();
-        _renameSessionId = null;
-        _renameDraft = string.Empty;
+        string id = shell.RenameSessionId;
+        string draft = shell.RenameDraft.Trim();
+        Send(new ShellMsg.EndRename(string.Empty));
         if (draft.Length == 0 || draft.Length > SessionListSearchModel.MaxTitleLength)
         {
-            Hint = $"Title must be 1–{SessionListSearchModel.MaxTitleLength} characters";
+            Send(new ShellMsg.SetHint($"Title must be 1–{SessionListSearchModel.MaxTitleLength} characters"));
             RefreshShellSidebar();
             return;
         }
 
         bool renamed = await host.Sessions.RenameSessionAsync(id, draft, ct).ConfigureAwait(false);
-        Hint = renamed ? $"Renamed: {draft}" : "Rename failed";
+        Send(new ShellMsg.SetHint(renamed ? $"Renamed: {draft}" : "Rename failed"));
         ShellSidebarState after = BuildSidebarState();
         int index = IndexOfShellSession(after, id);
-        _selectedIndex = after.SessionRows.Count > 0 ? 2 + index : 2;
+        Send(new ShellMsg.SetSelectedIndex(after.SessionRows.Count > 0 ? 2 + index : 2));
         RefreshShellSidebar();
     }
 
@@ -446,17 +417,14 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
             return;
         }
 
-        if (!string.Equals(_deleteArmedSessionId, row.Id, StringComparison.Ordinal))
+        if (!string.Equals(ShellState.DeleteArmedSessionId, row.Id, StringComparison.Ordinal))
         {
-            _deleteArmedSessionId = row.Id;
-            _renameSessionId = null;
-            _renameDraft = string.Empty;
-            Hint = $"Delete \"{row.Title}\"? Press d again · Esc cancel";
+            Send(new ShellMsg.ArmDelete(row.Id, $"Delete \"{row.Title}\"? Press d again · Esc cancel"));
             RefreshShellSidebar();
             return;
         }
 
-        _deleteArmedSessionId = null;
+        Send(new ShellMsg.DisarmDelete(string.Empty));
         bool active = host._replStore.State.Chat.ActiveSessionId?.Value == row.Id
             || string.Equals(row.Id, host.SessionModel.Id, StringComparison.Ordinal);
         if (active)
@@ -479,56 +447,32 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
         int next = after.SessionRows.Count == 0
             ? 2
             : 2 + Math.Clamp(index, 0, after.SessionRows.Count - 1);
-        _selectedIndex = next;
+        Send(new ShellMsg.SetSelectedIndex(next));
         RefreshShellSidebar();
     }
 
-    internal void SearchAppend(char c)
-    {
-        if (_query.Length >= 128)
-        {
-            return;
-        }
+    internal void SearchAppend(char c) => Send(new ShellMsg.AppendQuery(c));
 
-        _query += c;
-        _selectedIndex = 2;
-    }
-
-    internal void SearchBackspace()
-    {
-        if (_query.Length > 0)
-        {
-            _query = _query[..^1];
-        }
-
-        _selectedIndex = 0;
-    }
+    internal void SearchBackspace() => Send(new ShellMsg.BackspaceQuery());
 
     internal void SetSelection(int navIndex)
     {
         ShellSidebarState state = BuildSidebarState();
         int count = 2 + state.SessionRows.Count + (state.HasUpdate ? 1 : 0);
-        _selectedIndex = navIndex >= 0 && navIndex < count ? navIndex : -1;
+        Send(new ShellMsg.SetSelection(navIndex, count));
     }
 
     internal void MoveSelection(int delta)
     {
         ShellSidebarState state = BuildSidebarState();
         int count = 2 + state.SessionRows.Count + (state.HasUpdate ? 1 : 0);
-        if (count <= 0)
-        {
-            _selectedIndex = -1;
-            return;
-        }
-
-        int current = _selectedIndex < 0 ? (delta > 0 ? -1 : 0) : _selectedIndex;
-        _selectedIndex = ((current + delta) % count + count) % count;
+        Send(new ShellMsg.MoveSelection(delta, count));
     }
 
     internal async Task<bool> ActivateSelectionAsync(CancellationToken ct)
     {
         ShellSidebarState state = BuildSidebarState();
-        int index = _selectedIndex;
+        int index = ShellState.SelectedIndex;
         if (index < 0)
         {
             index = 0;
@@ -577,12 +521,12 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
             case ShellSidebarZone.Search:
                 ActiveIcon = "search";
                 if (host.Screen.ShellSidebar is { IsVisible: true } side && side.Rect.Width > 0
-                    && host.Screen.Shell.Config.Mode is SidebarMode.Always or SidebarMode.Rail
+                    && ShellState.Config.Mode is SidebarMode.Always or SidebarMode.Rail
                     && !ShellChromeLayout.IsNarrow(host.ScreenSession.CurrentCols))
                 {
-                    if (host.Screen.Shell.Collapsed)
+                    if (ShellState.Collapsed)
                     {
-                        _collapsed = false;
+                        Send(new ShellMsg.SetCollapsed(false));
                     }
 
                     BeginSearch();
@@ -650,189 +594,47 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
 
     internal ShellSidebarState BuildSidebarState()
     {
-        SideBarState sidebar = host.Screen.Sidebar?.State ?? SideBarState.Empty;
-        string activeId = host._replStore.State.Chat.ActiveSessionId?.Value
-            ?? sidebar.SessionId
-            ?? host.SessionModel.Id;
-        var sessions = new List<ShellSessionRow>();
-        TabStripState strip = host._replStore.State.Chat.TabStrip;
-        bool running = host.Agent.IsRunning();
-        bool awaiting = host._status.Mode == StatusBarMode.AwaitingApproval;
+        ShellUiState shell = ShellState;
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        IReadOnlyList<Session> listed = host.Sessions.LastListedSessions;
-        if (listed.Count > 0)
-        {
-            for (int i = 0; i < listed.Count; i++)
-            {
-                Session session = listed[i];
-                if (session.IsSubagent())
-                {
-                    continue;
-                }
-
-                bool active = string.Equals(session.Id, activeId, StringComparison.Ordinal);
-                string model = $"{session.ProviderId}/{session.Model}";
-                if (_query.Length > 0
-                    && !SessionRowProjection.MatchesQuery(
-                        session.Title,
-                        session.Id,
-                        session.Directory,
-                        model,
-                        string.Empty,
-                        session.Agent,
-                        session.GitBranch ?? string.Empty,
-                        _query))
-                {
-                    continue;
-                }
-
-                SessionTab? openTab = strip.Find(SessionId.Create(session.Id));
-                bool unread = openTab?.HasUnread == true;
-                SessionPickerStatus status = SessionRowProjection.ResolveStatus(
-                    session.Status,
-                    active,
-                    running,
-                    awaiting,
-                    unread);
-                sessions.Add(ShellSidebarProjection.CreateShellRow(
-                    session,
-                    active,
-                    host.Overlays.SessionPicker.IsPinned(session.Id),
-                    status,
-                    now,
-                    openTab is not null));
-            }
-        }
-        else
-        {
-            ImmutableArray<SessionInfo> storeSessions = host._replStore.State.Chat.Sessions;
-            IReadOnlyList<SessionInfo>? source = storeSessions.Length > 0
-                ? (IReadOnlyList<SessionInfo>)storeSessions
-                : sidebar.Sessions;
-            if (source is { Count: > 0 })
-            {
-                for (int i = 0; i < source.Count; i++)
-                {
-                    SessionInfo session = source[i];
-                    if (session.IsSubagent)
-                    {
-                        continue;
-                    }
-
-                    string title = string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title;
-                    if (_query.Length > 0
-                        && !SessionRowProjection.MatchesQuery(
-                            title,
-                            session.SessionId.Value,
-                            string.Empty,
-                            string.Empty,
-                            string.Empty,
-                            string.Empty,
-                            string.Empty,
-                            _query))
-                    {
-                        continue;
-                    }
-
-                    bool active = string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal);
-                    SessionTab? openTab = strip.Find(session.SessionId);
-                    bool unread = openTab?.HasUnread == true;
-                    SessionPickerStatus status = active && awaiting
-                        ? SessionPickerStatus.Permission
-                        : active && running
-                            ? SessionPickerStatus.Running
-                            : unread
-                                ? SessionPickerStatus.Unread
-                                : SessionPickerStatus.None;
-                    sessions.Add(new ShellSessionRow(
-                        session.SessionId.Value,
-                        title,
-                        SessionRowProjection.FormatCompactAge(session.LastActivityAt, now),
-                        string.Empty,
-                        active,
-                        host.Overlays.SessionPicker.IsPinned(session.SessionId.Value),
-                        false,
-                        status,
-                        openTab is not null));
-                }
-            }
-        }
-
-        if (sessions.Count == 0 && !string.IsNullOrEmpty(activeId))
-        {
-            SessionPickerStatus activeStatus = awaiting
-                ? SessionPickerStatus.Permission
-                : running
-                    ? SessionPickerStatus.Running
-                    : SessionPickerStatus.None;
-            sessions.Add(new ShellSessionRow(
-                activeId,
-                string.IsNullOrWhiteSpace(sidebar.SessionTitle) ? host.SessionModel.Title : sidebar.SessionTitle,
-                "now",
-                string.Empty,
-                IsActive: true,
-                StatusKind: activeStatus,
-                IsOpenTab: host.Tabs.IsOpenTab(activeId)));
-        }
-
-        if (sessions.Count > 1)
-        {
-            var ordered = new List<ShellSessionRow>(sessions.Count);
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                if (sessions[i].IsPinned)
-                {
-                    ordered.Add(sessions[i]);
-                }
-            }
-
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                if (!sessions[i].IsPinned)
-                {
-                    ordered.Add(sessions[i]);
-                }
-            }
-
-            sessions = ordered;
-        }
-
-        return new ShellSidebarState(
-            Query: _query,
-            Sessions: sessions,
-            Panels: Array.Empty<ShellPanelRow>(),
-            SelectedIndex: _sidebarFocused ? _selectedIndex : -1,
-            IsFocused: _sidebarFocused,
-            SearchFocused: _searchFocused,
-            ActiveIcon: ActiveIcon,
-            Hint: Hint,
-            UpdateVersion: host.Update.Snapshot.IndicatorVersion)
-        {
-            RenamingSessionId = _renameSessionId ?? string.Empty,
-            RenameDraft = _renameSessionId is null ? string.Empty : _renameDraft,
-            DeleteArmedSessionId = _deleteArmedSessionId ?? string.Empty,
-        };
+        return Project(shell, shell.Cols, shell.Rows, now, ShellClock.BucketOf(now)).Sidebar;
     }
 
-    private ShellHeaderState BuildHeaderState(ShellChromeConfig config, int cols)
+    private ShellProjection Project(
+        ShellUiState shell,
+        int cols,
+        int rows,
+        DateTimeOffset now,
+        long clockBucket)
     {
-        var tabs = new List<ShellSessionRow>();
-        TabStripState strip = host._replStore.State.Chat.TabStrip;
-        string activeTab = strip.ActiveTabId?.Value ?? string.Empty;
-        for (int i = 0; i < strip.Tabs.Length; i++)
+        var inputs = new ShellProjectionInputs(
+            Revision: host._replStore.Revision,
+            Cols: cols,
+            Rows: rows,
+            Config: shell.EffectiveConfig,
+            ClockBucket: clockBucket,
+            Now: now,
+            ListedSessions: host.Sessions.LastListedSessions,
+            StoreSessions: host._replStore.State.Chat.Sessions,
+            SidebarSessions: host.Screen.Sidebar?.State.Sessions,
+            ActiveSessionId: host._replStore.State.Chat.ActiveSessionId,
+            SidebarSessionId: host.Screen.Sidebar?.State.SessionId,
+            SidebarSessionTitle: host.Screen.Sidebar?.State.SessionTitle,
+            FallbackSessionId: host.SessionModel.Id,
+            FallbackSessionTitle: host.SessionModel.Title,
+            TabStrip: host._replStore.State.Chat.TabStrip,
+            AgentRunning: host.Agent.IsRunning(),
+            AwaitingApproval: host._status.Mode == StatusBarMode.AwaitingApproval,
+            SessionPicker: host.Overlays.SessionPicker.Controller.State,
+            UpdateVersion: host.Update.Snapshot.IndicatorVersion);
+
+        if (_projectionCache.TryGet(shell, inputs, out ShellProjection cached))
         {
-            SessionTab tab = strip.Tabs[i];
-            bool active = string.Equals(tab.SessionId.Value, activeTab, StringComparison.Ordinal);
-            tabs.Add(new ShellSessionRow(tab.SessionId.Value, tab.Title, Status: active ? "●" : string.Empty, IsActive: active));
+            return cached;
         }
 
-        string title = host.Screen.Sidebar?.State.SessionTitle ?? host.SessionModel.Title;
-        return new ShellHeaderState(
-            Mode: config.Mode,
-            Title: title,
-            Tabs: tabs,
-            IsCompact: ShellChromeLayout.IsNarrow(cols),
-            Hint: Hint);
+        ShellProjection projection = ShellRowProjection.Project(shell, inputs);
+        _projectionCache.Store(shell, inputs, projection);
+        return projection;
     }
 
     internal void Sync(int cols, int rows)
@@ -848,46 +650,34 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
         }
 
         UiSettings current = host.SettingsFlow.Controller.Current;
-        ShellChromeConfig config = current.ToShellChrome();
-        if (_lastMode != config.Mode)
-        {
-            _lastMode = config.Mode;
-            _collapsed = config.Mode == SidebarMode.Rail;
-        }
+        Send(new ShellMsg.SyncConfig(current.ToShellChrome()));
+        Send(new ShellMsg.SetPreviewWidths(
+            host.Resize.ShellWidthPreview,
+            host.Resize.ContextWidthPreview,
+            host.Resize.PanelWidthPreview));
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        long clockBucket = ShellClock.BucketOf(now);
+        Send(new ShellMsg.SetViewport(cols, rows, clockBucket));
 
-        if (host.Resize.ShellWidthPreview > 0)
-        {
-            config = config with { Width = ShellChromeLayout.ClampWidth(host.Resize.ShellWidthPreview) };
-        }
-
-        if (host.Resize.ContextWidthPreview > 0)
-        {
-            config = config with { ContextWidth = ShellChromeLayout.ClampWidth(host.Resize.ContextWidthPreview) };
-        }
-
-        if (host.Resize.PanelWidthPreview > 0)
-        {
-            config = config with { PanelWidth = ShellChromeLayout.ClampPanelWidth(host.Resize.PanelWidthPreview) };
-        }
-
+        ShellUiState shell = ShellState;
+        ShellChromeConfig config = shell.EffectiveConfig;
         host.Screen.Shell.SetConfig(config);
-        host.Screen.Shell.SetCollapsed(_collapsed);
+        host.Screen.Shell.SetCollapsed(shell.Collapsed);
 
-        ShellSidebarState sidebarState = BuildSidebarState();
-        ShellHeaderState headerState = BuildHeaderState(config, cols);
+        ShellProjection projection = Project(shell, cols, rows, now, clockBucket);
         if (host.Screen.ShellSidebar is { } sidebar)
         {
-            sidebar.ShellState = sidebarState;
-            sidebar.HeaderState = headerState;
+            sidebar.ShellState = projection.Sidebar;
+            sidebar.HeaderState = projection.Header;
         }
 
         if (host.Screen.Header is { } header)
         {
-            header.ShellState = sidebarState;
-            header.HeaderState = headerState;
+            header.ShellState = projection.Sidebar;
+            header.HeaderState = projection.Header;
         }
 
-        host.Screen.Status.ShellHint = current.Hints ? Hint : string.Empty;
+        host.Screen.Status.ShellHint = current.Hints ? shell.Hint : string.Empty;
         host.Screen.Shell.ApplyLayout(cols, rows);
     }
 }
