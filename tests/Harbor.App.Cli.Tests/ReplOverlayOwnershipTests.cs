@@ -132,7 +132,7 @@ public class ReplOverlayOwnershipTests
             _ = filePicker.Picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
             await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("@hello.txt ");
-            await Assert.That(rig.Runner._replStore.State.Ui.Input.Text).IsEqualTo("@hello.txt ");
+            await Assert.That(rig.Runner._replStore.State.Workspace.Input.Text).IsEqualTo("@hello.txt ");
             await Assert.That(filePicker.Visible).IsFalse();
         }
         finally

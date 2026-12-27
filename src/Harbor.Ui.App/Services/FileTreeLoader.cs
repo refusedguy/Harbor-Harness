@@ -171,12 +171,12 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
         // at all. The residual race (a settle landing between this read and
         // the map insert) is benign: the walk re-publishes an identical
         // listing, and Publish/Release still arbitrate by reference identity.
-        if (store.State.Ui.FileTreeFor(panelId, directory).Status is AsyncStatus.Success or AsyncStatus.Error)
+        if (store.State.Workspace.FileTreeFor(panelId, directory).Status is AsyncStatus.Success or AsyncStatus.Error)
         {
             return;
         }
 
-        ImmutableHashSet<string> expanded = store.State.Ui.PanelExpandedDirs.TryGetValue(
+        ImmutableHashSet<string> expanded = store.State.Workspace.PanelExpandedDirs.TryGetValue(
             panelId, out ImmutableHashSet<string>? expandedSet)
             ? expandedSet
             : ImmutableHashSet<string>.Empty;

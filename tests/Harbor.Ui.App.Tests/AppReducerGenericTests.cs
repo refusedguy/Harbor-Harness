@@ -33,16 +33,15 @@ public class AppReducerGenericTests
     private static HarborUiState WithPanels(params string[] ids) =>
         new()
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = [.. ids],
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = [.. ids],
                 PanelStates = Enumerable.Range(0, ids.Length)
                     .ToImmutableDictionary(i => ids[i], _ => TuiPanelState.Hidden)
             }
         };
 
     private static HarborUiState Measured(int viewport, int total) =>
-        new() { Ui = TerminalUiState.Empty with { ViewportLines = viewport, TotalLines = total } };
+        new() { Ui = FrameworkUiState.Empty with { ViewportLines = viewport, TotalLines = total } };
 
     // ── panels ─────────────────────────────────────────────────────────────
 
@@ -179,7 +178,7 @@ public class AppReducerGenericTests
             ["x", "y"],
             ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("x", TuiPanelState.Visible),
             ImmutableDictionary<string, int>.Empty.SetItem("x", 12)));
-        await Assert.That(result.State.Ui.RegisteredPanelIds).IsEquivalentTo(new[] { "x", "y" });
+        await Assert.That(result.State.Ui.PanelOrder).IsEquivalentTo(new[] { "x", "y" });
         await Assert.That(result.State.Ui.PanelStates["x"]).IsEqualTo(TuiPanelState.Visible);
         await Assert.That(result.State.Ui.PanelSizes["x"]).IsEqualTo(12);
     }
@@ -188,7 +187,7 @@ public class AppReducerGenericTests
     public async Task SetPanelCursor_ClampsNegativeToZero()
     {
         var result = HarborAppReducer.Update(new HarborUiState(), new HarborAppMsg.SetPanelCursor("diag", -3));
-        await Assert.That(result.State.Ui.PanelCursors["diag"]).IsEqualTo(0);
+        await Assert.That(result.State.Workspace.PanelCursors["diag"]).IsEqualTo(0);
     }
 
     [Test]
@@ -196,8 +195,8 @@ public class AppReducerGenericTests
     {
         var state = HarborAppReducer.Update(new HarborUiState(), new HarborAppMsg.SetPanelCursor("tree", 4)).State;
         var result = HarborAppReducer.Update(state, new HarborAppMsg.SetPanelDirectory("tree", "/tmp"));
-        await Assert.That(result.State.Ui.PanelDirs["tree"]).IsEqualTo("/tmp");
-        await Assert.That(result.State.Ui.PanelCursors["tree"]).IsEqualTo(0);
+        await Assert.That(result.State.Workspace.PanelDirs["tree"]).IsEqualTo("/tmp");
+        await Assert.That(result.State.Workspace.PanelCursors["tree"]).IsEqualTo(0);
     }
 
     // ── scroll ─────────────────────────────────────────────────────────────
@@ -223,7 +222,7 @@ public class AppReducerGenericTests
     [Test]
     public async Task KeyInput_ScrollBottom_PinsToTail()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 40 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 40 } };
         var result = HarborAppReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.ScrollBottom, new UiKey(UiKeyCode.End)));
         await Assert.That(result.State.Ui.ScrollOffset).IsEqualTo(0);
@@ -232,7 +231,7 @@ public class AppReducerGenericTests
     [Test]
     public async Task ScrollClamp_ClampsToReportedMaximum()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 80 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 80 } };
         var result = HarborAppReducer.Update(state, new HarborAppMsg.ScrollClamp(20));
         await Assert.That(result.State.Ui.ScrollOffset).IsEqualTo(20);
     }
@@ -240,7 +239,7 @@ public class AppReducerGenericTests
     [Test]
     public async Task ScrollClamp_NegativeMaximum_ClampsToZero()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 5 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 5 } };
         var result = HarborAppReducer.Update(state, new HarborAppMsg.ScrollClamp(-1));
         await Assert.That(result.State.Ui.ScrollOffset).IsEqualTo(0);
     }
@@ -248,7 +247,7 @@ public class AppReducerGenericTests
     [Test]
     public async Task ScrollResetToTail_PinsOffsetToZero()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 30 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 30 } };
         var result = HarborAppReducer.Update(state, new HarborAppMsg.ScrollResetToTail());
         await Assert.That(result.State.Ui.ScrollOffset).IsEqualTo(0);
     }
@@ -256,7 +255,7 @@ public class AppReducerGenericTests
     [Test]
     public async Task ScrollPercent_IsDerivedFromTheGenericPart()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 110, ScrollOffset = 50 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ViewportLines = 10, TotalLines = 110, ScrollOffset = 50 } };
         await Assert.That(state.Ui.ScrollPercent).IsEqualTo(50);
     }
 
@@ -267,7 +266,7 @@ public class AppReducerGenericTests
     {
         var result = HarborAppReducer.Update(new HarborUiState(),
             new HarborAppMsg.KeyInput(ChatAction.ToggleFocus, new UiKey(UiKeyCode.Tab)));
-        await Assert.That(result.State.Ui.Focus).IsEqualTo(FocusMode.Chat);
+        await Assert.That(result.State.Workspace.Focus).IsEqualTo(FocusMode.Chat);
     }
 
     [Test]
@@ -275,32 +274,34 @@ public class AppReducerGenericTests
     {
         var result = HarborAppReducer.Update(new HarborUiState(),
             new HarborAppMsg.KeyInput(ChatAction.Char, UiKey.ForChar('h')));
-        await Assert.That(result.State.Ui.Input.Text).IsEqualTo("h");
+        await Assert.That(result.State.Workspace.Input.Text).IsEqualTo("h");
     }
 
     [Test]
     public async Task KeyInput_Char_IgnoredWhenPanelOwnsFocus()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Focus = FocusMode.Chat } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Focus = FocusMode.Chat } };
         var result = HarborAppReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.Char, UiKey.ForChar('h')));
-        await Assert.That(result.State.Ui.Input.Text).IsEmpty();
+        await Assert.That(result.State.Workspace.Input.Text).IsEmpty();
     }
 
     [Test]
     public async Task KeyInput_Backspace_RemovesLastChar()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("abc", [], -1) } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Input = new InputModel("abc", [], -1) } };
         var result = HarborAppReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.Backspace, new UiKey(UiKeyCode.Backspace)));
-        await Assert.That(result.State.Ui.Input.Text).IsEqualTo("ab");
+        await Assert.That(result.State.Workspace.Input.Text).IsEqualTo("ab");
     }
 
     [Test]
     public async Task InputText_ReplacesInputBoxContent()
     {
         var result = HarborAppReducer.Update(new HarborUiState(), new HarborAppMsg.InputText("/models"));
-        await Assert.That(result.State.Ui.Input.Text).IsEqualTo("/models");
+        await Assert.That(result.State.Workspace.Input.Text).IsEqualTo("/models");
     }
 
     [Test]
@@ -308,7 +309,7 @@ public class AppReducerGenericTests
     {
         var result = HarborAppReducer.Update(new HarborUiState(),
             new HarborAppMsg.KeyInput(ChatAction.InsertNewline, new UiKey(UiKeyCode.Enter)));
-        await Assert.That(result.State.Ui.Input.Text).IsEqualTo("\n");
+        await Assert.That(result.State.Workspace.Input.Text).IsEqualTo("\n");
     }
 
     [Test]
@@ -317,7 +318,7 @@ public class AppReducerGenericTests
         var result = HarborAppReducer.Update(new HarborUiState(),
             new HarborAppMsg.KeyInput(ChatAction.InsertNewline,
                 new UiKey(UiKeyCode.Enter, KeyModifierSet.Ctrl)));
-        await Assert.That(result.State.Ui.Input.Text).IsEmpty();
+        await Assert.That(result.State.Workspace.Input.Text).IsEmpty();
     }
 
     [Test]
@@ -327,7 +328,7 @@ public class AppReducerGenericTests
             new HarborAppMsg.KeyInput(ChatAction.Char, UiKey.ForChar('/'))).State;
         var result = HarborAppReducer.Update(typed,
             new HarborAppMsg.KeyInput(ChatAction.Autocomplete, new UiKey(UiKeyCode.Tab)));
-        await Assert.That(result.State.Ui.Input.Text).StartsWith("/");
+        await Assert.That(result.State.Workspace.Input.Text).StartsWith("/");
     }
 
     // ── lifecycle ──────────────────────────────────────────────────────────
@@ -361,11 +362,11 @@ public class AppReducerGenericTests
     [Test]
     public async Task BusyExtension_SuppressesEditingButKeepsScroll()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 3 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ViewportLines = 10, TotalLines = 100, ScrollOffset = 3 } };
 
         var typed = HarborAppReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.Char, UiKey.ForChar('x')), BusyPlugin.Instance);
-        await Assert.That(typed.State.Ui.Input.Text).IsEmpty();
+        await Assert.That(typed.State.Workspace.Input.Text).IsEmpty();
 
         var scrolled = HarborAppReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.ScrollUpLine, new UiKey(UiKeyCode.Up)), BusyPlugin.Instance);
@@ -383,7 +384,7 @@ public class AppReducerGenericTests
     public async Task Extension_AfterHook_FoldsOnTopOfGenericTransition()
     {
         var result = HarborAppReducer.Update(
-            new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 12 } },
+            new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 12 } },
             new HarborAppMsg.ScrollResetToTail(),
             BusyPlugin.Instance);
         await Assert.That(result.State.Ui.ScrollOffset).IsEqualTo(0);

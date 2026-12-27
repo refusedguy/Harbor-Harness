@@ -3,6 +3,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -92,10 +93,10 @@ internal static class WidgetFixtures
     internal static HarborUiState StateWithPrComments(params PrCommentCard[] cards) =>
         new()
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 PrComments = ImmutableDictionary<string, ImmutableArray<PrCommentCard>>.Empty.Add(
-                    "pr-comment-cards", ImmutableArray.Create(cards)),
+                    "pr-comment-cards", ImmutableArray.Create(cards))
             },
         };
 

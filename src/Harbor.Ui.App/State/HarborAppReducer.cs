@@ -63,7 +63,7 @@ public static class HarborAppReducer
     /// </summary>
     private static ReduceResult<HarborUiState, HarborEffect> ReduceGeneric(HarborUiState state, HarborAppMsg msg, bool busy) => msg switch
     {
-        HarborAppMsg.InputText it => HarborEffects.NoOp(state.SetInput(state.Ui.Input.SetText(it.Text))),
+        HarborAppMsg.InputText it => HarborEffects.NoOp(state.SetInput(state.Workspace.Input.SetText(it.Text))),
         HarborAppMsg.Quit => new ReduceResult<HarborUiState, HarborEffect>(state with { Ui = state.Ui with { ShouldQuit = true } }, new HarborEffect.None()),
         HarborAppMsg.Reset => new ReduceResult<HarborUiState, HarborEffect>(new HarborUiState(), new HarborEffect.None()),
         HarborAppMsg.KeyInput k => UpdateKey(state, k, busy),
@@ -80,11 +80,11 @@ public static class HarborAppReducer
         HarborAppMsg.SetPanelDirectory pd => HarborEffects.NoOp(SetPanelDirectory(state, pd.Id, pd.Directory)),
         HarborAppMsg.SetPrComments pc => HarborEffects.NoOp(state with
         {
-            Ui = state.Ui.UpdatePanelField(
+            Workspace = state.Workspace.UpdatePanelField(
                 u => u.PrComments, (u, map) => u with { PrComments = map }, pc.Id, pc.Cards)
         }),
         HarborAppMsg.SetFileTreePending ft => HarborEffects.NoOp(SetFileTree(
-            state, ft.Id, PendingFileTree(state.Ui, ft.Id, ft.Directory))),
+            state, ft.Id, PendingFileTree(state.Workspace, ft.Id, ft.Directory))),
         HarborAppMsg.SetFileTreeLoaded fl => HarborEffects.NoOp(SetFileTree(state, fl.Id, FileTreeSnapshot.Completed(
             fl.Directory,
             fl.Entries,
@@ -116,7 +116,7 @@ public static class HarborAppReducer
         {
             Ui = state.Ui with
             {
-                RegisteredPanelIds = msg.Ids,
+                PanelOrder = msg.Ids,
                 PanelStates = msg.States,
                 PanelSizes = msg.Sizes,
                 FocusedPanelId = focused,
@@ -143,7 +143,10 @@ public static class HarborAppReducer
             string? focused = state.Ui.FocusedPanelId;
             if (focused == id)
                 focused = null;
-            return state with { Ui = state.Ui with { PanelStates = closed, FocusedPanelId = focused } };
+            return state with
+            {
+                Ui = state.Ui with { PanelStates = closed, FocusedPanelId = focused }
+            };
         }
 
         bool hadFocusedPanel = state.Ui.FocusedPanelId is { Length: > 0 } focusedId
@@ -206,7 +209,7 @@ public static class HarborAppReducer
     /// </summary>
     public static HarborUiState CycleFocus(HarborUiState state)
     {
-        var visible = state.Ui.RegisteredPanelIds
+        var visible = state.Ui.PanelOrder
             .Where(id => state.Ui.PanelStates.TryGetValue(id, out var s) && s != TuiPanelState.Hidden)
             .ToList();
         if (visible.Count == 0)
@@ -224,14 +227,13 @@ public static class HarborAppReducer
     public static HarborUiState ResizePanel(HarborUiState state, string id, int delta)
     {
         var ui = state.Ui;
-        if (string.IsNullOrEmpty(id) || !ui.PanelStates.ContainsKey(id) || delta == 0)
+        if (string.IsNullOrEmpty(id) || !state.Ui.PanelStates.ContainsKey(id) || delta == 0)
             return state;
         int current = ui.PanelSizes.TryGetValue(id, out int s) ? s : 0;
         int next = Math.Clamp(current + delta, PanelRegistry.MinSize, PanelRegistry.MaxSize);
         return state with
         {
-            Ui = ui.UpdatePanelField(
-                u => u.PanelSizes, (u, map) => u with { PanelSizes = map }, id, next)
+            Ui = ui with { PanelSizes = ui.PanelSizes.SetItem(id, next) }
         };
     }
 
@@ -246,12 +248,12 @@ public static class HarborAppReducer
         if (string.IsNullOrEmpty(id))
             return state;
         int next = Math.Max(0, cursor);
-        var ui = state.Ui;
-        if (ui.PanelCursors.TryGetValue(id, out int current) && current == next)
+        var workspace = state.Workspace;
+        if (workspace.PanelCursors.TryGetValue(id, out int current) && current == next)
             return state;
         return state with
         {
-            Ui = ui.UpdatePanelField(
+            Workspace = workspace.UpdatePanelField(
                 u => u.PanelCursors, (u, map) => u with { PanelCursors = map }, id, next)
         };
     }
@@ -259,10 +261,10 @@ public static class HarborAppReducer
     /// <summary>
     ///     Store a panel-local directory keyed by panel id and reset its cursor
     ///     to 0 atomically (#360). The filesystem listing itself lives in
-    ///     <see cref="TerminalUiState.FileTrees" />, so this handler is still
+    ///     <see cref="HarborWorkspaceState.FileTrees" />, so this handler is still
     ///     pure — but note what it does NOT do: it does not clear the old
     ///     listing. A listing for a different directory is already inert, because
-    ///     <see cref="TerminalUiState.FileTreeFor" /> only answers for the
+    ///     <see cref="HarborWorkspaceState.FileTreeFor" /> only answers for the
     ///     directory the view is pointed at. Clearing here instead would make
     ///     the panel flash "(loading)" on every navigation step, including
     ///     steps where a perfectly good listing is one keypress away in the
@@ -273,16 +275,16 @@ public static class HarborAppReducer
         if (string.IsNullOrEmpty(id))
             return state;
         string dir = directory ?? string.Empty;
-        var ui = state.Ui;
-        bool sameDir = ui.PanelDirs.TryGetValue(id, out string? current) ? current == dir : dir == string.Empty;
-        bool cursorZero = !ui.PanelCursors.TryGetValue(id, out int cur) || cur == 0;
+        var workspace = state.Workspace;
+        bool sameDir = workspace.PanelDirs.TryGetValue(id, out string? current) ? current == dir : dir == string.Empty;
+        bool cursorZero = !workspace.PanelCursors.TryGetValue(id, out int cur) || cur == 0;
         if (sameDir && cursorZero)
             return state;
-        var dirs = ui.UpdatePanelField(
+        var dirs = workspace.UpdatePanelField(
             u => u.PanelDirs, (u, map) => u with { PanelDirs = map }, id, dir);
         return state with
         {
-            Ui = dirs.UpdatePanelField(
+            Workspace = dirs.UpdatePanelField(
                 u => u.PanelCursors, (u, map) => u with { PanelCursors = map }, id, 0)
         };
     }
@@ -301,8 +303,8 @@ public static class HarborAppReducer
     ///     expansion reload keeps the already-loaded entries on screen with
     ///     <see cref="AsyncStatus.Refreshing"/> so the tree does not blink empty.
     /// </summary>
-    private static FileTreeSnapshot PendingFileTree(TerminalUiState ui, string id, string directory) =>
-        ui.FileTrees.TryGetValue(id, out FileTreeSnapshot? current)
+    private static FileTreeSnapshot PendingFileTree(HarborWorkspaceState workspace, string id, string directory) =>
+        workspace.FileTrees.TryGetValue(id, out FileTreeSnapshot? current)
         && current.Covers(directory)
         && current.Entries.Length > 0
             ? current with { Status = AsyncStatus.Refreshing, Error = null }
@@ -333,16 +335,16 @@ public static class HarborAppReducer
         if (string.IsNullOrEmpty(snapshot.Directory))
             return state;
 
-        var ui = state.Ui;
-        if (!string.Equals(ui.ResolvePanelDirectory(id), snapshot.Directory, StringComparison.Ordinal))
+        var workspace = state.Workspace;
+        if (!string.Equals(workspace.ResolvePanelDirectory(id), snapshot.Directory, StringComparison.Ordinal))
             return state;
 
-        if (ui.FileTrees.TryGetValue(id, out FileTreeSnapshot? current) && current == snapshot)
+        if (workspace.FileTrees.TryGetValue(id, out FileTreeSnapshot? current) && current == snapshot)
             return state;
 
         return state with
         {
-            Ui = ui.UpdatePanelField(
+            Workspace = workspace.UpdatePanelField(
                 u => u.FileTrees, (u, map) => u with { FileTrees = map }, id, snapshot)
         };
     }
@@ -357,8 +359,8 @@ public static class HarborAppReducer
     {
         if (string.IsNullOrEmpty(id))
             return state;
-        var ui = state.Ui;
-        if (!ui.FileTrees.ContainsKey(id))
+        var workspace = state.Workspace;
+        if (!workspace.FileTrees.ContainsKey(id))
             return state;
 
         // SetItem with FileTreeSnapshot.None rather than Remove: the panel's
@@ -368,7 +370,7 @@ public static class HarborAppReducer
         // (a revision bump, a repaint) instead of a no-op the store would drop.
         return state with
         {
-            Ui = ui.UpdatePanelField(
+            Workspace = workspace.UpdatePanelField(
                 u => u.FileTrees, (u, map) => u with { FileTrees = map }, id, FileTreeSnapshot.None)
         };
     }
@@ -387,8 +389,8 @@ public static class HarborAppReducer
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(path))
             return state;
 
-        var ui = state.Ui;
-        ImmutableHashSet<string> current = ui.PanelExpandedDirs.TryGetValue(id, out ImmutableHashSet<string>? set)
+        var workspace = state.Workspace;
+        ImmutableHashSet<string> current = workspace.PanelExpandedDirs.TryGetValue(id, out ImmutableHashSet<string>? set)
             ? set
             : ImmutableHashSet<string>.Empty;
         ImmutableHashSet<string> next = current.Contains(path) ? current.Remove(path) : current.Add(path);
@@ -398,7 +400,7 @@ public static class HarborAppReducer
 
         return state with
         {
-            Ui = ui.UpdatePanelField(
+            Workspace = workspace.UpdatePanelField(
                 u => u.PanelExpandedDirs, (u, map) => u with { PanelExpandedDirs = map }, id, next)
         };
     }

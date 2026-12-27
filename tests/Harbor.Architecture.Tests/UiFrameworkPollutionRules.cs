@@ -28,7 +28,7 @@ internal static class UiFrameworkPollutionProbe
     private static readonly Regex ProductVocabulary = new(
         @"\b(?:"
         + @"ChatDomainState|ChatAppMsg|ChatAppReducer|ChatAction|ChatKeyMap|EnterKeyPolicy|ChatRole|ChatLine|"
-        + @"HarborUiState|HarborAppMsg|HarborAppReducer|HarborChatReducer|HarborChatReducerPlugin|HarborUiStore|HarborEffect\w*|"
+        + @"HarborUiState|HarborWorkspaceState|HarborAppMsg|HarborAppReducer|HarborChatReducer|HarborChatReducerPlugin|HarborUiStore|HarborEffect\w*|"
         + @"QuestionForm\w*|Mascot\w*|AgentPhase|AgentReducer|AgentEvent|AgentState|"
         + @"SessionId|SessionStatus\w*|SessionInfo|SessionTab|SessionTree\w*|SessionSidebar\w*|SessionList\w*|"
         + @"SessionFactory|SessionManager|SessionSwitcher|SessionLifecycle\w*|SessionGitTracker|SessionLog|"
@@ -390,6 +390,11 @@ public sealed class UiFrameworkPollutionRules
                 "src/Harbor.Ui.Framework.Services/Probe.cs",
                 "public sealed record OverlayIds;"))
             .IsTrue().Because("product vocabulary (OverlayIds) is Harbor-specific even without a using");
+
+        await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(
+                "src/Harbor.Ui.Framework.State/Probe.cs",
+                "public sealed record HarborWorkspaceState;"))
+            .IsTrue().Because("the Harbor workspace slice belongs in Harbor.Ui.App, not the generic shell");
 
         // Negative controls: generic primitives, comments and the allowed helper leaf.
         await Assert.That(UiFrameworkPollutionProbe.IsHarborSpecific(

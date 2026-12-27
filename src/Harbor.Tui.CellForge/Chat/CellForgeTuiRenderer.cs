@@ -408,7 +408,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         return base.RenderAsync(@event, ct);
     }
 
-    /// <summary>Composer buffer mirrored from <see cref="HarborUiState.Ui.Input"/> (test seam).</summary>
+    /// <summary>Composer buffer mirrored from <see cref="HarborUiState.Workspace.Input"/> (test seam).</summary>
     internal PromptBuffer PromptBuffer => _mediator.PromptBuffer;
 
     /// <summary>Fallback TEA store (test seam for panel-seeding assertions). The live path reads <see cref="ActiveStore"/>.</summary>

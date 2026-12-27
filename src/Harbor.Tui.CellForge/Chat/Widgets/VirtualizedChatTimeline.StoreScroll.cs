@@ -53,7 +53,7 @@ public sealed partial class VirtualizedChatTimeline
     ///     The viewport name is the handle (#2357): a named region pins only
     ///     its own offset, never another viewport's.
     /// </summary>
-    public static HarborAppMsg ResetToTailMsg(string viewportName = TerminalUiState.DefaultViewport)
+    public static HarborAppMsg ResetToTailMsg(string viewportName = FrameworkUiState.DefaultViewport)
         => new HarborAppMsg.ScrollResetToTail(viewportName);
 
     /// <summary>
@@ -107,7 +107,7 @@ public sealed partial class VirtualizedChatTimeline
     /// re-pinning, so a growing streaming tail cannot yank an unpinned view.
     /// </summary>
     public LayoutOutcome ApplyStoreState(HarborUiState state, int width, int viewportH)
-        => ApplyStoreState(state, width, viewportH, TerminalUiState.DefaultViewport);
+        => ApplyStoreState(state, width, viewportH, FrameworkUiState.DefaultViewport);
 
     /// <summary>
     ///     Named-viewport form of <see cref="ApplyStoreState(HarborUiState, int, int)"/>
@@ -174,7 +174,7 @@ public sealed partial class VirtualizedChatTimeline
     /// host must always dispatch the trailing <c>ScrollClamp</c> (a shrunken
     /// viewport otherwise leaves a stale out-of-range offset).
     /// </summary>
-    public HarborAppMsg[] MeasureMsgs(int viewportH, string viewportName = TerminalUiState.DefaultViewport)
+    public HarborAppMsg[] MeasureMsgs(int viewportH, string viewportName = FrameworkUiState.DefaultViewport)
     {
         int viewH = Math.Max(0, viewportH);
         int total = (int)Math.Min(TotalHeight, int.MaxValue);

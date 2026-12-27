@@ -60,7 +60,8 @@ public class AppReducerTests
     [Test]
     public async Task KeyInput_Submit_AddsUserLineAndPromptsAgent()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("hello", [], -1) } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Input = new InputModel("hello", [], -1) } };
         var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
         await Assert.That(result.State.Chat.Lines.Length).IsEqualTo(1);
         await Assert.That(result.State.Chat.Lines[0].Role).IsEqualTo(ChatRole.User);
@@ -81,9 +82,8 @@ public class AppReducerTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = ["p1"],
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = ["p1"],
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("p1", TuiPanelState.Visible)
             }
         };
@@ -94,7 +94,7 @@ public class AppReducerTests
     [Test]
     public async Task ScrollResetToTail_PinsScrollAndSnapshotsWasRunning()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 10 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 10 } };
         var result = HarborChatReducer.Update(state, new HarborAppMsg.ScrollResetToTail());
         await Assert.That(result.State.Ui.ScrollOffset).IsEqualTo(0);
         // WasRunning mirrors IsAgentRunning (rising-edge invariant) instead

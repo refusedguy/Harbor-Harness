@@ -11,6 +11,7 @@ using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -72,8 +73,8 @@ public class RendererWiringTests
 
         renderer.ProjectStateIntoWidgets(new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 Input = TextModel("draft")
             }
         });
@@ -84,8 +85,8 @@ public class RendererWiringTests
 
         renderer.ProjectStateIntoWidgets(new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 Input = TextModel("draft")
             },
             Chat = ChatDomainState.Empty with
@@ -106,8 +107,8 @@ public class RendererWiringTests
 
         renderer.ProjectStateIntoWidgets(new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with {
                 Input = TextModel("hello")
             }
         });

@@ -322,7 +322,9 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > generic `TuiPanel`/`TuiPanelPlacement`/`TuiPanelState` layout vocabulary in
 > `Harbor.Ui.Framework.State/Panels`, removes the `Harbor.Terminal.Abstractions`
 > `Harbor.Ui.App` carrier edge (the plugin assemblies reference `Harbor.Ui.App`
-> directly), and retargets the plugin layer exceptions; F6 moves the
+> directly), and retargets the plugin layer exceptions; F5d wires the generic
+> `FrameworkUiState` into `HarborUiState.Ui` and splits Harbor workspace/panel
+> data into `HarborWorkspaceState`; F6 moves the
 > Harbor cell widgets (`StatusViewModel`, `MascotPhases`, `ApprovalGateView`,
 > `QuestionFormView`) out of generic `Harbor.Ui.Framework.Rendering` into the CellForge
 > widget layer (`Harbor.Tui.CellForge/Widgets`) and moves `UnicodeDisplayWidth` to
@@ -1559,7 +1561,7 @@ Three layers had to land together:
 
 | Layer | Before | After |
 |---|---|---|
-| State | `_entries` + `_entriesDir` fields, lock-guarded | `HarborUiState.Ui.FileTrees` → `FileTreeSnapshot`, reducer-written |
+| State | `_entries` + `_entriesDir` fields, lock-guarded | `HarborUiState.Workspace.FileTrees` → `FileTreeSnapshot`, reducer-written |
 | Seam | none — the call was inline | Domain `IDirectoryLister`, implemented by `SystemDirectoryLister` (Application) |
 | Cancellation | none | `FileTreeLoader` owns a per-panel `CancellationTokenSource` |
 

@@ -69,7 +69,7 @@ public class SessionStoreBindingTests
         await renderer.RenderAsync(StartWithUser("b", "second"));
 
         await Assert.That(ctxB.Store.State.Chat.Lines.Any(l => l.Text.Contains("second"))).IsTrue();
-        await Assert.That(sessions.GetContext("b")!.Store.State.Ui.RegisteredPanelIds.Length).IsGreaterThan(0);
+        await Assert.That(sessions.GetContext("b")!.Store.State.Ui.PanelOrder.Length).IsGreaterThan(0);
         // The old session store sees nothing from the new session.
         await Assert.That(ctxB.Store.State.Chat.Lines.Any(l => l.Text.Contains("first"))).IsFalse();
         // Projection follows the switch: the new store's running state lands in the shared VM.

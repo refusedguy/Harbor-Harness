@@ -477,15 +477,14 @@ public class CellForgeBuiltinPanelsTests
         _ = registry.Register(new TestPanelProvider("todo-list", "Todo List", "stub"));
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty with {
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
                     .Add("help", TuiPanelState.Focused)
                     .Add("todo-list", TuiPanelState.Visible),
                 PanelSizes = ImmutableDictionary<string, int>.Empty
                     .Add("help", 48)
                     .Add("todo-list", 40),
-                FocusedPanelId = "help",
+                FocusedPanelId = "help"
             },
         });
         var services = new PanelServices { Store = store, PanelRegistry = registry };
@@ -753,17 +752,17 @@ public class CellForgeBuiltinPanelsTests
             [new FileTreeEntry("alpha.txt", dir + "/alpha.txt", false, false)]);
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
                 PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", dir),
-                FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot),
+                FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot)
             },
         });
         var panel = new CellForgeFileTreePanel();
         var ctx = Ctx(store.State, services: new PanelServices { Store = store });
 
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
-        await Assert.That(store.State.Ui.Input.Text).Contains("@/workspace/alpha.txt");
+        await Assert.That(store.State.Workspace.Input.Text).Contains("@/workspace/alpha.txt");
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(0);
     }
 
@@ -796,7 +795,7 @@ public class CellForgeBuiltinPanelsTests
         }
 
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
-        await Assert.That(store.State.Ui.Input.Text).StartsWith("/");
+        await Assert.That(store.State.Workspace.Input.Text).StartsWith("/");
     }
 
     [Test]
@@ -856,10 +855,10 @@ public class CellForgeBuiltinPanelsTests
 
         var state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
                 PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", "/nowhere/loaded-from-state"),
-                FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot),
+                FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot)
             },
         };
 
@@ -875,9 +874,9 @@ public class CellForgeBuiltinPanelsTests
         string dir = Path.Combine(Path.GetTempPath(), "harbor-667-no-such-dir");
         var state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
-                PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", dir),
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
+                PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", dir)
             },
         };
 
@@ -926,12 +925,12 @@ public class CellForgeBuiltinPanelsTests
         string dir = Path.Combine(Path.GetTempPath(), "harbor-667-refresh");
         var state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
                 PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", dir),
                 FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add(
                     "file-tree",
-                    FileTreeSnapshot.Completed(dir, [new FileTreeEntry("x", dir + "/x", false, false)])),
+                    FileTreeSnapshot.Completed(dir, [new FileTreeEntry("x", dir + "/x", false, false)]))
             },
         };
 
@@ -943,7 +942,7 @@ public class CellForgeBuiltinPanelsTests
 
         await Assert.That(panel.OnKey(UiKey.ForChar('r'), ctx)).IsTrue();
 
-        await Assert.That(store.State.Ui.FileTreeFor("file-tree", dir).Status).IsEqualTo(AsyncStatus.Idle)
+        await Assert.That(store.State.Workspace.FileTreeFor("file-tree", dir).Status).IsEqualTo(AsyncStatus.Idle)
             .Because("`r` must drop the listing so the next demand re-loads; a refresh "
                    + "that left the old rows in state would be a no-op with a keypress attached");
     }
@@ -958,12 +957,12 @@ public class CellForgeBuiltinPanelsTests
         string child = Path.Combine(dir, "child");
         var state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
                 PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", dir),
                 FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add(
                     "file-tree",
-                    FileTreeSnapshot.Completed(dir, [new FileTreeEntry("child", child, true, false)])),
+                    FileTreeSnapshot.Completed(dir, [new FileTreeEntry("child", child, true, false)]))
             },
         };
 
@@ -972,9 +971,9 @@ public class CellForgeBuiltinPanelsTests
         bool consumed = panel.OnKey(new UiKey(UiKeyCode.Enter), Ctx(state, services: services));
 
         await Assert.That(consumed).IsTrue();
-        await Assert.That(store.State.Ui.IsFileTreeNodeExpanded("file-tree", child)).IsTrue()
+        await Assert.That(store.State.Workspace.IsFileTreeNodeExpanded("file-tree", child)).IsTrue()
             .Because("Enter must open the directory node in place");
-        await Assert.That(store.State.Ui.PanelDirs.ContainsKey("file-tree")).IsFalse()
+        await Assert.That(store.State.Workspace.PanelDirs.ContainsKey("file-tree")).IsFalse()
             .Because("in-place expansion must not dispatch a directory change");
 
         // A second Enter on the same node collapses it again. Rebuild the visible
@@ -983,10 +982,10 @@ public class CellForgeBuiltinPanelsTests
         var expandedState = store.State;
         var secondState = state with
         {
-            Ui = state.Ui with { PanelExpandedDirs = expandedState.Ui.PanelExpandedDirs }
+            Workspace = state.Workspace with { PanelExpandedDirs = expandedState.Workspace.PanelExpandedDirs }
         };
         _ = panel.OnKey(new UiKey(UiKeyCode.Enter), Ctx(secondState, services: services));
-        await Assert.That(store.State.Ui.IsFileTreeNodeExpanded("file-tree", child)).IsFalse();
+        await Assert.That(store.State.Workspace.IsFileTreeNodeExpanded("file-tree", child)).IsFalse();
     }
 
     [Test]
@@ -1006,8 +1005,8 @@ public class CellForgeBuiltinPanelsTests
         var ctx = Ctx(store.State, services: services);
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), ctx)).IsTrue();
 
-        await Assert.That(store.State.Ui.IsFileTreeNodeExpanded("file-tree", child)).IsTrue();
-        await Assert.That(store.State.Ui.FileTreeFor("file-tree", dir).Status).IsEqualTo(AsyncStatus.Idle)
+        await Assert.That(store.State.Workspace.IsFileTreeNodeExpanded("file-tree", child)).IsTrue();
+        await Assert.That(store.State.Workspace.FileTreeFor("file-tree", dir).Status).IsEqualTo(AsyncStatus.Idle)
             .Because("the expanded directory's children are fetched by the next loader demand");
     }
 
@@ -1031,11 +1030,11 @@ public class CellForgeBuiltinPanelsTests
 
         var state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
                 PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", root),
                 FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot),
-                PanelExpandedDirs = store.State.Ui.PanelExpandedDirs,
+                PanelExpandedDirs = store.State.Workspace.PanelExpandedDirs
             },
         };
 
@@ -1045,7 +1044,7 @@ public class CellForgeBuiltinPanelsTests
         await Assert.That(text).Contains("│   └── leaf.txt");
 
         _ = new CellForgeFileTreePanel().OnKey(UiKey.ForChar('r'), Ctx(state, services: new PanelServices { Store = store }));
-        await Assert.That(store.State.Ui.IsFileTreeNodeExpanded("file-tree", root + "/a")).IsTrue()
+        await Assert.That(store.State.Workspace.IsFileTreeNodeExpanded("file-tree", root + "/a")).IsTrue()
             .Because("refresh invalidates the listing, not which nodes the user opened");
     }
 
@@ -1058,10 +1057,10 @@ public class CellForgeBuiltinPanelsTests
             [new FileTreeEntry(longName, "/long/" + longName, false, false)]);
         var state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
                 PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", "/long"),
-                FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot),
+                FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add("file-tree", snapshot)
             },
         };
 
@@ -1079,14 +1078,14 @@ public class CellForgeBuiltinPanelsTests
         // unloaded, not the stale entries.
         var state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
+            Ui = new FrameworkUiState(),
+            Workspace = new HarborWorkspaceState {
                 PanelDirs = ImmutableDictionary<string, string>.Empty.Add("file-tree", "/nowhere/current"),
                 FileTrees = ImmutableDictionary<string, FileTreeSnapshot>.Empty.Add(
                     "file-tree",
                     FileTreeSnapshot.Completed(
                         "/nowhere/stale",
-                        [new FileTreeEntry("ghost.txt", "/nowhere/stale/ghost.txt", false, false)])),
+                        [new FileTreeEntry("ghost.txt", "/nowhere/stale/ghost.txt", false, false)]))
             },
         };
 

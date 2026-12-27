@@ -69,8 +69,8 @@ public readonly record struct PanelRegistryView(
 ///     <see cref="UiStore" /> / <see cref="HarborAppReducer" /> via
 ///     <see cref="HarborAppMsg.TogglePanel" />, <see cref="HarborAppMsg.FocusPanel" />,
 ///     <see cref="HarborAppMsg.CyclePanelFocus" />, <see cref="HarborAppMsg.ResizePanel" />. The
-///     runtime state itself lives in <see cref="HarborUiState.Ui.PanelStates" /> /
-///     <see cref="HarborUiState.Ui.PanelSizes" /> / <see cref="HarborUiState.Ui.FocusedPanelId" /> — the
+///     runtime state itself lives in <see cref="Harbor.Ui.Framework.State.FrameworkUiState.PanelStates" /> /
+///     <see cref="Harbor.Ui.Framework.State.FrameworkUiState.PanelSizes" /> / <see cref="Harbor.Ui.Framework.State.FrameworkUiState.FocusedPanelId" /> — the
 ///     single source of truth (TEA compliance, §FP-005).
 /// </summary>
 /// <remarks>

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Harbor.Ui.Framework.ViewModels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
@@ -208,6 +209,33 @@ public class GenericUiStoreTests
         await Assert.That(store.State.ScrollOffset).IsEqualTo(4);
         await Assert.That(store.State.ShouldQuit).IsFalse();
         await Assert.That(store.Revision).IsEqualTo(2L);
+    }
+
+    [Test]
+    public async Task FrameworkUiState_ScrollViewportsAndPanelLayout_AreGeneric()
+    {
+        var scrolled = FrameworkUiState.Empty
+            .SetViewportLines(FrameworkUiState.DefaultViewport, 10)
+            .SetTotalLines(FrameworkUiState.DefaultViewport, 100)
+            .SetScroll(FrameworkUiState.DefaultViewport, 60)
+            .SetViewportLines("files", 5)
+            .SetTotalLines("files", 20)
+            .SetScroll("files", 12);
+        var laidOut = scrolled with
+        {
+            PanelOrder = ["help", "logs"],
+            PanelSizes = ImmutableDictionary<string, int>.Empty.Add("help", 48),
+            FocusedPanelId = "help",
+            ShouldQuit = true,
+        };
+
+        await Assert.That(laidOut.ScrollOf(null)).IsEqualTo((60, 10, 100));
+        await Assert.That(laidOut.ScrollOf("files")).IsEqualTo((12, 5, 20));
+        await Assert.That(laidOut.ScrollPercent).IsEqualTo(67);
+        await Assert.That(laidOut.PanelOrder.SequenceEqual(new[] { "help", "logs" })).IsTrue();
+        await Assert.That(laidOut.PanelSizes["help"]).IsEqualTo(48);
+        await Assert.That(laidOut.FocusedPanelId).IsEqualTo("help");
+        await Assert.That(laidOut.ShouldQuit).IsTrue();
     }
 
     [Test]

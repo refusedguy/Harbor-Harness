@@ -723,7 +723,7 @@ public static class TabStripReducer
     ///     back). A panel still listed by a surviving tab is <i>reassigned</i> to
     ///     the nearest surviving owner in tab order and keeps its state, because
     ///     panel state is global while ownership is per tab. Ids the host never
-    ///     seeded into <see cref="HarborUiState.PanelStates" /> are ignored.
+    ///     seeded into <see cref="Harbor.Ui.Framework.State.FrameworkUiState.PanelStates" /> are ignored.
     /// </summary>
     private static HarborUiState ReleaseOwnedPanels(HarborUiState state, SessionTab closed, ImmutableArray<SessionTab> survivors)
     {

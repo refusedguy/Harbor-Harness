@@ -7,6 +7,7 @@ using Harbor.Abstractions.Models;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -79,10 +80,9 @@ public class SingleActivePanelTests
             .SetItem("token-breakdown", TuiPanelState.Visible);
         return new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = ["todo-list", "token-breakdown"],
-                PanelStates = panels,
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = ["todo-list", "token-breakdown"],
+                PanelStates = panels
             },
         };
     }
@@ -117,8 +117,7 @@ public class SingleActivePanelTests
         owner.Register(new CellForgeTokenBreakdownPanel());
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
+            Ui = FrameworkUiState.Empty with {
                 PanelStates = ImmutableDictionary.Create<string, TuiPanelState>(StringComparer.Ordinal)
                     .Add("todo-list", TuiPanelState.Pinned)
                     .Add("token-breakdown", TuiPanelState.Visible)

@@ -4,6 +4,7 @@ using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Benchmarks;
 
 /// <summary>
@@ -62,15 +63,16 @@ public class SelectorMemoizationBenchmark
 
         _state = new HarborUiState
         {
-            Ui = new TerminalUiState
-            {
-                Input = new InputModel("test input", ImmutableArray<string>.Empty, -1),
-                Focus = FocusMode.Input,
+            Ui = new FrameworkUiState {
                 ScrollOffset = 0,
                 ViewportLines = 40,
                 TotalLines = LineCount,
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty,
                 PanelSizes = ImmutableDictionary<string, int>.Empty
+            },
+            Workspace = new HarborWorkspaceState {
+                Input = new InputModel("test input", ImmutableArray<string>.Empty, -1),
+                Focus = FocusMode.Input
             },
             Chat = new ChatDomainState
             {

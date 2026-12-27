@@ -1,4 +1,5 @@
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -103,7 +104,7 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
                 AgentName = storeChat.AgentName,
                 Cost = storeChat.Cost,
             },
-            Ui = new TerminalUiState
+            Ui = new FrameworkUiState
             {
                 ScrollOffset = scrollOffset,
                 ViewportLines = viewportLines,

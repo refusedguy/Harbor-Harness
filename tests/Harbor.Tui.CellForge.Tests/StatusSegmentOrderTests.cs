@@ -4,6 +4,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using TUnit.Core;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -46,7 +47,7 @@ public class StatusSegmentOrderTests
         int viewportLines = 20,
         int totalLines = 100) => new()
         {
-            Ui = TerminalUiState.Empty with
+            Ui = FrameworkUiState.Empty with
             {
                 ScrollOffset = scrollOffset,
                 ViewportLines = viewportLines,

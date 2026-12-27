@@ -14,6 +14,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 internal enum PreviewKind
@@ -844,7 +845,7 @@ internal static class ScreenPreviewHarness
         {
             projectedState = new HarborUiState
             {
-                Ui = TerminalUiState.Empty with
+                Ui = FrameworkUiState.Empty with
                 {
                     ScrollOffset = scenario.ScrollRows > 0 ? 60 : 25,
                     ViewportLines = 20,

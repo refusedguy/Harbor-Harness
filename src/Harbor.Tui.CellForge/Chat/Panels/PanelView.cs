@@ -248,7 +248,7 @@ internal static class PanelKeys
 }
 
 /// <summary>
-///     Per-panel cursor backed by <c>HarborUiState.Ui.PanelCursors</c>, with the same
+///     Per-panel cursor backed by <c>HarborUiState.Workspace.PanelCursors</c>, with the same
 ///     null-store fallback the earlier panels used so degraded hosts/tests still
 ///     move visibly without a store.
 /// </summary>
@@ -259,7 +259,7 @@ internal sealed class PanelCursorState(string id)
 
     public int Read(PanelContext ctx)
     {
-        if (ctx.State.Ui.PanelCursors.TryGetValue(id, out int stored))
+        if (ctx.State.Workspace.PanelCursors.TryGetValue(id, out int stored))
         {
             return Math.Max(0, stored);
         }

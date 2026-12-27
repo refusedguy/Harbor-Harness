@@ -38,7 +38,8 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_FocusModeInput_FocusIsInput()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Focus = FocusMode.Input } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Focus = FocusMode.Input } };
         var screen = _projector.Project(state);
 
         await Assert.That(screen.Focus).IsEqualTo(FocusMode.Input);
@@ -49,10 +50,11 @@ public class DefaultUiProjectorTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                Focus = FocusMode.Panel,
+            Ui = FrameworkUiState.Empty with {
                 FocusedPanelId = "help"
+            },
+            Workspace = HarborWorkspaceState.Empty with {
+                Focus = FocusMode.Panel
             }
         };
         var screen = _projector.Project(state);

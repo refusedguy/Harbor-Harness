@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using Harbor.Ui.App.Projection;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Benchmarks;
 
 /// <summary>
@@ -59,13 +60,14 @@ public class DefaultUiProjectorBenchmark
 
         _state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                Input = new InputModel("test prompt", ImmutableArray<string>.Empty, -1),
-                Focus = FocusMode.Input,
+            Ui = FrameworkUiState.Empty with {
                 ScrollOffset = 0,
                 ViewportLines = 40,
                 TotalLines = LineCount
+            },
+            Workspace = HarborWorkspaceState.Empty with {
+                Input = new InputModel("test prompt", ImmutableArray<string>.Empty, -1),
+                Focus = FocusMode.Input
             },
             Chat = ChatDomainState.Empty with
             {

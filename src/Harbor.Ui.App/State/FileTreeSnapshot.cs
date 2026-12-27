@@ -51,7 +51,7 @@ public sealed record FileTreeEntry(
 ///     because there was nowhere else for it to live. That is not a harmless
 ///     implementation detail: a cache on the render thread can only be filled by
 ///     the render thread, which is precisely why the walk had to happen there.
-///     Moving the entries into <see cref="TerminalUiState.FileTrees" /> is what
+///     Moving the entries into <see cref="HarborWorkspaceState.FileTrees" /> is what
 ///     makes it possible for the walk to happen anywhere at all.
 /// </para>
 /// <para>

@@ -5,6 +5,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.Tests;
 
 public class StatusProjectorTests
@@ -76,11 +77,11 @@ public class StatusProjectorTests
     [Test]
     public async Task ProjectStatusBar_WithScroll_ShowsPercentageOrLive()
     {
-        var scrolledState = new HarborUiState { Ui = TerminalUiState.Empty with { TotalLines = 10, ViewportLines = 5, ScrollOffset = 5 } };
+        var scrolledState = new HarborUiState { Ui = FrameworkUiState.Empty with { TotalLines = 10, ViewportLines = 5, ScrollOffset = 5 } };
         var scrolledModel = StatusProjector.ProjectStatusBar(scrolledState);
         await Assert.That(scrolledModel.Segments.Any(s => s.Text == "scroll 100%")).IsTrue();
 
-        var liveState = new HarborUiState { Ui = TerminalUiState.Empty with { TotalLines = 5, ViewportLines = 5 } };
+        var liveState = new HarborUiState { Ui = FrameworkUiState.Empty with { TotalLines = 5, ViewportLines = 5 } };
         var liveModel = StatusProjector.ProjectStatusBar(liveState);
         await Assert.That(liveModel.Segments.Any(s => s.Text == "live")).IsTrue();
     }

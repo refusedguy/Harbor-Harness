@@ -6,6 +6,7 @@ using TUnit.Assertions;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.Tests;
 
 /// <summary>
@@ -476,11 +477,10 @@ public class TabStripReducerTests
 
         return new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = ids.ToImmutable(),
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = ids.ToImmutable(),
                 PanelStates = states,
-                FocusedPanelId = panels.FirstOrDefault(p => p.State == TuiPanelState.Focused).Id,
+                FocusedPanelId = panels.FirstOrDefault(p => p.State == TuiPanelState.Focused).Id
             },
         };
     }

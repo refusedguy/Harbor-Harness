@@ -177,9 +177,8 @@ public class ChatKeyMapTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = ["whichkey"],
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = ["whichkey"],
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("whichkey", TuiPanelState.Hidden)
             }
         };
@@ -243,9 +242,8 @@ public class ChatKeyMapTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
-            {
-                RegisteredPanelIds = ["jump"],
+            Ui = FrameworkUiState.Empty with {
+                PanelOrder = ["jump"],
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty.SetItem("jump", TuiPanelState.Hidden)
             }
         };

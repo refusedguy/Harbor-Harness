@@ -52,7 +52,7 @@ public class PagedHistoryUiTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with { ScrollOffset = 12 },
+            Ui = FrameworkUiState.Empty with { ScrollOffset = 12 },
             Chat = ChatDomainState.Empty with
             {
                 Lines = ImmutableArray.Create(new ChatLine(ChatRole.User, "newer")),

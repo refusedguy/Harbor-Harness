@@ -7,9 +7,10 @@ namespace Harbor.Ui.App.State;
 
 /// <summary>
 ///     Harbor chat-domain state: transcript, streaming buffers, agent lifecycle,
-///     costs and sessions. Lives next to the generic <see cref="TerminalUiState" />
-///     inside <see cref="HarborUiState" /> so the framework core stays shippable
-///     without AI concerns.
+///     costs and sessions. Lives next to the generic <see cref="FrameworkUiState" />
+///     and the Harbor <see cref="HarborWorkspaceState" /> inside
+///     <see cref="HarborUiState" /> so the framework core stays shippable
+///     without Harbor or AI concerns.
 /// </summary>
 public sealed record ChatDomainState
 {

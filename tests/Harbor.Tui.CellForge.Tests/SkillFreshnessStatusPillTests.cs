@@ -2,6 +2,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -82,7 +83,7 @@ public class SkillFreshnessStatusPillTests
         var ws = new StatusSeg[StatusProjectorPanel.MaxSegments];
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
+            Ui = FrameworkUiState.Empty with
             {
                 ScrollOffset = 5,
                 ViewportLines = 10,

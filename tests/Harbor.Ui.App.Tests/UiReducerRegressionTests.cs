@@ -103,7 +103,8 @@ public class UiReducerRegressionTests
         // Common order: local echo first, AgentStart replay skipped wholesale
         // on the non-empty store — still exactly one echo.
         var submitted = HarborChatReducer.Update(
-            new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("hi", [], -1) } },
+            new HarborUiState { Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with { Input = new InputModel("hi", [], -1) } },
             new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
         var history = new AgentMessage[]
         {

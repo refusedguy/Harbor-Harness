@@ -71,7 +71,7 @@ internal sealed class UiDebugFileTreeLoader : IFileTreeLoader
             return;
         }
 
-        FileTreeSnapshot current = store.State.Ui.FileTreeFor(panelId, directory);
+        FileTreeSnapshot current = store.State.Workspace.FileTreeFor(panelId, directory);
         if (current.Status is AsyncStatus.Success or AsyncStatus.Error)
         {
             return;

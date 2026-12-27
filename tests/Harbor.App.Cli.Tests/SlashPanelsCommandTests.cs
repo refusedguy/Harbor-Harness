@@ -27,6 +27,7 @@ using FakeSessionStoreBase = Harbor.TestKit.Generated.FakeSessionStore; // #1769
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -144,9 +145,8 @@ public class SlashPanelsCommandTests
 
     private static HarborUiState SeededPanelsState() => new()
     {
-        Ui = TerminalUiState.Empty with
-        {
-            RegisteredPanelIds = ["todo", "logs"],
+        Ui = FrameworkUiState.Empty with {
+            PanelOrder = ["todo", "logs"],
             PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
                 .SetItem("todo", TuiPanelState.Visible)
                 .SetItem("logs", TuiPanelState.Hidden)

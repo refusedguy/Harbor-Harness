@@ -55,7 +55,7 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
         lines.Add(PanelView.Section("PANELS"));
         int actionIndex = 0;
         IReadOnlyList<IPanelProvider> panels = ctx.Deps.PanelRegistry?.All ?? Array.Empty<IPanelProvider>();
-        bool seeded = ctx.State.Ui.RegisteredPanelIds.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
+        bool seeded = ctx.State.Ui.PanelOrder.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
         var panelRows = new List<(string Slot, string Label, string State, bool Selected)>(panels.Count);
         for (int i = 0; i < panels.Count; i++)
         {
@@ -168,7 +168,7 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
                 }
                 else
                 {
-                    string existing = ctx.State.Ui.Input.Text;
+                    string existing = ctx.State.Workspace.Input.Text;
                     string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
                     _ = store.Dispatch(new HarborAppMsg.InputText(existing + separator + action.Value + " "));
                 }
@@ -213,7 +213,7 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
     {
         var actions = new List<HelpAction>(24);
         IReadOnlyList<IPanelProvider> panels = ctx.Deps.PanelRegistry?.All ?? Array.Empty<IPanelProvider>();
-        bool seeded = ctx.State.Ui.RegisteredPanelIds.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
+        bool seeded = ctx.State.Ui.PanelOrder.Length > 0 || ctx.State.Ui.PanelStates.Count > 0;
         for (int i = 0; i < panels.Count; i++)
         {
             IPanelProvider panel = panels[i];

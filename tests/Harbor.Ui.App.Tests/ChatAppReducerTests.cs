@@ -70,7 +70,7 @@ public class ChatAppReducerTests
     {
         var result = HarborChatReducer.Update(Running,
             new HarborAppMsg.KeyInput(ChatAction.Char, UiKey.ForChar('x')));
-        await Assert.That(result.State.Ui.Input.Text).IsEmpty();
+        await Assert.That(result.State.Workspace.Input.Text).IsEmpty();
     }
 
     [Test]
@@ -78,12 +78,13 @@ public class ChatAppReducerTests
     {
         var state = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with { Input = new InputModel("hi", [], -1) },
+            Ui = FrameworkUiState.Empty,
+            Workspace = HarborWorkspaceState.Empty with { Input = new InputModel("hi", [], -1) },
             Chat = ChatDomainState.Empty with { IsAgentRunning = true, Status = "running" }
         };
         var result = HarborChatReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
-        await Assert.That(result.State.Ui.Input.Text).IsEqualTo("hi");
+        await Assert.That(result.State.Workspace.Input.Text).IsEqualTo("hi");
         await Assert.That(result.Effect).IsTypeOf<HarborEffect.None>();
     }
 
@@ -106,7 +107,8 @@ public class ChatAppReducerTests
     [Test]
     public async Task KeyInput_Submit_SlashCommandEmitsRunSlash()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("/models", [], -1) } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Input = new InputModel("/models", [], -1) } };
         var result = HarborChatReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
         await Assert.That(result.Effect).IsTypeOf<HarborEffect.RunSlash>();
@@ -115,7 +117,8 @@ public class ChatAppReducerTests
     [Test]
     public async Task KeyInput_Submit_ExitWordEmitsQuitApp()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("quit", [], -1) } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty,
+        Workspace = HarborWorkspaceState.Empty with { Input = new InputModel("quit", [], -1) } };
         var result = HarborChatReducer.Update(state,
             new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
         await Assert.That(result.Effect).IsTypeOf<HarborEffect.QuitApp>();
@@ -152,7 +155,7 @@ public class ChatAppReducerTests
     [Test]
     public async Task AgentStart_PinsScrollToTail_AndReplaysEmptyTranscript()
     {
-        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 40 } };
+        var state = new HarborUiState { Ui = FrameworkUiState.Empty with { ScrollOffset = 40 } };
         var history = new AgentMessage[]
         {
             TestMessages.User("hi", id: "u1", sessionId: "s", model: "m"),

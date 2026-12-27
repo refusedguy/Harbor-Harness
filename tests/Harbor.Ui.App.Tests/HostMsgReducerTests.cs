@@ -73,7 +73,7 @@ public class HostMsgReducerTests
     public async Task InputText_ReplacesInputBoxContent()
     {
         var result = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.InputText("/models"));
-        await Assert.That(result.State.Ui.Input.Text).IsEqualTo("/models");
+        await Assert.That(result.State.Workspace.Input.Text).IsEqualTo("/models");
     }
 
     [Test]

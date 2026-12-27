@@ -74,10 +74,10 @@ public class PanelWiringTests
         await renderer.InitializeAsync();
 
         var state = renderer.Store.State;
-        await Assert.That(state.Ui.RegisteredPanelIds.Length).IsEqualTo(ExpectedOrder.Length);
+        await Assert.That(state.Ui.PanelOrder.Length).IsEqualTo(ExpectedOrder.Length);
         for (int i = 0; i < ExpectedOrder.Length; i++)
         {
-            await Assert.That(state.Ui.RegisteredPanelIds[i]).IsEqualTo(ExpectedOrder[i]);
+            await Assert.That(state.Ui.PanelOrder[i]).IsEqualTo(ExpectedOrder[i]);
         }
 
         foreach (string id in ExpectedOrder)
