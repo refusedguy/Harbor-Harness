@@ -51,15 +51,8 @@ public class AttachUxTests
 
         var client = new AttachFakeClient(session, history);
         using var clientHost = new HarborClientHost(client);
-        clientHost.Sessions.SetActiveSession(session);
         var stream = new GatedReadStream();
-        using var rig = ReplTestRig.Create(
-            inputStream: stream,
-            sessionStore: new HarborClientHostSessionStore(clientHost),
-            session: session,
-            eventBus: clientHost,
-            agent: new HarborClientHostAgent(clientHost),
-            clientHost: clientHost);
+        using var rig = CreateHostRig(clientHost, session, stream);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -103,15 +96,8 @@ public class AttachUxTests
         Session session = ReplTestRig.MakeSession("attach-empty-history", "Empty history");
         var client = new AttachFakeClient(session, []);
         using var clientHost = new HarborClientHost(client);
-        clientHost.Sessions.SetActiveSession(session);
         var stream = new GatedReadStream();
-        using var rig = ReplTestRig.Create(
-            inputStream: stream,
-            sessionStore: new HarborClientHostSessionStore(clientHost),
-            session: session,
-            eventBus: clientHost,
-            agent: new HarborClientHostAgent(clientHost),
-            clientHost: clientHost);
+        using var rig = CreateHostRig(clientHost, session, stream);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -142,15 +128,8 @@ public class AttachUxTests
             reconnecting,
             cachedHistory: reconnecting.GetCachedHistory,
             historyGeneration: () => reconnecting.HistoryGeneration);
-        clientHost.Sessions.SetActiveSession(session);
         var stream = new GatedReadStream();
-        using var rig = ReplTestRig.Create(
-            inputStream: stream,
-            sessionStore: new HarborClientHostSessionStore(clientHost),
-            session: session,
-            eventBus: clientHost,
-            agent: new HarborClientHostAgent(clientHost),
-            clientHost: clientHost);
+        using var rig = CreateHostRig(clientHost, session, stream);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -290,6 +269,19 @@ public class AttachUxTests
         await Assert.That(status.RetryAt).IsEqualTo(now.AddSeconds(3));
         await Assert.That(ConnectionStatus.Connected.IsReconnecting).IsFalse();
         await Assert.That(ConnectionStatus.Connected.Phase).IsEqualTo(ConnectionPhase.Connected);
+    }
+
+    private static ReplTestRig CreateHostRig(
+        HarborClientHost clientHost, Session session, GatedReadStream stream)
+    {
+        clientHost.Sessions.SetActiveSession(session);
+        return ReplTestRig.Create(
+            inputStream: stream,
+            sessionStore: new HarborClientHostSessionStore(clientHost),
+            session: session,
+            eventBus: clientHost,
+            agent: new HarborClientHostAgent(clientHost),
+            clientHost: clientHost);
     }
 
     private sealed class AttachFakeClient : IHarborClient

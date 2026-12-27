@@ -20,24 +20,40 @@ namespace Harbor.App.Cli.Tests;
 /// </summary>
 public class AttachEventBusHistoryCacheTests
 {
+    private static HarborClientHost CreateHost(
+        IHarborClient client,
+        string sessionId,
+        out ChannelReader<AgentEvent> accepted,
+        ReconnectingHarborClient? reconnecting = null)
+    {
+        HarborClientHost host = reconnecting is null
+            ? new HarborClientHost(client)
+            : new HarborClientHost(
+                reconnecting,
+                cachedHistory: reconnecting.GetCachedHistory,
+                historyGeneration: () => reconnecting.HistoryGeneration);
+        host.Sessions.SetActiveSession(sessionId);
+        var channel = Channel.CreateUnbounded<AgentEvent>();
+        _ = host.Subscribe((evt, _) =>
+        {
+            channel.Writer.TryWrite(evt);
+            return ValueTask.CompletedTask;
+        });
+        accepted = channel.Reader;
+        return host;
+    }
+
     [Test]
     public async Task AgentStarted_RepeatedRuns_FetchesHistoryOnlyOnce()
     {
         var client = new HistoryClient();
         client.Histories["s1"] = [TestMessages.User("hello", id: "u1", sessionId: "s1")];
-        using var host = new HarborClientHost(client);
-        host.Sessions.SetActiveSession("s1");
-        var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = host.Subscribe((evt, _) =>
-        {
-            accepted.Writer.TryWrite(evt);
-            return ValueTask.CompletedTask;
-        });
+        using var host = CreateHost(client, "s1", out ChannelReader<AgentEvent> accepted);
 
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent first = await NextStartAsync(accepted.Reader);
+        AgentStartEvent first = await NextStartAsync(accepted);
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent second = await NextStartAsync(accepted.Reader);
+        AgentStartEvent second = await NextStartAsync(accepted);
 
         await Assert.That(first.Messages.Count).IsEqualTo(1);
         await Assert.That(second.Messages.Count).IsEqualTo(1);
@@ -56,22 +72,12 @@ public class AttachEventBusHistoryCacheTests
         await Assert.That(handshake).IsSuccessful();
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(1);
 
-        using var host = new HarborClientHost(
-            reconnecting,
-            cachedHistory: reconnecting.GetCachedHistory,
-            historyGeneration: () => reconnecting.HistoryGeneration);
-        host.Sessions.SetActiveSession("s1");
-        var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = host.Subscribe((evt, _) =>
-        {
-            accepted.Writer.TryWrite(evt);
-            return ValueTask.CompletedTask;
-        });
+        using var host = CreateHost(client, "s1", out ChannelReader<AgentEvent> accepted, reconnecting);
 
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent first = await NextStartAsync(accepted.Reader);
+        AgentStartEvent first = await NextStartAsync(accepted);
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent second = await NextStartAsync(accepted.Reader);
+        AgentStartEvent second = await NextStartAsync(accepted);
 
         await Assert.That(first.Messages.Count).IsEqualTo(1);
         await Assert.That(second.Messages.Count).IsEqualTo(1);
@@ -90,20 +96,10 @@ public class AttachEventBusHistoryCacheTests
         Result<IReadOnlyList<AgentMessage>> handshake = await reconnecting.GetMessagesAsync("s1");
         await Assert.That(handshake).IsSuccessful();
 
-        using var host = new HarborClientHost(
-            reconnecting,
-            cachedHistory: reconnecting.GetCachedHistory,
-            historyGeneration: () => reconnecting.HistoryGeneration);
-        host.Sessions.SetActiveSession("s1");
-        var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = host.Subscribe((evt, _) =>
-        {
-            accepted.Writer.TryWrite(evt);
-            return ValueTask.CompletedTask;
-        });
+        using var host = CreateHost(client, "s1", out ChannelReader<AgentEvent> accepted, reconnecting);
 
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent cached = await NextStartAsync(accepted.Reader);
+        AgentStartEvent cached = await NextStartAsync(accepted);
         await Assert.That(cached.Messages.Count).IsEqualTo(1);
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(1);
 
@@ -115,9 +111,9 @@ public class AttachEventBusHistoryCacheTests
         ];
 
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent refreshed = await NextStartAsync(accepted.Reader);
+        AgentStartEvent refreshed = await NextStartAsync(accepted);
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent reused = await NextStartAsync(accepted.Reader);
+        AgentStartEvent reused = await NextStartAsync(accepted);
 
         await Assert.That(refreshed.Messages.Count).IsEqualTo(2)
             .Because("the reconnect must not serve the pre-drop history");
@@ -134,33 +130,23 @@ public class AttachEventBusHistoryCacheTests
         var reconnecting = new ReconnectingHarborClient(client, NullLogger.Instance);
         await reconnecting.GetMessagesAsync("s1");
 
-        using var host = new HarborClientHost(
-            reconnecting,
-            cachedHistory: reconnecting.GetCachedHistory,
-            historyGeneration: () => reconnecting.HistoryGeneration);
-        host.Sessions.SetActiveSession("s1");
-        var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = host.Subscribe((evt, _) =>
-        {
-            accepted.Writer.TryWrite(evt);
-            return ValueTask.CompletedTask;
-        });
+        using var host = CreateHost(client, "s1", out ChannelReader<AgentEvent> accepted, reconnecting);
 
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent first = await NextStartAsync(accepted.Reader);
+        AgentStartEvent first = await NextStartAsync(accepted);
         await Assert.That(((UserMessage)first.Messages.Single()).Content).IsEqualTo("one");
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(1);
 
         await reconnecting.GetMessagesAsync("s2");
         host.Sessions.SetActiveSession("s2");
         client.Publish(new HarborEvent.AgentStarted("s2"));
-        AgentStartEvent second = await NextStartAsync(accepted.Reader);
+        AgentStartEvent second = await NextStartAsync(accepted);
         await Assert.That(((UserMessage)second.Messages.Single()).Content).IsEqualTo("two");
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(2);
 
         host.Sessions.SetActiveSession("s1");
         client.Publish(new HarborEvent.AgentStarted("s1"));
-        AgentStartEvent switchedBack = await NextStartAsync(accepted.Reader);
+        AgentStartEvent switchedBack = await NextStartAsync(accepted);
         await Assert.That(((UserMessage)switchedBack.Messages.Single()).Content).IsEqualTo("one")
             .Because("a session switch must never reuse the other session's cached history");
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(3);

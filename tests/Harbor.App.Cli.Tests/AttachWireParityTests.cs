@@ -193,22 +193,30 @@ public class AttachWireParityTests
     private static string LiveText(ChatTimelinePanel panel) =>
         ((StreamingMarkdownBlock)panel.Timeline.BlockAt(0)).RawText().TrimEnd('\n');
 
+    private static (ChatTimelinePanel Panel, ChatScreenBridge Bridge, ChannelReader<AgentEvent> Accepted)
+        CreateCadenceProbe(HarborClientHost host, string sessionId)
+    {
+        host.Sessions.SetActiveSession(sessionId);
+        var panel = new ChatTimelinePanel("chat", 60, 8);
+        var bridge = new ChatScreenBridge(
+            host, panel, new StatusViewModel { Model = "remote/model" }, autoSubscribe: false);
+        var accepted = Channel.CreateUnbounded<AgentEvent>();
+        _ = host.Subscribe(async (evt, ct) =>
+        {
+            await bridge.AcceptAsync(evt, ct).ConfigureAwait(false);
+            accepted.Writer.TryWrite(evt);
+        });
+        return (panel, bridge, accepted.Reader);
+    }
+
     [Test]
     public async Task AttachEventBus_SlowRemoteProvider_RevealsPartialTailProgressively()
     {
         const string sessionId = "attach-cadence-slow";
         var client = new StubWireClient();
         using var eventBus = new HarborClientHost(client);
-        eventBus.Sessions.SetActiveSession(sessionId);
-        var panel = new ChatTimelinePanel("chat", 60, 8);
-        using var bridge = new ChatScreenBridge(
-            eventBus, panel, new StatusViewModel { Model = "remote/model" }, autoSubscribe: false);
-        var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = eventBus.Subscribe(async (evt, ct) =>
-        {
-            await bridge.AcceptAsync(evt, ct).ConfigureAwait(false);
-            accepted.Writer.TryWrite(evt);
-        });
+        var (panel, bridge, accepted) = CreateCadenceProbe(eventBus, sessionId);
+        using var bridgeScope = bridge;
 
         var partial = AssistantMessage.Empty(sessionId, "remote-model");
         client.Publish(new HarborEvent.AgentStarted(sessionId));
@@ -250,16 +258,8 @@ public class AttachWireParityTests
         const string sessionId = "attach-cadence-burst";
         var client = new StubWireClient();
         using var eventBus = new HarborClientHost(client);
-        eventBus.Sessions.SetActiveSession(sessionId);
-        var panel = new ChatTimelinePanel("chat", 60, 8);
-        using var bridge = new ChatScreenBridge(
-            eventBus, panel, new StatusViewModel { Model = "remote/model" }, autoSubscribe: false);
-        var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = eventBus.Subscribe(async (evt, ct) =>
-        {
-            await bridge.AcceptAsync(evt, ct).ConfigureAwait(false);
-            accepted.Writer.TryWrite(evt);
-        });
+        var (panel, bridge, accepted) = CreateCadenceProbe(eventBus, sessionId);
+        using var bridgeScope = bridge;
 
         client.Publish(new HarborEvent.AgentStarted(sessionId));
         await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<AgentStartEvent>();

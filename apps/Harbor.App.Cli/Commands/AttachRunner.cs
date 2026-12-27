@@ -437,7 +437,7 @@ internal static class AttachRunner
     ///     <paramref name="newSession" /> asks for a fresh one, otherwise a new
     ///     session created on the daemon.
     /// </summary>
-    internal static async Task<Result<Session>> ResolveSessionAsync(
+    internal static Task<Result<Session>> ResolveSessionAsync(
         IHarborClient client,
         string? sessionId,
         string directory,
@@ -448,58 +448,15 @@ internal static class AttachRunner
         CancellationToken ct = default)
     {
         Ensure.NotNull(client);
-        if (!string.IsNullOrWhiteSpace(sessionId))
-        {
-            Result<Session> existing = await client.GetSessionAsync(sessionId, ct).ConfigureAwait(false);
-            return existing.MapError(error => $"session '{sessionId}' not found: {error}");
-        }
-
-        if (!newSession)
-        {
-            Result<IReadOnlyList<Session>> listed = await client.ListSessionsAsync(ct).ConfigureAwait(false);
-            if (!listed.IsSuccess)
-            {
-                return listed
-                    .MapError(error => $"could not list sessions: {error}")
-                    .ConvertFailure<Session>();
-            }
-
-            string normalizedDirectory = NormalizeDirectory(directory);
-            Session? mostRecent = null;
-            IReadOnlyList<Session> sessions = listed.Value;
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                Session candidate = sessions[i];
-                if (candidate.IsSubagent()
-                    || !string.Equals(NormalizeDirectory(candidate.Directory), normalizedDirectory, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (mostRecent is null || candidate.UpdatedAt > mostRecent.UpdatedAt)
-                {
-                    mostRecent = candidate;
-                }
-            }
-
-            if (mostRecent is not null)
-            {
-                return Result.Success(mostRecent);
-            }
-        }
-
-        return await client.CreateSessionAsync(directory, agent, provider, model, ct).ConfigureAwait(false);
-    }
-
-    private static string NormalizeDirectory(string directory)
-    {
-        if (string.IsNullOrWhiteSpace(directory))
-        {
-            return string.Empty;
-        }
-
-        string trimmed = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        return trimmed.Length == 0 ? directory : trimmed;
+        return SessionController.ResolveAsync(
+            client,
+            sessionId,
+            directory,
+            agent,
+            provider,
+            model,
+            newSession,
+            ct);
     }
 
     internal static Result ApplyModelOverride(HarborConfig config, string? envModel, ILogger logger)

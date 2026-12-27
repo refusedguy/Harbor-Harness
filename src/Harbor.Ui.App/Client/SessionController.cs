@@ -18,8 +18,8 @@ public sealed class SessionController
 {
     private readonly IHarborSessionClient _client;
     private readonly HarborUiStore _store;
-    private readonly Func<string, Maybe<IReadOnlyList<AgentMessage>>>? _cachedHistory;
-    private readonly Func<long>? _historyGeneration;
+    private readonly Func<string, Maybe<IReadOnlyList<AgentMessage>>>? _externalHistoryCache;
+    private readonly Func<long>? _externalHistoryGeneration;
     private readonly ILogger? _logger;
     private readonly Lock _historyLock = new();
     private readonly SessionHistoryPager _pager;
@@ -42,8 +42,8 @@ public sealed class SessionController
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _store = store ?? throw new ArgumentNullException(nameof(store));
-        _cachedHistory = cachedHistory;
-        _historyGeneration = historyGeneration;
+        _externalHistoryCache = cachedHistory;
+        _externalHistoryGeneration = historyGeneration;
         _logger = logger;
         _pager = new SessionHistoryPager(client);
     }
@@ -294,7 +294,7 @@ public sealed class SessionController
     public async Task<IReadOnlyList<AgentMessage>> GetHistoryForAgentAsync(
         string sessionId, CancellationToken ct = default)
     {
-        long generation = _historyGeneration?.Invoke() ?? 0L;
+        long generation = _externalHistoryGeneration?.Invoke() ?? 0L;
         long epoch = Volatile.Read(ref _historyEpoch);
         lock (_historyLock)
         {
@@ -307,7 +307,7 @@ public sealed class SessionController
             }
         }
 
-        Maybe<IReadOnlyList<AgentMessage>> external = _cachedHistory?.Invoke(sessionId) ?? Maybe<IReadOnlyList<AgentMessage>>.None;
+        Maybe<IReadOnlyList<AgentMessage>> external = _externalHistoryCache?.Invoke(sessionId) ?? Maybe<IReadOnlyList<AgentMessage>>.None;
         if (external.HasValue)
         {
             StoreHistory(sessionId, external.Value, generation, epoch);
@@ -321,7 +321,7 @@ public sealed class SessionController
                 .ConfigureAwait(false);
             if (messages.IsSuccess)
             {
-                long afterGeneration = _historyGeneration?.Invoke() ?? 0L;
+                long afterGeneration = _externalHistoryGeneration?.Invoke() ?? 0L;
                 long afterEpoch = Volatile.Read(ref _historyEpoch);
                 if (afterGeneration == generation && afterEpoch == epoch)
                 {
