@@ -328,7 +328,7 @@ namespace Harbor.Tui.CellForge.Capabilities;
 		},
 	},
 	{
-		path:          `src/Harbor.Ui.Framework.Projection/Projection/PanelRows.cs`,
+		path:          `src/Harbor.Ui.App/Projection/PanelRows.cs`,
 		note:          `the todo marker vocabulary becomes one table, and the two parallel switches become one lookup`,
 		expectRemoved: 2,
 		pairs: [][2]string{

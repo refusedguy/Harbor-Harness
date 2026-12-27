@@ -11,7 +11,7 @@ namespace Harbor.Application.Diagnostics;
 ///         <b>Why this is here and not in a renderer.</b> Deciding that
 ///         <c>error CS0246: …</c> is an error is COUNTING, and the headless core
 ///         counts. #674 found the same six patterns living in
-///         <c>src/Harbor.Ui.Framework.Projection/Projection/PanelExtractors.cs</c>,
+///         <c>src/Harbor.Ui.App/Projection/PanelExtractors.cs</c>,
 ///         where they parsed the <c>bash</c> tool's output and fed the result
 ///         into the same panel that was supposed to be showing language-server
 ///         diagnostics — which is why that panel had two unrelated things

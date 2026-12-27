@@ -25,7 +25,7 @@ namespace Harbor.Ui.Framework.State;
 ///     <para>
 ///         <b>Why this assembly:</b> <c>Harbor.Ui.Framework.State</c> is the
 ///         only project both the projection layer
-///         (<c>Harbor.Ui.Framework.Projection</c>) and the view-model layer
+///         (<c>Harbor.Ui.App.Projection</c>) and the view-model layer
 ///         (<c>StatusMappers</c>, which the XAML <c>CostToUsdConverter</c> /
 ///         <c>TokensToCompact</c> adapters wrap) already reference. Putting the
 ///         rule here keeps it a single implementation without adding a

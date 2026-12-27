@@ -1,7 +1,7 @@
 using Harbor.Ui.Framework.Diagnostics;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 

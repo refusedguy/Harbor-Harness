@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 public enum UiLineKind
 {

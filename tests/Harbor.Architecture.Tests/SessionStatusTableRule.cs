@@ -145,17 +145,15 @@ internal static partial class SessionStatusTableProbe
     ///     <para>
     ///         <c>SubagentsModel.StatusText</c> spells a fourth copy of the
     ///         labels and had already drifted (<c>Working</c> → "running"). It
-    ///         cannot be collapsed in this issue: the canonical table lives in
-    ///         <c>Harbor.Ui.Framework.ViewModels</c>, and
-    ///         <c>Harbor.Ui.Framework.Projection</c> — the project holding
-    ///         SubagentsModel — does NOT reference ViewModels and is not allowed
-    ///         to (both are Presentation-layer siblings in
-    ///         docs/ARCHITECTURE_LAYERS.md §2). Collapsing it means either
-    ///         adding that edge or relocating the canonical table downwards, and
-    ///         both are larger architectural changes than this issue. Its
-    ///         CellForge test pins "running"; moving the label is a visible
-    ///         output change that needs its own decision. Follow-up, recorded
-    ///         here rather than absorbed silently.
+    ///         was not collapsed in #663 because the canonical table lives in
+    ///         <c>Harbor.Ui.Framework.ViewModels</c> and the old
+    ///         <c>Harbor.Ui.Framework.Projection</c> project did NOT reference
+    ///         ViewModels. ADR-088 F3 moved <c>SubagentsModel</c> to
+    ///         <c>Harbor.Ui.App/Projection</c>, and <c>Harbor.Ui.App</c> now
+    ///         references ViewModels (F2), so StatusMappers is reachable; the
+    ///         label is still pinned as "running" by the CellForge test, and
+    ///         changing that visible output needs its own decision. Follow-up,
+    ///         recorded here rather than absorbed silently.
     ///     </para>
     ///     <para>
     ///         The probe does NOT grade <c>SessionStatus → SessionDotState</c>
@@ -172,11 +170,11 @@ internal static partial class SessionStatusTableProbe
     internal static readonly FrozenDictionary<string, string> KnownDuplicates =
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["src/Harbor.Ui.Framework.Projection/Projection/SubagentsModel.cs"] =
-                "SessionStatus→label copy, drifted (Working→\"running\"). Cannot call " +
-                "StatusMappers: Harbor.Ui.Framework.Projection does not reference " +
-                "Harbor.Ui.Framework.ViewModels and both are Presentation siblings. " +
-                "Needs a cross-project call or a downward move of the canonical table.",
+            ["src/Harbor.Ui.App/Projection/SubagentsModel.cs"] =
+                "SessionStatus→label copy, drifted (Working→\"running\"). Harbor.Ui.App now " +
+                "references Harbor.Ui.Framework.ViewModels after F2/F3, so StatusMappers is " +
+                "reachable, but the \"running\" label is pinned as visible CellForge output; " +
+                "collapsing it needs its own visible-output decision.",
         }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Walks the repository. A missing checkout scans nothing, which the rule reports as a failure.</summary>

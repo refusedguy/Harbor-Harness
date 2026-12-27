@@ -8,7 +8,7 @@ using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Pure transcript extractors backing the builtin panels

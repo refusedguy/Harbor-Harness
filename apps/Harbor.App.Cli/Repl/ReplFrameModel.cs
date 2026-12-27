@@ -48,7 +48,7 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
 
     /// <summary>
     ///     Builds the status snapshot the footer projects from
-    ///     (<see cref="Harbor.Ui.Framework.Projection.StatusProjector" />), reusing <paramref name="prev" />
+    ///     (<see cref="Harbor.Ui.App.Projection.StatusProjector" />), reusing <paramref name="prev" />
     ///     when no projected input changed: the footer caches on reference
     ///     equality, so an identical instance is what makes quiet frames free.
     ///     Internal for the status-projection unit tests (InternalsVisibleTo).

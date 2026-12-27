@@ -5,7 +5,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Ui.Framework.Diagnostics;
 using Harbor.Ui.Framework.State;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Shared plain-text row builders for the builtin panels

@@ -1,5 +1,6 @@
 using System.Diagnostics;
-namespace Harbor.Ui.Framework.Projection;
+using Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 [DebuggerDisplay("{Text,nq}")]
 public readonly record struct StyledSpan(

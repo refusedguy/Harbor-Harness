@@ -21,8 +21,9 @@
 // THE RULE
 // --------
 // The presentation layer may not know what a price is. Inside the presentation
-// trees (every `src/Harbor.Ui.Framework*` and `src/Harbor.Tui.*` project, plus
-// `apps/`) none of the following may appear on a code line:
+// trees (every `src/Harbor.Ui.Framework*`, `src/Harbor.Ui.App*` and
+// `src/Harbor.Tui.*` project, plus `apps/`) none of the following may appear
+// on a code line:
 //
 //   * `Pricing`                      — the per-model rate table itself;
 //   * `CalculateCost`                — the one function that turns usage into money;
@@ -77,7 +78,7 @@
 // --------------------------------
 // `src/Harbor.Terminal.Abstractions` (`StatusBarViewModel.Formatted`) calls
 // `_pricing.CalculateCost(sf.Usage)` and is NOT in the scanned set: the trees are
-// `Harbor.Ui.Framework*` and `Harbor.Tui.*`, and that project is neither. That
+// `Harbor.Ui.Framework*`, `Harbor.Ui.App*` and `Harbor.Tui.*`, and that project is neither. That
 // call is CORRECT — it prices with the model's real, cache-aware rate table
 // rather than with constants — and it is the pre-existing path this issue leaves
 // alone. It is called out here so the exclusion reads as a decision rather than
@@ -110,9 +111,9 @@
 //     report a `Pricing.CalculateCost` line twice and cannot express a
 //     line-precise exemption, so the rule carries its loop.
 //   * The scope is the presentation prefixes (`Harbor.Ui.Framework*`,
-//     `Harbor.Tui.*`, all of `apps/`) as an `InScope` prefix filter — a new
-//     presentation project joins the rule the way the old directory walk
-//     admitted it.
+//     `Harbor.Ui.App*`, `Harbor.Tui.*`, all of `apps/`) as an `InScope` prefix
+//     filter — a new presentation project joins the rule the way the old
+//     directory walk admitted it.
 //   * Outside a checkout the old tests threw (`RequireRepoRoot`); the ban now
 //     passes vacuously there and the discovery floor fails instead — the same
 //     direction (red without a root), one test over rather than an exception.
@@ -194,7 +195,7 @@ public sealed class CostPricedInCoreRules
     ///     scanned whole (it is the composition root of the same layer).
     /// </summary>
     private static readonly string[] PresentationProjectPrefixes =
-        ["Harbor.Ui.Framework", "Harbor.Tui."];
+        ["Harbor.Ui.Framework", "Harbor.Ui.App", "Harbor.Tui."];
 
     /// <summary>
     ///     One line the scan may not read as pricing, and why not. The exemption
@@ -227,6 +228,7 @@ public sealed class CostPricedInCoreRules
         InScope = path =>
             path.StartsWith("apps/", StringComparison.Ordinal)
             || path.StartsWith("src/Harbor.Ui.Framework", StringComparison.Ordinal)
+            || path.StartsWith("src/Harbor.Ui.App", StringComparison.Ordinal)
             || path.StartsWith("src/Harbor.Tui.", StringComparison.Ordinal),
         Forbidden =
         [
@@ -323,7 +325,7 @@ public sealed class CostPricedInCoreRules
         List<string> discovery = ScanRunner.CheckDiscovery(CostRule);
 
         await Assert.That(discovery).IsEmpty()
-            .Because("the Ui.Framework + Tui projects plus apps/ hold far more than 100 C# files, "
+            .Because("the Ui.Framework + Ui.App + Tui projects plus apps/ hold far more than 100 C# files, "
                      + "including both projects the defect lived in; "
                      + "a smaller count means the tree filter broke. "
                      + string.Join("; ", discovery));

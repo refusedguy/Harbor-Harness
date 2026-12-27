@@ -1,7 +1,7 @@
 using System.Text;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 // UI_AND_DESIGN §2.7 Feature 10 (Orca `SkillFreshnessStatusPill.tsx`),
 // issue #23 slice 1: pure skill-freshness model. A skill is "fresh" when the

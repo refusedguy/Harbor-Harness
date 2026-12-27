@@ -9,7 +9,7 @@
 // The core really does write it meaningfully, and #687 was filed because the
 // presentation layer was answering the same question a second time:
 //
-//   src/Harbor.Ui.Framework.Projection/Rendering/ChatStreamingPresenter.cs
+//   src/Harbor.Ui.App/Projection/ChatStreamingPresenter.cs
 //     public SessionStatus DeriveStatus(UiState state)
 //     {
 //         if (state.Chat.IsAgentRunning) return SessionStatus.Working;
@@ -692,7 +692,7 @@ public sealed class SessionStatusSourceRule
             """;
 
         var offenders = new List<SessionStatusDerivationSite>();
-        SessionStatusSourceProbe.ScanSource("src/Harbor.Ui.Framework.Projection/Rendering/Presenter.cs",
+        SessionStatusSourceProbe.ScanSource("src/Harbor.Ui.App/Projection/ChatStreamingPresenter.cs",
             heuristic.Split('\n'), offenders);
         await Assert.That(offenders.Count).IsEqualTo(1)
             .Because("the first snippet is the #687 defect verbatim: a method that RETURNS a "
@@ -700,7 +700,7 @@ public sealed class SessionStatusSourceRule
                    + "matcher or the body walk stopped working and rule A enforces nothing.");
 
         var late = new List<SessionStatusDerivationSite>();
-        SessionStatusSourceProbe.ScanSource("src/Harbor.Ui.Framework.Projection/Rendering/Presenter.cs",
+        SessionStatusSourceProbe.ScanSource("src/Harbor.Ui.App/Projection/ChatStreamingPresenter.cs",
             lateRead.Split('\n'), late);
         await Assert.That(late.Count).IsEqualTo(1)
             .Because("the fifth snippet returns a status whose answer comes from a role read several "
@@ -708,7 +708,7 @@ public sealed class SessionStatusSourceRule
                    + "grade the defect as clean, which is worse than not having the rule.");
 
         var reads = new List<SessionStatusDerivationSite>();
-        SessionStatusSourceProbe.ScanSource("src/Harbor.Ui.Framework.Projection/Rendering/Presenter.cs",
+        SessionStatusSourceProbe.ScanSource("src/Harbor.Ui.App/Projection/ChatStreamingPresenter.cs",
             pureRead.Split('\n'), reads);
         await Assert.That(reads.Count).IsEqualTo(0)
             .Because("the second snippet is the post-fix shape: the status the reducer decided, read "

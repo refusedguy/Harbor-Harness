@@ -167,7 +167,7 @@ func rules() []rule {
 		{
 			id: "tool-name-set",
 			prefixes: []string{
-				"src/Harbor.Ui.Framework.Projection/Projection/PanelExtractors.cs",
+				"src/Harbor.Ui.App/Projection/PanelExtractors.cs",
 				"src/Harbor.Abstractions.Contracts/Permissions/IArgSafetyPolicy.cs",
 			},
 			// new[] { "edit", "write" } — a set of tool names.

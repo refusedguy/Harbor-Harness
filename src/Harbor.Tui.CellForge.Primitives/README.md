@@ -57,7 +57,7 @@ form.AddField("name", "Name");
 
 No reference to `Harbor.Abstractions`, `Harbor.Application`,
 `Harbor.Registries`, `Harbor.AgentRuntime`, `Harbor.SessionContext`,
-`Harbor.Permissions`, `Harbor.Plugins.*`, `Harbor.Ui.Framework.State/Projection/Services/ViewModels/Sessions`
+`Harbor.Permissions`, `Harbor.Plugins.*`, `Harbor.Ui.Framework.State/Services/ViewModels`
 or the `Harbor.Tui.CellForge` chat shell. `Harbor.Ui.Framework.Rendering`
 brings `Harbor.Abstractions.Contracts` transitively, but this project binds no
 type from it.

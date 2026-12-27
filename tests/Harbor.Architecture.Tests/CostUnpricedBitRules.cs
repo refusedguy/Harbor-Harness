@@ -563,7 +563,7 @@ public sealed class CostUnpricedBitRules
         string root = RequireRepoRoot();
 
         string? facts = SourceScan.TryReadAllText(
-            Path.Combine(root, "src/Harbor.Ui.Framework.Projection/Projection/StatusBarFacts.cs"));
+            Path.Combine(root, "src/Harbor.Ui.App/Projection/StatusBarFacts.cs"));
         await Assert.That(facts).IsNotNull()
             .Because("the projection that feeds the status bar must exist; if it moved, update "
                      + "this guard rather than letting the exemption list quietly widen");

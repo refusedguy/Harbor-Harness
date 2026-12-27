@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 
 namespace Harbor.Tui.CellForge.Widgets;
 

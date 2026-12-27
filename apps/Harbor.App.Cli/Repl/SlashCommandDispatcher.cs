@@ -16,7 +16,7 @@ using Harbor.Hosting;
 using Harbor.Terminal.Abstractions;
 using Harbor.Ui.Framework.Commands;
 using Harbor.Ui.App.Commands;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Tools;

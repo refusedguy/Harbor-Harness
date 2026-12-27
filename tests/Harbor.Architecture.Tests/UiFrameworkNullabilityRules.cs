@@ -7,11 +7,12 @@
 // compiler is asked to accept a value nobody assigned.
 //
 // Six of those lived in one class, ProjectionCache in
-// src/Harbor.Ui.Framework.Projection/Projection/DefaultUiProjector.cs. They are
-// now `required`, which makes the compiler state the invariant instead of a
-// comment. This file stops the next contributor from putting one back.
+// src/Harbor.Ui.App/Projection/DefaultUiProjector.cs (moved there by ADR-088
+// F3). They are now `required`, which makes the compiler state the invariant
+// instead of a comment. This file stops the next contributor from putting one back.
 //
-// SCOPE. Deliberately src/Harbor.Ui.Framework* only. The composition root
+// SCOPE. The generic src/Harbor.Ui.Framework* projects plus src/Harbor.Ui.App*
+// (which holds the projection layer after F3). The composition root
 // (src/Harbor.Hosting, HarborCompositionContext) carried the same five members
 // and is gated separately by HostingCompositionNullabilityRules (#562).
 // IAgent.State was the third such lie; #559 removed it by typing the property as
@@ -71,9 +72,9 @@ public class UiFrameworkNullabilityRules
     /// </summary>
     private static readonly string[] SliceTrees =
     [
+        "src/Harbor.Ui.App",
         "src/Harbor.Ui.Framework",
         "src/Harbor.Ui.Framework.Abstractions",
-        "src/Harbor.Ui.Framework.Projection",
         "src/Harbor.Ui.Framework.Rendering",
         "src/Harbor.Ui.Framework.Services",
         "src/Harbor.Ui.Framework.State",
@@ -124,13 +125,16 @@ public class UiFrameworkNullabilityRules
         MinHits = 101,
         MustContain =
         [
-            "src/Harbor.Ui.Framework.Projection/Projection/DefaultUiProjector.cs",
+            "src/Harbor.Ui.App/Projection/DefaultUiProjector.cs",
         ],
     };
 
     /// <summary>Every <c>.cs</c> file under the TEA state layer, sorted for a stable failure message.</summary>
     private static IReadOnlyList<string> EnumerateUiFrameworkSources() =>
-        SourceNullabilityScan.EnumerateSources("Harbor.Ui.Framework*");
+    [
+        .. SourceNullabilityScan.EnumerateSources("Harbor.Ui.Framework*"),
+        .. SourceNullabilityScan.EnumerateSources("Harbor.Ui.App*"),
+    ];
 
     /// <summary>
     ///     No file under <c>src/Harbor.Ui.Framework*/</c> initialises a field or
@@ -150,7 +154,7 @@ public class UiFrameworkNullabilityRules
 
         await Assert.That(violations).IsEmpty()
             .Because(
-                "src/Harbor.Ui.Framework* must not suppress nullable warnings with `null!`. "
+                "src/Harbor.Ui.Framework* and src/Harbor.Ui.App* must not suppress nullable warnings with `null!`. "
                 + "Use `required` when the member is always assigned at a visible construction site, "
                 + "`Maybe<T>` when absence is real and the consumer must branch, or `T?` when there is "
                 + "a working default. See ProjectionCache in DefaultUiProjector.cs for the worked example. "
@@ -174,7 +178,7 @@ public class UiFrameworkNullabilityRules
         await Assert.That(RepoPaths.RepoRoot).IsNotNull()
             .Because("Harbor.slnx must sit above the test host, or the null-forgiving gate checks nothing.");
         await Assert.That(sources.Count).IsGreaterThan(100)
-            .Because($"expected the full TEA slice (>100 files); found {sources.Count}.");
+            .Because($"expected the full TEA slice plus moved projection (>100 files); found {sources.Count}.");
     }
 
     /// <summary>
@@ -255,7 +259,7 @@ public class UiFrameworkNullabilityRules
 
         await Assert.That(discovery).IsEmpty()
             .Because(
-                "src/Harbor.Ui.Framework* holds far more than 100 .cs files including "
+                "src/Harbor.Ui.Framework* plus src/Harbor.Ui.App* holds far more than 100 .cs files including "
                 + "DefaultUiProjector. A count this low — or a scope that stopped seeing that "
                 + "file — means the tree walk broke and the rule above would be reporting 'clean' "
                 + "about nothing. " + string.Join("; ", discovery));

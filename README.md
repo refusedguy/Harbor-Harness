@@ -301,8 +301,10 @@ Infrastructure    Harbor.Storage.{Jsonl,Memory,Sqlite}, Harbor.Providers.{Anthro
                   Harbor.Ipc.{Client,InProcess,Operations,Server},
                   Harbor.Plugins.{Compilation,Hosting,Instantiation,Registration,
                                   Runtime,Storage}
-Presentation      Harbor.Ui.Framework (+ .State/.ViewModels/.Projection/.Rendering/
-                  .Services/.Sessions — TEA-style state/reducers/projection),
+Presentation      Harbor.Ui.App (Harbor ports, strings, palettes, services, session
+                  orchestration and projection — non-packable),
+                  Harbor.Ui.Framework (+ .State/.ViewModels/.Rendering/.Services
+                  — TEA-style state/reducers),
                   Harbor.Desktop.{Abstractions,ViewModels,Shared,Animations},
                   Harbor.DesignSystem, Harbor.Terminal.Abstractions,
                   Harbor.Tui.{AnsiPlain,CellForge,CellForge.Syntax,CellForge.Prompts,CellForge.Primitives,Notifications},

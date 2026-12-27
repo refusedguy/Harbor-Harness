@@ -1,6 +1,6 @@
 # Harbor.Ui.Framework
 
-Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces no code of its own — consumers reference this single project to get the generic TEA/ELM UI framework (State, ViewModels, Services, Projection, Abstractions).
+Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces no code of its own — consumers reference this single project to get the generic TEA/ELM UI framework (State, ViewModels, Services, Abstractions).
 
 ## Layer
 
@@ -14,9 +14,8 @@ Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces n
 | `Harbor.Ui.Framework.State` | TEA state machine: `UiStore`, `UiState`, `AppReducer`, `AppMsg`, panels |
 | `Harbor.Ui.Framework.Services` | Generic platform services: dispatcher, dialogs, theme, toast, file picker, overlays, select/fuzzy helpers |
 | `Harbor.Ui.Framework.ViewModels` | Shared VMs: chat lines, tool calls, diff, session rows, token usage |
-| `Harbor.Ui.Framework.Projection` | Renderer-agnostic projection of `UiState` → `UiScreenModel` |
 
-Harbor product UI code — commands, strings, overlay ids, palette models, file-tree/git/session services and session orchestration — lives in `Harbor.Ui.App` (ADR-088 F1/F2).
+Harbor product UI code — commands, strings, overlay ids, palette models, file-tree/git/session services, session orchestration and the projection layer — lives in `Harbor.Ui.App` (ADR-088 F1/F2/F3).
 
 ## Public API summary
 

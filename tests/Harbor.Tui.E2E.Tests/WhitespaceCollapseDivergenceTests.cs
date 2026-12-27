@@ -1,6 +1,6 @@
 using System.Reflection;
 using Harbor.E2E.Framework;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 

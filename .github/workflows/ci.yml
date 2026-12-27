@@ -575,7 +575,6 @@ jobs:
               - 'src/Harbor.Ui.App/**'
               - 'src/Harbor.Ui.Framework/**'
               - 'src/Harbor.Ui.Framework.Abstractions/**'
-              - 'src/Harbor.Ui.Framework.Projection/**'
               - 'src/Harbor.Ui.Framework.Rendering/**'
               - 'src/Harbor.Ui.Framework.Services/**'
               - 'src/Harbor.Ui.Framework.State/**'

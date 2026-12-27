@@ -6,7 +6,7 @@
 // DRAWING. It therefore has exactly one owner: the headless core. #674 found
 // that it had two, and the second one was a renderer:
 //
-//   1. src/Harbor.Ui.Framework.Projection/Projection/PanelExtractors.cs
+//   1. src/Harbor.Ui.App/Projection/PanelExtractors.cs
 //      (`CollectDiagnostics`) read the transcript's ChatRole.ToolResult lines —
 //      i.e. the OUTPUT OF THE `bash` TOOL — and classified them with six
 //      detector regexes (`\b(CS|MSB)\d{4}\b`, `error\[E\d+\]`, a Python
@@ -488,7 +488,7 @@ public sealed class DiagnosticsClassificationRule
             .Because(
                 "turning raw text into a diagnostic is counting, and counting belongs to the headless "
                 + "core. #674 found the table twice: once in the core detector and once inside "
-                + "src/Harbor.Ui.Framework.Projection/Projection/PanelExtractors.cs, which parsed the "
+                + "src/Harbor.Ui.App/Projection/PanelExtractors.cs, which parsed the "
                 + "`bash` tool's OUTPUT with six regexes and fed the result to the same panel that was "
                 + "meant to show language-server diagnostics. Two classifiers over one feed is how the "
                 + "two concepts got fused, and it is why the real LSP channel was never connected. "

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Harbor.Ui.Framework.Diagnostics;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Logging;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
@@ -313,7 +313,7 @@ public sealed class LogRowFormatTests
     [Test]
     public async Task PanelRows_ProduceRowsTheParserReadsBack_AtEveryLevel()
     {
-        const string Category = "Harbor.Ui.Framework.Projection";
+        const string Category = "Harbor.Ui.App.Projection";
         const string Message = "hello from the diagnostics panel";
         var problems = new List<string>();
 
@@ -376,7 +376,7 @@ public sealed class LogRowFormatTests
         var entry = new DiagnosticEntry(
             new DateTimeOffset(2026, 9, 29, 12, 0, 0, TimeSpan.Zero),
             LogLevel.Information,
-            "Harbor.Ui.Framework.Projection",
+            "Harbor.Ui.App.Projection",
             new string('x', 400));
 
         foreach (int width in new[] { 20, 32, 48, 64, 80, 120, 200 })

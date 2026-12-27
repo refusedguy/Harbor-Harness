@@ -48,7 +48,6 @@
         <Project Path="src/Harbor.Ui.Framework.State/Harbor.Ui.Framework.State.csproj"/>
         <Project Path="src/Harbor.Ui.Framework.ViewModels/Harbor.Ui.Framework.ViewModels.csproj"/>
         <Project Path="src/Harbor.Ui.Framework.Services/Harbor.Ui.Framework.Services.csproj"/>
-        <Project Path="src/Harbor.Ui.Framework.Projection/Harbor.Ui.Framework.Projection.csproj"/>
         <Project Path="src/Harbor.Ui.Framework.Rendering/Harbor.Ui.Framework.Rendering.csproj"/>
     </Folder>
 

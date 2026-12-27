@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Markdown;
 using Harbor.Ui.Framework.Rendering.PerformanceContracts;
 using Harbor.Ui.Framework.State;

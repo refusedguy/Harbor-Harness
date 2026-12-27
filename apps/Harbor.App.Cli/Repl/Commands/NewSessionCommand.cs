@@ -9,7 +9,7 @@ using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Agents;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 

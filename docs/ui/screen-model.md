@@ -8,7 +8,7 @@ function with no I/O, no dispatcher, no framework references.
 
 ## Assembly
 
-`Harbor.Ui.Framework.Projection` (in `src/Harbor.Ui.Framework/Projection/`)
+`Harbor.Ui.App.Projection` (in `src/Harbor.Ui.App/Projection/`)
 
 ## Threading contract
 

@@ -1,7 +1,7 @@
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.State;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     The status bar's <b>cells</b>, projected from <see cref="UiState" />

@@ -4,13 +4,15 @@
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
-    <!-- Existing session-status events use Action<string, ...> signatures retained from
-         Harbor.Ui.Framework.Sessions/Services, which suppressed MA0046; no public API change in F2. -->
+    <!-- Existing session-status events and moved projection signatures use
+         Action<string, ...> signatures retained from Harbor.Ui.Framework.Sessions/Services
+         and Projection, which suppressed MA0046; no public API change in F2/F3. -->
     <NoWarn>$(NoWarn);MA0046</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
+    <ProjectReference Include="..\Harbor.DesignSystem\Harbor.DesignSystem.csproj"/>
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
     <ProjectReference Include="..\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
     <ProjectReference Include="..\Harbor.Ui.Framework.Services\Harbor.Ui.Framework.Services.csproj"/>

@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Models;
 
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     One row of the <see cref="ChatRole" /> presentation table: the header

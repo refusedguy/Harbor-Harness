@@ -1,7 +1,7 @@
 using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Panels;

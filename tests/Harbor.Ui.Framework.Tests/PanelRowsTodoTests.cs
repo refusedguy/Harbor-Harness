@@ -11,7 +11,7 @@
 // It also pins the fallback: a marker the table does not know renders "?" and
 // counts into no bucket, which is what the two switches used to do.
 
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 

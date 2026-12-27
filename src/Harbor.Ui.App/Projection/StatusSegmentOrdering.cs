@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Single home for status-segment ordering: left → center → right, each

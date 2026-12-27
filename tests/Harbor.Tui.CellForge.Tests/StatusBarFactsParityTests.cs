@@ -2,7 +2,7 @@ using System.Globalization;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Tests;
@@ -241,7 +241,7 @@ public class StatusBarFactsParityTests
         // namespace — the footer still reads the projected bar, from there.
         string layout = ReadRepoFile("src", "Harbor.Tui.CellForge", "Chat", "Widgets", "StatusPanel.cs")
             + ReadRepoFile("src", "Harbor.Tui.CellForge", "Chat", "Widgets", "StatusProjectorPanel.cs");
-        string projector = ReadRepoFile("src", "Harbor.Ui.Framework.Projection", "Projection", "StatusProjector.cs");
+        string projector = ReadRepoFile("src", "Harbor.Ui.App", "Projection", "StatusProjector.cs");
 
         // #488 was about a projection that was computed and thrown away: the
         // footer called ProjectStatusBar, read four of six cells back out, and

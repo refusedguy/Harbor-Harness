@@ -1110,6 +1110,30 @@ public sealed class DeadPublicMemberRule
             + "contrib/desktop-avalonia with the desktop stack; the frozen public constant remains "
             + "until a consumer returns or the owner retires it.",
             "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.App.Projection.ChatRolePresentation",
+            "UsesMarkdown",
+            "Moved with ChatRolePresentation from the retired Harbor.Ui.Framework.Projection project; "
+            + "callers read Label/Slot/Describe and no in-tree host asks the markdown flag separately "
+            + "yet. It stays as the complete presentation policy vocabulary until a caller adopts it "
+            + "or the helper is trimmed.",
+            "ADR-088 F3"),
+        new(
+            "Harbor.Ui.App.Projection.ChatRolePresentation",
+            "UnhandledSlot",
+            "Moved with ChatRolePresentation from the retired Harbor.Ui.Framework.Projection project; "
+            + "this is the exhaustive-fallback factory paired with Describe and no in-tree renderer "
+            + "calls it after the legacy renderer copies left the product. It stays until the "
+            + "presentation-table cleanup or a renderer adopts it.",
+            "ADR-088 F3"),
+        new(
+            "Harbor.Ui.App.Projection.PanelRows",
+            "DiagnosticsRows",
+            "Moved with PanelRows from the retired Harbor.Ui.Framework.Projection project; the "
+            + "diagnostics panel now reads rows through the LSP/core path and no in-tree panel calls "
+            + "this helper. It stays as the shared panel-row API until a panel adopts it or the helper "
+            + "is trimmed.",
+            "ADR-088 F3"),
     ];
 
     /// <summary>The live scan of the checkout, computed once.</summary>

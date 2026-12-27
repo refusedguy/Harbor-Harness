@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Projection;
+namespace Harbor.Ui.App.Projection;
 
 // UI_AND_DESIGN §2.7 Feature 9 (Orca `SetupGuideProgressRing.tsx` +
 // `SetupGuideModal.tsx`), issue #23 checklist box, issue #383: pure setup-guide

@@ -28,7 +28,6 @@
     <Project Path="src/Harbor.Storage.Memory/Harbor.Storage.Memory.csproj" />
     <Project Path="src/Harbor.Terminal.Abstractions/Harbor.Terminal.Abstractions.csproj" />
     <Project Path="src/Harbor.Ui.Framework.Abstractions/Harbor.Ui.Framework.Abstractions.csproj" />
-    <Project Path="src/Harbor.Ui.Framework.Projection/Harbor.Ui.Framework.Projection.csproj" />
     <Project Path="src/Harbor.Ui.Framework.Services/Harbor.Ui.Framework.Services.csproj" />
     <Project Path="src/Harbor.Ui.Framework.State/Harbor.Ui.Framework.State.csproj" />
     <Project Path="src/Harbor.Ui.Framework.ViewModels/Harbor.Ui.Framework.ViewModels.csproj" />

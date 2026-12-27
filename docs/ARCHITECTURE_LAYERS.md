@@ -28,8 +28,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    moved desktop projects; see the update note below)           │
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
 │  - Harbor.Ui.App (Harbor UI application layer — ports, strings, │
-│    slash commands, overlay ids, palettes, Harbor services and   │
-│    session orchestration; non-packable)                         │
+│    slash commands, overlay ids, palettes, Harbor services,      │
+│    session orchestration and projection; non-packable)          │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
 │    .Primitives) / Harbor.Tui.CellForge.Effects /                │
@@ -50,19 +50,20 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 ┌─────────────────────────────────────────────────────────────────┐
 │  UI FRAMEWORK (TEA + reusable VMs + components)                 │
 │  - Harbor.Ui.Framework (+ split projects Abstractions/, State/, │
-│    ViewModels/, Rendering/, Projection/, Services/; shell      │
-│    csproj is a meta-package)                                    │
+│    ViewModels/, Rendering/, Services/; shell csproj is a meta-  │
+│    package)                                                     │
 │    State/      (UiStore, UiState{Ui,Chat}, AppMsg/ChatAppMsg,   │
 │                AppReducer/ChatAppReducer — TEA)                 │
 │    ViewModels/ (ChatLineVM, ToolCallVM, TokenUsageVM, ...)      │
-│    Rendering/  (ChatMessageRenderer, ChatStreamingPresenter)    │
+│    Rendering/  (ChatMessageRenderer, chat rendering widgets)    │
 │    Panels/     (dockable panel system)                          │
 │    Services/   (generic contracts/helpers: IDispatcherAdapter,  │
 │                 IThemeService, IToastService, OverlayController,│
 │                 PaletteSelectController, PanelFuzzy)            │
 │    Harbor product UI code (session orchestration, palettes,     │
-│    file-tree/git/status services, strings, commands) lives in   │
-│    Harbor.Ui.App after ADR-088 F1/F2.                           │
+│    file-tree/git/status services, strings, commands and the     │
+│    projection layer) lives in Harbor.Ui.App after ADR-088       │
+│    F1/F2/F3.                                                    │
 │  Depends on: Abstractions + Ui.Framework siblings               │
 │              (circular-dep workaround: #453, ADR-009)           │
 └─────────────────────────────────────────────────────────────────┘
@@ -305,7 +306,9 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > F1 creates the non-packable `Harbor.Ui.App` row and moves Harbor ports, strings,
 > slash commands and overlay ids into it; F2 moves Harbor palettes, file-tree/git/status
 > services and the rest of session orchestration into `Harbor.Ui.App` and deletes the
-> `Harbor.Ui.Framework.Sessions` project; the CellForge host stays a future row. The Phase 0 guardrails
+> `Harbor.Ui.Framework.Sessions` project; F3 moves the projection layer into `Harbor.Ui.App`
+> and deletes the `Harbor.Ui.Framework.Projection` project; the CellForge host stays a
+> future row. The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
 > `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
 > enforced.
@@ -1019,19 +1022,20 @@ does, so a new Presentation project is covered the moment it gets a matrix row.
 **The recorded exception to "exactly one file" — and why it is not removable here.**
 `SessionStatusTableRule` carries the only allowlist in this section:
 `SessionStatusTableProbe.KnownDuplicates`, with exactly one entry,
-`src/Harbor.Ui.Framework.Projection/Projection/SubagentsModel.cs`. So the honest count is
+`src/Harbor.Ui.App/Projection/SubagentsModel.cs`. So the honest count is
 **two tables in the tree, one of them recorded** — the wording above is the rule's
 aspiration, not the whole current tree.
 
 The second table is a real `SessionStatus` → label switch that had already drifted
 (`Working` → `"running"`, where `StatusMappers` says `"working"`), so it is not a
-harmless copy. It survives for a structural reason, and the reason is still true today:
+harmless copy. It survives for a visible-output reason, and the reason is still true today:
 
 - The canonical table lives in `Harbor.Ui.Framework.ViewModels`.
-- `Harbor.Ui.Framework.Projection` does not reference it, and the matrix in §2 puts both
-  in `Layer.Presentation`, so the edge is not available to add.
-- Collapsing it means either a cross-project call or relocating the canonical table
-  downward — an architecture change, not a doc fix.
+- `Harbor.Ui.Framework.Projection` did not reference ViewModels, which blocked the call
+  until ADR-088 F3 moved `SubagentsModel` into `Harbor.Ui.App/Projection`; `Harbor.Ui.App`
+  now references ViewModels (F2), so the structural blocker is gone.
+- Collapsing it means calling `StatusMappers` and accepting a label change, or
+  relocating the canonical table downward — a behavior or architecture change, not a doc fix.
 - `"running"` is pinned as visible CellForge output by
   `CellForgeSubagentsPanelTests.FormatAge_And_StatusText_CoverVocabulary`, so relabelling
   is a visible-output decision owed its own issue.
