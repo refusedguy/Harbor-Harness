@@ -41,7 +41,7 @@ public sealed record DirectoryListing(
 /// </summary>
 /// <remarks>
 /// <para>
-///     <b>Why this contract exists.</b> <c>CellForgeFileTreePanel</c> called
+///     <b>Why this contract exists.</b> <c>HarborFileTreePanel</c> called
 ///     <c>Directory.EnumerateDirectories</c> / <c>EnumerateFiles</c> and read
 ///     <c>FileAttributes</c> from inside <c>Build</c> — that is, from inside a
 ///     painted frame. Three things were missing at once: the listing had no place

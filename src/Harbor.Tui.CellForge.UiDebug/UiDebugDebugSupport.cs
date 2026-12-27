@@ -65,10 +65,17 @@ internal sealed class UiDebugDiagnosticsPanel : IDiagnosticsPanel
     public void Clear() => _entries.Clear();
 }
 
-/// <summary>Deterministic in-memory file tree source for the File Tree panel.</summary>
-internal sealed class UiDebugFileTreeLoader : IFileTreeLoader
+/// <summary>Deterministic in-memory panel-data gateway for the File Tree panel.</summary>
+internal sealed class UiDebugFileTreeLoader : IPanelDataGateway
 {
-    public void Request(string panelId, string directory, HarborUiStore? store)
+    public int InFlightCount => 0;
+
+    public Task<CSharpFunctionalExtensions.Result<Harbor.Ipc.PanelDataResult>> QueryPanelDataAsync(
+        Harbor.Ipc.PanelDataQuery query,
+        CancellationToken ct = default) =>
+        Harbor.Ipc.HarborClientErrors.UnsupportedAsync<Harbor.Ipc.PanelDataResult>(nameof(QueryPanelDataAsync));
+
+    public void RequestFileTree(string panelId, string directory, HarborUiStore? store)
     {
         if (string.IsNullOrEmpty(panelId) || string.IsNullOrEmpty(directory) || store is null)
         {

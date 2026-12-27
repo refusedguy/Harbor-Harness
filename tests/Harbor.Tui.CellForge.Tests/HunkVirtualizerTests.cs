@@ -230,8 +230,8 @@ public class HunkVirtualizerTests
         var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ +added line", "tc1"));
-        string narrow = Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state, width: 80)));
-        string wide = Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state, width: 200)));
+        string narrow = Joined(new HarborDiffPreviewPanel().Build(Ctx(state, width: 80)));
+        string wide = Joined(new HarborDiffPreviewPanel().Build(Ctx(state, width: 200)));
         await Assert.That(narrow).Contains("unified");
         await Assert.That(wide).Contains("split");
         await Assert.That(narrow).Contains("+added line");
@@ -249,7 +249,7 @@ public class HunkVirtualizerTests
         var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/big.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, sb.ToString(), "tc1"));
-        string text = Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state)));
+        string text = Joined(new HarborDiffPreviewPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("virtualized");
         await Assert.That(text).Contains("3100");
     }

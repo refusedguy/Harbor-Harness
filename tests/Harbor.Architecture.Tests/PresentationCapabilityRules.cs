@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Panels;
 // PresentationCapabilityRules.cs — the CAPABILITY half of the layer contract
 // for issue 455, "ARCH-5: Presentation layer performs I/O and spawns
 // processes; no capability rules".
@@ -751,7 +752,7 @@ public sealed class PresentationCapabilityRules
         // ThemeStoreSeamRules is the port's own guard — it fails if a second
         // implementer of that port appears.
         //
-        // #667 RESOLVED: the two CellForgeFileTreePanel rows are GONE too, not
+        // #667 RESOLVED: the two HarborFileTreePanel rows are GONE too, not
         // re-baselined and not narrowed. The panel walked the working directory
         // from `Build`; it now reads `HarborUiState.Workspace.FileTrees` and asks the
         // `IFileTreeLoader` seam for a listing, with the walk itself behind the
@@ -918,15 +919,15 @@ public sealed class PresentationCapabilityRules
 
     private static readonly (string Assembly, string RuleId, string TypeName)[] ResolvedViolations =
     [
-        // #667: CellForgeFileTreePanel listed the working directory from
+        // #667: HarborFileTreePanel listed the working directory from
         // `Build` — i.e. from inside a painted frame. Three layers were missing
         // at once, and all three had to land for the type to lose the
         // capability: the listing now lives in `HarborUiState.Workspace.FileTrees`, the walk
         // lives behind the Domain `IDirectoryLister` port, and
         // `FileTreeLoader` owns the CancellationTokenSource that can actually
         // stop one. See docs/ARCHITECTURE_LAYERS.md §3.
-        ("Harbor.Tui.CellForge", NoFiles, "Harbor.Tui.CellForge.Panels.CellForgeFileTreePanel"),
-        ("Harbor.Tui.CellForge", NoDirectories, "Harbor.Tui.CellForge.Panels.CellForgeFileTreePanel"),
+        ("Harbor.Ui.App", NoFiles, "Harbor.Ui.App.Panels.HarborFileTreePanel"),
+        ("Harbor.Ui.App", NoDirectories, "Harbor.Ui.App.Panels.HarborFileTreePanel"),
     ];
 
     private static readonly Lazy<IReadOnlyDictionary<string, Assembly>> LoadedAssemblies =

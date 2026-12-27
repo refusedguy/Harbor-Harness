@@ -30,7 +30,7 @@ namespace Harbor.Terminal.Abstractions.Plugins;
 ///         <b>To add a plugin panel, implement <c>ITuiPanelPlugin</c></b> and
 ///         register through <c>IPanelRegistry</c> — that axis is live end to end
 ///         (<c>RegisterPanelProvider</c> → <c>PanelRegistryPluginAdapter</c> →
-///         <c>CellForgePanelRegistry</c> → the dock). It paints rows of text, not
+///         <c>HarborPanelCatalog</c> → the dock). It paints rows of text, not
 ///         cells; adding a cell-level widget is a <c>Panel</c> subclass spliced
 ///         into <c>ChatScreen.Build</c>, which is an in-tree change and not a
 ///         plugin one — this seam is closed by #564, not by the #555 freeze that

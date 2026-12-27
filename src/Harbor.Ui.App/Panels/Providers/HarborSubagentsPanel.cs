@@ -1,12 +1,13 @@
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ipc;
 using Harbor.Ui.App.Navigation;
-using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.Panels;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Panels;
 
 /// <summary>
 ///     Cell-native running-subagents panel (opencode Subagents-overlay
@@ -16,7 +17,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     <c>Enter</c>. The list is windowed around the cursor; the transcript
 ///     scrolls with j/k, PgUp/PgDn, Home/End and reloads on r.
 /// </summary>
-public sealed class CellForgeSubagentsPanel : CellForgePanelBase
+public sealed class HarborSubagentsPanel : PanelProviderBase
 {
     /// <summary>Minimum interval between revision-triggered store re-listings.</summary>
     internal const long RefreshThrottleMs = 1500;
@@ -237,7 +238,10 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
             _rowsCache = null;
         }
 
-        if (store is null)
+        bool hasSource = ctx.Deps.SessionClient is not null
+            || ctx.Deps.PanelData is not null
+            || store is not null;
+        if (!hasSource)
         {
             if (!_loaded)
             {
@@ -257,15 +261,9 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
     /// <summary>Kick a store re-listing (completed-task fast path applies inline). Call only under <c>_gate</c>.</summary>
     private void KickRefreshLocked(PanelContext ctx, ISessionStore? store = null)
     {
-        store ??= ctx.Deps.SessionStore;
-        if (store is null)
-        {
-            return;
-        }
-
+        Task<Result<IReadOnlyList<Session>>> task = ListSessionsAsync(ctx, store);
         _refreshRequested = false;
         _lastRefreshTicks = Environment.TickCount64;
-        var task = store.ListAsync();
         if (task.IsCompletedSuccessfully)
         {
             ApplyListResult(task.Result);
@@ -287,6 +285,99 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
                 }
             }
         }, TaskScheduler.Default);
+    }
+
+    private static Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(PanelContext ctx, ISessionStore? store)
+    {
+        if (ctx.Deps.SessionClient is { } client)
+        {
+            return client.ListSessionsAsync();
+        }
+
+        if (ctx.Deps.PanelData is { } panelData)
+        {
+            return ListViaPanelDataAsync(panelData, ctx.State.Chat.ActiveSessionId?.Value);
+        }
+
+        store ??= ctx.Deps.SessionStore;
+        return store is not null
+            ? store.ListAsync()
+            : Task.FromResult(Result.Failure<IReadOnlyList<Session>>("session store unavailable"));
+    }
+
+    private static async Task<Result<IReadOnlyList<Session>>> ListViaPanelDataAsync(
+        IPanelDataGateway panelData,
+        string? activeSessionId)
+    {
+        Result<PanelDataResult> allResult = await panelData.QueryPanelDataAsync(
+            new PanelDataQuery(PanelDataKind.Subagents, Limit: 100)).ConfigureAwait(false);
+        return await allResult.Match(
+            payload => PanelDataDocuments.ParseSubagents(payload.DataJson).Match(
+                document => BuildSessionsFromDocumentAsync(panelData, activeSessionId, document),
+                error => Task.FromResult(Result.Failure<IReadOnlyList<Session>>(error))),
+            error => Task.FromResult(Result.Failure<IReadOnlyList<Session>>(error))).ConfigureAwait(false);
+    }
+
+    private static async Task<Result<IReadOnlyList<Session>>> BuildSessionsFromDocumentAsync(
+        IPanelDataGateway panelData,
+        string? activeSessionId,
+        SubagentsPanelDocument first)
+    {
+        var sessions = new List<Session>(first.Subagents.Length + 4);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        AppendSessions(sessions, seen, first.Subagents);
+        if (!string.IsNullOrWhiteSpace(activeSessionId))
+        {
+            Result<PanelDataResult> childrenResult = await panelData.QueryPanelDataAsync(
+                new PanelDataQuery(PanelDataKind.Subagents, SessionId: activeSessionId, Limit: 100))
+                .ConfigureAwait(false);
+            if (childrenResult.IsSuccess)
+            {
+                Result<SubagentsPanelDocument> childrenDocument =
+                    PanelDataDocuments.ParseSubagents(childrenResult.Value.DataJson);
+                if (childrenDocument.IsSuccess)
+                {
+                    AppendSessions(sessions, seen, childrenDocument.Value.Subagents);
+                }
+            }
+        }
+
+        return Result.Success<IReadOnlyList<Session>>(sessions);
+    }
+
+    private static void AppendSessions(
+        List<Session> sessions,
+        HashSet<string> seen,
+        SubagentPanelEntry[] entries)
+    {
+        for (int i = 0; i < entries.Length; i++)
+        {
+            SubagentPanelEntry entry = entries[i];
+            if (string.IsNullOrEmpty(entry.SessionId) || !seen.Add(entry.SessionId))
+            {
+                continue;
+            }
+
+            SessionStatus status = Enum.TryParse(entry.Status, ignoreCase: true, out SessionStatus parsed)
+                ? parsed
+                : SessionStatus.Idle;
+            DateTimeOffset updated = DateTimeOffset.TryParse(
+                entry.UpdatedAt,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out DateTimeOffset parsedTime)
+                ? parsedTime
+                : DateTimeOffset.UtcNow;
+            Session session = Session.Create("/", entry.Agent, entry.ProviderId, entry.Model, entry.Title) with
+            {
+                Id = entry.SessionId,
+                ParentSessionId = entry.ParentSessionId,
+                Kind = SessionKind.Subagent,
+                Status = status,
+                UpdatedAt = updated,
+            };
+            sessions.Add(session);
+        }
     }
 
     /// <summary>Apply a finished listing to the snapshot. Call only under <c>_gate</c>.</summary>
@@ -322,16 +413,15 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
         _transcriptLoading = true;
         _transcriptWidth = -1;
 
-        var store = ctx.Deps.SessionStore;
-        if (store is null)
+        if (!HasTranscriptSource(ctx))
         {
             _transcriptBody = new List<string> { "(session store unavailable)" };
             _transcriptLoading = false;
             return;
         }
 
+        Task<Result<IReadOnlyList<AgentMessage>>> task = GetMessagesAsync(ctx, row.SessionId);
         string sessionId = row.SessionId;
-        var task = store.GetMessagesAsync(sessionId);
         if (task.IsCompletedSuccessfully)
         {
             ApplyTranscriptResult(task.Result, ctx.Width);
@@ -378,6 +468,24 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
             _transcriptBody = BodyOf(SubagentsModel.TranscriptRows(_transcriptTitle, _transcriptMessages, width));
             _transcriptWidth = width;
         }
+    }
+
+    private static bool HasTranscriptSource(PanelContext ctx) =>
+        ctx.Deps.SessionClient is not null || ctx.Deps.SessionStore is not null;
+
+    private static Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(PanelContext ctx, string sessionId)
+    {
+        if (ctx.Deps.SessionClient is { } client)
+        {
+            return client.GetMessagesAsync(sessionId);
+        }
+
+        if (ctx.Deps.SessionStore is { } store)
+        {
+            return store.GetMessagesAsync(sessionId);
+        }
+
+        return Task.FromResult(Result.Failure<IReadOnlyList<AgentMessage>>("session store unavailable"));
     }
 
     private static List<string> BodyOf(List<string> rows)
@@ -493,14 +601,13 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
             return;
         }
 
-        var store = ctx.Deps.SessionStore;
-        if (store is null)
+        if (!HasTranscriptSource(ctx))
         {
             return;
         }
 
+        Task<Result<IReadOnlyList<AgentMessage>>> task = GetMessagesAsync(ctx, sessionId);
         _transcriptLoading = true;
-        var task = store.GetMessagesAsync(sessionId);
         if (task.IsCompletedSuccessfully)
         {
             ApplyTranscriptResult(task.Result, ctx.Width);

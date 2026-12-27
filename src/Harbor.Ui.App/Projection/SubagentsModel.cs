@@ -30,7 +30,7 @@ public sealed record SubagentRow(
 ///     Pure sub-agents panel model (opencode Subagents-overlay equivalent):
 ///     selects which sessions become rows and formats the read-only transcript.
 ///     BCL + Abstractions only, zero rendering — the CellForge
-///     <c>CellForgeSubagentsPanel</c> drives it and paints from the results.
+///     <c>HarborSubagentsPanel</c> drives it and paints from the results.
 ///     Row selection mirrors the jump-palette seeder idiom: children of the
 ///     active session (by <c>ParentSessionId</c>, any kind) plus every
 ///     sub-agent-kind session, in the store's recency order.
@@ -92,7 +92,7 @@ public static class SubagentsModel
     ///         lives in <c>Harbor.Ui.App.ViewModels</c> and is reachable from this
     ///         file's project after ADR-088 F3/F4, but <c>"running"</c> is pinned as
     ///         visible CellForge output by
-    ///         <c>CellForgeSubagentsPanelTests.FormatAge_And_StatusText_CoverVocabulary</c>,
+    ///         <c>HarborSubagentsPanelTests.FormatAge_And_StatusText_CoverVocabulary</c>,
     ///         so relabelling is a visible-output decision owed its own issue. The
     ///         exception in <c>SessionStatusTableRule.KnownDuplicates</c>
     ///         (<c>tests/Harbor.Architecture.Tests/</c>) is what keeps this switch

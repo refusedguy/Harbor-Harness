@@ -58,7 +58,7 @@ public class ConfigCommandPaletteHumanizationTests
         public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
         public Harbor.Hosting.PluginReloadService? PluginReload => null;
         public IProviderHealthCheck? HealthCheck => null;
-        public IGitQuery? Git => null;
+        public Harbor.Ipc.IHarborPanelDataClient? PanelData => null;
         public void WakeUp() { }
         public void OpenSlashPalette() { }
         public void ToggleVimMode() { }

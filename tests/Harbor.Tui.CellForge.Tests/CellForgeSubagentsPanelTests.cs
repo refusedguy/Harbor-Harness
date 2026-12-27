@@ -19,14 +19,14 @@ using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-///     Contract tests for <see cref="CellForgeSubagentsPanel" /> (opencode
+///     Contract tests for <see cref="HarborSubagentsPanel" /> (opencode
 ///     Subagents-overlay equivalent): identity (<c>subagents</c> id), pure
 ///     <see cref="SubagentsModel" /> row selection (parent→children tree +
 ///     sub-agent kind), status/age formatting, read-only transcript view
 ///     (Enter opens, Esc returns, no composer/input anywhere), and the
 ///     jump-palette hiding of sub-agent sessions.
 /// </summary>
-public class CellForgeSubagentsPanelTests
+public class HarborSubagentsPanelTests
 {
     /// <summary>Multi-session store fake with write counters (read-only assertions).</summary>
     private sealed class RecordingStore : ISessionStore
@@ -154,7 +154,7 @@ public class CellForgeSubagentsPanelTests
     [Test]
     public async Task Contract_Id_Title_Placement_Size()
     {
-        var panel = new CellForgeSubagentsPanel();
+        var panel = new HarborSubagentsPanel();
 
         await Assert.That(panel.Id).IsEqualTo("subagents");
         await Assert.That(panel.Id).IsEqualTo(OverlayIds.Subagents);
@@ -247,7 +247,7 @@ public class CellForgeSubagentsPanelTests
         // #470: typed bag — the session store and the live-status gateway are
         // named fields, so a missing one is visible instead of a silent null.
         var services = new PanelServices { SessionStore = store, Sessions = manager };
-        var panel = new CellForgeSubagentsPanel();
+        var panel = new HarborSubagentsPanel();
 
         string text = Joined(panel.Build(Ctx(WidgetFixtures.StateWithActive("parent"), services)));
 
@@ -263,7 +263,7 @@ public class CellForgeSubagentsPanelTests
         var stored = Sess("sub1", "task(explore): dig", "parent", SessionKind.Subagent, SessionStatus.Done, Now);
         var store = new RecordingStore(new[] { stored });
         var services = new PanelServices { SessionStore = store };
-        var panel = new CellForgeSubagentsPanel();
+        var panel = new HarborSubagentsPanel();
         var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
 
         string first = Joined(panel.Build(ctx));
@@ -287,7 +287,7 @@ public class CellForgeSubagentsPanelTests
         };
         var store = new RecordingStore(new[] { session }, messages);
         var services = new PanelServices { SessionStore = store };
-        var panel = new CellForgeSubagentsPanel();
+        var panel = new HarborSubagentsPanel();
         var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
 
         string list = Joined(panel.Build(ctx));
@@ -316,7 +316,7 @@ public class CellForgeSubagentsPanelTests
         var store = new RecordingStore(new[] { session }, messages);
         var uiStore = SeededSubagentsStore();
         var services = new PanelServices { SessionStore = store, Store = uiStore };
-        var panel = new CellForgeSubagentsPanel();
+        var panel = new HarborSubagentsPanel();
         var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
         var inputBefore = uiStore.State.Workspace.Input;
         long revisionBefore = uiStore.Revision;
@@ -355,7 +355,7 @@ public class CellForgeSubagentsPanelTests
         var uiStore = SeededSubagentsStore();
         // Explicit store: the host puts its UiStore on PanelServices (#470).
         var services = new PanelServices { SessionStore = store, Sessions = manager, Store = uiStore };
-        var panel = new CellForgeSubagentsPanel();
+        var panel = new HarborSubagentsPanel();
         var ctx = new PanelContext(WidgetFixtures.StateWithActive("parent"), 120, 40, services);
 
         _ = panel.Build(ctx);

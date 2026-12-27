@@ -1,5 +1,5 @@
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Git;
+using Harbor.Ipc;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
@@ -58,8 +58,8 @@ internal interface ITuiCommandSurface
     /// <summary>Connection probe for the <c>/providers</c> panel.</summary>
     IProviderHealthCheck? HealthCheck { get; }
 
-    /// <summary>Read-only git facts for the <c>/jump</c> palette's worktree column (#857).</summary>
-    IGitQuery? Git { get; }
+    /// <summary>Panel-data role for read-only panel queries such as the <c>/jump</c> worktree column (#857).</summary>
+    IHarborPanelDataClient? PanelData { get; }
 
     /// <summary>Release check/install state behind About and the update indicator.</summary>
     UpdateService Update { get; }

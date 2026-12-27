@@ -262,7 +262,7 @@ public class RegistrationCompositionTests
     {
         await EnvScope.WithAsync("HARBOR_TUI", null, async () =>
         {
-            using var sp = CompositionFixtures.Compose(new HarborComposeOptions
+            await using var sp = CompositionFixtures.Compose(new HarborComposeOptions
             {
                 HarborDir = TempHarborDir(),
                 DefaultStorageBackend = "memory",

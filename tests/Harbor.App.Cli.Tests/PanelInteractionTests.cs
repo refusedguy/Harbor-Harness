@@ -124,7 +124,7 @@ public class PanelInteractionTests
         var loader = new RecordingFileTreeLoader();
         using var rig = ReplTestRig.Create(
             cols: cols, rows: rows, shell: ShellChromeConfig.Default,
-            diagnostics: diagnostics, fileTrees: loader);
+            diagnostics: diagnostics, panelData: loader);
         Sync(rig, cols, rows);
         var renderer = new ReplFrameRenderer(rig.Runner);
 
@@ -143,11 +143,17 @@ public class PanelInteractionTests
         await Assert.That(loader.Requests.Any(r => r.PanelId == "file-tree")).IsTrue();
     }
 
-    private sealed class RecordingFileTreeLoader : IFileTreeLoader
+    private sealed class RecordingFileTreeLoader : IPanelDataGateway
     {
         public List<(string PanelId, string Directory)> Requests { get; } = [];
 
-        public void Request(string panelId, string directory, HarborUiStore? store) =>
+        public int InFlightCount => 0;
+
+        public Task<CSharpFunctionalExtensions.Result<Harbor.Ipc.PanelDataResult>> QueryPanelDataAsync(
+            Harbor.Ipc.PanelDataQuery query, CancellationToken ct = default) =>
+            Harbor.Ipc.HarborClientErrors.UnsupportedAsync<Harbor.Ipc.PanelDataResult>(nameof(QueryPanelDataAsync));
+
+        public void RequestFileTree(string panelId, string directory, HarborUiStore? store) =>
             Requests.Add((panelId, directory));
 
         public void CancelPanelLoad(string panelId)

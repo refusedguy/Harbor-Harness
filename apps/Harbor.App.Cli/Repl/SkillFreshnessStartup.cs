@@ -7,6 +7,7 @@ using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.DependencyInjection;
+using Harbor.Ui.App.Panels;
 
 namespace Harbor.App.Cli.Repl;
 

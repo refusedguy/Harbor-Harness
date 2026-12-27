@@ -38,7 +38,7 @@ internal sealed class UiDebugHost : IDisposable
     private readonly CommandPaletteController _paletteController;
     private readonly CommandPaletteView _palette;
     private readonly DebugPaletteLayer _paletteLayer;
-    private readonly CellForgePanelRegistry _panels;
+    private readonly HarborPanelCatalog _panels;
     private readonly PanelServices _panelServices;
     private readonly UiDebugSessionStore _sessionStore;
     private readonly UiDebugInlineImageSink? _kittySink;
@@ -118,12 +118,12 @@ internal sealed class UiDebugHost : IDisposable
         _welcome = new WelcomeController(_store);
         _welcome.ApplySettings(initialSettings, startup: true);
         _ = _welcome.ResolveScene(initialSettings, WelcomeSeed);
-        _panels = CellForgePanelRegistry.CreateDefault();
+        _panels = HarborPanelCatalog.CreateDefault();
         _panelServices = new PanelServices
         {
             Store = _store,
             PanelRegistry = _panels.Registry,
-            FileTrees = new UiDebugFileTreeLoader(),
+            PanelData = new UiDebugFileTreeLoader(),
             Diagnostics = new UiDebugDiagnosticsPanel(),
             SessionStore = _sessionStore,
         };
@@ -296,7 +296,7 @@ internal sealed class UiDebugHost : IDisposable
 
     internal DebugPaletteLayer PaletteLayer => _paletteLayer;
 
-    internal CellForgePanelRegistry Panels => _panels;
+    internal HarborPanelCatalog Panels => _panels;
 
     internal PanelServices PanelServices => _panelServices;
 
@@ -548,7 +548,7 @@ internal sealed class UiDebugHost : IDisposable
         if (preload is not null
             && string.Equals(preload.Id, "file-tree", StringComparison.Ordinal))
         {
-            _panelServices.FileTrees?.Request(
+            _panelServices.PanelData?.RequestFileTree(
                 preload.Id,
                 _store.State.Workspace.ResolvePanelDirectory(preload.Id),
                 _store);

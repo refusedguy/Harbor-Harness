@@ -13,7 +13,7 @@ using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-/// CF-E-002 wiring (TOP-1 #27): the renderer owns a <see cref="CellForgePanelRegistry"/>
+/// CF-E-002 wiring (TOP-1 #27): the renderer owns a <see cref="HarborPanelCatalog"/>
 /// with the 10 cell-native builtins in Spectre slot order,
 /// <c>InitializeAsync</c> seeds them into <see cref="HarborUiState"/>,
 /// <see cref="ChatScreenPanelDock"/> draws visible panels through
@@ -167,8 +167,8 @@ public class PanelWiringTests
     [Test]
     public async Task AttachPanels_RightDock_Paints_Side_Panel_Rows()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
@@ -195,8 +195,8 @@ public class PanelWiringTests
     [Test]
     public async Task UpdatePanels_Refreshes_Leaf_Without_Tree_Surgery()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTokenBreakdownPanel());
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
@@ -231,8 +231,8 @@ public class PanelWiringTests
     [Test]
     public async Task UpdatePanels_EmptyProviderSet_ClearsStaleDockPixels()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTokenBreakdownPanel());
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
@@ -269,8 +269,8 @@ public class PanelWiringTests
     [Test]
     public async Task RouteKey_Help_QuestionMark_Toggles_Panel()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeHelpPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborHelpPanel());
         var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("help"));
@@ -287,8 +287,8 @@ public class PanelWiringTests
     [Test]
     public async Task RouteKey_Logs_F12_Toggles_Panel()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeLogsPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborLogsPanel());
         var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("logs"));
@@ -305,8 +305,8 @@ public class PanelWiringTests
     [Test]
     public async Task RouteKey_Unfocused_Panel_Is_Not_Routed()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeHelpPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborHelpPanel());
         var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new HarborAppMsg.TogglePanel("help")); // Visible, never focused
@@ -322,8 +322,8 @@ public class PanelWiringTests
     [Test]
     public async Task RouteKey_Unknown_Registry_Returns_False()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeHelpPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborHelpPanel());
         var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new HarborAppMsg.FocusPanel("help"));
@@ -338,8 +338,8 @@ public class PanelWiringTests
     [Test]
     public async Task RouteKey_Pure_Panel_Delegates_To_Provider()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTokenBreakdownPanel());
         var store = HarborAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new HarborAppMsg.FocusPanel("token-breakdown"));
@@ -355,8 +355,8 @@ public class PanelWiringTests
     [Test]
     public async Task Dock_PaintsStyledRows_OnSidebarPanelSurface()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTodoListPanel());
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
@@ -389,8 +389,8 @@ public class PanelWiringTests
     [Test]
     public async Task PaintBottomStack_Fallback_Paints_Visible_Panels_Under_Timeline()
     {
-        var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTokenBreakdownPanel());
+        var owner = new HarborPanelCatalog();
+        owner.Register(new HarborTokenBreakdownPanel());
         var store = HarborAppReducer.CreateStore(new HarborUiState
         {
             Chat = ChatDomainState.Empty with

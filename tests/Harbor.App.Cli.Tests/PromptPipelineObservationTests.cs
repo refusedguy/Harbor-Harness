@@ -198,7 +198,7 @@ public sealed class PromptPipelineObservationTests
         public IRendererPipeline? RendererPipeline => null;
         public Harbor.Hosting.PluginReloadService? PluginReload => null;
         public IProviderHealthCheck? HealthCheck => null;
-        public IGitQuery? Git => null;
+        public Harbor.Ipc.IHarborPanelDataClient? PanelData => null;
         public IPanelRegistry? PanelRegistry => null;
         public ImageAttachmentStash? Attachments => null;
 

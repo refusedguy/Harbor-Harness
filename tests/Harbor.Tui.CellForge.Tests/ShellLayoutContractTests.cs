@@ -53,7 +53,7 @@ public class ShellLayoutContractTests
 
     private static void OpenDiagnostics(ChatScreen screen, int cols, int rows)
     {
-        var registry = CellForgePanelRegistry.CreateDefault();
+        var registry = HarborPanelCatalog.CreateDefault();
         HarborUiState state = DiagnosticsState();
         ChatScreenPanelDock.AttachPanels(screen, registry.Registry, state, null, cols, rows);
         ChatScreenPanelDock.UpdatePanels(screen, registry.Registry, state, null);
@@ -62,7 +62,7 @@ public class ShellLayoutContractTests
 
     private static void ClosePanels(ChatScreen screen, int cols, int rows)
     {
-        var registry = CellForgePanelRegistry.CreateDefault();
+        var registry = HarborPanelCatalog.CreateDefault();
         var state = new HarborUiState();
         ChatScreenPanelDock.AttachPanels(screen, registry.Registry, state, null, cols, rows);
         ChatScreenPanelDock.UpdatePanels(screen, registry.Registry, state, null);

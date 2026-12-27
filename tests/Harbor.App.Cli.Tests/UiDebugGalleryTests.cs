@@ -6,6 +6,7 @@ using Harbor.Tui.CellForge.Widgets;
 using TUnit.Assertions;
 using TUnit.Core;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Panels;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -24,7 +25,7 @@ public sealed class UiDebugGalleryTests : CafVerbTestBase
         await Assert.That(errors).IsEmpty();
         await Assert.That(UiDebugGallery.All.Count).IsGreaterThan(100);
 
-        CellForgePanelRegistry registry = CellForgePanelRegistry.CreateDefault();
+        HarborPanelCatalog registry = HarborPanelCatalog.CreateDefault();
         foreach (var provider in registry.Registry.All)
         {
             await Assert.That(UiDebugGallery.All.Any(s => s.Tags.Contains("panel:" + provider.Id, StringComparer.OrdinalIgnoreCase))).IsTrue()
