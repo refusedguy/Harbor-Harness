@@ -11,7 +11,9 @@ using Harbor.Application.Permissions;
 using Harbor.Ipc.Client;
 using Harbor.Ipc.InProcess;
 using Harbor.Ipc.Operations;
+using Harbor.Ipc.Protocol;
 using Harbor.Ipc.Server;
+using Harbor.Ipc.Transport;
 using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -45,6 +47,15 @@ public class InteractionBrokerIntegrationTests
             [new UserQuestion("approach", "Which approach?", "Plan", [new UserQuestionOption("A", "first")])],
             TimeSpan.FromSeconds(10));
 
+    private static ApprovalReply ApprovalReply(InteractionRequest payload, bool approved) =>
+        new(
+            payload.SessionId,
+            payload.RequestId,
+            payload.InvocationId ?? string.Empty,
+            payload.Generation,
+            Approved: approved,
+            PersistDecision: false);
+
     [Test]
     [Timeout(60_000)]
     public async Task InProcess_Client_Broker_ApprovalAndQuestion_RoundTrip()
@@ -73,13 +84,7 @@ public class InteractionBrokerIntegrationTests
         await Assert.That(approvalPayload.SessionId).IsEqualTo(created.Value.Id);
 
         Result<InteractionReplyResult> approvalReply = await client.RespondApprovalAsync(
-            new ApprovalReply(
-                approvalPayload.SessionId,
-                approvalPayload.RequestId,
-                approvalPayload.InvocationId ?? string.Empty,
-                approvalPayload.Generation,
-                Approved: true,
-                PersistDecision: false));
+            ApprovalReply(approvalPayload, approved: true));
         await Assert.That(approvalReply.IsSuccess).IsTrue();
         await Assert.That(approvalReply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
         Result<PermissionResponse> approvalResult = await approvalAsk.WaitAsync(TimeSpan.FromSeconds(10));
@@ -108,6 +113,54 @@ public class InteractionBrokerIntegrationTests
 
     [Test]
     [Timeout(60_000)]
+    public async Task Ipc_Client_BrokerReply_RoundTrip()
+    {
+        IServiceProvider sp = TestHost.Build();
+        sp.GetRequiredService<IAgentRegistry>().Register(AgentDefinition.CodeDefault("test-model", "ollama"));
+        InteractionBroker broker = sp.GetRequiredService<InteractionBroker>();
+        string pipe = TestHost.UniquePipeName("harbor-ipc-interactions-client");
+        await using var server = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+        await server.StartAsync();
+        try
+        {
+            ILoggerFactory lf = sp.GetRequiredService<ILoggerFactory>();
+            await using var client = new IpcHarborClient(pipe, lf.CreateLogger<IpcHarborClient>());
+            await client.ConnectAsync();
+
+            Result<Session> created = await client.CreateSessionAsync("/tmp/interaction-client", "code", "ollama", "test-model");
+            await Assert.That(created.IsSuccess).IsTrue();
+            Result<SessionBinding> bind = await client.BindSessionAsync(created.Value.Id);
+            await Assert.That(bind.IsSuccess).IsTrue();
+
+            var requestedTcs = new TaskCompletionSource<HarborEvent.InteractionRequested>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            using IDisposable subscription = broker.Subscribe((requested, _, _) =>
+            {
+                requestedTcs.TrySetResult(requested);
+                return ValueTask.FromResult(true);
+            });
+
+            Task<PermissionResponse> ask = broker.AskApprovalAsync(ApprovalRequest());
+            InteractionRequest payload = (await requestedTcs.Task.WaitAsync(TimeSpan.FromSeconds(10))).Request;
+            Result<InteractionReplyResult> reply = await client.RespondApprovalAsync(
+                ApprovalReply(payload, approved: true));
+            await Assert.That(reply.IsSuccess).IsTrue();
+            await Assert.That(reply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
+            PermissionResponse response = await ask.WaitAsync(TimeSpan.FromSeconds(10));
+            await Assert.That(response.Action).IsEqualTo(PermissionAction.Allow);
+
+            Result<InteractionReplyResult> duplicate = await client.RespondApprovalAsync(
+                ApprovalReply(payload, approved: false));
+            await Assert.That(duplicate.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.AlreadyDecided);
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [Test]
+    [Timeout(60_000)]
     public async Task Ipc_OwnerOnly_ApprovalAndQuestion_RoundTrip_AndSecondClientRejected()
     {
         IServiceProvider sp = TestHost.Build();
@@ -119,86 +172,44 @@ public class InteractionBrokerIntegrationTests
         try
         {
             ILoggerFactory lf = sp.GetRequiredService<ILoggerFactory>();
-            await using var owner = new IpcHarborClient(pipe, lf.CreateLogger<IpcHarborClient>());
-            await owner.ConnectAsync();
-            await using var ownerPump = new EventPump(owner);
-            await server.SubscriptionReady.WaitAsync(TimeSpan.FromSeconds(10));
-            await WarmupIpcAsync(sp, ownerPump);
+            await using RawClient owner = await RawClient.ConnectAsync(pipe, lf);
+            await owner.SubscribeAsync();
+            Session session = await owner.CreateAndBindAsync("/tmp/interaction-remote");
 
-            Result<Session> created = await owner.CreateSessionAsync("/tmp/interaction-remote", "code", "ollama", "test-model");
-            await Assert.That(created.IsSuccess).IsTrue();
-            Result<SessionBinding> bind = await owner.BindSessionAsync(created.Value.Id);
-            await Assert.That(bind.IsSuccess).IsTrue();
-
-            await using var outsider = new IpcHarborClient(pipe, lf.CreateLogger<IpcHarborClient>());
-            await outsider.ConnectAsync();
-            await using var outsiderPump = new EventPump(outsider);
-            await WarmupIpcAsync(sp, outsiderPump);
+            await using RawClient outsider = await RawClient.ConnectAsync(pipe, lf);
+            await outsider.SubscribeAsync();
 
             Task<PermissionResponse> ownerAsk = broker.AskApprovalAsync(ApprovalRequest());
-            HarborEvent.InteractionRequested ownerEvent = (HarborEvent.InteractionRequested)await ownerPump.NextAsync(
-                evt => evt is HarborEvent.InteractionRequested,
-                TimeSpan.FromSeconds(10));
-            InteractionRequest payload = ownerEvent.Request;
-            await Assert.That(payload.SessionId).IsEqualTo(created.Value.Id);
+            InteractionRequest payload = (await owner.NextInteractionAsync(TimeSpan.FromSeconds(10))).Request;
+            await Assert.That(payload.SessionId).IsEqualTo(session.Id);
             await Assert.That(payload.InvocationId).IsEqualTo("inv-3");
             await Assert.That(payload.Generation).IsEqualTo(2);
 
-            await Assert.That(await outsiderPump.HasAsync(
-                evt => evt is HarborEvent.InteractionRequested,
-                TimeSpan.FromMilliseconds(500))).IsFalse();
+            await Assert.That(await outsider.HasInteractionAsync(TimeSpan.FromMilliseconds(500))).IsFalse();
 
-            Result<InteractionReplyResult> crossReply = await outsider.RespondApprovalAsync(
-                new ApprovalReply(
-                    payload.SessionId,
-                    payload.RequestId,
-                    payload.InvocationId ?? string.Empty,
-                    payload.Generation,
-                    Approved: true,
-                    PersistDecision: false));
-            await Assert.That(crossReply.IsSuccess).IsTrue();
-            await Assert.That(crossReply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Stale);
+            InteractionReplyResult crossReply = await outsider.ReplyApprovalAsync(ApprovalReply(payload, approved: true));
+            await Assert.That(crossReply.Outcome).IsEqualTo(InteractionReplyOutcomes.Stale);
             await Assert.That(broker.PendingCount).IsEqualTo(1);
 
-            Result<InteractionReplyResult> ownerReply = await owner.RespondApprovalAsync(
-                new ApprovalReply(
-                    payload.SessionId,
-                    payload.RequestId,
-                    payload.InvocationId ?? string.Empty,
-                    payload.Generation,
-                    Approved: true,
-                    PersistDecision: false));
-            await Assert.That(ownerReply.IsSuccess).IsTrue();
-            await Assert.That(ownerReply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
+            InteractionReplyResult ownerReply = await owner.ReplyApprovalAsync(ApprovalReply(payload, approved: true));
+            await Assert.That(ownerReply.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
             PermissionResponse approval = await ownerAsk.WaitAsync(TimeSpan.FromSeconds(10));
             await Assert.That(approval.Action).IsEqualTo(PermissionAction.Allow);
 
-            Result<InteractionReplyResult> duplicate = await owner.RespondApprovalAsync(
-                new ApprovalReply(
-                    payload.SessionId,
-                    payload.RequestId,
-                    payload.InvocationId ?? string.Empty,
-                    payload.Generation,
-                    Approved: false,
-                    PersistDecision: false));
-            await Assert.That(duplicate.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.AlreadyDecided);
+            InteractionReplyResult duplicate = await owner.ReplyApprovalAsync(ApprovalReply(payload, approved: false));
+            await Assert.That(duplicate.Outcome).IsEqualTo(InteractionReplyOutcomes.AlreadyDecided);
 
             Task<UserQuestionOutcome> questionAsk = broker.AskQuestionAsync(QuestionRequest());
-            HarborEvent.InteractionRequested questionEvent = (HarborEvent.InteractionRequested)await ownerPump.NextAsync(
-                evt => evt is HarborEvent.InteractionRequested,
-                TimeSpan.FromSeconds(10));
-            InteractionRequest questionPayload = questionEvent.Request;
+            InteractionRequest questionPayload = (await owner.NextInteractionAsync(TimeSpan.FromSeconds(10))).Request;
             await Assert.That(questionPayload.Kind).IsEqualTo(InteractionRequestKind.Question);
-            await Assert.That(await outsiderPump.HasAsync(
-                evt => evt is HarborEvent.InteractionRequested,
-                TimeSpan.FromMilliseconds(300))).IsFalse();
+            await Assert.That(await outsider.HasInteractionAsync(TimeSpan.FromMilliseconds(300))).IsFalse();
 
-            Result<InteractionReplyResult> questionReply = await owner.RespondQuestionAsync(
+            InteractionReplyResult questionReply = await owner.ReplyQuestionAsync(
                 new QuestionReply(
                     questionPayload.SessionId,
                     questionPayload.RequestId,
                     [new QuestionReplyAnswer("approach", ["A"], null)]));
-            await Assert.That(questionReply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
+            await Assert.That(questionReply.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
             UserQuestionOutcome question = await questionAsk.WaitAsync(TimeSpan.FromSeconds(10));
             await Assert.That(question.Status).IsEqualTo(UserQuestionStatus.Answered);
         }
@@ -223,23 +234,13 @@ public class InteractionBrokerIntegrationTests
             ILoggerFactory lf = sp.GetRequiredService<ILoggerFactory>();
             string sessionId;
             InteractionRequest oldPayload;
-            await using (var first = new IpcHarborClient(pipe, lf.CreateLogger<IpcHarborClient>()))
+            await using (RawClient first = await RawClient.ConnectAsync(pipe, lf))
             {
-                await first.ConnectAsync();
-                await using var firstPump = new EventPump(first);
-                await server.SubscriptionReady.WaitAsync(TimeSpan.FromSeconds(10));
-                await WarmupIpcAsync(sp, firstPump);
-
-                Result<Session> created = await first.CreateSessionAsync("/tmp/interaction-reconnect", "code", "ollama", "test-model");
-                sessionId = created.Value.Id;
-                Result<SessionBinding> bind = await first.BindSessionAsync(sessionId);
-                await Assert.That(bind.IsSuccess).IsTrue();
+                await first.SubscribeAsync();
+                sessionId = (await first.CreateAndBindAsync("/tmp/interaction-reconnect")).Id;
 
                 Task<PermissionResponse> ask = broker.AskApprovalAsync(ApprovalRequest());
-                HarborEvent.InteractionRequested requested = (HarborEvent.InteractionRequested)await firstPump.NextAsync(
-                    evt => evt is HarborEvent.InteractionRequested,
-                    TimeSpan.FromSeconds(10));
-                oldPayload = requested.Request;
+                oldPayload = (await first.NextInteractionAsync(TimeSpan.FromSeconds(10))).Request;
 
                 // Dropping the owner connection fails the pending approval closed (Deny).
                 await first.DisposeAsync();
@@ -248,15 +249,12 @@ public class InteractionBrokerIntegrationTests
                 await Assert.That(broker.PendingCount).IsEqualTo(0);
             }
 
-            await using var reconnected = new IpcHarborClient(pipe, lf.CreateLogger<IpcHarborClient>());
-            await reconnected.ConnectAsync();
-            await using var reconnectPump = new EventPump(reconnected);
-            await WarmupIpcAsync(sp, reconnectPump);
-
+            await using RawClient reconnected = await RawClient.ConnectAsync(pipe, lf);
+            await reconnected.SubscribeAsync();
             Result<SessionBinding> rebound = Result.Failure<SessionBinding>("not bound");
             for (int attempt = 0; attempt < 20 && rebound.IsFailure; attempt++)
             {
-                rebound = await reconnected.BindSessionAsync(sessionId);
+                rebound = await reconnected.BindAsync(sessionId);
                 if (rebound.IsFailure)
                 {
                     await Task.Delay(50);
@@ -266,33 +264,16 @@ public class InteractionBrokerIntegrationTests
             await Assert.That(rebound.IsSuccess).IsTrue();
 
             // A reply to the failed pre-disconnect interaction is still rejected.
-            Result<InteractionReplyResult> oldReply = await reconnected.RespondApprovalAsync(
-                new ApprovalReply(
-                    oldPayload.SessionId,
-                    oldPayload.RequestId,
-                    oldPayload.InvocationId ?? string.Empty,
-                    oldPayload.Generation,
-                    Approved: true,
-                    PersistDecision: false));
-            await Assert.That(oldReply.IsSuccess).IsTrue();
-            await Assert.That(oldReply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Stale);
+            InteractionReplyResult oldReply = await reconnected.ReplyApprovalAsync(
+                ApprovalReply(oldPayload, approved: true));
+            await Assert.That(oldReply.Outcome).IsEqualTo(InteractionReplyOutcomes.Stale);
 
             // The current lease owner receives and answers new interactions.
             Task<PermissionResponse> newAsk = broker.AskApprovalAsync(ApprovalRequest());
-            HarborEvent.InteractionRequested newEvent = (HarborEvent.InteractionRequested)await reconnectPump.NextAsync(
-                evt => evt is HarborEvent.InteractionRequested,
-                TimeSpan.FromSeconds(10));
-            InteractionRequest newPayload = newEvent.Request;
-            Result<InteractionReplyResult> newReply = await reconnected.RespondApprovalAsync(
-                new ApprovalReply(
-                    newPayload.SessionId,
-                    newPayload.RequestId,
-                    newPayload.InvocationId ?? string.Empty,
-                    newPayload.Generation,
-                    Approved: true,
-                    PersistDecision: false));
-            await Assert.That(newReply.IsSuccess).IsTrue();
-            await Assert.That(newReply.Value.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
+            InteractionRequest newPayload = (await reconnected.NextInteractionAsync(TimeSpan.FromSeconds(10))).Request;
+            InteractionReplyResult newReply = await reconnected.ReplyApprovalAsync(
+                ApprovalReply(newPayload, approved: true));
+            await Assert.That(newReply.Outcome).IsEqualTo(InteractionReplyOutcomes.Accepted);
             PermissionResponse allowed = await newAsk.WaitAsync(TimeSpan.FromSeconds(10));
             await Assert.That(allowed.Action).IsEqualTo(PermissionAction.Allow);
         }
@@ -317,7 +298,7 @@ public class InteractionBrokerIntegrationTests
             await client.ConnectAsync();
             await Assert.That(client.Handshake).IsNotNull();
             await Assert.That(client.Handshake!.Capabilities).IsNotNull();
-            await Assert.That(client.Handshake!.Capabilities!).DoesNotContain(Harbor.Ipc.Protocol.HarborProtocol.Interactions);
+            await Assert.That(client.Handshake!.Capabilities!).DoesNotContain(HarborProtocol.Interactions);
         }
         finally
         {
@@ -344,11 +325,143 @@ public class InteractionBrokerIntegrationTests
         _ = await pump.NextAsync(evt => evt is HarborEvent.TurnStart, TimeSpan.FromSeconds(5));
     }
 
-    private static async Task WarmupIpcAsync(IServiceProvider sp, EventPump pump)
+    private sealed class RawClient : IAsyncDisposable
     {
-        await sp.GetRequiredService<Harbor.Abstractions.Events.IEventBus>()
-            .PublishAsync(TestEvents.TurnStart(-2));
-        _ = await pump.NextAsync(evt => evt is HarborEvent.TurnStart, TimeSpan.FromSeconds(5));
+        private int _disposed;
+
+        private RawClient(ClientPipeTransport transport, MessagePackRpcClient rpc)
+        {
+            Transport = transport;
+            Rpc = rpc;
+        }
+
+        public ClientPipeTransport Transport { get; }
+
+        public MessagePackRpcClient Rpc { get; }
+
+        public static async Task<RawClient> ConnectAsync(string pipe, ILoggerFactory loggerFactory)
+        {
+            var transport = new ClientPipeTransport(pipe, loggerFactory.CreateLogger<ClientPipeTransport>());
+            var rpc = new MessagePackRpcClient(transport, loggerFactory.CreateLogger<MessagePackRpcClient>());
+            await rpc.ConnectAsync();
+            return new RawClient(transport, rpc);
+        }
+
+        public async Task SubscribeAsync()
+        {
+            HarborResponse ack = await Rpc.SendAsync(new SubscribeToEventsRequest());
+            await Assert.That(ack).IsTypeOf<OkResponse>();
+        }
+
+        public async Task<Session> CreateAndBindAsync(string directory)
+        {
+            HarborResponse created = await Rpc.SendAsync(
+                new CreateSessionRequest(directory, "code", "ollama", "test-model"));
+            await Assert.That(created).IsTypeOf<OkResponse>();
+            Session session = WireCodec.DeserializeDomain<Session>(((OkResponse)created).Payload)!;
+            Result<SessionBinding> bind = await BindAsync(session.Id);
+            await Assert.That(bind.IsSuccess).IsTrue();
+            return session;
+        }
+
+        public async Task<Result<SessionBinding>> BindAsync(string sessionId)
+        {
+            HarborResponse response = await Rpc.SendAsync(new BindSessionRequest(sessionId, "code"));
+            if (response is ErrorResponse error)
+            {
+                return Result.Failure<SessionBinding>(error.Message);
+            }
+
+            SessionBinding? binding = WireCodec.DeserializeDomain<SessionBinding>(((OkResponse)response).Payload);
+            return binding is null
+                ? Result.Failure<SessionBinding>("Invalid session binding payload.")
+                : Result.Success(binding);
+        }
+
+        public async Task<HarborEvent.InteractionRequested> NextInteractionAsync(TimeSpan timeout)
+        {
+            using var cts = new CancellationTokenSource(timeout);
+            try
+            {
+                while (true)
+                {
+                    if (!await Rpc.EventFrames.WaitToReadAsync(cts.Token).ConfigureAwait(false))
+                    {
+                        throw new TimeoutException("Event stream completed before the interaction arrived.");
+                    }
+
+                    while (Rpc.EventFrames.TryRead(out EventFrame frame))
+                    {
+                        if (frame.Event is HarborEvent.InteractionRequested interaction)
+                        {
+                            return interaction;
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw new TimeoutException(
+                    $"Timed out after {timeout.TotalSeconds:0}s waiting for an interaction event.");
+            }
+        }
+
+        public async Task<bool> HasInteractionAsync(TimeSpan window)
+        {
+            try
+            {
+                _ = await NextInteractionAsync(window).ConfigureAwait(false);
+                return true;
+            }
+            catch (TimeoutException)
+            {
+                return false;
+            }
+        }
+
+        public async Task<InteractionReplyResult> ReplyApprovalAsync(ApprovalReply reply)
+        {
+            HarborResponse response = await Rpc.SendAsync(
+                new RespondApprovalRequest(
+                    reply.SessionId,
+                    reply.ApprovalId,
+                    reply.InvocationId,
+                    reply.Generation,
+                    reply.Approved,
+                    reply.PersistDecision));
+            return ReadReply(response);
+        }
+
+        public async Task<InteractionReplyResult> ReplyQuestionAsync(QuestionReply reply)
+        {
+            byte[] bytes = QuestionReplyCodec.Serialize(reply);
+            HarborResponse response = await Rpc.SendAsync(
+                new RespondQuestionRequest(reply.SessionId, reply.RequestId, bytes));
+            return ReadReply(response);
+        }
+
+        private static InteractionReplyResult ReadReply(HarborResponse response)
+        {
+            if (response is ErrorResponse error)
+            {
+                throw new InvalidOperationException($"Interaction reply failed: {error.Message}");
+            }
+
+            InteractionReplyResult? result = WireCodec.DeserializeDomain<InteractionReplyResult>(
+                ((OkResponse)response).Payload);
+            return result ?? throw new InvalidOperationException("Invalid interaction reply payload.");
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
+
+            await Rpc.DisposeAsync().ConfigureAwait(false);
+            await Transport.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     private sealed class EventPump : IAsyncDisposable
@@ -400,19 +513,6 @@ public class InteractionBrokerIntegrationTests
                 {
                     return evt;
                 }
-            }
-        }
-
-        public async Task<bool> HasAsync(Func<HarborEvent, bool> predicate, TimeSpan window)
-        {
-            try
-            {
-                _ = await NextAsync(predicate, window).ConfigureAwait(false);
-                return true;
-            }
-            catch (TimeoutException)
-            {
-                return false;
             }
         }
 
