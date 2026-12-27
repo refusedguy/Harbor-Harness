@@ -104,7 +104,7 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
         bool appended = false;
         for (int i = 0; i < drained.Length; i++)
         {
-            if (_bindings.TryGetValue(drained[i], out ApprovalGateView gate))
+            if (_bindings.TryGetValue(drained[i], out ApprovalGateView? gate) && gate is not null)
             {
                 panel.Timeline.Append(gate);
                 appended = true;
@@ -122,7 +122,7 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
     {
         _controller.PruneResolved();
         string? id = _controller.OldestPendingId;
-        if (id is null || !_bindings.TryGetValue(id, out ApprovalGateView gate))
+        if (id is null || !_bindings.TryGetValue(id, out ApprovalGateView? gate) || gate is null)
         {
             return false;
         }
@@ -141,7 +141,7 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
     {
         _controller.PruneResolved();
         string? id = _controller.OldestPendingId;
-        if (id is null || !_bindings.TryGetValue(id, out ApprovalGateView gate))
+        if (id is null || !_bindings.TryGetValue(id, out ApprovalGateView? gate) || gate is null)
         {
             return false;
         }
