@@ -1111,6 +1111,7 @@ public sealed class DeadPublicMemberRule
             + "until a consumer returns or the owner retires it.",
             "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
         new(
+<<<<<<< HEAD
             "Harbor.Ui.App.Projection.ChatRolePresentation",
             "UsesMarkdown",
             "Moved with ChatRolePresentation from the retired Harbor.Ui.Framework.Projection project; "
@@ -1151,13 +1152,6 @@ public sealed class DeadPublicMemberRule
             + "is trimmed.",
             "ADR-088 F3"),
         new(
-            "Harbor.Ui.App.ViewModels.SessionItemViewModel",
-            "GitInfoLine",
-            "Only the evicted Avalonia desktop session list consumed this row's git summary. The "
-            + "Harbor view-model moved from Harbor.Ui.Framework.ViewModels to Harbor.Ui.App in "
-            + "ADR-088 F4 and keeps the property for platform shells outside this tree.",
-            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
-        new(
             "Harbor.Ui.App.ViewModels.TokenUsageBarViewModel",
             "InFraction",
             "The bar fraction is bound only by the evicted Avalonia TokenUsageView. The Harbor "
@@ -1170,6 +1164,27 @@ public sealed class DeadPublicMemberRule
             "The bar fraction is bound only by the evicted Avalonia TokenUsageView. The Harbor "
             + "view-model moved to Harbor.Ui.App in ADR-088 F4 and keeps the chart surface for "
             + "platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.App.ViewModels.StatusMappers",
+            "StatusToBrushKey",
+            "Only the evicted Avalonia desktop status converter consumed this adapter. The "
+            + "mapper moved to Harbor.Ui.App.ViewModels in ADR-088 F4 and keeps the host surface "
+            + "for platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.App.ViewModels.ChatLineViewModel",
+            "RoleLabel",
+            "The chat-line role label is consumed only by the evicted Avalonia views. The line "
+            + "view-model moved to Harbor.Ui.App.ViewModels in ADR-088 F4 and keeps the presentation "
+            + "surface for platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.App.ViewModels.ChatLineViewModel",
+            "TimestampText",
+            "The pre-formatted relative timestamp is bound only by the evicted Avalonia views. The "
+            + "line view-model moved to Harbor.Ui.App.ViewModels in ADR-088 F4 and keeps the "
+            + "presentation surface for platform shells outside this tree.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
     ];
 
