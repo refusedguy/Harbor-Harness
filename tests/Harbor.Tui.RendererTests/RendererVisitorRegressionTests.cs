@@ -72,7 +72,7 @@ public class RendererVisitorRegressionTests
     public async Task AnsiPlain_UnhandledEvents_WriteNothing()
     {
         using var writer = new StringWriter();
-        var renderer = new PlainTuiRenderer(writer, new UiStore());
+        var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
         try
         {
             await renderer.InitializeAsync();
@@ -94,7 +94,7 @@ public class RendererVisitorRegressionTests
     public async Task AnsiPlain_HandledEvents_ProduceLiveMarkers()
     {
         using var writer = new StringWriter();
-        var renderer = new PlainTuiRenderer(writer, new UiStore());
+        var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
         try
         {
             await renderer.InitializeAsync();
@@ -116,7 +116,7 @@ public class RendererVisitorRegressionTests
     public async Task AnsiPlain_FullEventSweep_DoesNotThrow()
     {
         using var writer = new StringWriter();
-        var renderer = new PlainTuiRenderer(writer, new UiStore());
+        var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
         try
         {
             await renderer.InitializeAsync();

@@ -33,7 +33,7 @@ public class TuiEffectHostConcurrencyTests
         }
     }
 
-    private static TaskCompletionSource<UiState> SettledWhenIdle(UiStore store)
+    private static TaskCompletionSource<UiState> SettledWhenIdle(UiStore<UiState, AppMsg, TuiEffect> store)
     {
         var settled = new TaskCompletionSource<UiState>(TaskCreationOptions.RunContinuationsAsynchronously);
         store.Changed += (_, e) =>
@@ -52,8 +52,8 @@ public class TuiEffectHostConcurrencyTests
     {
         var failing = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
         var succeeding = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var storeA = new UiStore();
-        var storeB = new UiStore();
+        var storeA = ChatAppReducer.CreateStore();
+        var storeB = ChatAppReducer.CreateStore();
         var hostA = new TuiEffectHost(new GatedRunner(failing.Task), storeA);
         var hostB = new TuiEffectHost(new GatedRunner(succeeding.Task), storeB);
 
@@ -89,7 +89,7 @@ public class TuiEffectHostConcurrencyTests
     [Test]
     public async Task ConcurrentDispatches_SameStore_CasKeepsEveryFold()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         const int perThread = 200;
         const int threads = 4;
 

@@ -38,7 +38,7 @@ public sealed record PanelServices
     public static PanelServices Empty { get; } = new();
 
     /// <summary>UI store owning the state transitions; null when the panel may not mutate state.</summary>
-    public UiStore? Store { get; init; }
+    public UiStore<UiState, AppMsg, TuiEffect>? Store { get; init; }
 
     /// <summary>Panel registry, so help-style panels can list siblings; null disables the listing.</summary>
     public IPanelRegistry? PanelRegistry { get; init; }
@@ -114,7 +114,7 @@ public sealed record PanelServices
         Harbor.Abstractions.Extensions.Ensure.NotNull(container);
         return new PanelServices
         {
-            Store = container.GetService(typeof(UiStore)) as UiStore,
+            Store = container.GetService(typeof(UiStore<UiState, AppMsg, TuiEffect>)) as UiStore<UiState, AppMsg, TuiEffect>,
             PanelRegistry = container.GetService(typeof(IPanelRegistry)) as IPanelRegistry,
             FileTrees = container.GetService(typeof(IFileTreeLoader)) as IFileTreeLoader,
             Diagnostics = container.GetService(typeof(IDiagnosticsPanel)) as IDiagnosticsPanel,
@@ -126,5 +126,5 @@ public sealed record PanelServices
 
     /// <summary>Return a copy with <paramref name="store" /> replaced (per-session store rebinding).</summary>
     /// <param name="store">The store to use.</param>
-    public PanelServices WithStore(UiStore? store) => this with { Store = store };
+    public PanelServices WithStore(UiStore<UiState, AppMsg, TuiEffect>? store) => this with { Store = store };
 }

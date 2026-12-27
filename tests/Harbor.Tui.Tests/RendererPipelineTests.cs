@@ -25,7 +25,7 @@ public class RendererPipelineTests
     [Test]
     public async Task Swap_RestoresUiStateLines_IntoNewRenderer()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         StreamAssistantLine(store, "Hello");
         StreamAssistantLine(store, "World");
 
@@ -47,7 +47,7 @@ public class RendererPipelineTests
     [Test]
     public async Task Swap_DisposesOldRenderer_ExactlyOnce()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var initial = new CountingRenderer();
         using var pipeline = new RendererPipeline(initial, "initial", store, NullLogger<RendererPipeline>.Instance);
         pipeline.Register("next", () => new CountingRenderer());
@@ -61,7 +61,7 @@ public class RendererPipelineTests
     [Test]
     public async Task ConcurrentSwaps_AreCasSerialized_ExactlyOneWins()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var initial = new CountingRenderer();
         using var pipeline = new RendererPipeline(initial, "initial", store, NullLogger<RendererPipeline>.Instance);
         pipeline.Register("next", () => new CountingRenderer());
@@ -79,7 +79,7 @@ public class RendererPipelineTests
     [Test]
     public async Task SwappingHandler_Cancel_KeepsCurrentRenderer()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var initial = new CountingRenderer();
         using var pipeline = new RendererPipeline(initial, "initial", store, NullLogger<RendererPipeline>.Instance);
         pipeline.Register("next", () => new CountingRenderer());
@@ -147,7 +147,7 @@ public class RendererPipelineTests
     }
 
     /// <summary>Drives a real MessageStart → TextDelta → MessageEnd round trip so the store's reducer commits a chat line.</summary>
-    private static void StreamAssistantLine(UiStore store, string text)
+    private static void StreamAssistantLine(UiStore<UiState, AppMsg, TuiEffect> store, string text)
     {
         var partial = AssistantMessage.Empty("s1", $"stub-{store.State.Chat.Lines.Length}");
         store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));

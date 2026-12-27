@@ -39,7 +39,7 @@ public class TuiEffectHostCommandDispatchTests
     [Test]
     public async Task RegisteredProbeEffect_DispatchesWithoutEditingRun()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var host = new TuiEffectHost(new NoopRunner(), store);
         var handler = new ProbeHandler();
 
@@ -53,7 +53,7 @@ public class TuiEffectHostCommandDispatchTests
     [Test]
     public async Task EffectWithoutHandler_IsNoOp()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var host = new TuiEffectHost(new NoopRunner(), store);
 
         // None has no registered handler. The former switch's default was a no-op.

@@ -29,7 +29,7 @@ public partial class AnsiPlainTuiRenderer : BaseTuiRenderer
 {
     private readonly bool _ownsWriter;
     private readonly TextWriter _writer;
-    private readonly UiStore _store;
+    private readonly UiStore<UiState, AppMsg, TuiEffect> _store;
     // #2640: one owner of stdin for this renderer's lifetime. The source
     // shared with CellForge (#2639) lets cancellation detach this caller
     // without orphaning a second reader that steals the next prompt's line.
@@ -40,14 +40,14 @@ public partial class AnsiPlainTuiRenderer : BaseTuiRenderer
         bool ownsWriter,
         IEscapeCodeStrategy strategy,
         ILogger logger,
-        UiStore? store = null)
+        UiStore<UiState, AppMsg, TuiEffect>? store = null)
         : base(logger)
     {
         // Issue #77: the DI-shared store is injected by the composition root
         // (TuiModule) so chat writes land in the same instance the
         // RendererPipeline restores from. Null keeps the previous behaviour
         // (private store) for tests and non-composed hosts.
-        _store = store ?? new UiStore();
+        _store = store ?? ChatAppReducer.CreateStore();
         _writer = writer;
         _ownsWriter = ownsWriter;
         Context = new AnsiPlainRenderContext(
@@ -60,7 +60,7 @@ public partial class AnsiPlainTuiRenderer : BaseTuiRenderer
     }
 
     /// <summary>TEA store owning the <see cref="UiState"/> snapshot (test seam).</summary>
-    internal UiStore Store => _store;
+    internal UiStore<UiState, AppMsg, TuiEffect> Store => _store;
 
     /// <summary>The escape-code strategy driving this renderer instance.</summary>
     public IEscapeCodeStrategy Strategy => ((AnsiPlainRenderContext)Context).Strategy;

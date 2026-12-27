@@ -138,7 +138,7 @@ public class LayerDependencyTests
     [Test]
     public async Task UiFrameworkState_ReferencesOnlyAbstractionsFamily()
     {
-        var asm = typeof(UiStore).Assembly;
+        var asm = typeof(UiStore<UiState, AppMsg, TuiEffect>).Assembly;
         string[] forbidden = NonDomainHarborAssemblies
             .Where(n => n != "Harbor.Abstractions")
             .Append("Harbor.Terminal.Abstractions")

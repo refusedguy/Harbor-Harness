@@ -380,9 +380,9 @@ public class TabStripReducerTests
     [Test]
     public async Task TabTransitions_ThatChangeNothing_DoNotBumpTheRevision()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new ChatAppMsg.OpenTab(Tab("s1")));
-        await Assert.That(store.State.Revision).IsEqualTo(1);
+        await Assert.That(store.Revision).IsEqualTo(1);
 
         var noOp = store.Dispatch(new ChatAppMsg.ActivateTab(Id("s1")));
         store.Dispatch(new ChatAppMsg.PinTab(Id("s1"), false));
@@ -391,11 +391,11 @@ public class TabStripReducerTests
         store.Dispatch(new ChatAppMsg.CloseTabsToRight(Id("s1")));
         store.Dispatch(new ChatAppMsg.CycleNextTab());
 
-        await Assert.That(store.State.Revision).IsEqualTo(1);
+        await Assert.That(store.Revision).IsEqualTo(1);
         await Assert.That(noOp).IsTypeOf<TuiEffect.None>();
 
         store.Dispatch(new ChatAppMsg.PinTab(Id("s1"), true));
-        await Assert.That(store.State.Revision).IsEqualTo(2);
+        await Assert.That(store.Revision).IsEqualTo(2);
     }
 
     [Test]
@@ -414,7 +414,7 @@ public class TabStripReducerTests
     [Test]
     public async Task Projection_RoundTrip_LosesNoTabState()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new ChatAppMsg.OpenTab(Tab("s1", "one", dirty: true, panels: ["tree"])));
         store.Dispatch(new ChatAppMsg.OpenTab(Tab("s2", "two", pinned: true)));
         store.Dispatch(new ChatAppMsg.ReorderTab(Id("s2"), 0));

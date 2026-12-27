@@ -554,7 +554,7 @@ public sealed class PanelImplementationBoundaryRules
 internal sealed class SettableBag
 {
     /// <summary>A plain settable field — the shape the init-only detector must reject.</summary>
-    public UiStore? Store { get; set; }
+    public UiStore<UiState, AppMsg, TuiEffect>? Store { get; set; }
 }
 
 /// <summary>Types used only by the positive control. See the file header.</summary>

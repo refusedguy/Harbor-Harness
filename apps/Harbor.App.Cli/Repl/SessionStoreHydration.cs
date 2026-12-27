@@ -8,7 +8,7 @@ namespace Harbor.App.Cli.Repl;
 internal static class SessionStoreHydration
 {
     internal static void Hydrate(
-        UiStore store,
+        UiStore<UiState, AppMsg, TuiEffect> store,
         Session session,
         ImmutableArray<ChatLine> lines,
         int scrollOffset,

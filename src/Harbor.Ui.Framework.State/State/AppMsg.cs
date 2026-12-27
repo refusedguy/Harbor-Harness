@@ -18,7 +18,7 @@ namespace Harbor.Ui.Framework.State;
 ///         pulling the AI domain in.
 ///     </para>
 ///     <para>
-///         Extension point: <see cref="IAppReducerPlugin" />. The generic
+///         Extension point: <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>" />. The generic
 ///         reducer calls <c>Reduce</c> first (domain claims the message), then
 ///         its own arms, then <c>After</c> (domain folds the state the generic
 ///         pass produced). See <see cref="AppReducer.Update" /> for the ordering
@@ -97,7 +97,7 @@ public abstract record AppMsg
     /// <summary>
     ///     Reset one viewport's scroll offset to 0 (pin to live tail). Emitted
     ///     by a renderer when it detects a new run just started so streaming
-    ///     output is always visible. <see cref="IAppReducerPlugin.After" />
+    ///     output is always visible. <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>.After" />
     ///     gives the domain a chance to fold its own rising-edge bookkeeping on top.
     /// </summary>
     /// <param name="ViewportName">Logical viewport to pin; one name = one handle (#2357).</param>

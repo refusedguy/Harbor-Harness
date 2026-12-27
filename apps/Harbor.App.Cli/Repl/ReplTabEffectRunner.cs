@@ -4,7 +4,7 @@ using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     Narrow <see cref="ITuiEffectRunner" /> for the CellForge REPL's tab-strip
+///     Narrow <see cref="IEffectRunner{TuiEffect}" /> for the CellForge REPL's tab-strip
 ///     effects (#389): <see cref="TuiEffect.ActivateSession" /> and
 ///     <see cref="TuiEffect.RequestOpenSession" />.
 /// </summary>
@@ -26,7 +26,7 @@ namespace Harbor.App.Cli.Repl;
 internal sealed class ReplTabEffectRunner(
     Func<string, Task> switchToSession,
     Action openSessionPalette,
-    Action<Exception>? onError = null) : ITuiEffectRunner
+    Action<Exception>? onError = null) : IEffectRunner<TuiEffect>
 {
     /// <summary>
     ///     Runs the tab effects. <see cref="TuiEffect.ActivateSession" /> goes

@@ -63,7 +63,7 @@ public sealed class CellForgePilot : IAsyncDisposable
 
     internal RecordingBackend Backend { get; } = new();
 
-    public UiStore Store { get; } = new();
+    public UiStore<UiState, AppMsg, TuiEffect> Store { get; } = ChatAppReducer.CreateStore();
 
     /// <summary>The event bus every published event travels before rendering (message_hook seam).</summary>
     public FakeEventBus Bus { get; } = new();

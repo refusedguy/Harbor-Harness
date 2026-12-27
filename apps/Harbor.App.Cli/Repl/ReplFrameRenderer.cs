@@ -97,7 +97,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         int rows = host.ScreenSession.CurrentRows;
 
         bool versionChanged = host.FrameModel.IsModelVersionChanged(
-            host._replStore.State.Revision,
+            host._replStore.Revision,
             host._frameDirtySeq);
         bool welcomeFrameDue = host.Welcome.IsFrameDue(nowMs);
         bool force = animationClock.IsRunning

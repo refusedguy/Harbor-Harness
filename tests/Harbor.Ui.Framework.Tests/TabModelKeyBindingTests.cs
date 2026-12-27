@@ -17,9 +17,9 @@ public class TabModelKeyBindingTests
 
     private static SessionId Sid(string id) => SessionId.Create(id);
 
-    private static UiStore StoreWithTabs(int count)
+    private static UiStore<UiState, AppMsg, TuiEffect> StoreWithTabs(int count)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         for (int i = 0; i < count; i++)
             _ = store.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid($"s{i}"), $"session {i}")));
 
@@ -28,7 +28,7 @@ public class TabModelKeyBindingTests
         return store;
     }
 
-    private static TuiEffect Press(UiStore store, UiKey key) =>
+    private static TuiEffect Press(UiStore<UiState, AppMsg, TuiEffect> store, UiKey key) =>
         store.Dispatch(new AppMsg.KeyInput(Map.Resolve(key, store.State), key));
 
     private static UiKey Ctrl(char c) => UiKey.ForChar(c, KeyModifierSet.Ctrl);
@@ -37,7 +37,7 @@ public class TabModelKeyBindingTests
 
     private static UiKey AltShift(UiKeyCode code) => new(code, KeyModifierSet.Alt | KeyModifierSet.Shift);
 
-    private static string Active(UiStore store) => store.State.Chat.TabStrip.ActiveTabId?.Value ?? "<none>";
+    private static string Active(UiStore<UiState, AppMsg, TuiEffect> store) => store.State.Chat.TabStrip.ActiveTabId?.Value ?? "<none>";
 
     // ── reopen (Ctrl+Shift+T) ────────────────────────────────────────────
 

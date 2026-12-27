@@ -17,7 +17,7 @@ public class StreamingFrequencyTests
 {
     private static (int Projects, int Fast, int Tail, int History) Drive(int deltaCount)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
         store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
@@ -59,7 +59,7 @@ public class StreamingFrequencyTests
         }
 
         store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
-        var endScreen = projector.Project(store.State);
+        var endScreen = projector.Project(store.State, store.Revision);
         projects++;
         if (ReferenceEquals(endScreen, prevScreen))
         {

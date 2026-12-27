@@ -142,7 +142,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     /// <param name="panelId">The panel id that wants the listing.</param>
     /// <param name="directory">The resolved directory to list. Must not be the empty "means CWD" marker.</param>
     /// <param name="store">The store to publish the result into. Null disables the request (degraded hosts).</param>
-    public void Request(string panelId, string directory, UiStore? store) =>
+    public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store) =>
         StartRequest(panelId, directory, store);
 
     /// <inheritdoc />
@@ -154,7 +154,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     ///     enough that burying it in the interface implementation would make the
     ///     part that must be right — the lock boundaries — hard to see.
     /// </summary>
-    private void StartRequest(string panelId, string directory, UiStore? store)
+    private void StartRequest(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store)
     {
         if (string.IsNullOrEmpty(panelId) || string.IsNullOrEmpty(directory) || store is null)
         {
@@ -279,7 +279,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     }
 
     /// <summary>The walk itself. Never touches the render thread's stack.</summary>
-    private async Task LoadAsync(string panelId, string directory, InFlight flight, UiStore store)
+    private async Task LoadAsync(string panelId, string directory, InFlight flight, UiStore<UiState, AppMsg, TuiEffect> store)
     {
         try
         {

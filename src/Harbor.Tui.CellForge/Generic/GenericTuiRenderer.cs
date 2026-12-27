@@ -13,7 +13,7 @@ namespace Harbor.Tui.CellForge.Generic;
 /// </summary>
 public sealed class GenericTuiRenderer : IDisposable
 {
-    private readonly UiStore _store;
+    private readonly UiStore<UiState, AppMsg, TuiEffect> _store;
     private readonly EngineCells.PrepaintContext _prepaint = new();
     private EngineCells.ScreenBuffer? _nodeBuffer;
     private TerminalUiState _ui;
@@ -22,9 +22,9 @@ public sealed class GenericTuiRenderer : IDisposable
     /// <summary>Creates a renderer over <paramref name="store"/> plus <paramref name="screen"/>.</summary>
     /// <param name="store">Shared TEA store (a private one when null).</param>
     /// <param name="screen">Screen to solve plus paint (an empty one when null).</param>
-    public GenericTuiRenderer(UiStore? store = null, GenericScreen? screen = null)
+    public GenericTuiRenderer(UiStore<UiState, AppMsg, TuiEffect>? store = null, GenericScreen? screen = null)
     {
-        _store = store ?? new UiStore();
+        _store = store ?? ChatAppReducer.CreateStore();
         Screen = screen ?? GenericScreen.Build([new GenericNodeSpec { Id = "generic.root", Title = "generic" }]);
         Projectors = new ScreenProjectorRegistry();
         Projectors.Register(new GenericScreenProjector(() => Screen));
@@ -63,7 +63,7 @@ public sealed class GenericTuiRenderer : IDisposable
     public TerminalUiState UiSnapshot => _ui;
 
     /// <summary>Underlying store (the single source of truth).</summary>
-    public UiStore Store => _store;
+    public UiStore<UiState, AppMsg, TuiEffect> Store => _store;
 
     /// <summary>True after a generic quit message folds.</summary>
     public bool ShouldQuit => _ui.ShouldQuit;
@@ -71,7 +71,7 @@ public sealed class GenericTuiRenderer : IDisposable
     /// <summary>Panel owning keyboard focus, or null when the base surface does.</summary>
     public string? FocusedPanelId => _ui.FocusedPanelId;
 
-    private void OnStoreChanged(object? sender, UiStateChangedEventArgs e)
+    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e)
     {
         _ui = e.State.Ui;
     }

@@ -331,7 +331,7 @@ public class SessionTabStripPanelTests
     public async Task Mutations_GoThroughDispatchNotLocalState()
     {
         var strip = WidgetFixtures.Strip(0, Tab("a", "alpha"), Tab("b", "beta"));
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new ChatAppMsg.OpenTab(strip.Tabs[0]));
         store.Dispatch(new ChatAppMsg.OpenTab(strip.Tabs[1]));
 

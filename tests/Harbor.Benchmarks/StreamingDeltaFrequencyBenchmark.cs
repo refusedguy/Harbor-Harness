@@ -46,7 +46,7 @@ public class StreamingDeltaFrequencyBenchmark
     [Benchmark(Description = "Dispatch+project per delta; returns frequency counts")]
     public (int Dispatches, int Projects, int FastPath, int TailRebuilds, int HistoryRebuilds, int Lines) StreamDeltas()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("sess", "m");
 
@@ -94,7 +94,7 @@ public class StreamingDeltaFrequencyBenchmark
 
         store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
         dispatches++;
-        var endScreen = projector.Project(store.State);
+        var endScreen = projector.Project(store.State, store.Revision);
         projects++;
         if (ReferenceEquals(endScreen, prevScreen))
         {

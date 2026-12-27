@@ -14,10 +14,10 @@ public interface IDispatcherAdapter
     public T Invoke<T>(Func<T> func);
 
     /// <summary>Subscribe to state changes from a UiStore.</summary>
-    public void Bind(UiStore store);
+    public void Bind(UiStore<UiState, AppMsg, TuiEffect> store);
 
     /// <summary>Unsubscribe from state changes for a UiStore.</summary>
-    public void Unbind(UiStore store);
+    public void Unbind(UiStore<UiState, AppMsg, TuiEffect> store);
 
     /// <summary>
     ///     Raised on the UI thread whenever the bound UiStore transitions.

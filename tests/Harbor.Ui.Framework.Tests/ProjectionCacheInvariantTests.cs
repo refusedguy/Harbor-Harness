@@ -38,10 +38,10 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_ColdProject_PopulatesEveryModel()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
 
-        UiScreenModel screen = projector.Project(store.State);
+        UiScreenModel screen = projector.Project(store.State, store.Revision);
 
         await Assert.That(screen).IsNotNull();
         await Assert.That(screen.Header).IsNotNull();
@@ -58,7 +58,7 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_SameStateTwice_ReusesScreen()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         UiState state = store.State;
 
@@ -77,16 +77,16 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_StreamingDelta_ReusesChrome()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
 
         store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
-        UiScreenModel first = projector.Project(store.State);
+        UiScreenModel first = projector.Project(store.State, store.Revision);
 
         store.Dispatch(new ChatAppMsg.Agent(
             TestEvents.TextDeltaUpdate("m", new string('x', 32), partial)));
-        UiScreenModel second = projector.Project(store.State);
+        UiScreenModel second = projector.Project(store.State, store.Revision);
 
         await Assert.That(second).IsNotNull();
         await Assert.That(second.Header).IsSameReferenceAs(first.Header);
@@ -102,12 +102,12 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_ViewportChange_ReusesTranscript()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
 
-        UiScreenModel first = projector.Project(store.State);
+        UiScreenModel first = projector.Project(store.State, store.Revision);
         store.Dispatch(new AppMsg.Viewport(40));
-        UiScreenModel second = projector.Project(store.State);
+        UiScreenModel second = projector.Project(store.State, store.Revision);
 
         await Assert.That(second).IsNotNull();
         await Assert.That(second.Transcript).IsSameReferenceAs(first.Transcript);

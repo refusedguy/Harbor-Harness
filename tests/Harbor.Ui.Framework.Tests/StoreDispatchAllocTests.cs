@@ -54,9 +54,9 @@ public class StoreDispatchAllocTests
             return;
         }
 
-        var subscribed = new UiStore();
+        var subscribed = ChatAppReducer.CreateStore();
         subscribed.Changed += static (_, _) => { };
-        var bare = new UiStore();
+        var bare = ChatAppReducer.CreateStore();
 
         // Warm both paths before accounting: a tiered-JIT recompile landing
         // inside the measured window would hit one leg only and be reported as
@@ -80,7 +80,7 @@ public class StoreDispatchAllocTests
             $"uistore-notify-alloc: {overhead} B per dispatch with 1 subscriber " +
             $"(subscribed {(double)bestSubscribed / Dispatches:F0} B, bare {(double)bestBare / Dispatches:F0} B, min of {Rounds})");
 
-        // Budget: exactly one small object — the UiStateChangedEventArgs, which
+        // Budget: exactly one small object — the UiStoreChangedEventArgs<UiState>, which
         // cannot be pooled (subscribers may retain it) and is now built only
         // when somebody is listening. Pre-fix a notification also built a
         // Delegate[] and a Cast iterator, several times over this bound.
@@ -101,10 +101,10 @@ public class StoreDispatchAllocTests
             return;
         }
 
-        var store = new UiStore(); // no subscriber: Notify allocates nothing
+        var store = ChatAppReducer.CreateStore(); // no subscriber: Notify allocates nothing
 
-        // Same fold, twice: once through the store (CAS + revision stamp) and
-        // once straight through the reducer, on a state of the same shape.
+        // Same fold, twice: once through the store (CAS commit + store-owned
+        // revision) and once straight through the reducer, on a state of the same shape.
         // Warm both first: a tiered-JIT recompile inside the window would hit
         // one leg only.
         var foldState = new UiState();
@@ -132,9 +132,8 @@ public class StoreDispatchAllocTests
             $"uistore-copy-alloc: store {viaStorePer} B vs reducer {viaReducerPer} B per dispatch (min of {Rounds}); " +
             $"store overhead {viaStorePer - viaReducerPer} B");
 
-        // The store's own bookkeeping — CAS, revision stamp, empty fan-out —
-        // must not buy a whole extra snapshot. Pre-fix this gap was exactly one
-        // UiState copy (`next with { Revision = … }`).
+        // The store's own bookkeeping — CAS commit, revision advance, empty
+        // fan-out — must not buy a whole extra snapshot.
         await Assert.That(viaStorePer - viaReducerPer).IsLessThanOrEqualTo(24L)
             .Because(
                 $"uistore-copy-alloc: store {viaStorePer} B vs reducer {viaReducerPer} B per dispatch "
@@ -145,22 +144,26 @@ public class StoreDispatchAllocTests
     [Test]
     public async Task PublishedSnapshots_KeepTheRevisionTheyWereNotifiedWith()
     {
-        // The single-copy path stamps the revision onto the reducer's fresh
-        // instance instead of cloning it, so "the reducer always hands back a
-        // snapshot it just built" is now a load-bearing invariant: stamp a
-        // shared one and a subscriber's retained state would be rewritten under
-        // it. This is the tripwire for that invariant.
-        var store = new UiStore();
+        // The revision lives in the store and every notification carries the
+        // exact revision it was committed with; a subscriber's retained state
+        // stays unchanged while the store advances.
+        var store = ChatAppReducer.CreateStore();
         var published = new List<UiState>();
-        store.Changed += (_, e) => published.Add(e.State);
+        var revisions = new List<long>();
+        store.Changed += (_, e) =>
+        {
+            published.Add(e.State);
+            revisions.Add(e.Revision);
+        };
 
         for (int i = 0; i < 5; i++)
             store.Dispatch(new AppMsg.HistoryMeasured(i));
 
         await Assert.That(published.Count).IsEqualTo(5);
         for (int i = 0; i < published.Count; i++)
-            await Assert.That(published[i].Revision).IsEqualTo(i + 1L);
-        await Assert.That(store.State.Revision).IsEqualTo(5L);
+            await Assert.That(revisions[i]).IsEqualTo(i + 1L);
+        await Assert.That(published[^1]).IsSameReferenceAs(store.State);
+        await Assert.That(store.Revision).IsEqualTo(5L);
     }
 
     [Test]
@@ -169,11 +172,11 @@ public class StoreDispatchAllocTests
         // The delivery set is maintained by the Changed accessors instead of
         // being rebuilt per notification, so subscribe/unsubscribe bookkeeping is
         // the part that can now drift.
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         int first = 0;
         int second = 0;
-        void First(object? _, UiStateChangedEventArgs __) => first++;
-        void Second(object? _, UiStateChangedEventArgs __) => second++;
+        void First(object? _, UiStoreChangedEventArgs<UiState> __) => first++;
+        void Second(object? _, UiStoreChangedEventArgs<UiState> __) => second++;
 
         store.Changed += First;
         store.Changed += Second;
@@ -199,9 +202,9 @@ public class StoreDispatchAllocTests
         // set is snapshotted once per notification, so a subscriber that
         // unsubscribes another mid-fan-out cannot tear the set the current
         // notification runs over.
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         int calls = 0;
-        void Second(object? _, UiStateChangedEventArgs __) => calls++;
+        void Second(object? _, UiStoreChangedEventArgs<UiState> __) => calls++;
         store.Changed += (_, _) => store.Changed -= Second;
         store.Changed += Second;
 
@@ -218,9 +221,9 @@ public class StoreDispatchAllocTests
         // Plain C# event semantics (Delegate.Combine/Remove) for the
         // hand-rolled accessors: subscribing the same handler twice delivers
         // twice, and unsubscribing drops one registration, not both.
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         int calls = 0;
-        void Handler(object? _, UiStateChangedEventArgs __) => calls++;
+        void Handler(object? _, UiStoreChangedEventArgs<UiState> __) => calls++;
 
         store.Changed += Handler;
         store.Changed += Handler;
@@ -233,7 +236,7 @@ public class StoreDispatchAllocTests
     }
 
     /// <summary>Bytes <paramref name="store" /> allocates over one dispatch batch.</summary>
-    private static long StoreBytes(UiStore store)
+    private static long StoreBytes(UiStore<UiState, AppMsg, TuiEffect> store)
     {
         GC.Collect();
         GC.WaitForPendingFinalizers();

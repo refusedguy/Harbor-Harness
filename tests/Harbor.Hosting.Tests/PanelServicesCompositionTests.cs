@@ -54,7 +54,7 @@ public class PanelServicesCompositionTests
     {
         using var sp = ComposeDefault();
 
-        await Assert.That(sp.GetService<UiStore>()).IsNotNull();
+        await Assert.That(sp.GetService<UiStore<UiState, AppMsg, TuiEffect>>()).IsNotNull();
         await Assert.That(sp.GetService<IPanelRegistry>()).IsNotNull();
         await Assert.That(sp.GetService<ISessionStore>()).IsNotNull();
 
@@ -106,7 +106,7 @@ public class PanelServicesCompositionTests
 
         using var renderer = new CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<CellForgeTuiRenderer>>(),
-            store: sp.GetRequiredService<UiStore>(),
+            store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>(),
             panelServices: PanelServices.FromContainer(sp));
 
         await Assert.That(renderer.PanelDeps).IsNotNull();
@@ -124,7 +124,7 @@ public class PanelServicesCompositionTests
     public async Task CellForgeBackend_DerivesTheBagFromItsOwnInjectedDependencies()
     {
         using var sp = ComposeDefault();
-        var store = sp.GetRequiredService<UiStore>();
+        var store = sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>();
 
         using var renderer = new CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<CellForgeTuiRenderer>>(), store: store);

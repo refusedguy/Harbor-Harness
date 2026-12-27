@@ -11,7 +11,7 @@ Meta-package that references all `Harbor.Ui.Framework.*` sub-modules. Produces n
 | ProjectReference | Purpose |
 |------------------|---------|
 | `Harbor.Ui.Framework.Abstractions` | Generic contracts: diagnostics panel, shell chrome, navigation, locale/string interfaces, tool-call state |
-| `Harbor.Ui.Framework.State` | TEA state machine: `UiStore`, `UiState`, `AppReducer`, `AppMsg`, panels |
+| `Harbor.Ui.Framework.State` | TEA state machine: generic `UiStore<TState, TMsg, TEffect>`/reducers, `FrameworkUiState`, plus temporary Harbor `UiState`/`AppMsg`/`AppReducer` and panels |
 | `Harbor.Ui.Framework.Services` | Generic platform services: dispatcher, dialogs, theme, toast, file picker, overlays, select/fuzzy helpers |
 | `Harbor.Ui.Framework.ViewModels` | Generic VM base (`StoreSubscriberViewModel<TState>`), diff VMs, query history, palette policies |
 

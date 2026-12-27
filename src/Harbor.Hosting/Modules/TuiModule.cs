@@ -90,7 +90,7 @@ internal static class TuiModule
         // always passed null and restore-across-swap was silently dead.
         // Renderers keep their own private stores; the pipeline reads this
         // shared snapshot, never writes it.
-        services.AddSingleton<UiStore>();
+        services.AddSingleton<UiStore<UiState, AppMsg, TuiEffect>>(_ => ChatAppReducer.CreateStore());
 
         // #667: the file-tree seam. `SystemDirectoryLister` is the only place in
         // the harness that walks a directory for a UI view, and it lives in
@@ -135,7 +135,7 @@ internal static class TuiModule
             var pipeline = new RendererPipeline(
                 sp.GetRequiredService<ITuiRenderer>(),
                 tui,
-                sp.GetRequiredService<UiStore>(),
+                sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>(),
                 sp.GetRequiredService<ILogger<RendererPipeline>>());
 
             // #584: the swap table is derived from the same registry the startup

@@ -611,7 +611,7 @@ public sealed class StorePathScalingGates
     /// </remarks>
     private static Drive DriveCost(int deltas)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
         string chunk = new('x', ChunkChars);
@@ -632,7 +632,7 @@ public sealed class StorePathScalingGates
         {
             store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
             dispatches++;
-            _ = projector.Project(store.State);
+            _ = projector.Project(store.State, store.Revision);
             projects++;
 
             for (int i = 0; i < perMessage; i++)
@@ -640,13 +640,13 @@ public sealed class StorePathScalingGates
                 store.Dispatch(new ChatAppMsg.Agent(
                     TestEvents.TextDeltaUpdate("m", chunk, partial)));
                 dispatches++;
-                _ = projector.Project(store.State);
+                _ = projector.Project(store.State, store.Revision);
                 projects++;
             }
 
             store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
             dispatches++;
-            _ = projector.Project(store.State);
+            _ = projector.Project(store.State, store.Revision);
             projects++;
         }
 
@@ -678,7 +678,7 @@ public sealed class StorePathScalingGates
     /// </summary>
     private static Drive DriveShape(int deltas)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
         string chunk = new('x', ChunkChars);

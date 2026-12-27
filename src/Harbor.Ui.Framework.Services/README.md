@@ -37,7 +37,7 @@ Generic platform service contracts and controllers for the Harbor UI Framework â
 
 | Project | Purpose |
 |---------|---------|
-| `Harbor.Ui.Framework.State` | `UiStore` / `UiState` bound by `IDispatcherAdapter` (genericized in ADR-088 F5a) |
+| `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>` bound by `IDispatcherAdapter`; its `StateChanged` event still names Harbor `UiState` until F4/F5b |
 
 ## Tests
 
@@ -51,5 +51,5 @@ dotnet build src/Harbor.Ui.Framework.Services/Harbor.Ui.Framework.Services.cspro
 
 ## Known limitations
 
-- `IDispatcherAdapter` still binds the pre-generic `UiStore`/`UiState` types; ADR-088 F5a rewrites that surface without moving the contract.
+- `IDispatcherAdapter.Bind`/`Unbind` take the closed Harbor store `UiStore<UiState, AppMsg, TuiEffect>` and `StateChanged` still names Harbor `UiState`; genericizing that event surface is left to F4/F5b.
 - Harbor file-tree, git, session-status and palette implementation types live in `Harbor.Ui.App` after ADR-088 F2.

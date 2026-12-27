@@ -26,9 +26,9 @@ public class CellForgeBuiltinPanelsTests
     private static PanelContext Ctx(UiState state, int width = 80, int height = 24, PanelServices? services = null) =>
         new(state, width, height, services);
 
-    private static UiStore SeededStore(string id, int size)
+    private static UiStore<UiState, AppMsg, TuiEffect> SeededStore(string id, int size)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new AppMsg.SeedPanels(
             ImmutableArray.Create(id),
             ImmutableDictionary<string, TuiPanelState>.Empty.Add(id, TuiPanelState.Hidden),
@@ -474,7 +474,7 @@ public class CellForgeBuiltinPanelsTests
         var registry = new PanelRegistry();
         _ = registry.Register(new TestPanelProvider("help", "Help", "stub"));
         _ = registry.Register(new TestPanelProvider("todo-list", "Todo List", "stub"));
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -750,7 +750,7 @@ public class CellForgeBuiltinPanelsTests
         var snapshot = FileTreeSnapshot.Completed(
             dir,
             [new FileTreeEntry("alpha.txt", dir + "/alpha.txt", false, false)]);
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Ui = new TerminalUiState
             {
@@ -771,7 +771,7 @@ public class CellForgeBuiltinPanelsTests
     {
         var registry = new PanelRegistry();
         _ = registry.Register(new TestPanelProvider("stub-a", "Stub A", "stub"));
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.SeedPanels(
             ImmutableArray.Create("stub-a", "help"),
             ImmutableDictionary<string, TuiPanelState>.Empty
@@ -870,7 +870,7 @@ public class CellForgeBuiltinPanelsTests
     public async Task FileTree_AsksTheLoader_AndRendersNothingUntilItAnswers()
     {
         var loader = new RecordingLoader();
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         string dir = Path.Combine(Path.GetTempPath(), "harbor-667-no-such-dir");
         var state = new UiState
         {
@@ -895,7 +895,7 @@ public class CellForgeBuiltinPanelsTests
     {
         // No IFileTreeLoader in the bag: the panel must still render, and must
         // not have quietly become a filesystem reader again.
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         string text = WidgetFixtures.Joined(new CellForgeFileTreePanel().Build(
             Ctx(new UiState(), services: new PanelServices { Store = store })));
         await Assert.That(text).Contains("File Tree");
@@ -908,7 +908,7 @@ public class CellForgeBuiltinPanelsTests
         // branch may dereference null. Two frames, to be sure it is stable and
         // not just survivable once.
         var panel = new CellForgeFileTreePanel();
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var services = new PanelServices { Store = store };
         _ = WidgetFixtures.Joined(panel.Build(Ctx(new UiState(), services: services)));
         string second = WidgetFixtures.Joined(panel.Build(Ctx(store.State, services: services)));
@@ -921,7 +921,7 @@ public class CellForgeBuiltinPanelsTests
         // `r` used to clear a private cache field. It now clears STATE, so the
         // reload is observable: the snapshot is gone and the next frame asks
         // again.
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         string dir = Path.Combine(Path.GetTempPath(), "harbor-667-refresh");
         var state = new UiState
         {
@@ -952,7 +952,7 @@ public class CellForgeBuiltinPanelsTests
     {
         // #1487: Enter no longer descends. It flips expansion state in the store
         // and leaves PanelDirs alone, so the current directory is untouched.
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         string dir = Path.Combine(Path.GetTempPath(), "harbor-667-descend");
         string child = Path.Combine(dir, "child");
         var state = new UiState
@@ -993,7 +993,7 @@ public class CellForgeBuiltinPanelsTests
     {
         string dir = Path.Combine(Path.GetTempPath(), "harbor-667-lazy");
         string child = Path.Combine(dir, "src");
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.SetPanelDirectory("file-tree", dir));
         store.Dispatch(new AppMsg.SetFileTreeLoaded(
             "file-tree",
@@ -1024,7 +1024,7 @@ public class CellForgeBuiltinPanelsTests
             [a1, new FileTreeEntry("b.txt", root + "/a/b.txt", false, false)]);
         var snapshot = FileTreeSnapshot.Completed(root, [a, new FileTreeEntry("c.txt", root + "/c.txt", false, false)]);
 
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.ToggleFileTreeExpansion("file-tree", root + "/a"));
         store.Dispatch(new AppMsg.ToggleFileTreeExpansion("file-tree", root + "/a/a1"));
 
@@ -1099,7 +1099,7 @@ public class CellForgeBuiltinPanelsTests
 
         public List<string> Cancels { get; } = [];
 
-        public void Request(string panelId, string directory, UiStore? store) =>
+        public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store) =>
             Requests.Add((panelId, directory));
 
         public void CancelPanelLoad(string panelId) => Cancels.Add(panelId);

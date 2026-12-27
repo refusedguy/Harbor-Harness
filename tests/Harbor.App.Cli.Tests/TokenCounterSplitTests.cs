@@ -36,7 +36,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task SixTurns_FooterAndSidebar_ShareTheCumulativeInputTotal()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         for (int turn = 1; turn <= Turns; turn++)
         {
             RequestAccepted(store, turn);
@@ -55,7 +55,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task CurrentContext_StaysOnlyInTheCtxSegment()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         for (int turn = 1; turn <= Turns; turn++)
         {
             RequestAccepted(store, turn);
@@ -88,7 +88,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task TheSumSurvives_TheBillIsStillPricedFromIt()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         for (int turn = 1; turn <= Turns; turn++)
         {
             RequestAccepted(store, turn);
@@ -102,7 +102,7 @@ public class TokenCounterSplitTests
     [Test]
     public async Task TotalsWithNoRequestSeen_StillReportWhatTheSessionKnows()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         TotalsPublished(store, CoreTotalsAfter(Turns));
 
         await Assert.That(Footer(store.State)).Contains("61.6K↑ 198↓");
@@ -125,11 +125,11 @@ public class TokenCounterSplitTests
     }
 
     /// <summary>The provider accepted a request: one step finished, with its usage.</summary>
-    private static void RequestAccepted(UiStore store, int index) =>
+    private static void RequestAccepted(UiStore<UiState, AppMsg, TuiEffect> store, int index) =>
         _ = store.Dispatch(new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(index, usage: PerRequest)));
 
     /// <summary>What the core published once the turn's tokens were folded in.</summary>
-    private static void TotalsPublished(UiStore store, SessionMetadata stats) =>
+    private static void TotalsPublished(UiStore<UiState, AppMsg, TuiEffect> store, SessionMetadata stats) =>
         _ = store.Dispatch(new ChatAppMsg.Agent(TestEvents.SessionStats(metadata: stats)));
 
     /// <summary>The status line, as a person reads it.</summary>

@@ -36,15 +36,15 @@ public class ReplFrameOwnershipTests
         await Assert.That(rig.Runner.FrameModel).IsSameReferenceAs(model);
 
         var state = rig.Runner._replStore.State;
-        await Assert.That(model.IsModelVersionChanged(state.Revision, rig.Runner._frameDirtySeq)).IsTrue();
+        await Assert.That(model.IsModelVersionChanged(rig.Runner._replStore.Revision, rig.Runner._frameDirtySeq)).IsTrue();
         await Assert.That(model.IsGeometryChanged(120, 40)).IsTrue();
 
         model.SnapshotFrameModel();
-        await Assert.That(model.IsModelVersionChanged(state.Revision, rig.Runner._frameDirtySeq)).IsFalse();
+        await Assert.That(model.IsModelVersionChanged(rig.Runner._replStore.Revision, rig.Runner._frameDirtySeq)).IsFalse();
         await Assert.That(model.IsGeometryChanged(120, 40)).IsFalse();
         await Assert.That(model.IsGeometryChanged(121, 40)).IsTrue();
-        await Assert.That(model.IsModelVersionChanged(state.Revision + 1, rig.Runner._frameDirtySeq)).IsTrue();
-        await Assert.That(model.IsModelVersionChanged(state.Revision, rig.Runner._frameDirtySeq + 1)).IsTrue();
+        await Assert.That(model.IsModelVersionChanged(rig.Runner._replStore.Revision + 1, rig.Runner._frameDirtySeq)).IsTrue();
+        await Assert.That(model.IsModelVersionChanged(rig.Runner._replStore.Revision, rig.Runner._frameDirtySeq + 1)).IsTrue();
 
         UiState first = model.ProjectStatusSnapshot(state, 20, 40);
         UiState second = model.ProjectStatusSnapshot(state, 20, 40);
@@ -62,12 +62,12 @@ public class ReplFrameOwnershipTests
         await Assert.That(rig.Status.ContextWindow).IsEqualTo(100_000);
         await Assert.That(rig.Status.ContextTokensUsed).IsEqualTo(4_000);
 
-        long beforeGeometry = rig.Runner._replStore.State.Revision;
+        long beforeGeometry = rig.Runner._replStore.Revision;
         model.PublishTimelineGeometry(40, 20);
-        long afterFirst = rig.Runner._replStore.State.Revision;
+        long afterFirst = rig.Runner._replStore.Revision;
         await Assert.That(afterFirst).IsGreaterThan(beforeGeometry);
         model.PublishTimelineGeometry(40, 20);
-        await Assert.That(rig.Runner._replStore.State.Revision).IsEqualTo(afterFirst);
+        await Assert.That(rig.Runner._replStore.Revision).IsEqualTo(afterFirst);
     }
 
     [Test]

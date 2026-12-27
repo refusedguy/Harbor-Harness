@@ -76,7 +76,7 @@ public class UiReducerRegressionTests
     [Test]
     public async Task PanelLifecycle_StaysInUiStateAndNeverAddsTranscriptLines()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new AppMsg.SeedPanels(
             ImmutableArray.Create("help"),
             ImmutableDictionary<string, TuiPanelState>.Empty.Add("help", TuiPanelState.Hidden),

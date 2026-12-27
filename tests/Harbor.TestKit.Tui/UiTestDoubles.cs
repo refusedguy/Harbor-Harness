@@ -65,12 +65,12 @@ public sealed class TestDispatcherAdapter : IDispatcherAdapter, IStateSource<UiS
     public T Invoke<T>(Func<T> func) => func();
 
     /// <summary>No-op: the double is not bound to a real store.</summary>
-    public void Bind(UiStore store)
+    public void Bind(UiStore<UiState, AppMsg, TuiEffect> store)
     {
     }
 
     /// <summary>No-op: the double is not bound to a real store.</summary>
-    public void Unbind(UiStore store)
+    public void Unbind(UiStore<UiState, AppMsg, TuiEffect> store)
     {
     }
 }

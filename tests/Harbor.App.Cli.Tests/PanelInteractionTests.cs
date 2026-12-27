@@ -145,7 +145,7 @@ public class PanelInteractionTests
     {
         public List<(string PanelId, string Directory)> Requests { get; } = [];
 
-        public void Request(string panelId, string directory, UiStore? store) =>
+        public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store) =>
             Requests.Add((panelId, directory));
 
         public void CancelPanelLoad(string panelId)

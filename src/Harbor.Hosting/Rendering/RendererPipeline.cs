@@ -34,7 +34,7 @@ public sealed class RendererPipeline : IRendererPipeline
     /// (<c>AvailableBackends</c>, swap lookup) — same discipline as
     /// <c>LspClient._pending</c> (#1402).</summary>
     private readonly ConcurrentDictionary<string, Func<ITuiRenderer>> _factories = new(StringComparer.OrdinalIgnoreCase);
-    private readonly UiStore? _store;
+    private readonly UiStore<UiState, AppMsg, TuiEffect>? _store;
     private readonly ILogger _logger;
 
     private volatile Slot? _current;
@@ -43,7 +43,7 @@ public sealed class RendererPipeline : IRendererPipeline
     public RendererPipeline(
         ITuiRenderer initialRenderer,
         string initialBackendId,
-        UiStore? store,
+        UiStore<UiState, AppMsg, TuiEffect>? store,
         ILogger<RendererPipeline> logger)
     {
         _current = new Slot(initialRenderer, initialBackendId);

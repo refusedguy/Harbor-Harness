@@ -19,10 +19,10 @@ namespace Harbor.App.Cli.Tests;
 /// </summary>
 public class ApprovalGateDiffNavStoreTests
 {
-    private static (ApprovalGateRouter Router, ChatTimelinePanel Panel, UiStore Store) MakeRouterWithStore()
+    private static (ApprovalGateRouter Router, ChatTimelinePanel Panel, UiStore<UiState, AppMsg, TuiEffect> Store) MakeRouterWithStore()
     {
         var panel = new ChatTimelinePanel("chat", 40, 6);
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.Viewport(10));
         store.Dispatch(new AppMsg.HistoryMeasured(100));
         var router = new ApprovalGateRouter(panel, new StatusViewModel()) { Store = store };
@@ -95,7 +95,7 @@ public class ApprovalGateDiffNavStoreTests
     {
         var panel = new ChatTimelinePanel("chat", 40, 6);
         using var bridge = new ChatScreenBridge(new InMemoryEventBus(), panel, new StatusViewModel(), autoSubscribe: false);
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.Viewport(10));
         store.Dispatch(new AppMsg.HistoryMeasured(100));
         _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.ScrollUpLine, new UiKey(UiKeyCode.Up)));

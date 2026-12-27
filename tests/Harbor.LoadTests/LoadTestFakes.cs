@@ -194,7 +194,7 @@ public sealed class LoadSignals
         });
     }
 
-    public IDisposable SubscribeUiStore(IEventBus bus, UiStore store)
+    public IDisposable SubscribeUiStore(IEventBus bus, UiStore<UiState, AppMsg, TuiEffect> store)
     {
         return bus.Subscribe((AgentEvent evt, CancellationToken _) =>
         {

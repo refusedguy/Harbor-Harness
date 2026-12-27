@@ -1,8 +1,8 @@
 # Harbor.Ui.Framework.State
 
-TEA (The Elm Architecture) state machine and panel system for the Harbor UI Framework — `UiStore`, `UiState`, `AppMsg`/`ChatAppMsg`, `AppReducer`/`ChatAppReducer`, `TuiEffect`, and the panel registry.
+TEA (The Elm Architecture) state machine and panel system for the Harbor UI Framework — generic `UiStore<TState, TMsg, TEffect>`, reducer contracts, `FrameworkUiState`, plus the Harbor `UiState`/`AppMsg`/`ChatAppMsg`, `AppReducer`/`ChatAppReducer`, `TuiEffect`, and the panel registry until ADR-088 F5b moves the Harbor state to `Harbor.Ui.App`.
 
-The state is split by concern into two typed parts with **no flat forwarding
+The root state is split by concern into two typed parts with **no flat forwarding
 surface** (#33/T4, #364):
 
 | Part | Type | Owns |
@@ -17,20 +17,24 @@ composition only.
 
 ## Layer
 
-**Presentation (framework state).** Innermost UI Framework project after Abstractions. Depends on `Harbor.Ui.Framework.Abstractions` and `Harbor.Abstractions`.
+**Presentation (framework state).** Innermost UI Framework project after Abstractions. Depends on `Harbor.Ui.Framework.Abstractions`, `Harbor.Ui.Framework.Rendering`, and `Harbor.Extensions`; the surviving Harbor state files still bind `Harbor.Abstractions` until ADR-088 F5b moves them out.
 
 ## What's in it
 
 | Subfolder / File | Purpose |
 |------------------|---------|
-| `State/UiState.cs` | Root state record: the `Ui` + `Chat` composition, `Revision`, and the fold helpers (`AddLine`, `SetLine`, `SetInput`, `SetFocus`, `SetScroll`, `ClearTranscript`). |
-| `TerminalUiState.cs` / `ChatDomainState.cs` | The two typed parts of the composition. |
+| `State/UiStore.cs` | Generic Elm-style store `UiStore<TState, TMsg, TEffect>`: immutable snapshot, store-owned revision, CAS dispatch with a no-op reference short-circuit, changed event carrying revision and stale-drop guard, subscriber isolation, damage ledger. |
+| `State/IUiReducer.cs` | Generic `IUiReducer<TState, TMsg, TEffect>`, `IReducerPlugin<TState, TMsg, TEffect>`, `ReduceResult<TState, TEffect>`. |
+| `State/IEffectRunner.cs` | Generic `IEffectRunner<in TEffect>`. |
+| `State/FrameworkUiState.cs` | Minimal generic shell state: input, focus, viewports, panel layout and quit. |
+| `State/UiState.cs` | Harbor aggregate record: the `Ui` + `Chat` composition and the fold helpers (`AddLine`, `SetLine`, `SetInput`, `SetFocus`, `SetScroll`, `ClearTranscript`). Revision lives in the store/event args, not on the state record. |
+| `TerminalUiState.cs` / `ChatDomainState.cs` | The two typed parts of the Harbor composition. |
 | `State/AppMsg.cs` | **Generic** message union: `KeyInput`, `InputText`, `Quit`, `Reset`, `Viewport`, `HistoryMeasured`, `ScrollResetToTail`, `ScrollClamp`, `TogglePanel`, `FocusPanel`, `CyclePanelFocus`, `ResizePanel`, `SeedPanels`, `SetPanelCursor`, `SetPanelDirectory`. |
 | `State/ChatAppMsg.cs` | **Harbor chat** arms (`AppMsg` subtype): `Agent`, `AgentStarted`, `AgentEnded`, `StatusChanged`, `AppendLine`, `HydrateSession`, `ConfigureRuntime`, `SyncSessions`. |
-| `State/AppReducer.cs` | **Generic** reducer: `Update(UiState, AppMsg, IAppReducerPlugin?)` + panel/scroll/input/focus helpers. Declares `ReduceResult` and the `IAppReducerPlugin` extension point. |
-| `State/ChatAppReducer.cs` | **Harbor chat** extension: `Reduce(UiState, AgentEvent)`, `Update(UiState, AppMsg)`, plus the `ChatAppReducerPlugin` adapter for `IAppReducerPlugin`. **The one place a `SessionStatus` is decided** (#687): `CoreEndedRun` reads the core's own terminal facts (`AgentEndEvent.Cancelled`, a preceding `AgentErrorEvent`) and `HostClosedRun` keeps `TuiEffectHost`'s close-out from re-judging a run the core already ended. Everything downstream reads `ChatDomainState.SessionStatus`. |
-| `State/UiStore.cs` | `UiStore` — the Elm-style store that owns state, dispatches messages, and runs `TuiEffect`s via `ITuiEffectRunner`. |
-| `SessionInfo.cs` | One immutable session entry: `SessionId`, `Title`, timestamps, `Status`, `IsSubagent`. **Live** — held by `ChatDomainState.Sessions`, projected by `PanelRows.SessionRows`, constructed by the CLI's `SessionSwitchManager`. Moved here from `SessionsViewState.cs` in #597, which had to be split because the dead `SessionsViewState` record and this live type shared one file. |
+| `State/AppReducer.cs` | **Harbor** reducer composition over `UiState`/`AppMsg`: `Update(UiState, AppMsg, IReducerPlugin<UiState, AppMsg, TuiEffect>?)` + panel/scroll/input/focus helpers. |
+| `State/ChatAppReducer.cs` | **Harbor chat** extension: `Reduce(UiState, AgentEvent)`, `Update(UiState, AppMsg)`, `ChatAppReducerPlugin` for `IReducerPlugin<UiState, AppMsg, TuiEffect>`, and `ChatUiReducer`/`CreateStore` for the generic store. |
+| `State/TuiEffect.cs` | Harbor `TuiEffect` union and `TuiEffects.NoOp` helper; moves to `Harbor.Ui.App` as `HarborEffect` in ADR-088 F5b. |
+| `SessionInfo.cs` | One immutable session entry: `SessionId`, `Title`, timestamps, `Status`, `IsSubagent`. |
 | `Panels/` | `IPanelRegistry`, `PanelRegistry`, `IPanelProvider`, `TuiPanel`, `TuiPanelPlacement`, `TuiPanelState`, `PanelContext`, `ITuiPanelPlugin`. |
 | `State/AsyncData.cs` | `AsyncData<T>` struct: `Idle`, `Loading`, `Success`, `Error`, `Refreshing`. |
 | `State/AsyncFeed.cs` | `AsyncFeed<T>` — disposable async data source with `RefreshAsync`. |
@@ -38,18 +42,20 @@ composition only.
 | `State/ChatKeyMap.cs` | `ChatKeyMap` — binds `UiKey` → `ChatAction`. |
 | `State/InputModel.cs` | `InputModel` — text input state with history navigation. |
 | `State/ShellStatus.cs` | `ShellStatus` — observable status bar model. |
-| `State/StatusBarText.cs` | `StatusBarText` — the single token/cost formatting rule for the status bar (#488): `TokensToCompact`, `TokensCell`, `CostToUsd`, `CostCell`. Lives here because it is the only project both the projection and view-model layers reference. |
-| `State/TuiEffectHost.cs` | `TuiEffectHost` — bridges `UiStore` into `ITuiEffectRunner`. |
+| `State/StatusBarText.cs` | `StatusBarText` — the single token/cost formatting rule for the status bar (#488). |
+| `State/TuiEffectHost.cs` | `TuiEffectHost` — `IEffectRunner<TuiEffect>` over the Harbor store. |
 | `State/UiKey.cs` | `UiKeyCode`, `KeyModifierSet`, `UiKey` struct. |
 | `State/ChunkedBuffer.cs` | `ChunkedBuffer` — immutable streaming text buffer with `Append`/`Materialize`. |
 | `State/StreamingSync.cs` | `StreamingSync` — decides when to flush streaming text to the renderer. |
 
 ## Public API summary
 
-- **`UiStore`**: `State`, `Dispatch(AppMsg)`, `Bind(UiEffectRunner)`, `Changed` events for state changes.
-- **`AppReducer.Update`**: generic pure reducer; the optional `IAppReducerPlugin` argument is the extension point (claim → generic → plugin post-fold, in that order).
-- **`ChatAppReducer.Update`**: the composed entry point used by `UiStore.Dispatch` = `AppReducer.Update` + the chat plugin.
-- **`ChatDomainState.SessionStatus`**: the domain status, decided on the transition that establishes it and read by the projection afterwards (#687). Distinct from `ChatDomainState.Status`, the status-bar's own string, which carries states that are not session states (`"compacting"`).
+- **`UiStore<TState, TMsg, TEffect>`**: `State`, `Revision`, `Dispatch(TMsg)`, `Changed` carrying `UiStoreChangedEventArgs<TState>` with `State`, `Revision`, `IsStale(lastAppliedRevision)`.
+- **`IUiReducer` / `IReducerPlugin` / `ReduceResult` / `IEffectRunner<in TEffect>`**: generic reducer and effect contracts; the reducer may return the same state reference to short-circuit a no-op.
+- **`FrameworkUiState`**: generic input/focus/scroll/viewport/panel/quit shell state.
+- **`AppReducer.Update`**: Harbor reducer composition; the optional `IReducerPlugin<UiState, AppMsg, TuiEffect>` argument is the extension point (claim → generic → plugin post-fold).
+- **`ChatAppReducer.Update` / `ChatUiReducer` / `CreateStore`**: composed Harbor reducer and store factory.
+- **`ChatDomainState.SessionStatus`**: the domain status, decided on the transition that establishes it and read by the projection afterwards (#687).
 - **`PanelRegistry`**: `Register`, `Unregister`, `GetVisible`, `GetVisibleByPlacement`, `GetState`, `GetSize`, `SetSize`, `Toggle`, `Focus`, `CycleFocus`.
 - **`IPanelProvider`**: `Id`, `Title`, `DefaultPlacement`, `DefaultSize`, `Build(ctx)`, `OnKey`.
 - **`AsyncFeed<T>` / `AsyncData<T>`**: async data primitives with status tracking.
@@ -66,9 +72,10 @@ composition only.
 
 | Project | Purpose |
 |---------|---------|
-| `Harbor.Abstractions` | `AgentEvent`, `SessionId`, `KeyPress` |
+| `Harbor.Abstractions` | Harbor state/effect types (`AgentEvent`, `SessionId`, etc.); drops when ADR-088 F5b moves those files. |
+| `Harbor.Extensions` | `Ensure` guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | Contracts |
-| `Harbor.Ui.Framework.Rendering` | BCL-only key vocabulary (`UiKeyDto`) via `KeyEventAdapter` (issue #33 T1) |
+| `Harbor.Ui.Framework.Rendering` | `Rect` damage primitive and key vocabulary (`UiKeyDto`) via `KeyEventAdapter` |
 
 ## Tests
 
@@ -82,5 +89,5 @@ dotnet build src/Harbor.Ui.Framework.State/Harbor.Ui.Framework.State.csproj
 
 ## Known limitations
 
-- `UiStore` is not thread-safe; the renderer must serialize dispatches.
+- The generic engine is reusable; Harbor files still living in this project (`UiState`, `AppMsg`, `ChatAppReducer`, `TuiEffect`, panels) move to `Harbor.Ui.App` in ADR-088 F5b.
 - `PanelRegistry` does not persist panel sizes across app restarts.

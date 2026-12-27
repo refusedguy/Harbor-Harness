@@ -42,7 +42,7 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
     /// meaning, every renderer shares one experience. Null keeps the legacy
     /// view-only path (tests, hosts without a composed store).
     /// </summary>
-    public UiStore? Store { get; set; }
+    public UiStore<UiState, AppMsg, TuiEffect>? Store { get; set; }
 
     /// <summary>
     /// Reject reasons attached to modal Deny commits, keyed by gate id

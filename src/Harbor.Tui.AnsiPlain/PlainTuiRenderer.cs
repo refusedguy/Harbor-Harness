@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 [TuiRenderer(Backend = "plain")]
 public sealed partial class PlainTuiRenderer : AnsiPlainTuiRenderer
 {
-    public PlainTuiRenderer(TextWriter? writer = null, UiStore? store = null)
+    public PlainTuiRenderer(TextWriter? writer = null, UiStore<UiState, AppMsg, TuiEffect>? store = null)
         : base(
             writer ?? Console.Out,
             ownsWriter: writer is not null,

@@ -5,5 +5,5 @@ namespace Harbor.Ui.App.Projection;
 
 public interface IUiProjector
 {
-    UiScreenModel Project(UiState state);
+    UiScreenModel Project(UiState state, long revision = 0);
 }

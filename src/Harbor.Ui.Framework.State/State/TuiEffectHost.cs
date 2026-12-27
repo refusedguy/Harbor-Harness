@@ -51,7 +51,7 @@ internal sealed class TuiEffectHandlerRegistry
 }
 
 /// <summary>
-///     Default <see cref="ITuiEffectRunner" />. The ONLY place that touches
+///     Default <see cref="IEffectRunner<TuiEffect>" />. The ONLY place that touches
 ///     <see cref="IAgentRunner" /> / the slash handler. Renderers stay free of
 ///     the Application layer and instead emit <see cref="TuiEffect" />.
 /// </summary>
@@ -71,7 +71,7 @@ internal sealed class TuiEffectHandlerRegistry
 ///         wherever an <c>IAgentRunner</c> is required.
 ///     </para>
 /// </remarks>
-public sealed class TuiEffectHost : ITuiEffectRunner
+public sealed class TuiEffectHost : IEffectRunner<TuiEffect>
 {
     private readonly IAgentRunner _agent;
     private readonly CancellationToken _appCt;
@@ -88,11 +88,11 @@ public sealed class TuiEffectHost : ITuiEffectRunner
     // its store once at entry (a volatile read) and dispatches the whole run
     // into that snapshot, so a session switch can never redirect an in-flight
     // run's terminal messages into the new session's store.
-    private UiStore _store;
+    private UiStore<UiState, AppMsg, TuiEffect> _store;
 
     public TuiEffectHost(
         IAgentRunner agent,
-        UiStore store,
+        UiStore<UiState, AppMsg, TuiEffect> store,
         Func<string, Task>? slash = null,
         CancellationToken appCt = default,
         ILogger<TuiEffectHost>? logger = null,
@@ -118,7 +118,7 @@ public sealed class TuiEffectHost : ITuiEffectRunner
         _handlers.Register(new RequestOpenSessionHandler(this));
     }
 
-    public void RebindStore(UiStore newStore)
+    public void RebindStore(UiStore<UiState, AppMsg, TuiEffect> newStore)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(newStore);
         _store = newStore;
@@ -134,7 +134,7 @@ public sealed class TuiEffectHost : ITuiEffectRunner
     ///         §FP-006 (RESOLVED): each fire-and-forget async branch lives in its
     ///         handler and goes through the shared TaskFireAndForget helper (task
     ///         tracking + OnlyOnFaulted log). The Run contract stays synchronous
-    ///         (per ITuiEffectRunner.Run): unobserved-task exceptions surface via
+    ///         (per IEffectRunner<TuiEffect>.Run): unobserved-task exceptions surface via
     ///         _logger instead of dying in TaskScheduler.UnobservedTaskException.
     ///     </para>
     ///     <para>

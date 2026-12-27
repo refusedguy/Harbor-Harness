@@ -85,8 +85,8 @@ public class ProjectionCoalescingAllocationTests
         return builder.ToImmutable();
     }
 
-    private static UiStore PrivateStore(CellForgeTuiRenderer renderer) =>
-        (UiStore)typeof(CellForgeTuiRenderer)
+    private static UiStore<UiState, AppMsg, TuiEffect> PrivateStore(CellForgeTuiRenderer renderer) =>
+        (UiStore<UiState, AppMsg, TuiEffect>)typeof(CellForgeTuiRenderer)
             .GetField("_store", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(renderer)!;
 
@@ -243,7 +243,7 @@ public class ProjectionCoalescingAllocationTests
         long best = long.MaxValue;
         for (int round = 0; round < 3; round++)
         {
-            var store = new UiStore();
+            var store = ChatAppReducer.CreateStore();
             var status = new StatusBarViewModel();
             var chat = new ChatHistoryViewModel();
             var buffer = new PromptBuffer();
@@ -292,11 +292,11 @@ public class ProjectionCoalescingAllocationTests
             // the invocation list — wrapped around the projection. It walks
             // the PROJECTION's list, not the store's, so the single store
             // subscriber cannot re-enter itself.
-            EventHandler<UiStateChangedEventArgs> project = (_, e) => LegacyProject(e.State);
+            EventHandler<UiStoreChangedEventArgs<UiState>> project = (_, e) => LegacyProject(e.State);
             store.Changed += (_, e) =>
             {
-                foreach (EventHandler<UiStateChangedEventArgs> single
-                         in project.GetInvocationList().Cast<EventHandler<UiStateChangedEventArgs>>())
+                foreach (EventHandler<UiStoreChangedEventArgs<UiState>> single
+                         in project.GetInvocationList().Cast<EventHandler<UiStoreChangedEventArgs<UiState>>>())
                 {
                     single(store, e);
                 }

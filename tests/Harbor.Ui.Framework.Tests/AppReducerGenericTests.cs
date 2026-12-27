@@ -22,7 +22,7 @@ namespace Harbor.Ui.Framework.Tests;
 ///         directory), scroll (line / page / top / bottom / clamp / reset),
 ///         input editing (char / backspace / history / autocomplete /
 ///         newline), focus toggle, quit and reset — plus the busy gate injected
-///         through a stub <see cref="IAppReducerPlugin" /> and the ordering
+///         through a stub <see cref="IReducerPlugin{TState, TMsg, TEffect}" /> and the ordering
 ///         contract (extension claims → generic → extension folds).
 ///     </para>
 /// </remarks>
@@ -393,13 +393,13 @@ public class AppReducerGenericTests
     ///     effect, reports busy, and folds a marker status on every transition.
     ///     Proves the generic reducer is reachable/extendable without a fork.
     /// </summary>
-    private sealed class BusyPlugin : IAppReducerPlugin
+    private sealed class BusyPlugin : IReducerPlugin<UiState, AppMsg, TuiEffect>
     {
         public static readonly BusyPlugin Instance = new();
 
-        public ReduceResult? Reduce(UiState state, AppMsg msg) => msg switch
+        public ReduceResult<UiState, TuiEffect>? Reduce(UiState state, AppMsg msg) => msg switch
         {
-            AppMsg.Quit => new ReduceResult(state, new TuiEffect.QuitApp()),
+            AppMsg.Quit => new ReduceResult<UiState, TuiEffect>(state, new TuiEffect.QuitApp()),
             _ => null
         };
 

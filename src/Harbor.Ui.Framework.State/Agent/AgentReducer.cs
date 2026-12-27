@@ -650,7 +650,7 @@ public static class AgentReducer
     ///     <see cref="HostClosedRun" /> — the host closes a run out, it does not
     ///     re-judge it (#687).
     /// </summary>
-    internal static ReduceResult OnAgentEnded(UiState state, ChatAppMsg.AgentEnded msg)
+    internal static ReduceResult<UiState, TuiEffect> OnAgentEnded(UiState state, ChatAppMsg.AgentEnded msg)
     {
         var next = state with
         {
@@ -666,7 +666,7 @@ public static class AgentReducer
             }
         };
         return msg.Error is null
-            ? ReduceResult.NoOp(next)
-            : ReduceResult.NoOp(next.AddLine(ChatRole.Error, msg.Error));
+            ? TuiEffects.NoOp(next)
+            : TuiEffects.NoOp(next.AddLine(ChatRole.Error, msg.Error));
     }
 }

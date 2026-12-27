@@ -37,7 +37,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task CoreCost_ReachesFooterProjection()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new ChatAppMsg.ConfigureRuntime("kilo-auto/free", "kilocode", "code"));
         StatsPublished(store, OneStepCost, 1_000, 500);
 
@@ -50,7 +50,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task CostOnlyChange_RebuildsPastTheStaleSnapshot()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var before = ReplFrameModel.BuildStatusSnapshot(null, store.State, Rows, Total);
         await Assert.That(before.Chat.Cost.CostUsd).IsEqualTo(0m);
 
@@ -69,7 +69,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task SecondTurn_CostIsTheCoreTotal_NotTwiceTheFirst()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         StatsPublished(store, OneStepCost, 1_000, 500);
         var afterOne = ReplFrameModel.BuildStatusSnapshot(null, store.State, Rows, Total);
         await Assert.That(afterOne.Chat.Cost.CostUsd).IsEqualTo(OneStepCost);
@@ -95,7 +95,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task UnknownPrice_RendersADash_NotZeroDollars()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new ChatAppMsg.Agent(TestEvents.SessionStats(metadata: new SessionMetadata(0m, 61_600, 196, 0, 0, 0, 1, null, IsCostKnown: false))));
 
         var snapshot = ReplFrameModel.BuildStatusSnapshot(null, store.State, Rows, Total);
@@ -110,7 +110,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task QuietFrame_ReusesSnapshotInstance()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         StatsPublished(store, OneStepCost, 1_000, 500);
 
         var first = ReplFrameModel.BuildStatusSnapshot(null, store.State, Rows, Total);
@@ -129,7 +129,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task StepFinishAlone_MovesNoCost()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         StepFinished(store, 61_600, 196);
 
         var snapshot = ReplFrameModel.BuildStatusSnapshot(null, store.State, Rows, Total);
@@ -142,7 +142,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task CacheTokensAndContext_FromStatsAndStepFinish_ReachFooter()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         Apply(store, new ChatAppMsg.Agent(TestEvents.SessionStats(
             "s", new SessionMetadata(0.0123m, 10_000, 500, 0, 5_000, 5_000, 2, null, IsCostKnown: true))));
         Apply(store, new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(
@@ -160,7 +160,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task ScrolledUp_ProjectsPositionInsideTheRange_AndRebuilds()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         Measure(store, Rows, Total);
 
         // Offset 0 = live tail ⇒ the bottom of the range, not its start.
@@ -183,7 +183,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task HistoryShorterThanViewport_ProjectsLive()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         Measure(store, Rows, Rows);
 
         var snapshot = ReplFrameModel.BuildStatusSnapshot(null, store.State, Rows, Rows);
@@ -195,7 +195,7 @@ public class StatusSnapshotTests
     [Test]
     public async Task StoreChrome_FlowsIntoSnapshot()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new ChatAppMsg.ConfigureRuntime("kilo-auto/free", "kilocode", "code"));
 
         var snapshot = ReplFrameModel.BuildStatusSnapshot(null, store.State, Rows, Total);
@@ -207,17 +207,17 @@ public class StatusSnapshotTests
     }
 
     /// <summary>Geometry handshake the frame loop performs before reading scroll.</summary>
-    private static void Measure(UiStore store, int rows, int total) =>
+    private static void Measure(UiStore<UiState, AppMsg, TuiEffect> store, int rows, int total) =>
         Apply(store, new AppMsg.Viewport(rows), new AppMsg.HistoryMeasured(total));
 
-    private static void StepFinished(UiStore store, int inputTokens, int outputTokens) =>
+    private static void StepFinished(UiStore<UiState, AppMsg, TuiEffect> store, int inputTokens, int outputTokens) =>
         Apply(store, new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(usage: new Usage(inputTokens, outputTokens), partial: AssistantMessage.Empty("s", "m"))));
 
     /// <summary>What the core publishes after a turn: the session totals it folded.</summary>
-    private static void StatsPublished(UiStore store, decimal cost, int tokensIn, int tokensOut) =>
+    private static void StatsPublished(UiStore<UiState, AppMsg, TuiEffect> store, decimal cost, int tokensIn, int tokensOut) =>
         Apply(store, new ChatAppMsg.Agent(TestEvents.SessionStats("s", new SessionMetadata(cost, tokensIn, tokensOut, 0, 0, 0, 1, null))));
 
-    private static void Apply(UiStore store, params AppMsg[] msgs)
+    private static void Apply(UiStore<UiState, AppMsg, TuiEffect> store, params AppMsg[] msgs)
     {
         foreach (var msg in msgs)
         {

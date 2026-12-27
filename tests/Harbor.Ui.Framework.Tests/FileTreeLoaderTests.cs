@@ -94,7 +94,7 @@ public sealed class FileTreeLoaderTests
         // must not cancel another panel's load.
         var slow = new PerDirectoryLister { Hangs = true };
         using var loader = new FileTreeLoader(slow, NullLogger<FileTreeLoader>.Instance);
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.SetPanelDirectory("tree-a", DirA));
         store.Dispatch(new AppMsg.SetPanelDirectory("tree-b", DirB));
 
@@ -522,9 +522,9 @@ public sealed class FileTreeLoaderTests
     // ── fixtures ──────────────────────────────────────────────────────────
 
     /// <summary>A store whose panel is pointed at <paramref name="dir" />.</summary>
-    private static UiStore PointedAt(string dir)
+    private static UiStore<UiState, AppMsg, TuiEffect> PointedAt(string dir)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.SetPanelDirectory(PanelId, dir));
         return store;
     }

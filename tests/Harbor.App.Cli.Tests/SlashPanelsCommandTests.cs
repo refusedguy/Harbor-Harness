@@ -47,7 +47,7 @@ public class SlashPanelsCommandTests
             SessionModel = session;
             SessionStore = store;
             AuthStore = auth;
-            Store = new UiStore(initialState);
+            Store = ChatAppReducer.CreateStore(initialState);
             Bridge = new ChatScreenBridge(new InMemoryEventBus(), _timelinePanel, Status, autoSubscribe: false);
         }
 
@@ -56,7 +56,7 @@ public class SlashPanelsCommandTests
         public IAgent Agent => null!;
         public Session SessionModel { get; set; }
         public ChatScreenBridge Bridge { get; }
-        public UiStore Store { get; }
+        public UiStore<UiState, AppMsg, TuiEffect> Store { get; }
         public CommandPaletteView Palette { get; } = new();
         public StatusViewModel Status { get; } = new();
         public ChatScreen Screen => null!;

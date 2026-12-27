@@ -373,7 +373,7 @@ public sealed class MultiSessionLoadTests
     {
         await Assert.That(harness.Stores.Count).IsEqualTo(sessions);
 
-        foreach (UiStore store in harness.Stores)
+        foreach (UiStore<UiState, AppMsg, TuiEffect> store in harness.Stores)
         {
             UiState state = store.State;
             await Assert.That(state.Chat.IsStreaming).IsFalse();

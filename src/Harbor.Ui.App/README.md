@@ -50,7 +50,7 @@ implementations.
 - `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker`
   own Harbor file-tree demand loading, git status mapping, session git info and
   session status projection.
-- `IUiProjector.Project(UiState)` / `DefaultUiProjector`, `IUiViewport`,
+- `IUiProjector.Project(UiState, long revision = 0)` / `DefaultUiProjector`, `IUiViewport`,
   `UiScreenModel` and the `Harbor.Ui.App.Projection` records own the
   renderer-agnostic projection of `UiState` into screen, status, panel and
   streaming-presentation models.
@@ -92,7 +92,7 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Harbor.Extensions` | Shared guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
 | `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
-| `Harbor.Ui.Framework.State` | `UiStore`, state records and panel contracts |
+| `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>`, Harbor state records and panel contracts |
 | `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>`/`IStateSource<TState>` base used by the Harbor view-models |
 | `Harbor.Ui.Framework.Rendering` | `LineDiff` and `UnifiedDiffParser` used by `DiffViewModelBase` |
 

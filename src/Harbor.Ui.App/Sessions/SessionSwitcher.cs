@@ -65,7 +65,7 @@ public sealed class SessionSwitcher
     ///     the switcher just populates it.
     /// </param>
     /// <returns>True on success, false on failure.</returns>
-    public async Task<bool> OpenAsync(Session session, UiStore targetStore)
+    public async Task<bool> OpenAsync(Session session, UiStore<UiState, AppMsg, TuiEffect> targetStore)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(targetStore);
 

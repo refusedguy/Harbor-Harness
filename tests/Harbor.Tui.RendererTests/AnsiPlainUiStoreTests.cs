@@ -25,7 +25,7 @@ public class AnsiPlainUiStoreTests
     [Test]
     public async Task Render_StreamsTranscriptIntoSharedStore()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         using var writer = new StringWriter();
         var renderer = new PlainTuiRenderer(writer, store);
         try
@@ -44,7 +44,7 @@ public class AnsiPlainUiStoreTests
         }
 
         // Dispatch happened: five folds bumped the monotonic revision.
-        await Assert.That(store.State.Revision).IsEqualTo(5);
+        await Assert.That(store.Revision).IsEqualTo(5);
         // State converged: the deltas folded into one assistant transcript line.
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(1);
         await Assert.That(store.State.Chat.Lines[0].Role).IsEqualTo(ChatRole.Assistant);
@@ -54,7 +54,7 @@ public class AnsiPlainUiStoreTests
     [Test]
     public async Task Render_ToolRoundTrip_LandsInSharedStore()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         using var writer = new StringWriter();
         var renderer = new PlainTuiRenderer(writer, store);
         try
@@ -71,7 +71,7 @@ public class AnsiPlainUiStoreTests
             renderer.Dispose();
         }
 
-        await Assert.That(store.State.Revision).IsEqualTo(2);
+        await Assert.That(store.Revision).IsEqualTo(2);
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(2);
         await Assert.That(store.State.Chat.Lines[0].Role).IsEqualTo(ChatRole.Tool);
         await Assert.That(store.State.Chat.Lines[0].ToolCallId).IsEqualTo("tc_1");
@@ -84,8 +84,8 @@ public class AnsiPlainUiStoreTests
     [Test]
     public async Task Render_AnsiAndPlain_ConvergeToSameStoreState()
     {
-        var ansiStore = new UiStore();
-        var plainStore = new UiStore();
+        var ansiStore = ChatAppReducer.CreateStore();
+        var plainStore = ChatAppReducer.CreateStore();
         using var ansiWriter = new StringWriter();
         using var plainWriter = new StringWriter();
         var ansiRenderer = new AnsiTuiRenderer(NullLogger<AnsiTuiRenderer>.Instance, ansiWriter, ansiStore);
@@ -106,7 +106,7 @@ public class AnsiPlainUiStoreTests
             plainRenderer.Dispose();
         }
 
-        await Assert.That(plainStore.State.Revision).IsEqualTo(ansiStore.State.Revision);
+        await Assert.That(plainStore.Revision).IsEqualTo(ansiStore.Revision);
         await Assert.That(plainStore.State.Chat.Lines.Length).IsEqualTo(ansiStore.State.Chat.Lines.Length);
         for (int i = 0; i < ansiStore.State.Chat.Lines.Length; i++)
         {

@@ -112,7 +112,7 @@ public class ViewDamageTrackerTests
     [Test]
     public async Task Store_Ledger_Narrows_Broad_Input_Mark_To_One_View()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.DamageAll(); // conservative mark on input entry
         store.Damage("chat.status"); // another mark from a prior frame
         await Assert.That(store.DamageLedger.PendingCount).IsEqualTo(2);
@@ -135,7 +135,7 @@ public class ViewDamageTrackerTests
     [Test]
     public async Task Store_Ledger_Broad_Mark_Swallows_Precise_Ones()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Damage("chat.composer");
         store.Damage(new UIR.Rect(0, 5, 10, 2));
         store.DamageAll();

@@ -18,9 +18,9 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class SingleActivePanelTests
 {
-    private static UiStore SeededStore(CellForgePanelRegistry owner)
+    private static UiStore<UiState, AppMsg, TuiEffect> SeededStore(CellForgePanelRegistry owner)
     {
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Chat = ChatDomainState.Empty with
             {

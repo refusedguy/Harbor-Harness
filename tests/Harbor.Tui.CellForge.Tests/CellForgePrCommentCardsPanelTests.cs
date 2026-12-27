@@ -76,7 +76,7 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task OnKey_JK_And_Enter_RideStoreRoutes()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new AppMsg.SetPrComments(
             "pr-comment-cards",
             ImmutableArray.Create(
@@ -110,7 +110,7 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task SetPrComments_StoresSnapshot_ReducerIsPure()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var cards = ImmutableArray.Create(Card("alice", "src/A.cs", 12, "body", "public void Foo()"));
         _ = store.Dispatch(new AppMsg.SetPrComments("pr-comment-cards", cards));
         var stored = store.State.Ui.PrCommentsFor("pr-comment-cards");

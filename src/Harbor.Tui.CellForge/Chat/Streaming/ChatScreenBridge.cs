@@ -411,7 +411,7 @@ public sealed class ChatScreenBridge : IDisposable
     /// the diff view-model commands directly. See
     /// <see cref="ApprovalGateRouter.Store"/>.
     /// </summary>
-    public UiStore? Store
+    public UiStore<UiState, AppMsg, TuiEffect>? Store
     {
         get => _gates.Store;
         set => _gates.Store = value;

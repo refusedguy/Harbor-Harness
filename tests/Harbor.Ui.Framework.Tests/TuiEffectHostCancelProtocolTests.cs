@@ -36,7 +36,7 @@ public class TuiEffectHostCancelProtocolTests
     [Test]
     public async Task PromptAsync_Failure_PublishesExactlyOneTerminalEnd()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var host = new TuiEffectHost(
             new GatedRunner(Task.FromResult(Result.Failure("boom"))),
             store);
@@ -64,8 +64,8 @@ public class TuiEffectHostCancelProtocolTests
     public async Task PromptAsync_RebindMidRun_TerminalLandsInCapturedStore()
     {
         var gate = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var storeA = new UiStore();
-        var storeB = new UiStore();
+        var storeA = ChatAppReducer.CreateStore();
+        var storeB = ChatAppReducer.CreateStore();
         var host = new TuiEffectHost(new GatedRunner(gate.Task), storeA);
 
         host.Run(new TuiEffect.PromptAgent("long run"));

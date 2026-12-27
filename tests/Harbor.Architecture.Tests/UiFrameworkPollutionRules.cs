@@ -1,11 +1,12 @@
 // UiFrameworkPollutionRules.cs — ADR-088 Phase 0 shrink-only anti-pollution
 // ledger for the reusable Harbor.Ui.Framework* library.
 //
-// Today's tree is not generic: the live inventory has 54 files and 90
+// Today's tree is not generic: the live inventory has 54 files and 86
 // top-level Harbor-specific types under src/Harbor.Ui.Framework* (after ADR-088
 // F1/F2/F3/F4 moved Abstractions/Services/Sessions/Projection and Harbor
-// view-model debt to Harbor.Ui.App). Moving it
-// is the F3-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
+// view-model debt to Harbor.Ui.App, and F5a moved the generic TEA engine
+// contracts out of the Harbor debt). Moving it
+// is the F5b-F7 phases; Phase 0 freezes the debt so no new Harbor type, domain
 // assembly reference, forbidden project/package edge or InternalsVisibleTo
 // friend can land before the migration. Every ledger row names the exact file,
 // exact top-level types and why the debt exists; removing or moving a type
@@ -45,7 +46,7 @@ internal static class UiFrameworkPollutionProbe
         + @"FileTreeSnapshot|PrCommentCard|Markup\w*|QuickSwitchSlots|StatusBarText|ShellStatus|"
         + @"SetupChecklist\w*|SkillFresh\w*|SubagentsModel|StatusProjector|StatusBarFacts|ChatColorSlot|"
         + @"ChatRolePresentation|ContextUsage|IAgentRunner|IApprovalCoordinator|"
-        + @"UiState|UiStore|DefaultUiProjector|UiScreenModel|UiHeaderModel|UiTranscriptModel|UiInputModel|"
+        + @"UiState|DefaultUiProjector|UiScreenModel|UiHeaderModel|UiTranscriptModel|UiInputModel|"
         + @"UiStatusBarModel|UiRenderedLine|UiRevisionFingerprint|PanelRows|PanelExtractor\w*|"
         + @"PanelDescriptor\w*|ChatStreamingPresenter|ChatLineViewModel|ChatViewModelBase|SessionItemViewModel|"
         + @"StatusMappers|TokenUsageViewModel|IWorkspaceCommands|"
@@ -271,8 +272,8 @@ public sealed class UiFrameworkPollutionRules
             .Because($"the Ui.Framework source walk must see >100 files; saw {sources.Count}");
         await Assert.That(current.Count).IsGreaterThanOrEqualTo(54)
             .Because($"the Harbor-specificity detector must see the frozen debt (54 files today); saw {current.Count}");
-        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(90)
-            .Because("the detector must still find the Harbor-specific types in the frozen ledger");
+        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(86)
+            .Because("the detector must still find the Harbor-specific types in the frozen ledger (86 after F4 and F5a)");
 
         var unlistedFiles = current.Keys
             .Where(file => !ledger.ContainsKey(file))
