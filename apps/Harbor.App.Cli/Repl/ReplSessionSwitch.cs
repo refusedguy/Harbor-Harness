@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Sessions;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
