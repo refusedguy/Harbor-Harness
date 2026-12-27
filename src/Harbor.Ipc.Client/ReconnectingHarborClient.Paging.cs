@@ -1,10 +1,10 @@
-using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Sessions;
 
-namespace Harbor.App.Cli.Commands;
+namespace Harbor.Ipc;
 
-internal sealed partial class ReconnectingHarborClient
+public sealed partial class ReconnectingHarborClient
 {
+    /// <inheritdoc />
     public Task<Result<SessionMessagePage>> GetMessagesPageAsync(
         string sessionId,
         int limit,

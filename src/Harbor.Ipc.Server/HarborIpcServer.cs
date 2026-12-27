@@ -90,7 +90,10 @@ public sealed class HarborIpcServer : IHarborServer
             _leases,
             // Nullable: minimal/test hosts may not register the coordinator —
             // AbortAgentRequest falls back to direct cancel there.
-            serviceProvider.GetService<IApprovalCoordinator>());
+            serviceProvider.GetService<IApprovalCoordinator>(),
+            // Optional shared operations; a host without the registration gets
+            // the minimal fallback built by CreateDefault.
+            serviceProvider.GetService<HarborDaemonOperations>());
 
         // #485: RequestDispatcher's constructor checks this table against the
         // reflection census of the HarborRequest union and refuses to start if

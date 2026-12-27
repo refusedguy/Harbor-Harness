@@ -30,6 +30,20 @@ internal sealed class StubAgent : IAgent
     public string? LastSessionId { get; private set; }
     public string? LastAgentName { get; private set; }
 
+    public List<AgentMessage> Steered { get; } = [];
+
+    public void SetRunning(bool running)
+    {
+        if (_state is { } state)
+        {
+            _state = state with
+            {
+                IsRunning = running,
+                StartedAt = running ? DateTimeOffset.UtcNow : null,
+            };
+        }
+    }
+
     /// <summary>Optional prompt behavior override used by blocking/faulting tests.</summary>
     public Func<CancellationToken, Task<Result>>? PromptBehavior { get; set; }
 
@@ -81,7 +95,7 @@ internal sealed class StubAgent : IAgent
         _state = AgentState.Idle(session.Id, agent);
     }
 
-    public void Steer(AgentMessage message) { /* no-op */ }
+    public void Steer(AgentMessage message) => Steered.Add(message);
 
     public void Dispose()
     {

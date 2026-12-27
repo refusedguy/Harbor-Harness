@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Harbor.App.Cli.Commands;
+namespace Harbor.Ipc;
 
 internal static partial class ReconnectingHarborClientLog
 {

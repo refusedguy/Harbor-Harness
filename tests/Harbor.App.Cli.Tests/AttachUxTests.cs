@@ -135,10 +135,10 @@ public class AttachUxTests
         var client = new AttachFakeClient(session, []);
         await using var reconnecting = new ReconnectingHarborClient(
             client, NullLogger<ReconnectingHarborClient>.Instance, TimeSpan.FromMilliseconds(250));
-        var observed = new ConcurrentQueue<ReconnectStatus>();
-        EventHandler<ReconnectStatusEventArgs> observer =
+        var observed = new ConcurrentQueue<ConnectionStatus>();
+        EventHandler<ConnectionStatusChangedEventArgs> observer =
             (_, args) => observed.Enqueue(args.Status);
-        reconnecting.StatusChanged += observer;
+        reconnecting.ConnectionStateChanged += observer;
         using var eventBus = new IpcEventBus(reconnecting, session.Id, NullLogger<IpcEventBus>.Instance);
         using var remoteAgent = new RemoteAgent(reconnecting, eventBus, NullLogger<RemoteAgent>.Instance);
         remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
@@ -149,10 +149,10 @@ public class AttachUxTests
             session: session,
             eventBus: eventBus,
             agent: remoteAgent);
-        rig.Runner.Connection.Apply(reconnecting.Status);
-        EventHandler<ReconnectStatusEventArgs> connectionHandler =
+        rig.Runner.Connection.Apply(reconnecting.ConnectionState);
+        EventHandler<ConnectionStatusChangedEventArgs> connectionHandler =
             (_, args) => rig.Runner.Connection.Apply(args.Status);
-        reconnecting.StatusChanged += connectionHandler;
+        reconnecting.ConnectionStateChanged += connectionHandler;
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -176,7 +176,7 @@ public class AttachUxTests
         client.BlockNextConnect();
         client.SimulateDrop();
         await AsyncWaits.WaitForAsync(
-            () => reconnecting.Status.IsReconnecting
+            () => reconnecting.ConnectionState.IsReconnecting
                   && rig.Runner.Connection.BannerText is { } banner
                   && banner.Contains("reconnecting", StringComparison.Ordinal)
                   && ReplTestRig.Art(rig.ScreenSession.Back).Contains("connection lost", StringComparison.Ordinal)
@@ -195,7 +195,7 @@ public class AttachUxTests
         client.AllowConnect();
 
         await AsyncWaits.WaitForAsync(
-            () => !reconnecting.Status.IsReconnecting
+            () => !reconnecting.ConnectionState.IsReconnecting
                   && rig.Runner.Connection.BannerText is null
                   && ReplTestRig.Art(rig.ScreenSession.Back).Contains("connection restored", StringComparison.Ordinal),
             "reconnect cleared the banner and preserved the transcript",
@@ -214,7 +214,7 @@ public class AttachUxTests
         await Assert.That(client.ConnectCalls).IsEqualTo(connectsAfterReconnect);
         await Assert.That(connectsAfterReconnect).IsLessThanOrEqualTo(2);
 
-        reconnecting.StatusChanged -= connectionHandler;
+        reconnecting.ConnectionStateChanged -= connectionHandler;
         stream.ReleaseEof();
         await Assert.That(await run.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
     }
@@ -279,14 +279,15 @@ public class AttachUxTests
     }
 
     [Test]
-    public async Task ReconnectStatus_CountsDownSecondsFromDeadline()
+    public async Task ConnectionStatus_CarriesRetryAtAndIsReconnecting()
     {
-        const long now = 50_000;
-        var status = new ReconnectStatus(ReconnectPhase.Reconnecting, 2, now + 2_500);
-        await Assert.That(status.SecondsRemaining(now)).IsEqualTo(3);
-        await Assert.That(status.SecondsRemaining(now + 1_500)).IsEqualTo(1);
-        await Assert.That(status.SecondsRemaining(now + 3_000)).IsEqualTo(0);
-        await Assert.That(ReconnectStatus.Connected.SecondsRemaining(now)).IsEqualTo(0);
+        DateTimeOffset now = new(2026, 12, 27, 12, 0, 0, TimeSpan.Zero);
+        var status = new ConnectionStatus(ConnectionPhase.Reconnecting, 2, now.AddSeconds(3));
+        await Assert.That(status.IsReconnecting).IsTrue();
+        await Assert.That(status.Attempt).IsEqualTo(2);
+        await Assert.That(status.RetryAt).IsEqualTo(now.AddSeconds(3));
+        await Assert.That(ConnectionStatus.Connected.IsReconnecting).IsFalse();
+        await Assert.That(ConnectionStatus.Connected.Phase).IsEqualTo(ConnectionPhase.Connected);
     }
 
     private sealed class AttachFakeClient : IHarborClient

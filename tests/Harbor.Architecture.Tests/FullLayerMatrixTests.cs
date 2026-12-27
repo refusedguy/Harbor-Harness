@@ -225,6 +225,7 @@ public class FullLayerMatrixTests
         "Harbor.Telemetry.Otlp",
         "Harbor.Ipc.Client",
         "Harbor.Ipc.InProcess",
+        "Harbor.Ipc.Operations",
         "Harbor.Ipc.Server",
         "Harbor.Plugins.Storage",
         "Harbor.Plugins.Compilation",
@@ -685,12 +686,21 @@ public class FullLayerMatrixTests
         // #450: the IL-based checks proved the Ipc.Abstractions edge is real for
         // InProcess (the in-memory transport binds the shared IPC channel
         // contracts) — an earlier narrowing of this row was wrong and reverted.
+        // ADR-088 I2: both endpoints call the shared Harbor.Ipc.Operations layer.
         ["Harbor.Ipc.InProcess"] = new(Layer.Infrastructure,
-            ["Harbor.Ipc.Abstractions", "Harbor.Abstractions"]),
+            ["Harbor.Ipc.Abstractions", "Harbor.Abstractions", "Harbor.Ipc.Operations"]),
+        ["Harbor.Ipc.Operations"] = new(Layer.Infrastructure,
+            [
+                "Harbor.Ipc.Abstractions", "Harbor.Abstractions", "Harbor.Application",
+                "Harbor.Intelligence", "Harbor.PolicyConfig", "Harbor.SessionContext",
+                "Harbor.Ui.Framework.Abstractions",
+            ]),
         // #450: "Harbor.Application" was permitted but never referenced — an
         // Infrastructure → Application edge that was pure dead permission.
+        // ADR-088 I2: the server handlers now call Harbor.Ipc.Operations for the
+        // new session/run/settings/auth/panel-data surface.
         ["Harbor.Ipc.Server"] = new(Layer.Infrastructure,
-            ["Harbor.Ipc.Abstractions", "Harbor.Abstractions"]),
+            ["Harbor.Ipc.Abstractions", "Harbor.Abstractions", "Harbor.Ipc.Operations"]),
         // #1734: the manifest reader reads the configuration schema a plugin
         // declares (PluginConfigSchema, PluginConfigField, PluginConfigValue).
         // That vocabulary is contract vocabulary, and the sibling plugin layers
@@ -755,6 +765,9 @@ public class FullLayerMatrixTests
             // config stores and the #1615 PermissionConfigStoreAdapter.
             "Harbor.PolicyConfig",
             "Harbor.Terminal.Abstractions", "Harbor.Ui.Framework.State",
+            // ADR-088 I2: IpcModule resolves IDiagnosticsPanel for the shared
+            // daemon operations panel-data layer.
+            "Harbor.Ui.Framework.Abstractions",
             // #667: FileTreeLoader, registered in TuiModule. First direct edge
             // from the composition root to Ui.Framework.Services; the reference
             // is real (TuiModule names the type), so the IL gate would redden
@@ -779,7 +792,7 @@ public class FullLayerMatrixTests
             // redden if this permission were dropped.
             "Harbor.DesignSystem",
             "Harbor.Providers.Ollama", "Harbor.Providers.OpenAiCompatible", "Harbor.Providers.Anthropic", "Harbor.Providers.OpenAI", "Harbor.Storage.Sqlite", "Harbor.Tools.Builtin", "Harbor.Lsp", "Harbor.Ipc.Abstractions",
-            "Harbor.Ipc.InProcess", "Harbor.Ipc.Server", "Harbor.Ipc.Client",
+            "Harbor.Ipc.InProcess", "Harbor.Ipc.Server", "Harbor.Ipc.Client", "Harbor.Ipc.Operations",
             // #450: "Harbor.Plugins.Runtime" and "Harbor.Ui.Framework.Sessions"
             // were permitted but never bound — the composition root composes the
             // plugin family through Plugins.Hosting/Abstractions and the session
@@ -1016,5 +1029,16 @@ public class FullLayerMatrixTests
 
         await Assert.That(missingRows).IsEmpty();
         await Assert.That(orphanRows).IsEmpty();
+    }
+
+    [Test]
+    public async Task IpcOperationsAssembly_IsClassifiedInfrastructure()
+    {
+        Assembly operations = typeof(Harbor.Ipc.Operations.HarborDaemonOperations).Assembly;
+        string name = operations.GetName().Name!;
+
+        await Assert.That(Matrix.ContainsKey(name)).IsTrue()
+            .Because($"the shared IPC operations assembly '{name}' must have a matrix row");
+        await Assert.That(Matrix[name].Layer).IsEqualTo(Layer.Infrastructure);
     }
 }

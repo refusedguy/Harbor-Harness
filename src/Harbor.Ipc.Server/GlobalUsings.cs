@@ -16,6 +16,7 @@ global using Harbor.Abstractions.Providers;
 global using Harbor.Abstractions.Sessions;
 global using Harbor.Abstractions.Tools;
 global using Harbor.Ipc;
+global using Harbor.Ipc.Operations;
 global using Harbor.Ipc.Protocol;
 global using Harbor.Ipc.Transport;
 global using MessagePack;

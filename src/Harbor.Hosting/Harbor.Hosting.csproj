@@ -102,6 +102,7 @@
       because the registration belongs in TuiModule (the one place that knows the
       TUI is being composed) rather than in each app.
     -->
+    <ProjectReference Include="..\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
     <ProjectReference Include="..\Harbor.Ui.Framework.Services\Harbor.Ui.Framework.Services.csproj"/>
     <!-- ADR-088 F1: TuiModule registers AddUiStrings and the session cluster. -->
     <ProjectReference Include="..\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
@@ -136,6 +137,7 @@
     <!-- IPC -->
     <ProjectReference Include="..\Harbor.Ipc.Abstractions\Harbor.Ipc.Abstractions.csproj"/>
     <ProjectReference Include="..\Harbor.Ipc.InProcess\Harbor.Ipc.InProcess.csproj"/>
+    <ProjectReference Include="..\Harbor.Ipc.Operations\Harbor.Ipc.Operations.csproj"/>
   </ItemGroup>
 
   <!--

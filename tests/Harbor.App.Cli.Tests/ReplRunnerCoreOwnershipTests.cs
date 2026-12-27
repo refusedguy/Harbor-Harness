@@ -1,5 +1,6 @@
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl;
+using Harbor.Ipc;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -60,16 +61,16 @@ public class ReplRunnerCoreOwnershipTests
         using var rig = ReplTestRig.Create();
         ReplConnectionMonitor connection = rig.Runner.Connection;
         await Assert.That(rig.Runner.Connection).IsSameReferenceAs(connection);
-        await Assert.That(connection.Status).IsEqualTo(ReconnectStatus.Connected);
+        await Assert.That(connection.Status).IsEqualTo(ConnectionStatus.Connected);
         await Assert.That(connection.BannerText).IsNull();
         await Assert.That(connection.TakeDisconnectNotice()).IsFalse();
         await Assert.That(connection.TakeReconnectNotice()).IsFalse();
 
-        connection.Apply(ReconnectStatus.Connected);
+        connection.Apply(ConnectionStatus.Connected);
         await Assert.That(connection.TakeDisconnectNotice()).IsFalse();
 
-        long deadline = Environment.TickCount64 + 60_000;
-        connection.Apply(new ReconnectStatus(ReconnectPhase.Reconnecting, 2, deadline));
+        DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(60);
+        connection.Apply(new ConnectionStatus(ConnectionPhase.Reconnecting, 2, deadline));
         await Assert.That(connection.Status.IsReconnecting).IsTrue();
         await Assert.That(connection.BannerText).Contains("reconnecting in");
         await Assert.That(connection.BannerText).Contains("attempt 2");
@@ -77,19 +78,19 @@ public class ReplRunnerCoreOwnershipTests
         await Assert.That(connection.TakeDisconnectNotice()).IsFalse();
         await Assert.That(connection.TakeReconnectNotice()).IsFalse();
 
-        connection.Apply(new ReconnectStatus(ReconnectPhase.Reconnecting, 3, deadline));
+        connection.Apply(new ConnectionStatus(ConnectionPhase.Reconnecting, 3, deadline));
         await Assert.That(connection.BannerText).Contains("attempt 3");
         await Assert.That(connection.TakeDisconnectNotice()).IsFalse()
             .Because("a second status in the same reconnecting phase must not re-arm the lost notice");
 
-        connection.Apply(ReconnectStatus.Connected);
-        await Assert.That(connection.Status).IsEqualTo(ReconnectStatus.Connected);
+        connection.Apply(ConnectionStatus.Connected);
+        await Assert.That(connection.Status).IsEqualTo(ConnectionStatus.Connected);
         await Assert.That(connection.BannerText).IsNull();
         await Assert.That(connection.TakeReconnectNotice()).IsTrue();
         await Assert.That(connection.TakeReconnectNotice()).IsFalse();
         await Assert.That(connection.TakeDisconnectNotice()).IsFalse();
 
-        connection.Apply(ReconnectStatus.Connected);
+        connection.Apply(ConnectionStatus.Connected);
         await Assert.That(connection.TakeReconnectNotice()).IsFalse();
     }
 

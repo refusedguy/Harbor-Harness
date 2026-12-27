@@ -17,6 +17,19 @@ public sealed class EventSubscription
     private readonly List<Channel<EventFrame>> _subscribers = [];
     private Task? _pump;
     private bool _completed;
+    private ulong? _lastSequence;
+
+    /// <summary>Sequence of the newest event frame pumped from the wire, or null.</summary>
+    public ulong? LastSequence
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _lastSequence;
+            }
+        }
+    }
 
     /// <summary>
     ///     Construct an event subscription over the given RPC client.
@@ -114,6 +127,11 @@ public sealed class EventSubscription
                 Channel<EventFrame>[] snapshot;
                 lock (_lock)
                 {
+                    if (frame.Sequence > 0)
+                    {
+                        _lastSequence = frame.Sequence;
+                    }
+
                     if (_subscribers.Count == 0) continue;
                     snapshot = [.. _subscribers];
                 }

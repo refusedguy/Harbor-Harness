@@ -1,20 +1,26 @@
 using System.Runtime.CompilerServices;
-using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Models;
-using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Abstractions.Tools;
-using Harbor.Ipc;
-using Microsoft.Extensions.Logging;
+using Harbor.Abstractions.Sessions;
 
-namespace Harbor.App.Cli.Commands;
+namespace Harbor.Ipc;
 
 /// <summary>
-///     <see cref="IHarborClient" /> decorator for attach mode: reconnects after a
-///     dropped transport and re-subscribes the event stream. Initial connect
-///     stays fail-fast so authentication and handshake errors surface at once.
+///     <see cref="IHarborClient" /> decorator for remote clients: reconnects after
+///     a dropped transport, re-subscribes the event stream and re-issues transient
+///     requests once. Initial connect stays fail-fast so authentication and
+///     handshake errors surface at once.
 /// </summary>
-internal sealed partial class ReconnectingHarborClient : IHarborClient
+/// <remarks>
+///     <para>
+///         This decorator operates over the <see cref="IHarborClient" /> facade; the
+///         wire-level reconnect state machine lives in
+///         <see cref="Protocol.ReconnectableRpcClient" /> (sequence-aware replay).
+///         The two layers do not duplicate each other: this layer owns the
+///         connection status snapshot, history-cache invalidation and the
+///         event-stream resubscription loop used by attach clients.
+///     </para>
+/// </remarks>
+public sealed partial class ReconnectingHarborClient : IHarborClient
 {
     private static readonly TimeSpan DefaultReconnectDelay = TimeSpan.FromSeconds(1);
 
@@ -27,9 +33,12 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     private long _historyGeneration;
     private readonly ILogger _logger;
     private readonly TimeSpan _reconnectDelay;
-    private ReconnectStatus _status = ReconnectStatus.Connected;
+    private ConnectionStatus _status = ConnectionStatus.Connected;
     private int _reconnectAttempt;
 
+    /// <summary>
+    ///     Construct a reconnecting decorator over <paramref name="inner" />.
+    /// </summary>
     public ReconnectingHarborClient(IHarborClient inner, ILogger logger, TimeSpan? reconnectDelay = null)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
@@ -37,7 +46,8 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         _reconnectDelay = reconnectDelay is { } delay && delay > TimeSpan.Zero ? delay : DefaultReconnectDelay;
     }
 
-    public ReconnectStatus Status
+    /// <inheritdoc />
+    public ConnectionStatus ConnectionState
     {
         get
         {
@@ -48,23 +58,36 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
     }
 
-    public event EventHandler<ReconnectStatusEventArgs>? StatusChanged;
+    /// <inheritdoc />
+    public event EventHandler<ConnectionStatusChangedEventArgs>? ConnectionStateChanged;
 
+    /// <inheritdoc />
     public bool IsConnected => _inner.IsConnected;
 
+    /// <inheritdoc />
+    public DaemonHandshakeInfo? Handshake => _inner.Handshake;
+
+    /// <inheritdoc />
+    public ulong? LastSequence => _inner.LastSequence;
+
+    /// <inheritdoc />
     public async Task ConnectAsync(CancellationToken ct = default)
     {
         ClearHistoryCache();
         await _inner.ConnectAsync(ct).ConfigureAwait(false);
+        PublishStatus(ConnectionStatus.Connected);
     }
 
+    /// <inheritdoc />
     public async Task DisconnectAsync(CancellationToken ct = default)
     {
         ClearHistoryCache();
         await _inner.DisconnectAsync(ct).ConfigureAwait(false);
+        PublishStatus(ConnectionStatus.Disconnected);
     }
 
-    internal long HistoryGeneration
+    /// <summary>Monotonic counter bumped on every history invalidation.</summary>
+    public long HistoryGeneration
     {
         get
         {
@@ -75,7 +98,8 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
     }
 
-    internal Maybe<IReadOnlyList<AgentMessage>> GetCachedHistory(string sessionId)
+    /// <summary>Read the cached history for a session without a round trip, when present.</summary>
+    public Maybe<IReadOnlyList<AgentMessage>> GetCachedHistory(string sessionId)
     {
         lock (_historyLock)
         {
@@ -107,37 +131,70 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
     }
 
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await _inner.DisposeAsync().ConfigureAwait(false);
         _gate.Dispose();
     }
 
+    /// <inheritdoc />
     public Task<Result> StartAgentAsync(string sessionId, string agentName, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.StartAgentAsync(sessionId, agentName, token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result> AbortAgentAsync(CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.AbortAgentAsync(token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.SendPromptAsync(prompt, token), retry: false, ct);
 
+    /// <inheritdoc />
+    public Task<Result<SessionBinding>> BindSessionAsync(
+        string sessionId,
+        string? agentName = null,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.BindSessionAsync(sessionId, agentName, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public async Task<Result> SendPromptAsync(string sessionId, string prompt, CancellationToken ct = default)
+    {
+        Result bound = await BindSessionAsync(sessionId, null, ct).ConfigureAwait(false);
+        if (bound.IsFailure) return bound;
+        return await SendPromptAsync(prompt, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public Task<Result> SteerAsync(string sessionId, string message, CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.SteerAsync(sessionId, message, token), retry: false, ct);
+
+    /// <inheritdoc />
+    public Task<Result> AbortAsync(string? sessionId = null, CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.AbortAsync(sessionId, token), retry: true, ct);
+
+    /// <inheritdoc />
     public Task<Result<Session>> CreateSessionAsync(
         string dir, string agent, string provider, string model, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.CreateSessionAsync(dir, agent, provider, model, token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.ListSessionsAsync(token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result<Session>> GetSessionAsync(string sessionId, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.GetSessionAsync(sessionId, token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.DeleteSessionAsync(sessionId, token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.UpdateSessionAsync(session, token), retry: true, ct);
 
+    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
         string sessionId, CancellationToken ct = default)
     {
@@ -146,19 +203,128 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         return result.Tap(messages => CacheHistory(sessionId, messages));
     }
 
+    /// <inheritdoc />
+    public Task<Result<SessionPage>> ListSessionsPageAsync(
+        SessionListQuery query,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.ListSessionsPageAsync(query, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<SessionStatsInfo>> GetSessionStatsAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.GetSessionStatsAsync(sessionId, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<SessionTreeResult>> GetSessionTreeAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.GetSessionTreeAsync(sessionId, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<Session>> ForkSessionAsync(
+        string sessionId,
+        string? messageId = null,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.ForkSessionAsync(sessionId, messageId, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<int>> RewindSessionAsync(
+        string sessionId,
+        string messageId,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.RewindSessionAsync(sessionId, messageId, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<Session>> RetitleSessionAsync(
+        string sessionId,
+        string title,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.RetitleSessionAsync(sessionId, title, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<Session>>> SearchSessionsAsync(
+        string query,
+        int limit = 50,
+        string? projectId = null,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.SearchSessionsAsync(query, limit, projectId, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<SessionTranscriptResult>> GetTranscriptAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.GetTranscriptAsync(sessionId, token), retry: true, ct);
+
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.ListAgentsAsync(token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.ListProvidersAsync(token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<ModelInfo>>> ListModelsAsync(
         string? providerId = null, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.ListModelsAsync(providerId, token), retry: true, ct);
 
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<ToolDescriptor>>> ListToolsAsync(CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.ListToolsAsync(token), retry: true, ct);
 
+    /// <inheritdoc />
+    public Task<Result<InteractionReplyResult>> RespondApprovalAsync(
+        ApprovalReply reply,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.RespondApprovalAsync(reply, token), retry: false, ct);
+
+    /// <inheritdoc />
+    public Task<Result<InteractionReplyResult>> RespondQuestionAsync(
+        QuestionReply reply,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.RespondQuestionAsync(reply, token), retry: false, ct);
+
+    /// <inheritdoc />
+    public Task<Result<HarborSettings>> GetSettingsAsync(CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.GetSettingsAsync(token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<HarborSettings>> UpdateSettingsAsync(
+        HarborSettingsPatch patch,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.UpdateSettingsAsync(patch, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<AuthStatusSnapshot>> GetAuthStatusAsync(CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.GetAuthStatusAsync(token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<ProviderAuthStatusInfo>> SetProviderApiKeyAsync(
+        string providerId,
+        string apiKey,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.SetProviderApiKeyAsync(providerId, apiKey, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<ProviderAuthStatusInfo>> ClearProviderApiKeyAsync(
+        string providerId,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.ClearProviderApiKeyAsync(providerId, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<ProviderTestResult>> TestProviderAsync(
+        string providerId,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.TestProviderAsync(providerId, token), retry: true, ct);
+
+    /// <inheritdoc />
+    public Task<Result<PanelDataResult>> QueryPanelDataAsync(
+        PanelDataQuery query,
+        CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.QueryPanelDataAsync(query, token), retry: true, ct);
+
+    /// <inheritdoc />
     public async IAsyncEnumerable<HarborEvent> SubscribeToEventsAsync(
         [EnumeratorCancellation] CancellationToken ct = default, ulong? sinceSequence = null)
     {
@@ -312,8 +478,8 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         ClearHistoryCache();
         int attempt = Interlocked.Increment(ref _reconnectAttempt);
         TimeSpan delay = BackoffDelay(attempt);
-        long retryAtMs = Environment.TickCount64 + (long)Math.Ceiling(delay.TotalMilliseconds);
-        PublishStatus(new ReconnectStatus(ReconnectPhase.Reconnecting, attempt, retryAtMs));
+        DateTimeOffset retryAt = DateTimeOffset.UtcNow + delay;
+        PublishStatus(new ConnectionStatus(ConnectionPhase.Reconnecting, attempt, retryAt));
 
         try
         {
@@ -336,10 +502,10 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     private void MarkConnected()
     {
         Interlocked.Exchange(ref _reconnectAttempt, 0);
-        PublishStatus(ReconnectStatus.Connected);
+        PublishStatus(ConnectionStatus.Connected);
     }
 
-    private void PublishStatus(ReconnectStatus status)
+    private void PublishStatus(ConnectionStatus status)
     {
         bool changed;
         lock (_statusLock)
@@ -350,7 +516,7 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
 
         if (changed)
-            StatusChanged?.Invoke(this, new ReconnectStatusEventArgs(status));
+            ConnectionStateChanged?.Invoke(this, new ConnectionStatusChangedEventArgs(status));
     }
 
     private async Task MonitorConnectionAsync(CancellationTokenSource linked)

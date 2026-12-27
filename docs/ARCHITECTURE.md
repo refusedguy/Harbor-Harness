@@ -35,7 +35,7 @@ Harbor.slnx                          (.sln не существует; есть �
 │   ├── Harbor.Storage.Jsonl|Memory|Sqlite/
 │   ├── Harbor.Providers.Anthropic|OpenAI|Ollama|OpenAiCompatible|Shared/
 │   ├── Harbor.Plugins.{Abstractions..Runtime,Host}/  (8 проектов plugin pipeline)
-│   ├── Harbor.Ipc.{Abstractions,Client,Server,InProcess}/
+│   ├── Harbor.Ipc.{Abstractions,Client,Server,InProcess,Operations}/
 │   ├── Harbor.Terminal.Abstractions/ (контракты TUI: ITuiRenderer, UiState, AppReducer, ViewRegistry, IPanels, …)
 │   ├── Harbor.Tui.{AnsiPlain,CellForge(+.Engine),CellForge.Syntax,CellForge.Prompts,CellForge.Primitives}/
 │   ├── Harbor.Tools.Builtin/        (25 builtin tools в Tools/)

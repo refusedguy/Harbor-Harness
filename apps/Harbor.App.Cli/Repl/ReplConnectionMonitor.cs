@@ -1,4 +1,4 @@
-using Harbor.App.Cli.Commands;
+using Harbor.Ipc;
 using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.App.Cli.Repl;
@@ -12,11 +12,11 @@ namespace Harbor.App.Cli.Repl;
 internal sealed class ReplConnectionMonitor(CellForgeReplRunner host)
 {
     private readonly Lock _lock = new();
-    private ReconnectStatus _status = ReconnectStatus.Connected;
+    private ConnectionStatus _status = ConnectionStatus.Connected;
     private bool _pendingDisconnectNotice;
     private bool _pendingReconnectNotice;
 
-    internal ReconnectStatus Status
+    internal ConnectionStatus Status
     {
         get
         {
@@ -31,20 +31,22 @@ internal sealed class ReplConnectionMonitor(CellForgeReplRunner host)
     {
         get
         {
-            ReconnectStatus status = Status;
+            ConnectionStatus status = Status;
             if (!status.IsReconnecting)
             {
                 return null;
             }
 
-            int seconds = status.SecondsRemaining(Environment.TickCount64);
+            int seconds = status.RetryAt is { } retryAt
+                ? Math.Max(0, (int)Math.Ceiling((retryAt - DateTimeOffset.UtcNow).TotalSeconds))
+                : 0;
             return seconds > 0
                 ? $"⚠ reconnecting in {seconds}s (attempt {status.Attempt})"
                 : $"⚠ reconnecting… (attempt {status.Attempt})";
         }
     }
 
-    internal void Apply(ReconnectStatus status)
+    internal void Apply(ConnectionStatus status)
     {
         bool changed;
         bool lost = false;

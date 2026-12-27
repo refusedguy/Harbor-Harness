@@ -96,6 +96,7 @@
         <Project Path="src/Harbor.Ipc.Abstractions/Harbor.Ipc.Abstractions.csproj"/>
         <Project Path="src/Harbor.Ipc.Client/Harbor.Ipc.Client.csproj"/>
         <Project Path="src/Harbor.Ipc.InProcess/Harbor.Ipc.InProcess.csproj"/>
+        <Project Path="src/Harbor.Ipc.Operations/Harbor.Ipc.Operations.csproj"/>
         <Project Path="src/Harbor.Ipc.Server/Harbor.Ipc.Server.csproj"/>
         <!-- #429: absent from every solution, so no build had ever compiled it.
              PSK-authenticated remote UI transport (gateway + client over

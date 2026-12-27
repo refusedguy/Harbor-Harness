@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ipc.Operations;
 
 namespace Harbor.App.Cli.Commands;
 
