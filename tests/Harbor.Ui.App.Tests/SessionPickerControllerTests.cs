@@ -149,6 +149,7 @@ public class SessionPickerControllerTests
         };
         HarborUiStore store = HarborAppReducer.CreateStore();
         _ = store.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("s2"), "Unread work")));
+        _ = store.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("s1"), "Active work")));
         _ = store.Dispatch(new HarborAppMsg.MarkTabUnread(SessionId.Create("s2")));
         int changes = 0;
         var listed = new List<Session>();
