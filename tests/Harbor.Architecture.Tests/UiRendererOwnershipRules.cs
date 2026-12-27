@@ -244,6 +244,13 @@ public sealed class UiRendererOwnershipRules
             findings.Add("Harbor.Tui.CellForge.Tests must reference Harbor.Tui.CellForge.UiDebug for its debug tests");
         }
 
+        UiProjectFact cliTests = UiArchitectureProjectFacts.Read(
+            Path.Combine(root, "tests", "Harbor.App.Cli.Tests", "Harbor.App.Cli.Tests.csproj"));
+        if (!cliTests.ProjectReferences.Contains("Harbor.Tui.CellForge.UiDebug", StringComparer.Ordinal))
+        {
+            findings.Add("Harbor.App.Cli.Tests must reference Harbor.Tui.CellForge.UiDebug for its gallery tests");
+        }
+
         string cliXml = File.ReadAllText(Path.Combine(root, "apps", "Harbor.App.Cli", "Harbor.App.Cli.csproj"));
         if (!cliXml.Contains("<HarborWithUiDebug Condition=\"'$(HarborWithAot)' == 'true'\">false</HarborWithUiDebug>", StringComparison.Ordinal)
             || !cliXml.Contains("<HarborWithUiDebug Condition=\"'$(HARBOR_MINIMAL)' == 'true'\">false</HarborWithUiDebug>", StringComparison.Ordinal))

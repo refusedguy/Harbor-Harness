@@ -70,8 +70,9 @@ harbor ui-debug scenario.json --present
 | `Harbor.Ui.Framework.Rendering` / `.State` / `.Services` / `.Abstractions` | shared rendering, state, services and diagnostics vocabulary |
 | `Harbor.Abstractions`, `Harbor.DesignSystem` | domain models, theme and palette types |
 
-Referenced by: `Harbor.App.Cli`, `Harbor.Tui.CellForge.Tests` and
-`Harbor.Architecture.Tests`. Not referenced by `Harbor.Tui.CellForge`.
+Referenced by: `Harbor.App.Cli`, `Harbor.App.Cli.Tests`,
+`Harbor.Tui.CellForge.Tests` and `Harbor.Architecture.Tests`. Not referenced by
+`Harbor.Tui.CellForge`.
 
 ## Known limitations
 

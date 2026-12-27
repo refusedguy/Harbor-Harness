@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 85,
     "test_attributes": 955,
-    "tree_lines": 99193,
+    "tree_lines": 99200,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -3085,7 +3085,7 @@
       "kind": "guard",
       "note": null,
       "tests": 4,
-      "file_lines": 268,
+      "file_lines": 275,
       "subject": "Shipping Harbor.Tui.CellForge never references UiDebug and its InternalsVisibleTo allowlist is explicit.",
       "checks": "Checks CellForge, generic Ui.Framework and future Ui.App csproj and assembly references for UiDebug; freezes the CellForge InternalsVisibleTo friends; when a UiDebug project exists requires explicit IsPackable=false, no nested UiDebug source leftovers and one discoverable source home; synthetic edges drive controls.",
       "defect_signal": "The shipping renderer packages or references UiDebug, a new InternalsVisibleTo friend is added without review, or the extracted UiDebug project is packable or leaves duplicate source behind.",
