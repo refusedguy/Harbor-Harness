@@ -50,7 +50,9 @@ internal static class UiArchitectureProjectFacts
                 .Where(e => string.Equals(e.Name.LocalName, localName, StringComparison.Ordinal))
                 .Select(e => includeOnly ? e.Attribute("Include")?.Value : e.Attribute("Include")?.Value)
                 .Where(v => !string.IsNullOrWhiteSpace(v))
-                .Select(v => includeOnly ? Path.GetFileNameWithoutExtension(v!.Replace('\\', '/').Split('/').Last()) : v!.Trim())
+                .Select(v => includeOnly
+                    ? Path.GetFileNameWithoutExtension(v!.Replace('\\', '/').Split('/').Last())!
+                    : v!.Trim())
                 .OrderBy(v => v, StringComparer.Ordinal)
         ];
 

@@ -376,20 +376,24 @@ public sealed class UiWorkflowFilterCoverageTests
                 filters["ui"].Append("src/Harbor.Ui.App/**"), futureSource)).IsTrue()
             .Because("adding the project path to the filter must satisfy the coverage predicate");
 
+        (string Name, string ProbePath)[] plantedProjects =
+        [
+            ("Harbor.Ui.App", "src/Harbor.Ui.App/probe.cs"),
+        ];
         List<string> plantedGap = UiWorkflowFilterProbe.FindAotCoverageGaps(
-            [("Harbor.Ui.App", "src/Harbor.Ui.App/probe.cs")],
+            plantedProjects,
             filters["aot"]);
         await Assert.That(plantedGap.Count).IsEqualTo(1)
             .Because("the aot closure predicate must report a new CLI-closure project missing from the filter");
 
         List<string> covered = UiWorkflowFilterProbe.FindAotCoverageGaps(
-            [("Harbor.Ui.App", "src/Harbor.Ui.App/probe.cs")],
+            plantedProjects,
             filters["aot"].Append("src/Harbor.Ui.App/**"));
         await Assert.That(covered).IsEmpty()
             .Because("the same project is covered once the filter includes it");
 
         List<string> exempted = UiWorkflowFilterProbe.FindAotCoverageGaps(
-            [("Harbor.Ui.App", "src/Harbor.Ui.App/probe.cs")],
+            plantedProjects,
             filters["aot"],
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
