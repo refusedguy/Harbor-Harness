@@ -1510,7 +1510,7 @@
       "kind": "guard",
       "note": null,
       "tests": 14,
-      "file_lines": 1175,
+      "file_lines": 1174,
       "subject": "Every routed key site declares its family.",
       "checks": "Source-scans the product tree for the key-routing call sites and compares the set of sites with the family table.",
       "defect_signal": "BindingsMap routed keys and was absent from the family table, so it never declared its family (run 38264879229).",
