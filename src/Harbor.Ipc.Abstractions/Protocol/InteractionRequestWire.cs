@@ -1,3 +1,4 @@
+using MessagePack;
 using SerializerFoundation;
 
 namespace Harbor.Ipc.Protocol;
