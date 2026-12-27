@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Panels;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

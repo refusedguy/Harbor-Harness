@@ -15,6 +15,7 @@ using TUnit.Core;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Plugins.Host.Tests;
 
 /// <summary>

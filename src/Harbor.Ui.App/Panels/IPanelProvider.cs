@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.Panels;
 /// <summary>

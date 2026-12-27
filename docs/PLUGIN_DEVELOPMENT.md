@@ -873,6 +873,7 @@ view — see the note under the fence.
 // ~/.harbor/plugins/lsp_diag.cs
 using Harbor.Abstractions.Plugins;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 
 public sealed class LspDiagnosticsPlugin : ITuiPanelPlugin

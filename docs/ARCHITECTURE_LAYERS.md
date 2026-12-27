@@ -54,7 +54,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    ViewModels/, Rendering/, Services/; shell csproj is a meta-  │
 │    package)                                                     │
 │    State/      (UiStore<TState,TMsg,TEffect>, FrameworkUiState, │
-│                generic reducer/effect contracts — TEA engine)   │
+│                generic reducer/effect contracts — TEA engine;   │
+│                generic TuiPanel layout vocabulary)               │
 │    ViewModels/ (generic StoreSubscriberViewModel<TState>, diff, │
 │                query history, command-palette policies)         │
 │    Rendering/  (generic cell/screen/input/diff/markdown/cell   │
@@ -65,8 +66,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    Harbor product UI code (session orchestration, palettes,     │
 │    file-tree/git/status services, strings, commands, the        │
 │    projection layer, Harbor view-models, state/reducers/effects │
-│    and panel contracts) lives in Harbor.Ui.App after ADR-088    │
-│    F1-F5b.                                                      │
+│    and panel provider/plugin/context contracts) lives in        │
+│    Harbor.Ui.App after ADR-088 F1-F5c.                          │
 │  Depends on: Abstractions + Ui.Framework siblings               │
 │              (circular-dep workaround: #453, ADR-009)           │
 └─────────────────────────────────────────────────────────────────┘
@@ -317,7 +318,11 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `Harbor.Ui.App`; F5a installs the generic TEA engine in `Harbor.Ui.Framework.State`
 > and F5b moves Harbor state, reducers, effects, question-form models and panel
 > contracts into `Harbor.Ui.App.State` and `Harbor.Ui.App.Panels` (`HarborUiState`,
-> `HarborAppMsg`, `HarborEffect`, `HarborUiStore`, `HarborEffectHost`); F6 moves the
+> `HarborAppMsg`, `HarborEffect`, `HarborUiStore`, `HarborEffectHost`); F5c keeps the
+> generic `TuiPanel`/`TuiPanelPlacement`/`TuiPanelState` layout vocabulary in
+> `Harbor.Ui.Framework.State/Panels`, removes the `Harbor.Terminal.Abstractions`
+> `Harbor.Ui.App` carrier edge (the plugin assemblies reference `Harbor.Ui.App`
+> directly), and retargets the plugin layer exceptions; F6 moves the
 > Harbor cell widgets (`StatusViewModel`, `MascotPhases`, `ApprovalGateView`,
 > `QuestionFormView`) out of generic `Harbor.Ui.Framework.Rendering` into the CellForge
 > widget layer (`Harbor.Tui.CellForge/Widgets`) and moves `UnicodeDisplayWidth` to

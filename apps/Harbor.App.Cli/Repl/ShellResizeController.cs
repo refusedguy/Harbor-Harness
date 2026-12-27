@@ -3,6 +3,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Rect = Harbor.Ui.Framework.Rendering.Rect;
+using Harbor.Ui.Framework.Panels;
 
 namespace Harbor.App.Cli.Repl;
 

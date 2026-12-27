@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Benchmarks;
 
 /// <summary>

@@ -2,6 +2,7 @@ using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>One panel row derived from the live registry, settings, and UI state.</summary>

@@ -11,6 +11,7 @@ using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Plugin.TodoWrite;
 /// <summary>
 ///     TodoWrite plugin — adds a `todo` tool for task management plus a

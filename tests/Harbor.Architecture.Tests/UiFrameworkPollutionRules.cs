@@ -7,7 +7,8 @@
 // view-model debt and the Rendering cell widgets to Harbor.Ui.App / CellForge,
 // F5a moved the generic TEA engine contracts out of the Harbor debt, and F5b
 // moved the Harbor state, reducers, effects, question-form models and panel
-// contracts to Harbor.Ui.App). Moving the last two rows is the F7 phase;
+// contracts to Harbor.Ui.App; F5c keeps the generic TuiPanel layout vocabulary
+// in Harbor.Ui.Framework.State). Moving the last two rows is the F7 phase;
 // Phase 0 freezes the debt so no new Harbor type, domain assembly reference,
 // forbidden project/package edge or InternalsVisibleTo friend can land before
 // the migration. Every ledger row names the exact file,
@@ -44,7 +45,7 @@ internal static class UiFrameworkPollutionProbe
         + @"WorktreeJump\w*|ProviderAuth\w*|ProviderPanel\w*|PluginPanel\w*|ProviderId|ModelRef|"
         + @"ToolCallState|ToolCallSnapshot|ToolCallKey|ToolCallProjection|ToolCallViewModel|"
         + @"OverlayIds|SlashCommand\w*|CommandSource|UiStrings\w*|HarborEnv|"
-        + @"TuiEffect\w*|TuiPanel\w*|ITuiPanel\w*|PanelContext|PanelServices|IPanelProvider|IPanelRegistry|"
+        + @"TuiEffect\w*|ITuiPanel\w*|PanelContext|PanelServices|IPanelProvider|IPanelRegistry|"
         + @"IPanelSessionGateway|IFileTreeLoader|IGitQuery|GitService|GitSessionInfo|FileTreeLoader|"
         + @"FileTreeSnapshot|PrCommentCard|Markup\w*|QuickSwitchSlots|StatusBarText|ShellStatus|"
         + @"SetupChecklist\w*|SkillFresh\w*|SubagentsModel|StatusProjector|StatusBarFacts|ChatColorSlot|"

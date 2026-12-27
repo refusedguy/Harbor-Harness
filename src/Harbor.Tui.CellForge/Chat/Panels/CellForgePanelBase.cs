@@ -1,6 +1,7 @@
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Panels;
 
 // Cell-native builtin panels for the CellForge renderer (CF-E-002, TOP-1 #27).

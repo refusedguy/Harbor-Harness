@@ -336,7 +336,9 @@ public class FullLayerMatrixTests
             [
                 // Adr-088 F5a/F5b: the generic store still keeps the damage
                 // rect primitive from Rendering and implements IStateSource<TState>
-                // from ViewModels; Harbor state/effects/panels moved to Ui.App.
+                // from ViewModels; Harbor state/effects and the panel provider/
+                // plugin contracts moved to Ui.App. F5c keeps the generic
+                // TuiPanel layout vocabulary (Harbor.Ui.Framework.Panels) here.
                 "Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.ViewModels"]),
         // #594 removed the `Harbor.Ui.Framework.Reducers` row outright. It was
         // the second home for the AgentEvent → UI-state fold, and nothing ever
@@ -387,11 +389,12 @@ public class FullLayerMatrixTests
         // namespace) plus the cell-style primitives and ChatPalette, so
         // Projection/Rendering/CellForge/apps all resolve them from here.
         ["Harbor.DesignSystem"] = new(Layer.Presentation, []),
-        // ADR-088 F1/F2/F3/F4: Harbor UI application layer — non-packable Presentation
-        // row holding Harbor ports, strings, slash commands, overlay ids, the
-        // session orchestration cluster, palettes, Harbor file-tree/git/status
-        // services, the projection layer (IUiProjector, DefaultUiProjector,
-        // UiScreenModel, PanelRows, status facts, ...) and the Harbor view-models.
+        // ADR-088 F1/F2/F3/F4/F5b: Harbor UI application layer — non-packable
+        // Presentation row holding Harbor ports, strings, slash commands, overlay
+        // ids, the session orchestration cluster, palettes, Harbor file-tree/git/
+        // status services, the projection layer (IUiProjector, DefaultUiProjector,
+        // UiScreenModel, PanelRows, status facts, ...), the Harbor TEA state/effects,
+        // the panel provider/plugin/context contracts and the Harbor view-models.
         // SessionContext.StatusText and the moved VMs bind StatusMappers in this
         // assembly (F4). DesignSystem supplies RgbColor to the moved StyledSpan;
         // DiffViewModelBase binds Rendering.Widgets.LineDiff/UnifiedDiffParser,

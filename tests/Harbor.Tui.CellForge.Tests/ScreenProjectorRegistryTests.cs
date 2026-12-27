@@ -7,6 +7,7 @@ using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

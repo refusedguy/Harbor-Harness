@@ -18,8 +18,9 @@ any `.csproj`, so `dotnet build` never compiles them directly.
   whose failing path is a `ToolResult.Error` result, not an exception.
 - `MultiFacetPanelPlugin.cs` — one plugin implementing `IToolPlugin`,
   `ITuiPanelPlugin` and `IAgentPlugin` at once. The panel half names
-  `Harbor.Ui.Framework.Panels` types, which resolve through the declared
-  contract tier (`Harbor.Ui.Framework.State` by deployment-directory name).
+  `Harbor.Ui.App.Panels` contracts plus `TuiPanelPlacement`/`UiKey` from
+  `Harbor.Ui.Framework.State`, which resolve through the declared contract tier
+  by deployment-directory name.
 
 ## How to add a fixture
 

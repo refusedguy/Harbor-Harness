@@ -1,5 +1,4 @@
-using Harbor.Ui.App.State;
-namespace Harbor.Ui.App.Panels;
+namespace Harbor.Ui.Framework.Panels;
 /// <summary>
 ///     Where a <see cref="TuiPanel" /> docks inside the host renderer's layout tree.
 ///     Renderers translate this to their own geometry (rows/columns/splits).
@@ -27,8 +26,8 @@ public enum TuiPanelPlacement : byte
 
 /// <summary>
 ///     Runtime visibility / persistence state of a registered panel.
-///     Driven exclusively by <c>HarborAppReducer</c> through <c>HarborAppMsg.TogglePanel</c> /
-///     <c>HarborAppMsg.FocusPanel</c> so it survives replay and stays identical across renderers.
+///     Driven exclusively by the reducer through typed panel messages so it
+///     survives replay and stays identical across renderers.
 /// </summary>
 public enum TuiPanelState : byte
 {
@@ -60,4 +59,11 @@ public sealed record TuiPanel(
     string Id,
     string Title,
     TuiPanelPlacement Placement,
-    int PreferredSize = 0);
+    int PreferredSize = 0)
+{
+    /// <summary>Default minimum size (rows or cols) clamped on resize by the reducer.</summary>
+    public const int MinSize = 2;
+
+    /// <summary>Default maximum size (rows or cols) clamped on resize by the reducer.</summary>
+    public const int MaxSize = 200;
+}

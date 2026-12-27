@@ -9,6 +9,7 @@ using TUnit.Assertions;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

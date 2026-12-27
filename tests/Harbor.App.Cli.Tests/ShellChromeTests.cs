@@ -18,6 +18,7 @@ using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 using Harbor.Ui.App.Panels;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.App.Cli.Tests;
 
 public class ShellChromeTests

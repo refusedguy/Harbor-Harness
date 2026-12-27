@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using Harbor.Ui.App.Panels;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
 

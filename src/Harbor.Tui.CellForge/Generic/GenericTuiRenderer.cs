@@ -2,6 +2,7 @@ using EngineCells = Harbor.Tui.CellForge.Rendering;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 namespace Harbor.Tui.CellForge.Generic;
 
 /// <summary>
@@ -103,7 +104,7 @@ public sealed class GenericTuiRenderer : IDisposable
     /// <summary>Seeds the registered panel ids plus states plus sizes (host startup).</summary>
     public HarborEffect SeedPanels(
         System.Collections.Immutable.ImmutableArray<string> ids,
-        System.Collections.Immutable.ImmutableDictionary<string, Harbor.Ui.App.Panels.TuiPanelState> states,
+        System.Collections.Immutable.ImmutableDictionary<string, TuiPanelState> states,
         System.Collections.Immutable.ImmutableDictionary<string, int> sizes) =>
         Dispatch(new HarborAppMsg.SeedPanels(ids, states, sizes));
 
