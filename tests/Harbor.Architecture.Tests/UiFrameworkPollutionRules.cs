@@ -406,7 +406,7 @@ public sealed class UiFrameworkPollutionRules
             .Because("the pollution ledger is shrink-only and bidirectional: removed/moved debt must be removed "
                 + "from the ledger in the same PR. Stale rows: " + string.Join(" | ", stale));
 
-        List<string> reasonFailures = ExemptionReason.RowsWithoutAReason(
+        IReadOnlyList<string> reasonFailures = ExemptionReason.RowsWithoutAReason(
             "UiFrameworkPollutionLedger.Rows",
             UiFrameworkPollutionLedger.Rows.Select(r => (r.File, new ExemptionReason.Row(r.Reason, null))));
         await Assert.That(reasonFailures).IsEmpty()
@@ -549,7 +549,7 @@ public sealed class UiFrameworkPollutionRules
             findings.Add($"{stale}: stale FrozenInternalsVisibleTo row — project no longer exists");
         }
 
-        List<string> reasons = ExemptionReason.RowsWithoutAReason(
+        IReadOnlyList<string> reasons = ExemptionReason.RowsWithoutAReason(
             "FrozenInternalsVisibleTo",
             FrozenInternalsVisibleTo.Select(kv => (kv.Key, new ExemptionReason.Row(kv.Value.Reason, null))));
 

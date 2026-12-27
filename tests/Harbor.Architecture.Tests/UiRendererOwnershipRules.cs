@@ -118,7 +118,7 @@ public sealed class UiRendererOwnershipRules
             .Because("the shipping CellForge project and assembly must not reference UiDebug, and its "
                 + "InternalsVisibleTo friends are an explicit allowlist: " + string.Join(" | ", findings));
 
-        List<string> reason = ExemptionReason.RowsWithoutAReason(
+        IReadOnlyList<string> reason = ExemptionReason.RowsWithoutAReason(
             "FrozenCellForgeInternalsVisibleTo",
             new (string Key, ExemptionReason.Row Row)[]
             {

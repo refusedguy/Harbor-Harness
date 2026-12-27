@@ -313,7 +313,7 @@ public sealed class StateSecretRules
             .Because("the raw-secret debt ledger is shrink-only: fixed or moved fields must drop their row. Stale: "
                 + string.Join(", ", stale));
 
-        List<string> reasons = ExemptionReason.RowsWithoutAReason(
+        IReadOnlyList<string> reasons = ExemptionReason.RowsWithoutAReason(
             "StateSecretDebtLedger.Rows",
             StateSecretDebtLedger.Rows.Select(r => (r.Key, new ExemptionReason.Row(r.Reason, null))));
         await Assert.That(reasons).IsEmpty().Because(string.Join(Environment.NewLine, reasons));
