@@ -36,8 +36,8 @@ internal sealed class AboutCommand : IReplCommand
             return;
         }
 
-        host.Palette.ClearAliases();
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.ClearAliases();
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "About",
             "about",
             BuildItems(host),
@@ -53,15 +53,15 @@ internal sealed class AboutCommand : IReplCommand
             return;
         }
 
-        host.Palette.RefreshItems(BuildItems(host));
+        host.Palette.Model.RefreshItems(BuildItems(host));
     }
 
     private static UpdateService UpdateOf(IReplHost host) =>
         host is IUpdateHost updateHost ? updateHost.Update : UpdateService.Inert;
 
     private static bool IsAboutOpen(IReplHost host) =>
-        host.Palette.Visible
-        && string.Equals(host.Palette.CurrentBreadcrumb, "about", StringComparison.Ordinal);
+        host.Palette.Model.Visible
+        && string.Equals(host.Palette.Model.CurrentBreadcrumb, "about", StringComparison.Ordinal);
 
     internal static IReadOnlyList<CommandItem> BuildItems(IReplHost host)
     {
@@ -142,7 +142,7 @@ internal sealed class AboutCommand : IReplCommand
             UpdateService update = UpdateOf(host);
             await update.CheckNowAsync(ct).ConfigureAwait(false);
             Refresh(host);
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             Show(host);
             host.WakeUp();
             return;
@@ -153,7 +153,7 @@ internal sealed class AboutCommand : IReplCommand
             UpdateService update = UpdateOf(host);
             _ = await update.ApplyAvailableAsync(ct).ConfigureAwait(false);
             Refresh(host);
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             Show(host);
             host.WakeUp();
         }

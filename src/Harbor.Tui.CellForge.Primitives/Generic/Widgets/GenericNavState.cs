@@ -7,7 +7,7 @@ namespace Harbor.Tui.CellForge.Generic.Widgets;
 /// state object survives frames and owns selection + scroll offset.
 /// Ours before: <see cref="GenericSelectionList"/> (own <c>_selected</c>+<c>_offset</c>),
 /// <c>DialogSelectList</c> (own <c>ListPromptState</c>+<c>ScrollableViewport</c>),
-/// <c>CommandPaletteView</c> (own <c>_selected</c>+<c>_viewport</c>) — each its own
+/// <c>CommandPaletteModel</c> (own <c>_selected</c>+<c>_viewport</c>) — each its own
 /// selection+scroll велосипед. This type is the unified nav half; content stays
 /// with the widget, position lives here.
 /// </summary>

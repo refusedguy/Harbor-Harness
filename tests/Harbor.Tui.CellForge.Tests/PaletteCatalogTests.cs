@@ -196,45 +196,45 @@ public class PaletteCatalogTests
     public async Task Fuzzy_Slash_StillWorks()
     {
         var palette = new CommandPaletteView();
-        palette.Show(CommandPaletteCatalog.GetDefaultCatalog());
+        palette.Model.Show(CommandPaletteCatalog.GetDefaultCatalog());
         PaletteKeys.Type(palette, "sess");
 
-        await Assert.That(palette.Results.Any(r => r.Title == "/sessions")).IsTrue();
+        await Assert.That(palette.Model.Results.Any(r => r.Title == "/sessions")).IsTrue();
 
         var render = new CommandPaletteView();
-        render.Show(CommandPaletteCatalog.GetDefaultCatalog());
+        render.Model.Show(CommandPaletteCatalog.GetDefaultCatalog());
         PaletteKeys.Type(render, "rend");
 
-        await Assert.That(render.Results.Any(r => r.Title == "/renderer")).IsTrue();
+        await Assert.That(render.Model.Results.Any(r => r.Title == "/renderer")).IsTrue();
 
         var alias = new CommandPaletteView();
-        alias.Show(CommandPaletteCatalog.GetDefaultCatalog());
+        alias.Model.Show(CommandPaletteCatalog.GetDefaultCatalog());
         PaletteKeys.Type(alias, "skil");
 
-        await Assert.That(alias.Results.Any(r => r.Title == "/skills")).IsTrue();
+        await Assert.That(alias.Model.Results.Any(r => r.Title == "/skills")).IsTrue();
 
         var quit = new CommandPaletteView();
-        quit.Show(CommandPaletteCatalog.GetDefaultCatalog());
+        quit.Model.Show(CommandPaletteCatalog.GetDefaultCatalog());
         PaletteKeys.Type(quit, "EXIT");
 
-        await Assert.That(quit.Results.Any(r => r.Title == "/exit")).IsTrue();
+        await Assert.That(quit.Model.Results.Any(r => r.Title == "/exit")).IsTrue();
     }
 
     [Test]
     public async Task Fuzzy_Builtin_StillWorks()
     {
         var palette = new CommandPaletteView();
-        palette.Show(CommandPaletteCatalog.GetDefaultCatalog());
+        palette.Model.Show(CommandPaletteCatalog.GetDefaultCatalog());
         PaletteKeys.Type(palette, "theme");
 
-        await Assert.That(palette.Results.Any(r => r.Title.EndsWith("Toggle Theme", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(palette.Model.Results.Any(r => r.Title.EndsWith("Toggle Theme", StringComparison.Ordinal))).IsTrue();
 
         var providers = new CommandPaletteView();
-        providers.Show(CommandPaletteCatalog.GetDefaultCatalog());
+        providers.Model.Show(CommandPaletteCatalog.GetDefaultCatalog());
         PaletteKeys.Type(providers, "provider");
 
-        await Assert.That(providers.Results.Any(r => r.Title.EndsWith("Open Provider Browser", StringComparison.Ordinal))).IsTrue();
-        await Assert.That(providers.Results.Any(r => r.Title == "/providers")).IsTrue();
+        await Assert.That(providers.Model.Results.Any(r => r.Title.EndsWith("Open Provider Browser", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(providers.Model.Results.Any(r => r.Title == "/providers")).IsTrue();
     }
 
     /// <summary>
@@ -274,32 +274,32 @@ public class PaletteCatalogTests
     public async Task Palette_ShowDefaultCatalog_ListsTwenty_WithNavigationAndCommit()
     {
         var palette = new CommandPaletteView();
-        palette.ShowDefaultCatalog();
+        palette.Model.ShowDefaultCatalog();
 
-        await Assert.That(palette.Visible).IsTrue();
-        await Assert.That(palette.Results.Count)
+        await Assert.That(palette.Model.Visible).IsTrue();
+        await Assert.That(palette.Model.Results.Count)
             .IsEqualTo(CommandPaletteCatalog.SlashCatalog.Count + 10);
-        await Assert.That(palette.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(palette.SelectedIndex).IsEqualTo(1);
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(1);
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Up));
-        await Assert.That(palette.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
 
         CommandItem? committed = null;
-        palette.OnCommit = item => committed = item;
+        palette.Model.OnCommit = item => committed = item;
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
         await Assert.That(committed).IsNotNull();
-        await Assert.That(palette.Visible).IsFalse();
+        await Assert.That(palette.Model.Visible).IsFalse();
     }
 
     [Test]
     public async Task Palette_Paint_WithCatalog_ShowsItemsAndHints()
     {
         var palette = new CommandPaletteView();
-        palette.ShowDefaultCatalog();
+        palette.Model.ShowDefaultCatalog();
 
         var buffer = TestRender.Buffer(60, 36);
         palette.Paint(buffer, new Rect(2, 1, 56, 32));

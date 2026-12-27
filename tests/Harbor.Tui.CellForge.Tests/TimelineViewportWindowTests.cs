@@ -7,7 +7,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// ENG8 #279 (btea viewport pattern): the timeline owns a
 /// <see cref="ScrollableViewport"/> window and <see cref="VirtualizedChatTimeline.Paint"/>
 /// renders only the visible slice (offset + clipped rows) of a long timeline —
-/// never the whole buffer. Same shape as <see cref="CommandPaletteView.Viewport"/>.
+/// never the whole buffer. Same shape as <see cref="CommandPaletteModel.Viewport"/>.
 /// </summary>
 public class TimelineViewportWindowTests
 {

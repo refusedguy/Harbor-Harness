@@ -93,7 +93,7 @@ public static class PaletteIconMap
 /// (the provider lives in <c>Harbor.Ui.Framework.Services</c>, which CellForge
 /// already references). Existing palette behavior (fuzzy via
 /// <see cref="FuzzyMatcher" />, groups, navigation,
-/// <see cref="CommandPaletteView.OnCommit" />) is untouched — only item sources change.
+/// <see cref="CommandPaletteModel.OnCommit" />) is untouched — only item sources change.
 /// </para>
 /// </summary>
 public static class CommandPaletteCatalog
@@ -162,7 +162,7 @@ public static class CommandPaletteCatalog
     /// <summary>
     /// Fast action launcher catalog: builtin actions with their shortcut hints,
     /// without the slash-command dump. Live search, Recent rows and shortcut
-    /// painting are owned by <see cref="CommandPaletteView.ShowLauncher" />.
+    /// painting are owned by <see cref="CommandPaletteModel.ShowLauncher" />.
     /// </summary>
     /// <param name="useNerdFont">Glyph set for builtin items.</param>
     public static IReadOnlyList<CommandItem> GetLauncherCatalog(bool useNerdFont = false)
@@ -228,7 +228,7 @@ public static class CommandPaletteCatalog
 
     /// <summary>
     /// Combined exact lookup: slash first (slash/alias rules), then builtin (id/title).
-    /// Fuzzy filtering itself stays inside <see cref="CommandPaletteView" /> via <see cref="FuzzyMatcher" />.
+    /// Fuzzy filtering itself stays inside <see cref="CommandPaletteModel" /> via <see cref="FuzzyMatcher" />.
     /// </summary>
     public static CommandItem? Find(string? query, bool useNerdFont = false)
     {

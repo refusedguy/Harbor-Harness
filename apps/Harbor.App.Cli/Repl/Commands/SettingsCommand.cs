@@ -17,7 +17,7 @@ internal sealed class SettingsCommand : IReplCommand
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         if (host is ISettingsOverlayHost settingsHost)
         {
             settingsHost.OpenSettings();

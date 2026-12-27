@@ -34,12 +34,12 @@ internal sealed class PanelsCommand : IReplCommand
             string reason = registry is null
                 ? "panel registry unavailable in this host"
                 : registry.All.Count == 0 ? "no panels are registered" : "no panels are enabled";
-            host.Palette.PushFrame(new PaletteFrame(
+            host.Palette.Model.PushFrame(new PaletteFrame(
                 "Panels", "panels",
                 [new CommandItem(string.Empty, "No panels available", reason, string.Empty, "Panels")],
                 OnCommitAsync: (_, _) =>
                 {
-                    host.Palette.Hide();
+                    host.Palette.Model.Hide();
                     host.WakeUp();
                     return Task.CompletedTask;
                 }));
@@ -47,7 +47,7 @@ internal sealed class PanelsCommand : IReplCommand
             return Task.CompletedTask;
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Panels", "panels", items,
             OnCommitAsync: (selected, frameCt) => OpenAsync(host, selected, frameCt)));
         host.WakeUp();
@@ -98,7 +98,7 @@ internal sealed class PanelsCommand : IReplCommand
             }
         }
 
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
         return Task.CompletedTask;
     }

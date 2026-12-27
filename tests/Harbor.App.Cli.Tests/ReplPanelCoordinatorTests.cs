@@ -82,9 +82,9 @@ public class ReplPanelCoordinatorTests
         await Assert.That(coordinator.Services!.Sessions is ReplPanelSessionGateway).IsTrue();
 
         rig.Runner.Commands.OpenCommandPalette();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panel:logs")).IsFalse();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panel:help")).IsTrue();
-        rig.Runner._palette.Hide();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "panel:logs")).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "panel:help")).IsTrue();
+        rig.Runner._palette.Model.Hide();
 
         await Assert.That(coordinator.TryTogglePanelShortcut(UiKey.ForChar('3', KeyModifierSet.Alt))).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diff-preview"])
@@ -208,14 +208,14 @@ public class ReplPanelCoordinatorTests
 
         await Assert.That(coordinator.Registry.Get("late-panel")).IsNull();
         rig.Runner.Commands.OpenCommandPalette();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panel:late-panel")).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "panel:late-panel")).IsFalse();
 
         _ = external.Register(new TestPanelProvider("late-panel", "Late Panel", "late"));
         coordinator.RefreshPanelsFromRegistry();
 
         await Assert.That(coordinator.Registry.Get("late-panel")).IsNotNull();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates.ContainsKey("late-panel")).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panel:late-panel")).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "panel:late-panel")).IsTrue();
     }
 
     private sealed class StubFileTreeLoader : IFileTreeLoader

@@ -30,9 +30,9 @@ public class SlashPaletteAnchoredTests
         var renderer = new ReplFrameRenderer(rig.Runner);
 
         await PressAsync(rig, Char('/'));
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.IsCompact).IsTrue();
-        await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("slash");
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.IsCompact).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.CurrentBreadcrumb).IsEqualTo("slash");
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         Rect card = WelcomeInputCard.ComputeLayout(new Rect(0, 0, 120, 40), rig.Composer).Card;
@@ -85,8 +85,8 @@ public class SlashPaletteAnchoredTests
 
         await PressAsync(rig, Press(KeyCode.Escape));
         await PressAsync(rig, Ctrl('p'));
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.IsCompact).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.IsCompact).IsFalse();
         await renderer.RenderFrameAsync(CancellationToken.None);
 
         Rect modal = renderer.PaletteRect(120, 40);
@@ -100,23 +100,23 @@ public class SlashPaletteAnchoredTests
     {
         using var rig = ReplTestRig.Create();
         await PressAsync(rig, Char('/'));
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.IsCompact).IsTrue();
-        await Assert.That(rig.Runner._palette.SelectedIndex).IsEqualTo(0);
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.IsCompact).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.SelectedIndex).IsEqualTo(0);
 
         await PressAsync(rig, Press(KeyCode.Down));
-        await Assert.That(rig.Runner._palette.SelectedIndex).IsEqualTo(1);
+        await Assert.That(rig.Runner._palette.Model.SelectedIndex).IsEqualTo(1);
         await PressAsync(rig, Press(KeyCode.Up));
-        await Assert.That(rig.Runner._palette.SelectedIndex).IsEqualTo(0);
+        await Assert.That(rig.Runner._palette.Model.SelectedIndex).IsEqualTo(0);
 
         await TypeAsync(rig, "context");
-        await Assert.That(rig.Runner._palette.Query).IsEqualTo("context");
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "context")).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.All(i => i.Title.StartsWith('/', StringComparison.Ordinal))).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Query).IsEqualTo("context");
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "context")).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Results.All(i => i.Title.StartsWith('/', StringComparison.Ordinal))).IsTrue();
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         await PressAsync(rig, Press(KeyCode.Enter));
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
         await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsTrue();
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
     }
@@ -132,11 +132,11 @@ public class SlashPaletteAnchoredTests
 
         await PressAsync(rig, Char('/'));
         await TypeAsync(rig, "sess");
-        await Assert.That(rig.Runner._palette.Query).IsEqualTo("sess");
+        await Assert.That(rig.Runner._palette.Model.Query).IsEqualTo("sess");
 
         await PressAsync(rig, Press(KeyCode.Escape));
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        await Assert.That(rig.Runner._palette.Query).IsEqualTo(string.Empty);
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Query).IsEqualTo(string.Empty);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         await renderer.RenderFrameAsync(CancellationToken.None);
@@ -153,11 +153,11 @@ public class SlashPaletteAnchoredTests
 
         await PressAsync(rig, Char('/'));
         await TypeAsync(rig, "cost-alert 1.50");
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Query).IsEqualTo("cost-alert 1.50");
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Query).IsEqualTo("cost-alert 1.50");
 
         await PressAsync(rig, Press(KeyCode.Enter));
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
         await Assert.That(TimelineContains(rig, "Cost alert set to $1.50")).IsTrue();
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
     }

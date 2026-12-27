@@ -534,8 +534,8 @@ internal sealed class CellForgeReplRunner(
             _replStore.DamageAll();
         }
 
-        if (!_palette.Visible
-            || !string.Equals(_palette.CurrentBreadcrumb, "about", StringComparison.Ordinal))
+        if (!_palette.Model.Visible
+            || !string.Equals(_palette.Model.CurrentBreadcrumb, "about", StringComparison.Ordinal))
         {
             _aboutSnapshotRevision = -1;
             return;

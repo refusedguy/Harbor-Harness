@@ -31,7 +31,7 @@ internal sealed class ReplQueuedDockController(CellForgeReplRunner host)
 
     internal void Open()
     {
-        host._palette.Hide();
+        host._palette.Model.Hide();
         if (host._composer.QueuedCount == 0)
         {
             host.Bridge.AppendSystemLine("queue is empty");

@@ -62,7 +62,7 @@ public class AboutAndIndicatorTests
     {
         PaletteKeys.Type(rig.Runner._palette, query);
         _ = rig.Runner._palette.HandleKey(RenderKeyEvent.Simple(RenderKeyCode.Enter));
-        var commit = rig.Runner._palette.TakePendingCommit();
+        var commit = rig.Runner._palette.Model.TakePendingCommit();
         if (commit is null)
         {
             return null;
@@ -99,7 +99,7 @@ public class AboutAndIndicatorTests
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Commands.OpenCommandPalette();
-        CommandItem? about = rig.Runner._palette.Results.SingleOrDefault(i => i.Id == "about");
+        CommandItem? about = rig.Runner._palette.Model.Results.SingleOrDefault(i => i.Id == "about");
         await Assert.That(about).IsNotNull();
         await Assert.That(about!.Title).IsEqualTo("About");
         await Assert.That(about.Group).IsEqualTo("App");
@@ -111,7 +111,7 @@ public class AboutAndIndicatorTests
         await Assert.That(descriptor.Scope).IsEqualTo(ReplCommandScope.App);
 
         rig.Runner.Commands.OpenSlashPalette();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "about")).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "about")).IsFalse();
     }
 
     [Test]
@@ -119,7 +119,7 @@ public class AboutAndIndicatorTests
     {
         using var rig = ReplTestRig.Create();
         await rig.Runner.Pipeline.SubmitSlashAsync("/about", CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
         bool found = false;
         for (int i = rig.Runner._timeline.Count - 1; i >= 0; i--)
         {
@@ -141,14 +141,14 @@ public class AboutAndIndicatorTests
         UpdateService service = await AvailableServiceAsync();
         using var rig = ReplTestRig.CreateWithUpdateService(service);
         rig.Runner.Commands.OpenCommandPalette();
-        CommandItem aboutItem = rig.Runner._palette.Results.Single(i => i.Id == "about");
+        CommandItem aboutItem = rig.Runner._palette.Model.Results.Single(i => i.Id == "about");
         await rig.Runner.Commands.ExecutePaletteItemAsync(aboutItem, CancellationToken.None);
 
         CommandPaletteView palette = rig.Runner._palette;
-        await Assert.That(palette.Visible).IsTrue();
-        await Assert.That(palette.CurrentBreadcrumb).IsEqualTo("about");
+        await Assert.That(palette.Model.Visible).IsTrue();
+        await Assert.That(palette.Model.CurrentBreadcrumb).IsEqualTo("about");
 
-        IReadOnlyList<CommandItem> items = palette.Results;
+        IReadOnlyList<CommandItem> items = palette.Model.Results;
         string[] titles = items.Select(i => i.Title).ToArray();
         await Assert.That(titles.Any(t => t == "Harbor v" + AppInfo.Version)).IsTrue();
         await Assert.That(titles.Any(t => t == "Harbor Contributors")).IsTrue();
@@ -178,12 +178,12 @@ public class AboutAndIndicatorTests
     {
         using var rig = ReplTestRig.CreateWithUpdateService(await FailingServiceAsync());
         rig.Runner.Commands.OpenCommandPalette();
-        CommandItem aboutItem = rig.Runner._palette.Results.Single(i => i.Id == "about");
+        CommandItem aboutItem = rig.Runner._palette.Model.Results.Single(i => i.Id == "about");
         await rig.Runner.Commands.ExecutePaletteItemAsync(aboutItem, CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Title == "Update check failed")).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Title == "Update check failed")).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(
             i => i.Id == "about:error" && i.Title.Contains("Could not resolve host", StringComparison.Ordinal))).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "about:update")).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "about:update")).IsFalse();
     }
 
     [Test]
@@ -201,19 +201,19 @@ public class AboutAndIndicatorTests
 
             using var rig = ReplTestRig.CreateWithUpdateService(service);
             rig.Runner.Commands.OpenCommandPalette();
-            CommandItem aboutItem = rig.Runner._palette.Results.Single(i => i.Id == "about");
+            CommandItem aboutItem = rig.Runner._palette.Model.Results.Single(i => i.Id == "about");
             await rig.Runner.Commands.ExecutePaletteItemAsync(aboutItem, CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Results.Any(i => i.Title == "Update available · v0.9.2")).IsTrue();
+            await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Title == "Update available · v0.9.2")).IsTrue();
 
             client.Release = UpdateServiceTests.Release("v0.9.3", "harbor-linux-x64.tar.gz");
             CommandItem? committed = await CommitAboutItemAsync(rig, "Check for updates now");
             await Assert.That(committed).IsNotNull();
             await Assert.That(committed!.Id).IsEqualTo("about:check");
             await Assert.That(service.Snapshot.LatestVersion).IsEqualTo("0.9.3");
-            await Assert.That(rig.Runner._palette.Visible).IsTrue();
-            await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("about");
-            await Assert.That(rig.Runner._palette.Results.Any(i => i.Title == "Update available · v0.9.3")).IsTrue();
-            await Assert.That(rig.Runner._palette.Results.Any(i => i.Title == "Install v0.9.3 now")).IsTrue();
+            await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+            await Assert.That(rig.Runner._palette.Model.CurrentBreadcrumb).IsEqualTo("about");
+            await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Title == "Update available · v0.9.3")).IsTrue();
+            await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Title == "Install v0.9.3 now")).IsTrue();
         }
     }
 
@@ -233,7 +233,7 @@ public class AboutAndIndicatorTests
 
             using var rig = ReplTestRig.CreateWithUpdateService(service);
             rig.Runner.Commands.OpenCommandPalette();
-            CommandItem aboutItem = rig.Runner._palette.Results.Single(i => i.Id == "about");
+            CommandItem aboutItem = rig.Runner._palette.Model.Results.Single(i => i.Id == "about");
             await rig.Runner.Commands.ExecutePaletteItemAsync(aboutItem, CancellationToken.None);
 
             CommandItem? committed = await CommitAboutItemAsync(rig, "Install v0.9.2");
@@ -241,9 +241,9 @@ public class AboutAndIndicatorTests
             await Assert.That(committed!.Id).IsEqualTo("about:update");
             await Assert.That(installer.Calls).IsEqualTo(1);
             await Assert.That(service.Snapshot.Phase).IsEqualTo(UpdatePhase.Installed);
-            await Assert.That(rig.Runner._palette.Visible).IsTrue();
-            await Assert.That(rig.Runner._palette.Results.Any(i => i.Title == "Updated to v0.9.2")).IsTrue();
-            await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "about:update")).IsFalse();
+            await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+            await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Title == "Updated to v0.9.2")).IsTrue();
+            await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "about:update")).IsFalse();
         }
     }
 
@@ -270,8 +270,8 @@ public class AboutAndIndicatorTests
         await Assert.That(hit.NavIndex).IsEqualTo(2 + state.SessionRows.Count);
 
         await ClickAsync(rig, sidebar.X + 4, bottom);
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("about");
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.CurrentBreadcrumb).IsEqualTo("about");
     }
 
     [Test]
@@ -372,9 +372,9 @@ public class AboutAndIndicatorTests
         await Assert.That(rail.Width).IsEqualTo(5);
         await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
         await ClickAsync(rig, rail.X + 2, rail.Bottom - 1);
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("about");
-        rig.Runner._palette.Hide();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.CurrentBreadcrumb).IsEqualTo("about");
+        rig.Runner._palette.Model.Hide();
 
         _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("left"));
         Sync(rig, cols, rows);
@@ -383,8 +383,8 @@ public class AboutAndIndicatorTests
         rig.Runner.Shell.SetSelection(updateIndex);
         bool activated = await rig.Runner.Shell.ActivateSelectionAsync(CancellationToken.None);
         await Assert.That(activated).IsTrue();
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("about");
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.CurrentBreadcrumb).IsEqualTo("about");
     }
 
     [Test]

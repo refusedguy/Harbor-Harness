@@ -23,6 +23,9 @@ public class SessionTabStripPanelTests
     private static SessionTab Tab(string id, string title = "session") =>
         new(Sid(id), title);
 
+    private static TabStripPlan Layout(TabStripState strip, int width) =>
+        new TabStripLayout().Plan(strip, width);
+
     private static ScreenBuffer Painted(SessionTabStripPanel panel, int width, int height)
     {
         var buffer = TestRender.Buffer(width, height);
@@ -40,7 +43,7 @@ public class SessionTabStripPanelTests
     [Test]
     public async Task SingleTab_IsHidden_NoDeadChrome()
     {
-        var plan = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, Tab("a", "only"))).Layout(80);
+        var plan = Layout(WidgetFixtures.Strip(0, Tab("a", "only")), 80);
         await Assert.That(plan.IsVisible).IsFalse();
         await Assert.That(plan.Cells.Length).IsEqualTo(0);
     }
@@ -48,7 +51,7 @@ public class SessionTabStripPanelTests
     [Test]
     public async Task ZeroTabs_IsHidden()
     {
-        var plan = WidgetFixtures.StripPanel(TabStripState.Empty).Layout(80);
+        var plan = Layout(TabStripState.Empty, 80);
         await Assert.That(plan.IsVisible).IsFalse();
     }
 
@@ -56,8 +59,8 @@ public class SessionTabStripPanelTests
     public async Task ForceShow_RevealsSingleTab()
     {
         // Config escape hatch: a user who wants a one-tab bar gets one.
-        var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, Tab("a", "only")) with { ForceShow = true });
-        var plan = panel.Layout(80);
+        var strip = WidgetFixtures.Strip(0, Tab("a", "only")) with { ForceShow = true };
+        var plan = Layout(strip, 80);
         await Assert.That(plan.IsVisible).IsTrue();
         await Assert.That(plan.Cells.Length).IsEqualTo(1);
         await Assert.That(plan.Cells[0].Title).IsEqualTo("only");
@@ -66,7 +69,7 @@ public class SessionTabStripPanelTests
     [Test]
     public async Task TwoTabs_AreVisible()
     {
-        var plan = WidgetFixtures.StripPanel(WidgetFixtures.Strip(1, Tab("a", "alpha"), Tab("b", "beta"))).Layout(80);
+        var plan = Layout(WidgetFixtures.Strip(1, Tab("a", "alpha"), Tab("b", "beta")), 80);
         await Assert.That(plan.IsVisible).IsTrue();
         await Assert.That(plan.Cells.Length).IsEqualTo(2);
         await Assert.That(plan.Cells[1].IsActive).IsTrue();
@@ -117,7 +120,7 @@ public class SessionTabStripPanelTests
         // Pin marker sits left of the status dot, dirty marker right of the title.
         var cell = panel.LastPlan.Cells[0];
         await Assert.That(titles[cell.X]).IsEqualTo('▪');
-        await Assert.That(titles[cell.X + SessionTabStripPanel.PinWidth]).IsEqualTo('●');
+        await Assert.That(titles[cell.X + TabStripLayout.PinWidth]).IsEqualTo('●');
         await Assert.That(titles[cell.TitleX + cell.TitleCells]).IsEqualTo('•');
     }
 
@@ -128,7 +131,7 @@ public class SessionTabStripPanelTests
             .Select(i => Tab($"s{i}", $"session-number-{i}"))
             .ToArray();
         var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, tabs));
-        var plan = panel.Layout(40);
+        var plan = Layout(panel.Strip, 40);
 
         await Assert.That(plan.IsVisible).IsTrue();
         await Assert.That(plan.Cells.Length).IsLessThan(12);
@@ -147,8 +150,7 @@ public class SessionTabStripPanelTests
             .Select(i => Tab($"s{i}", $"session-{i}"))
             .ToArray();
         // Focus the last tab in a strip far too narrow for all of them.
-        var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(9, tabs));
-        var plan = panel.Layout(40);
+        var plan = Layout(WidgetFixtures.Strip(9, tabs), 40);
 
         var activeIndex = -1;
         for (int i = 0; i < plan.Cells.Length; i++)
@@ -170,8 +172,8 @@ public class SessionTabStripPanelTests
             .ToArray();
 
         // Focus moving right walks the window right; moving back walks it left.
-        var forward = WidgetFixtures.StripPanel(WidgetFixtures.Strip(6, tabs)).Layout(40);
-        var back = WidgetFixtures.StripPanel(WidgetFixtures.Strip(1, tabs)).Layout(40);
+        var forward = Layout(WidgetFixtures.Strip(6, tabs), 40);
+        var back = Layout(WidgetFixtures.Strip(1, tabs), 40);
 
         await Assert.That(forward.FirstVisible).IsGreaterThan(0);
         await Assert.That(back.FirstVisible).IsEqualTo(0);
@@ -186,11 +188,11 @@ public class SessionTabStripPanelTests
         var tabs = Enumerable.Range(0, 6)
             .Select(i => Tab($"s{i}", $"a-rather-long-session-title-{i}"))
             .ToArray();
-        var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(2, tabs));
+        var strip = WidgetFixtures.Strip(2, tabs);
 
         for (int width = 1; width <= 12; width++)
         {
-            var plan = panel.Layout(width);
+            var plan = Layout(strip, width);
             for (int i = 0; i < plan.Cells.Length; i++)
             {
                 var cell = plan.Cells[i];
@@ -209,7 +211,7 @@ public class SessionTabStripPanelTests
     [Test]
     public async Task ZeroWidth_HidesCleanly()
     {
-        var plan = WidgetFixtures.StripPanel(WidgetFixtures.Strip(1, Tab("a", "alpha"), Tab("b", "beta"))).Layout(0);
+        var plan = Layout(WidgetFixtures.Strip(1, Tab("a", "alpha"), Tab("b", "beta")), 0);
         await Assert.That(plan.IsVisible).IsFalse();
     }
 
@@ -295,29 +297,29 @@ public class SessionTabStripPanelTests
     [Test]
     public async Task Clean_DropsControlCharsAndTrims()
     {
-        await Assert.That(SessionTabStripPanel.Clean("  Chat  ")).IsEqualTo("Chat");
-        await Assert.That(SessionTabStripPanel.Clean("a\nb")).IsEqualTo("a b");
-        await Assert.That(SessionTabStripPanel.Clean("   ")).IsEqualTo("session");
-        await Assert.That(SessionTabStripPanel.Clean(null)).IsEqualTo("session");
+        await Assert.That(TabStripLayout.Clean("  Chat  ")).IsEqualTo("Chat");
+        await Assert.That(TabStripLayout.Clean("a\nb")).IsEqualTo("a b");
+        await Assert.That(TabStripLayout.Clean("   ")).IsEqualTo("session");
+        await Assert.That(TabStripLayout.Clean(null)).IsEqualTo("session");
     }
 
     [Test]
     public async Task Truncate_NeverExceedsCellBudget()
     {
-        await Assert.That(SessionTabStripPanel.Truncate("hello", 3)).IsEqualTo("hel");
-        await Assert.That(SessionTabStripPanel.Truncate("hi", 10)).IsEqualTo("hi");
-        await Assert.That(SessionTabStripPanel.Truncate("hi", 0)).IsEqualTo(string.Empty);
+        await Assert.That(TabStripLayout.Truncate("hello", 3)).IsEqualTo("hel");
+        await Assert.That(TabStripLayout.Truncate("hi", 10)).IsEqualTo("hi");
+        await Assert.That(TabStripLayout.Truncate("hi", 0)).IsEqualTo(string.Empty);
 
         // Wide glyphs are dropped whole rather than split.
-        var wide = SessionTabStripPanel.Truncate("日本語", 3);
+        var wide = TabStripLayout.Truncate("日本語", 3);
         await Assert.That(UnicodeWidth.Width(wide.AsSpan())).IsLessThanOrEqualTo(3);
     }
 
     [Test]
     public async Task LongTitle_IsTruncatedNotOverflowing()
     {
-        var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, Tab("a", new string('x', 200)), Tab("b", "beta")));
-        var plan = panel.Layout(30);
+        var strip = WidgetFixtures.Strip(0, Tab("a", new string('x', 200)), Tab("b", "beta"));
+        var plan = Layout(strip, 30);
         var cell = plan.Cells[0];
         await Assert.That(cell.Title.Length).IsLessThan(200);
         await Assert.That(UnicodeWidth.Width(cell.Title.AsSpan())).IsLessThanOrEqualTo(cell.TitleCells);

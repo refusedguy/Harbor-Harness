@@ -33,7 +33,7 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Sessions", "sessions",
             new List<CommandItem>
             {
@@ -69,7 +69,7 @@ internal sealed class SessionsCommand : IReplCommand
         if (item.Id == "new")
         {
             await new NewSessionCommand().ExecuteAsync(new ReplCommandContext(host, "new"), ct).ConfigureAwait(false);
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
         }
     }
@@ -81,7 +81,7 @@ internal sealed class SessionsCommand : IReplCommand
     /// </summary>
     private static async Task RegenerateTitleAsync(IReplHost host, CancellationToken ct)
     {
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         // The ProviderRegistry/SessionModel reads live in SessionTitleService,
         // whose measured consumer shape already includes them (FatInterfaceShapeRatchet).
         var result = await SessionTitleService.RegenerateForHostAsync(host, ct).ConfigureAwait(false);
@@ -102,7 +102,7 @@ internal sealed class SessionsCommand : IReplCommand
         if (store is null)
         {
             host.Bridge.AppendSystemLine("⇄ переключение недоступно: хост без хранилища сессий");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -117,7 +117,7 @@ internal sealed class SessionsCommand : IReplCommand
         if (result.IsFailure)
         {
             host.Bridge.AppendSystemLine($"! {result.Error}");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -163,7 +163,7 @@ internal sealed class SessionsCommand : IReplCommand
             sessionItems.Add(new CommandItem(s.Id, title, detail, string.Empty, DateBucket(s.UpdatedAt)));
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Switch Session", "sessions / switch", sessionItems,
             OnCommitAsync: (sessionItem, frameCt) => SwitchAsync(host, sessionItem, frameCt)));
         host.WakeUp();
@@ -180,7 +180,7 @@ internal sealed class SessionsCommand : IReplCommand
     private static async Task SwitchAsync(IReplHost host, CommandItem sessionItem, CancellationToken ct)
     {
         await host.SwitchToSessionAsync(sessionItem.Id, ct).ConfigureAwait(false);
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

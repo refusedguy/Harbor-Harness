@@ -56,7 +56,7 @@ internal sealed class ProvidersCommand : IReplCommand
             items.Add(new CommandItem(e.Id, e.Title, e.Detail, string.Empty, e.Group));
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Providers", "providers", items,
             OnCommitAsync: (selected, frameCt) => HandleProviderAsync(host, selected, frameCt)));
         host.WakeUp();
@@ -79,7 +79,7 @@ internal sealed class ProvidersCommand : IReplCommand
         if (preset is null)
         {
             host.Bridge.AppendSystemLine($"! Unknown provider '{selected.Id}'.");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return Task.CompletedTask;
         }
@@ -90,7 +90,7 @@ internal sealed class ProvidersCommand : IReplCommand
             return CheckHealthAsync(host, preset.Id, ct);
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             $"providers / {preset.Id}", $"providers / {preset.Id}",
             [],
             IsInput: true,
@@ -105,7 +105,7 @@ internal sealed class ProvidersCommand : IReplCommand
         if (string.IsNullOrWhiteSpace(key))
         {
             host.Bridge.AppendSystemLine("No key entered — cancelled.");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -114,7 +114,7 @@ internal sealed class ProvidersCommand : IReplCommand
         if (saved.IsFailure)
         {
             host.Bridge.AppendSystemLine($"✗ Failed: {saved.Error}");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -129,7 +129,7 @@ internal sealed class ProvidersCommand : IReplCommand
         if (healthCheck is null)
         {
             // Same as the wizard: the probe is optional, the step is skipped.
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -138,7 +138,7 @@ internal sealed class ProvidersCommand : IReplCommand
         if (pidResult.IsFailure)
         {
             host.Bridge.AppendSystemLine($"! Invalid provider id '{providerId}'.");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -158,7 +158,7 @@ internal sealed class ProvidersCommand : IReplCommand
             host.Bridge.AppendSystemLine($"    Fix the key later with `/auth reset {providerId}`.");
         }
 
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

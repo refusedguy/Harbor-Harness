@@ -21,7 +21,7 @@ internal sealed class ConfigCommand : IReplCommand
         Ensure.NotNull(ctx);
         var host = ctx.Host;
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Config", "config",
             new List<CommandItem>
             {
@@ -46,7 +46,7 @@ internal sealed class ConfigCommand : IReplCommand
             else
             {
                 host.Bridge.AppendSystemLine("! settings unavailable in this host");
-                host.Palette.Hide();
+                host.Palette.Model.Hide();
                 host.WakeUp();
             }
 
@@ -62,7 +62,7 @@ internal sealed class ConfigCommand : IReplCommand
         if (item.Id == "path")
         {
             host.Bridge.AppendSystemLine($"Config path: {JsonConfigStore.GetDefaultPath()}");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -95,7 +95,7 @@ internal sealed class ConfigCommand : IReplCommand
         {
             host.Bridge.AppendSystemLine($"! {configResult.Error}");
         }
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 
@@ -115,7 +115,7 @@ internal sealed class ConfigCommand : IReplCommand
             new("costlimit", CommandNameHumanizer.Humanize("CostLimit"), "Cost limit per session", string.Empty, "Keys")
         };
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Set Option", "config / set", keyItems,
             OnCommitAsync: (keyItem, frameCt) => ShowValueInput(host, keyItem)));
         host.WakeUp();
@@ -123,7 +123,7 @@ internal sealed class ConfigCommand : IReplCommand
 
     private static Task ShowValueInput(IReplHost host, CommandItem keyItem)
     {
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             $"config / set / {keyItem.Id}", $"config / set / {keyItem.Id}",
             [],
             IsInput: true,
@@ -150,7 +150,7 @@ internal sealed class ConfigCommand : IReplCommand
         if (decision.IsFailure)
         {
             host.Bridge.AppendSystemLine($"✗ {decision.Error}");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return;
         }
@@ -170,7 +170,7 @@ internal sealed class ConfigCommand : IReplCommand
         host.Bridge.AppendSystemLine(updateResult.IsSuccess
             ? $"✓ Set {keyId} = {value}"
             : $"✗ Failed: {updateResult.Error}");
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

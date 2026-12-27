@@ -80,23 +80,23 @@ public class ConfigCommandPaletteHumanizationTests
 
         // Menu frame: view / set / path. Select "Set Option" and commit it to
         // drill into the key list the same way the live palette does.
-        var setRow = host.Palette.Results.Single(r => r.Id == "set");
-        while (host.Palette.Results[host.Palette.SelectedIndex].Id != "set")
+        var setRow = host.Palette.Model.Results.Single(r => r.Id == "set");
+        while (host.Palette.Model.Results[host.Palette.Model.SelectedIndex].Id != "set")
         {
             host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
 
-        await Assert.That(host.Palette.Results[host.Palette.SelectedIndex].Id).IsEqualTo("set");
+        await Assert.That(host.Palette.Model.Results[host.Palette.Model.SelectedIndex].Id).IsEqualTo("set");
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
-        var maxSteps = host.Palette.Results.Single(r => r.Id == "maxsteps");
+        var maxSteps = host.Palette.Model.Results.Single(r => r.Id == "maxsteps");
         await Assert.That(maxSteps.Title).IsEqualTo("Max Steps");
         await Assert.That(maxSteps.Id).IsEqualTo("maxsteps");
 
-        var costLimit = host.Palette.Results.Single(r => r.Id == "costlimit");
+        var costLimit = host.Palette.Model.Results.Single(r => r.Id == "costlimit");
         await Assert.That(costLimit.Title).IsEqualTo("Cost Limit");
         await Assert.That(costLimit.Id).IsEqualTo("costlimit");
     }
@@ -109,15 +109,15 @@ public class ConfigCommandPaletteHumanizationTests
 
         await command.ExecuteAsync(new ReplCommandContext(host, "config"), CancellationToken.None);
 
-        var settingsRow = host.Palette.Results.Single(r => r.Id == "settings");
+        var settingsRow = host.Palette.Model.Results.Single(r => r.Id == "settings");
         await Assert.That(settingsRow.Title).IsEqualTo("Settings");
-        while (host.Palette.Results[host.Palette.SelectedIndex].Id != "settings")
+        while (host.Palette.Model.Results[host.Palette.Model.SelectedIndex].Id != "settings")
         {
             host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
 
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 

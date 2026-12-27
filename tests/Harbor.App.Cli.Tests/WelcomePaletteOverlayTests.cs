@@ -52,14 +52,14 @@ public class WelcomePaletteOverlayTests
             await Assert.That(rig.Screen.Timeline.Stage.KittyAvailable).IsTrue();
 
             await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Visible).IsTrue();
+            await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
             await renderer.RenderFrameAsync(CancellationToken.None);
             await Assert.That(rig.Screen.Timeline.Stage.Visible).IsTrue();
             await Assert.That(rig.Screen.Timeline.Stage.KittyAvailable).IsFalse();
             await Assert.That(rig.Screen.Timeline.Welcome.Visible).IsFalse();
 
             await rig.Runner.Input.HandleKeyAsync(Press(RenderKeyCode.Escape), CancellationToken.None);
-            await Assert.That(rig.Runner._palette.Visible).IsFalse();
+            await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
             await renderer.RenderFrameAsync(CancellationToken.None);
             await Assert.That(rig.Screen.Timeline.Stage.KittyAvailable).IsTrue();
             await Assert.That(rig.Screen.Timeline.Welcome.Visible).IsFalse();

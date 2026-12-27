@@ -21,7 +21,7 @@ internal sealed class DiagnosticsCommand : IReplCommand
         if (registry is null || registry.Get("diagnostics") is null)
         {
             host.Bridge.AppendSystemLine("! diagnostics panel unavailable in this host");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return Task.CompletedTask;
         }
@@ -29,7 +29,7 @@ internal sealed class DiagnosticsCommand : IReplCommand
         if (host is CellForgeReplRunner runner && !runner.Panels.IsPanelEnabled("diagnostics"))
         {
             host.Bridge.AppendSystemLine("! diagnostics panel is disabled (enable it in Settings → Panels)");
-            host.Palette.Hide();
+            host.Palette.Model.Hide();
             host.WakeUp();
             return Task.CompletedTask;
         }
@@ -42,7 +42,7 @@ internal sealed class DiagnosticsCommand : IReplCommand
         }
 
         host.Store.Dispatch(new AppMsg.FocusPanel("diagnostics"));
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
         return Task.CompletedTask;
     }

@@ -39,7 +39,7 @@ internal sealed class AgentCommand : IReplCommand
                 "Agents"))
             .ToList();
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Select Agent", "agent", items,
             OnCommitAsync: (item, frameCt) => ApplyAgentAsync(host, registry, item, frameCt)));
         host.WakeUp();
@@ -74,7 +74,7 @@ internal sealed class AgentCommand : IReplCommand
         {
             host.Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
         }
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

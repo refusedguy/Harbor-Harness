@@ -27,7 +27,7 @@ public class CommandPaletteDetailTests
     private static CommandPaletteView OpenWith(IReadOnlyList<CommandItem> items)
     {
         var palette = new CommandPaletteView();
-        palette.Show(items);
+        palette.Model.Show(items);
         return palette;
     }
 
@@ -70,7 +70,7 @@ public class CommandPaletteDetailTests
     public async Task Paint_EmptyResults_ShowsNoMatches()
     {
         var palette = new CommandPaletteView();
-        palette.Show([]);
+        palette.Model.Show([]);
         var buffer = TestRender.Buffer(60, 10);
         palette.Paint(buffer, new Rect(2, 1, 56, 8));
         string art = TestRender.Art(buffer);

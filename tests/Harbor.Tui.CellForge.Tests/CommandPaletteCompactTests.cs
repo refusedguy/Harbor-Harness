@@ -32,7 +32,7 @@ public class CommandPaletteCompactTests
     private static CommandPaletteView OpenCompact(IReadOnlyList<CommandItem>? items = null)
     {
         var palette = new CommandPaletteView();
-        palette.PushFrame(new PaletteFrame(
+        palette.Model.PushFrame(new PaletteFrame(
             "Commands",
             "slash",
             items ?? SlashItems,
@@ -49,7 +49,7 @@ public class CommandPaletteCompactTests
         palette.Paint(buffer, new Rect(0, 0, 44, 9));
         string art = TestRender.Art(buffer);
 
-        await Assert.That(palette.IsCompact).IsTrue();
+        await Assert.That(palette.Model.IsCompact).IsTrue();
         await Assert.That(palette.PreferredHeight).IsGreaterThanOrEqualTo(6);
         await Assert.That(palette.PreferredHeight).IsLessThanOrEqualTo(9);
         await Assert.That(palette.PreferredWidth).IsGreaterThan(30);
@@ -80,7 +80,7 @@ public class CommandPaletteCompactTests
         };
         var palette = OpenCompact(items);
         CommandItem? committed = null;
-        palette.OnCommit = item => committed = item;
+        palette.Model.OnCommit = item => committed = item;
 
         foreach (char c in "model")
         {
@@ -90,24 +90,24 @@ public class CommandPaletteCompactTests
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(committed).IsNotNull();
         await Assert.That(committed!.Id).IsEqualTo("model");
-        await Assert.That(palette.Visible).IsFalse();
+        await Assert.That(palette.Model.Visible).IsFalse();
 
         // Reopen compact, type a shared prefix, then move with arrows. The
         // earlier "model" history entry must not replace the typed query.
-        palette.PushFrame(new PaletteFrame(
+        palette.Model.PushFrame(new PaletteFrame(
             "Commands", "slash", items, PreserveOrder: true, Compact: true));
-        palette.OnCommit = item => committed = item;
+        palette.Model.OnCommit = item => committed = item;
         _ = palette.HandleKey(KeyEvent.Char(new Rune('m')));
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Up));
-        await Assert.That(palette.Query).IsEqualTo("m");
-        await Assert.That(palette.SelectedIndex).IsEqualTo(0);
+        await Assert.That(palette.Model.Query).IsEqualTo("m");
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(0);
 
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(palette.Query).IsEqualTo("m");
-        await Assert.That(palette.SelectedIndex).IsEqualTo(1);
-        await Assert.That(palette.Results.Count).IsGreaterThan(1);
-        string expectedId = palette.Results[1].Id;
+        await Assert.That(palette.Model.Query).IsEqualTo("m");
+        await Assert.That(palette.Model.SelectedIndex).IsEqualTo(1);
+        await Assert.That(palette.Model.Results.Count).IsGreaterThan(1);
+        string expectedId = palette.Model.Results[1].Id;
 
         var buffer = TestRender.Buffer(60, 10);
         palette.Paint(buffer, new Rect(0, 0, 44, 8));
@@ -127,8 +127,8 @@ public class CommandPaletteCompactTests
         _ = palette.HandleKey(KeyEvent.Char(new Rune('s')));
         _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Escape));
 
-        await Assert.That(palette.Visible).IsFalse();
-        await Assert.That(palette.IsCompact).IsFalse();
-        await Assert.That(palette.Query).IsEqualTo(string.Empty);
+        await Assert.That(palette.Model.Visible).IsFalse();
+        await Assert.That(palette.Model.IsCompact).IsFalse();
+        await Assert.That(palette.Model.Query).IsEqualTo(string.Empty);
     }
 }

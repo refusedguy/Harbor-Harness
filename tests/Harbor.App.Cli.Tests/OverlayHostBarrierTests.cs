@@ -19,23 +19,23 @@ public class OverlayHostBarrierTests
     public async Task Palette_Open_SwallowsUnboundHostChords_AndComposerRecoversAfterEscape()
     {
         using var rig = ReplTestRig.Create();
-        rig.Runner._palette.Show([new CommandItem("a", "A")]);
+        rig.Runner._palette.Model.Show([new CommandItem("a", "A")]);
 
         await rig.Runner.Input.HandleKeyAsync(
             KeyEvent.Char(new Rune('c'), KeyModifiers.Ctrl), CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         await Assert.That(rig.Runner.AbortGesture.LastIdlePressMs).IsEqualTo(-1)
             .Because("Ctrl+C is not a palette key and must not quit or arm the abort gesture beneath it");
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         await rig.Runner.Input.HandleKeyAsync(KeyEvent.Char(new Rune('a')), CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Query).IsEqualTo("a");
+        await Assert.That(rig.Runner._palette.Model.Query).IsEqualTo("a");
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty)
             .Because("typing while the palette is open belongs to the palette query");
 
         await rig.Runner.Input.HandleKeyAsync(Esc(), CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
 
         await rig.Runner.Input.HandleKeyAsync(KeyEvent.Char(new Rune('z')), CancellationToken.None);
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("z");
@@ -45,7 +45,7 @@ public class OverlayHostBarrierTests
     public async Task Palette_Open_MouseClicks_DoNotStartSelectionBeneathIt()
     {
         using var rig = ReplTestRig.Create();
-        rig.Runner._palette.Show([new CommandItem("a", "A")]);
+        rig.Runner._palette.Model.Show([new CommandItem("a", "A")]);
 
         await rig.Runner.Input.HandleInputAsync(
             Harbor.Tui.CellForge.Input.InputEvent.FromMouse(

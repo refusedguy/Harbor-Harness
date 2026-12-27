@@ -16,11 +16,11 @@ internal sealed class KeybindingsCommand : IReplCommand
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Keybindings", "keybindings", Harbor.Tui.CellForge.UiDebug.UiDebugKeybindings.BuildItems(),
             OnCommitAsync: (_, _) =>
             {
-                host.Palette.Hide();
+                host.Palette.Model.Hide();
                 host.WakeUp();
                 return Task.CompletedTask;
             },

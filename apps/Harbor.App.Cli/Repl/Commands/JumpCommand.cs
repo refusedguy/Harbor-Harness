@@ -30,7 +30,7 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     </para>
 ///     <para>
 ///         <b>No second fuzzy matcher.</b> Typing filters through
-///         <c>CommandPaletteView.Refilter</c> → <c>FuzzyMatcher</c>, the same
+///         <c>CommandPaletteModel.Refilter</c> → <c>FuzzyMatcher</c>, the same
 ///         matcher Ctrl+P uses; the rows are projected as-is. <c>PanelFuzzy</c>
 ///         is deliberately left alone: it is what the <c>SetQuery</c> path of
 ///         the panel models uses, and the palette route never calls
@@ -111,7 +111,7 @@ internal sealed class JumpCommand : IReplCommand
                 switchable ? "sessions" : "worktrees"));
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Jump", Breadcrumb, items,
             OnCommitAsync: (selected, frameCt) => SwitchAsync(host, selected, frameCt),
             // Seed order is the merge order (sessions, then unmatched
@@ -135,7 +135,7 @@ internal sealed class JumpCommand : IReplCommand
             await host.SwitchToSessionAsync(selected.Id, ct).ConfigureAwait(false);
         }
 
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 

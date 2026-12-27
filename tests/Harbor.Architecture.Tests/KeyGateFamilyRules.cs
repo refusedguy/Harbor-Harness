@@ -1074,7 +1074,7 @@ public class KeyGateFamilyRules
     private static CommandPaletteView OpenPalette()
     {
         var palette = new CommandPaletteView();
-        palette.Show([new CommandItem("help", "Help", "show help")]);
+        palette.Model.Show([new CommandItem("help", "Help", "show help")]);
         return palette;
     }
 

@@ -466,7 +466,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             host.Annotate.MarkupOpen,
             host.Images.Visible,
             host.Onboarding.Active,
-            host._palette.Visible,
+            host._palette.Model.Visible,
             host.Screen.SetupChecklist.Visible));
         if (modalCtx is not null && modalCtx.TryMatch(ToEngineKey(key), out var modalHit))
         {
@@ -562,7 +562,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host._palette.Visible)
+        if (host._palette.Model.Visible)
         {
             if (key.EventType == KeyEventType.Press
                 && key.Key == KeyCode.Char
@@ -576,24 +576,24 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             // A slash palette query that already carries arguments (/cd /path,
             // /attach img.png, /cost-alert 1.50) is a complete slash line, not
             // a fuzzy row search: submit it instead of dropping the arguments.
-            if (host._palette.CurrentBreadcrumb == "slash"
+            if (host._palette.Model.CurrentBreadcrumb == "slash"
                 && key.Key == KeyCode.Enter
                 && key.EventType == KeyEventType.Press)
             {
-                if (host._palette.Query.Contains(' '))
+                if (host._palette.Model.Query.Contains(' '))
                 {
-                    string raw = "/" + host._palette.Query.Trim();
-                    host._palette.Hide();
+                    string raw = "/" + host._palette.Model.Query.Trim();
+                    host._palette.Model.Hide();
                     await host.Pipeline.SubmitSlashAsync(raw, ct).ConfigureAwait(false);
                     host._wake.Writer.TryWrite(null);
                     return;
                 }
 
-                string trimmed = host._palette.Query.Trim();
+                string trimmed = host._palette.Model.Query.Trim();
                 if (ReplCommandRegistry.Find(trimmed) is { } descriptor
                     && !descriptor.Allows(ReplCommandSurface.Slash))
                 {
-                    host._palette.Hide();
+                    host._palette.Model.Hide();
                     host.Bridge.AppendSystemLine(
                         $"/{trimmed} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.Title}.");
                     host._wake.Writer.TryWrite(null);
@@ -605,11 +605,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             {
                 // Frame-carried continuations: no host-side stacks. Esc/Hide drops
                 // a frame together with its continuation — nothing leaks.
-                if (host._palette.TakePendingCommit() is { } commit)
+                if (host._palette.Model.TakePendingCommit() is { } commit)
                 {
                     await commit.Handler(commit.Item, ct).ConfigureAwait(false);
                 }
-                else if (host._palette.TakePendingInput() is { } input)
+                else if (host._palette.Model.TakePendingInput() is { } input)
                 {
                     await input.Handler(input.Value, ct).ConfigureAwait(false);
                 }
@@ -864,8 +864,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 switch (resolved)
                 {
                     case ChatAction.TogglePalette:
-                        if (host._palette.Visible)
-                            host._palette.Hide();
+                        if (host._palette.Model.Visible)
+                            host._palette.Model.Hide();
                         else
                             host.Commands.OpenCommandPalette();
                         host._wake.Writer.TryWrite(null);
@@ -876,8 +876,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                         // toggles closed; any other visible frame (ctrl+p's list,
                         // /tree) survives a Ctrl+J. The bare-LF alias stays on the
                         // keymap for hosts that do not use this loop.
-                        if (host._palette.Visible && host._palette.CurrentBreadcrumb == JumpCommand.Breadcrumb)
-                            host._palette.Hide();
+                        if (host._palette.Model.Visible && host._palette.Model.CurrentBreadcrumb == JumpCommand.Breadcrumb)
+                            host._palette.Model.Hide();
                         else
                             await host.Commands.ExecutePaletteItemAsync(
                                 new CommandItem(JumpCommand.CommandId, JumpCommandTitle), ct).ConfigureAwait(false);

@@ -113,22 +113,22 @@ public class SlashPanelsCommandTests
 
         await new SessionTreeCommand().ExecuteAsync(new ReplCommandContext(host, "tree"), CancellationToken.None);
 
-        await Assert.That(host.Palette.Visible).IsTrue();
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(2);
-        await Assert.That(host.Palette.Results[0].Title).Contains("Fix login bug");
-        await Assert.That(host.Palette.Results[0].Title.Contains("aaa11111")).IsFalse();
-        await Assert.That(host.Palette.Results[0].Detail).Contains("aaa11111");
+        await Assert.That(host.Palette.Model.Visible).IsTrue();
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(2);
+        await Assert.That(host.Palette.Model.Results[0].Title).Contains("Fix login bug");
+        await Assert.That(host.Palette.Model.Results[0].Title.Contains("aaa11111")).IsFalse();
+        await Assert.That(host.Palette.Model.Results[0].Detail).Contains("aaa11111");
 
         // Filter as you type, then Enter opens the filtered session.
         PaletteKeys.Type(host.Palette, "docs");
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(1);
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(1);
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
         await Assert.That(host.Switched).Contains("ccc33333dddd4444");
-        await Assert.That(host.Palette.Visible).IsFalse();
+        await Assert.That(host.Palette.Model.Visible).IsFalse();
     }
     private static PanelRegistry RegistryWith(params IPanelProvider[] panels)
     {
@@ -171,13 +171,13 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
 
-        await Assert.That(host.Palette.Visible).IsTrue();
-        await Assert.That(host.Palette.Results.Count).IsEqualTo(2);
+        await Assert.That(host.Palette.Model.Visible).IsTrue();
+        await Assert.That(host.Palette.Model.Results.Count).IsEqualTo(2);
         // Empty-query palette sorts by title: Logs before Todo.
-        await Assert.That(host.Palette.Results[0].Title).IsEqualTo("Logs");
-        await Assert.That(host.Palette.Results[0].Detail).Contains("closed");
-        await Assert.That(host.Palette.Results[1].Title).IsEqualTo("Todo");
-        await Assert.That(host.Palette.Results[1].Detail).Contains("open");
+        await Assert.That(host.Palette.Model.Results[0].Title).IsEqualTo("Logs");
+        await Assert.That(host.Palette.Model.Results[0].Detail).Contains("closed");
+        await Assert.That(host.Palette.Model.Results[1].Title).IsEqualTo("Todo");
+        await Assert.That(host.Palette.Model.Results[1].Detail).Contains("open");
     }
 
     [Test]
@@ -190,15 +190,15 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
 
-        string firstId = host.Palette.Results[0].Id;
+        string firstId = host.Palette.Model.Results[0].Id;
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
         await Assert.That(host.Store.State.Ui.PanelStates[firstId]).IsEqualTo(TuiPanelState.Focused);
         await Assert.That(host.Store.State.Ui.FocusedPanelId).IsEqualTo(firstId);
-        await Assert.That(host.Palette.Visible).IsFalse();
+        await Assert.That(host.Palette.Model.Visible).IsFalse();
     }
 
     [Test]
@@ -211,15 +211,15 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
 
-        await Assert.That(host.Palette.Visible).IsTrue();
-        CommandItem feedback = host.Palette.Results.Single();
+        await Assert.That(host.Palette.Model.Visible).IsTrue();
+        CommandItem feedback = host.Palette.Model.Results.Single();
         await Assert.That(feedback.Title).Contains("No panels available");
         await Assert.That(feedback.Detail).Contains("unavailable");
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
-        await Assert.That(host.Palette.Visible).IsFalse();
+        await Assert.That(host.Palette.Model.Visible).IsFalse();
     }
 
     [Test]
@@ -229,23 +229,23 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(10);
-        CommandItem help = rig.Runner._palette.Results.Single(i => i.Id == "help");
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Results.Count).IsEqualTo(10);
+        CommandItem help = rig.Runner._palette.Model.Results.Single(i => i.Id == "help");
         await Assert.That(help.Title).IsEqualTo("Help");
         await Assert.That(help.Detail).Contains("closed");
         await Assert.That(help.Shortcut).IsEqualTo("Alt+1");
-        await Assert.That(rig.Runner._palette.Results.Single(i => i.Id == "tools").Title).IsEqualTo("Tools");
-        await Assert.That(rig.Runner._palette.Results.Single(i => i.Id == "terminal").Title).IsEqualTo("Terminal");
+        await Assert.That(rig.Runner._palette.Model.Results.Single(i => i.Id == "tools").Title).IsEqualTo("Tools");
+        await Assert.That(rig.Runner._palette.Model.Results.Single(i => i.Id == "terminal").Title).IsEqualTo("Terminal");
 
         PaletteKeys.Type(rig.Runner._palette, "token");
-        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(1);
+        await Assert.That(rig.Runner._palette.Model.Results.Count).IsEqualTo(1);
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = rig.Runner._palette.TakePendingCommit();
+        var pending = rig.Runner._palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Providers.Single().Id).IsEqualTo("token-breakdown");
@@ -257,22 +257,22 @@ public class SlashPanelsCommandTests
         // Enter on the already-focused panel keeps it open; Space toggles it
         // closed without closing the picker.
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
-        CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
+        CommandItem token = rig.Runner._palette.Model.Results.Single(i => i.Id == "token-breakdown");
         await Assert.That(token.Detail).Contains("open");
         await Assert.That(token.Detail).Contains("focused");
         await Assert.That(token.Shortcut).IsEqualTo("Alt+5");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        pending = rig.Runner._palette.TakePendingCommit();
+        pending = rig.Runner._palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         int tokenIndex = -1;
-        for (int i = 0; i < rig.Runner._palette.Results.Count; i++)
+        for (int i = 0; i < rig.Runner._palette.Model.Results.Count; i++)
         {
-            if (rig.Runner._palette.Results[i].Id == "token-breakdown")
+            if (rig.Runner._palette.Model.Results[i].Id == "token-breakdown")
             {
                 tokenIndex = i;
                 break;
@@ -289,7 +289,7 @@ public class SlashPanelsCommandTests
             new KeyEvent(KeyCode.Char, new System.Text.Rune(' '), KeyModifiers.None, KeyEventType.Press, false),
             CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Hidden);
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         rig.Runner.Panels.SyncPanelDock();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
@@ -318,14 +318,14 @@ public class SlashPanelsCommandTests
 
         await SessionsCommand.ShowSwitchListAsync(host, CancellationToken.None);
 
-        await Assert.That(host.Palette.Visible).IsTrue();
-        CommandItem currentItem = host.Palette.Results.Single(i => i.Id == current.Id);
+        await Assert.That(host.Palette.Model.Visible).IsTrue();
+        CommandItem currentItem = host.Palette.Model.Results.Single(i => i.Id == current.Id);
         await Assert.That(currentItem.Title).Contains("● Current work");
         await Assert.That(currentItem.Detail).Contains("current");
         await Assert.That(currentItem.Detail).Contains("3 msgs");
         await Assert.That(currentItem.Detail).Contains("5m ago");
         await Assert.That(currentItem.Detail).Contains("/repo/alpha");
-        CommandItem otherItem = host.Palette.Results.Single(i => i.Id == other.Id);
+        CommandItem otherItem = host.Palette.Model.Results.Single(i => i.Id == other.Id);
         await Assert.That(otherItem.Title).IsEqualTo("Older task");
         await Assert.That(otherItem.Detail).Contains("1 msg");
         await Assert.That(otherItem.Detail).Contains("2d ago");
@@ -342,18 +342,18 @@ public class SlashPanelsCommandTests
 
         await new ProvidersCommand().ExecuteAsync(new ReplCommandContext(host, "providers"), CancellationToken.None);
 
-        await Assert.That(host.Palette.Visible).IsTrue();
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(ProviderPresets.All.Count);
-        await Assert.That(host.Palette.Results.Any(i => i.Title.Contains("Kilo"))).IsTrue();
+        await Assert.That(host.Palette.Model.Visible).IsTrue();
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(ProviderPresets.All.Count);
+        await Assert.That(host.Palette.Model.Results.Any(i => i.Title.Contains("Kilo"))).IsTrue();
 
         // A key-based provider opens the key prompt (no key saved — no disk writes).
         PaletteKeys.Type(host.Palette, "kilocode");
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(1);
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(1);
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
-        await Assert.That(host.Palette.CurrentBreadcrumb).IsEqualTo("providers / kilocode");
+        await Assert.That(host.Palette.Model.CurrentBreadcrumb).IsEqualTo("providers / kilocode");
     }
 
     [Test]
@@ -369,12 +369,12 @@ public class SlashPanelsCommandTests
         // Local providers probe straight away; with no health service the
         // panel just closes (wizard parity) — no prompt, no writes.
         PaletteKeys.Type(host.Palette, "ollama");
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(1);
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(1);
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
-        await Assert.That(host.Palette.Visible).IsFalse();
+        await Assert.That(host.Palette.Model.Visible).IsFalse();
     }
     [Test]
     public async Task Jump_OpensFrame_WithSessionRows()
@@ -390,12 +390,12 @@ public class SlashPanelsCommandTests
 
         await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
 
-        await Assert.That(host.Palette.Visible).IsTrue();
-        await Assert.That(host.Palette.CurrentBreadcrumb).IsEqualTo("worktrees / jump");
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(1);
+        await Assert.That(host.Palette.Model.Visible).IsTrue();
+        await Assert.That(host.Palette.Model.CurrentBreadcrumb).IsEqualTo("worktrees / jump");
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(1);
 
         // Title bold, the rest of the row dimmed — the same split RowText used.
-        CommandItem row = host.Palette.Results[0];
+        CommandItem row = host.Palette.Model.Results[0];
         await Assert.That(row.Title).IsEqualTo("Refactor parser");
         await Assert.That(row.Detail).Contains("feat/parser");
         await Assert.That(row.Detail).Contains("/wts/parser");
@@ -412,17 +412,17 @@ public class SlashPanelsCommandTests
         var host = new FakeHost(store.Sessions["aaa00001"], store, new AuthStore(new JsonConfigStore()));
 
         await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(2);
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(2);
 
         PaletteKeys.Type(host.Palette, "docs");
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(1);
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(1);
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
         await Assert.That(host.Switched).Contains("bbb00002");
-        await Assert.That(host.Palette.Visible).IsFalse();
+        await Assert.That(host.Palette.Model.Visible).IsFalse();
     }
 
     [Test]
@@ -445,10 +445,10 @@ public class SlashPanelsCommandTests
         // survives because the frame is pushed with PreserveOrder — the
         // palette's default empty-query sort is group-then-title, which would
         // have reordered these two and made row 0 a coin flip.
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(2);
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(2);
         await Assert.That(git.AskedFor).IsEqualTo(Environment.CurrentDirectory);
 
-        CommandItem sessionRow = host.Palette.Results[0];
+        CommandItem sessionRow = host.Palette.Model.Results[0];
         await Assert.That(sessionRow.Id).IsEqualTo("ccc00003");
         // The stored session carries no GitBranch, so the seeder's documented
         // fallback applies: the worktree whose Path equals the session's
@@ -458,7 +458,7 @@ public class SlashPanelsCommandTests
         await Assert.That(sessionRow.Detail).Contains("main");
         await Assert.That(sessionRow.Detail).Contains("/wts/one");
 
-        CommandItem worktreeRow = host.Palette.Results[1];
+        CommandItem worktreeRow = host.Palette.Model.Results[1];
         await Assert.That(worktreeRow.Title).IsEqualTo("scratch");
         await Assert.That(worktreeRow.Id).IsEqualTo(string.Empty);
         await Assert.That(worktreeRow.Detail).Contains("no-session");
@@ -469,9 +469,9 @@ public class SlashPanelsCommandTests
         // which is the row-0-is-a-session point above; the point here is that
         // a row with no session id is confirmable and inert.
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        await Assert.That(host.Palette.SelectedIndex).IsEqualTo(1);
+        await Assert.That(host.Palette.Model.SelectedIndex).IsEqualTo(1);
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = host.Palette.TakePendingCommit();
+        var pending = host.Palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await Assert.That(pending!.Value.Item.Id).IsEqualTo(string.Empty).Because(
             "the committed row is the session-less worktree, so the handler must "
@@ -479,7 +479,7 @@ public class SlashPanelsCommandTests
         await pending.Value.Handler(pending.Value.Item, CancellationToken.None);
 
         await Assert.That(host.Switched).IsEmpty();
-        await Assert.That(host.Palette.Visible).IsFalse();
+        await Assert.That(host.Palette.Model.Visible).IsFalse();
     }
 
     [Test]
@@ -493,9 +493,9 @@ public class SlashPanelsCommandTests
         await new JumpCommand().ExecuteAsync(new ReplCommandContext(host, "jump"), CancellationToken.None);
 
         // Documented degradation: no query, sessions only — never a git fork.
-        await Assert.That(host.Palette.Visible).IsTrue();
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(1);
-        await Assert.That(host.Palette.Results[0].Title).IsEqualTo("Solo");
+        await Assert.That(host.Palette.Model.Visible).IsTrue();
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(1);
+        await Assert.That(host.Palette.Model.Results[0].Title).IsEqualTo("Solo");
     }
 
     [Test]
@@ -515,8 +515,8 @@ public class SlashPanelsCommandTests
 
         // The legacy parent-id + "task(" shape classifies as subagent without
         // the Kind stamp, and is hidden the way the seeder documents.
-        await Assert.That(host.Palette.Results).Count().IsEqualTo(1);
-        await Assert.That(host.Palette.Results[0].Title).IsEqualTo("User session");
+        await Assert.That(host.Palette.Model.Results).Count().IsEqualTo(1);
+        await Assert.That(host.Palette.Model.Results[0].Title).IsEqualTo("User session");
     }
 
     [Test]
@@ -542,13 +542,13 @@ public class SlashPanelsCommandTests
     {
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         PaletteKeys.Type(rig.Runner._palette, filter);
-        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(1);
-        await Assert.That(rig.Runner._palette.Results[0].Id).IsEqualTo(expectedId);
+        await Assert.That(rig.Runner._palette.Model.Results.Count).IsEqualTo(1);
+        await Assert.That(rig.Runner._palette.Model.Results[0].Id).IsEqualTo(expectedId);
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = rig.Runner._palette.TakePendingCommit();
+        var pending = rig.Runner._palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
     }
 
     [Test]
@@ -583,15 +583,15 @@ public class SlashPanelsCommandTests
         // The picker reports the focused state; Enter focuses and keeps the
         // panel open, and Ctrl+Shift+D closes it back to Welcome.
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
-        CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
+        CommandItem token = rig.Runner._palette.Model.Results.Single(i => i.Id == "token-breakdown");
         await Assert.That(token.Detail).Contains("open");
         await Assert.That(token.Detail).Contains("focused");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = rig.Runner._palette.TakePendingCommit();
+        var pending = rig.Runner._palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Focused);
         rig.Runner.Panels.ToggleShellDockPanel();
@@ -639,15 +639,15 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Screen.Composer.Rect.Height).IsGreaterThan(0);
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
-        CommandItem todo = rig.Runner._palette.Results.Single(i => i.Id == "todo-list");
+        CommandItem todo = rig.Runner._palette.Model.Results.Single(i => i.Id == "todo-list");
         await Assert.That(todo.Detail).Contains("focused");
         PaletteKeys.Type(rig.Runner._palette, "todo-list");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = rig.Runner._palette.TakePendingCommit();
+        var pending = rig.Runner._palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Focused);
         rig.Runner.Panels.ToggleShellDockPanel();

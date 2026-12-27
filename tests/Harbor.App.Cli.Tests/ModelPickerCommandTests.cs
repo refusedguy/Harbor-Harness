@@ -39,7 +39,7 @@ public class ModelPickerCommandTests
         await Assert.That(picker.State.FreeOnly).IsFalse();
         await Assert.That(picker.State.VisibleCount).IsEqualTo(3);
         await Assert.That(picker.State.ScopeFreeCount).IsEqualTo(2);
-        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
 
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);

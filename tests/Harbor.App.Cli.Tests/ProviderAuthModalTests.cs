@@ -168,10 +168,10 @@ public sealed class ProviderAuthModalTests
         using var rig = CreateRig(store);
         await new AuthCommand().ExecuteAsync(
             new ReplCommandContext((IReplHost)rig.Runner, "auth"), CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         PaletteKeys.Type(rig.Runner._palette, "set");
         _ = rig.Runner._palette.HandleKey(Enter());
-        var pending = rig.Runner._palette.TakePendingCommit();
+        var pending = rig.Runner._palette.Model.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
         await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsTrue();

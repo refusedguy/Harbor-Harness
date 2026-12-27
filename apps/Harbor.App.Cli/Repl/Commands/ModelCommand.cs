@@ -60,7 +60,7 @@ internal sealed class ModelCommand : IReplCommand
             }
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Select Model", "model", items,
             OnCommitAsync: (item, frameCt) => ApplyModelAsync(host, item, frameCt)));
         host.WakeUp();
@@ -108,7 +108,7 @@ internal sealed class ModelCommand : IReplCommand
         {
             host.Bridge.AppendSystemLine($"✗ Failed: {result.Error}");
         }
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
         host.WakeUp();
     }
 }

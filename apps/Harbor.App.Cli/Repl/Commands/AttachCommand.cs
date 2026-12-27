@@ -58,7 +58,7 @@ internal sealed class AttachCommand : IReplCommand
             return AttachAsync(host, stash, path, ct);
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
+        host.Palette.Model.PushFrame(new PaletteFrame(
             "Attach image", "attach",
             [],
             IsInput: true,
@@ -70,7 +70,7 @@ internal sealed class AttachCommand : IReplCommand
 
     private async Task AttachAsync(IReplHost host, ImageAttachmentStash stash, string path, CancellationToken ct)
     {
-        host.Palette.Hide();
+        host.Palette.Model.Hide();
 
         var read = await _reader
             .ReadAsync(path, host.SessionModel.ProviderId, host.SessionModel.Model, ct)

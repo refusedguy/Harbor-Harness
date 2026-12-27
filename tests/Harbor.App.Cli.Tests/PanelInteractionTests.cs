@@ -64,7 +64,7 @@ public class PanelInteractionTests
         await Assert.That(sidebarArt.ToString()).DoesNotContain("Panels");
 
         rig.Runner.Commands.OpenCommandPalette();
-        var paletteRows = rig.Runner._palette.Results
+        var paletteRows = rig.Runner._palette.Model.Results
             .Where(i => i.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal))
             .ToList();
         await Assert.That(paletteRows.Count).IsEqualTo(providers.Count);
@@ -76,8 +76,8 @@ public class PanelInteractionTests
         }
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(providers.Count);
-        foreach (var row in rig.Runner._palette.Results)
+        await Assert.That(rig.Runner._palette.Model.Results.Count).IsEqualTo(providers.Count);
+        foreach (var row in rig.Runner._palette.Model.Results)
         {
             await Assert.That(expected.ContainsKey(row.Id)).IsTrue();
             await Assert.That(row.Title).IsEqualTo(expected[row.Id]);

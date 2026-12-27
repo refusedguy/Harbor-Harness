@@ -23,7 +23,7 @@ internal sealed class ReplContextBreakdownController(CellForgeReplRunner host)
 
     internal void Open()
     {
-        host._palette.Hide();
+        host._palette.Model.Hide();
         int used = host._status.TryGetContextTokens(out int usedTokens) ? usedTokens : 0;
         int window = host._status.ContextWindow > 0
             ? host._status.ContextWindow
