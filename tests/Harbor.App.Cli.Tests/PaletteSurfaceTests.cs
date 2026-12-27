@@ -1,4 +1,5 @@
 using Harbor.App.Cli.Repl;
+using Harbor.Ui.App.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;

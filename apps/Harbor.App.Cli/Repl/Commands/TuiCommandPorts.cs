@@ -4,60 +4,93 @@ namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>
 ///     TUI adapter implementation of <see cref="ICommandPorts" />. Every method
-///     forwards to the CellForge runner or one of its focused collaborators.
+///     forwards to the CellForge runner or one of its focused collaborators; a
+///     host without a capability reports <see langword="false" /> so the app
+///     command renders its documented unavailable line.
 /// </summary>
-internal sealed class TuiCommandPorts(CellForgeReplRunner host) : ICommandPorts
+internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
 {
-    public void OpenSlashPalette() => host.Commands.OpenSlashPalette();
+    public void OpenSlashPalette() => host.OpenSlashPalette();
 
-    public void ToggleVimMode() => host.Commands.ToggleVimMode();
+    public void ToggleVimMode() => host.ToggleVimMode();
 
     public bool CycleTheme()
     {
-        host.SettingsFlow.CycleTheme();
+        if (host is not CellForgeReplRunner runner)
+        {
+            return false;
+        }
+
+        runner.SettingsFlow.CycleTheme();
         return true;
     }
 
     public bool ToggleSidebar()
     {
-        host.Shell.ToggleSidebar();
+        if (host is not CellForgeReplRunner runner)
+        {
+            return false;
+        }
+
+        runner.Shell.ToggleSidebar();
         return true;
     }
 
     public bool BoopMascot()
     {
-        host.BoopCommand();
+        if (host is not CellForgeReplRunner runner)
+        {
+            return false;
+        }
+
+        runner.BoopCommand();
         return true;
     }
 
     public bool OpenQueueDock()
     {
-        host.Overlays.QueuedDock.Open();
+        if (host is not CellForgeReplRunner runner)
+        {
+            return false;
+        }
+
+        runner.Overlays.QueuedDock.Open();
         return true;
     }
 
     public bool OpenContextBreakdown()
     {
-        host.Overlays.ContextBreakdown.Open();
+        if (host is not CellForgeReplRunner runner)
+        {
+            return false;
+        }
+
+        runner.Overlays.ContextBreakdown.Open();
         return true;
     }
 
     public async Task<bool> OpenExternalEditorAsync(CancellationToken ct)
     {
-        await host.OpenExternalEditorAsync(ct).ConfigureAwait(false);
+        if (host is not CellForgeReplRunner runner)
+        {
+            return false;
+        }
+
+        await runner.OpenExternalEditorAsync(ct).ConfigureAwait(false);
         return true;
     }
 
     public void HidePalette() => host.Palette.Model.Hide();
 
-    public void RequestQuit(int exitCode) => host.RequestQuitForCommands(exitCode);
+    public void RequestQuit(int exitCode) => host.RequestQuit(exitCode);
 
-    public void WakeUp() => ((ITuiCommandSurface)host).WakeUp();
+    public void WakeUp() => host.WakeUp();
 
-    public bool HasPanel(string panelId) => host.Panels.Registry?.Get(panelId) is not null;
+    public bool HasPanel(string panelId) => host.PanelRegistry?.Get(panelId) is not null;
 
-    public bool IsPanelEnabled(string panelId) => host.Panels.IsPanelEnabled(panelId);
+    public bool IsPanelEnabled(string panelId) =>
+        host is CellForgeReplRunner runner ? runner.Panels.IsPanelEnabled(panelId) : true;
 
     public Task SwitchToSessionAsync(string sessionId, CancellationToken ct) =>
-        host.Sessions.SwitchToSessionAsync(sessionId, ct);
+        host.SwitchToSessionAsync(sessionId, ct);
 }

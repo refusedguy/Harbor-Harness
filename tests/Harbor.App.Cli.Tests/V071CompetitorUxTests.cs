@@ -101,14 +101,14 @@ public class V071CompetitorUxTests
     public async Task ContextQueueAndEditorCommands_AreCatalogued_AndOverlaysToggle()
     {
         var catalog = ReplCommandCatalog.CreateDefault();
-        await Assert.That(catalog.TryResolve("context", out _)).IsTrue();
-        await Assert.That(catalog.TryResolve("queue", out _)).IsTrue();
+        await Assert.That(catalog.TryResolve("context", out var contextCmd)).IsTrue();
+        await Assert.That(catalog.TryResolve("queue", out var queueCmd)).IsTrue();
         await Assert.That(catalog.TryResolve("editor", out _)).IsTrue();
         await Assert.That(catalog.TryResolve("undo", out _)).IsTrue();
 
         using var rig = ReplTestRig.Create();
         rig.Status.SetContext(4_000, 20_000);
-        await new ContextCommand().ExecuteAsync(
+        await contextCmd!.ExecuteAsync(
             new TuiCommandContext(rig.Runner, "context"), CancellationToken.None);
         await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsTrue();
         await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Data.ContextTokensUsed).IsEqualTo(4_000);
@@ -117,7 +117,7 @@ public class V071CompetitorUxTests
         await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsFalse();
 
         rig.Composer.EnqueueQueued("waiting");
-        await new QueueCommand().ExecuteAsync(
+        await queueCmd!.ExecuteAsync(
             new TuiCommandContext(rig.Runner, "queue"), CancellationToken.None);
         await Assert.That(rig.Runner.Overlays.QueuedDock.IsOpen).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(Esc, CancellationToken.None);

@@ -121,9 +121,9 @@ public class SessionDirectoryAndTabsTests
         _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.ActivateTab(SessionId.Create("b")));
 
         var catalog = ReplCommandCatalog.CreateDefault();
-        await Assert.That(catalog.TryResolve("close-other-tabs", out _)).IsTrue();
+        await Assert.That(catalog.TryResolve("close-other-tabs", out var closeTabs)).IsTrue();
 
-        await new CloseOtherTabsCommand().ExecuteAsync(
+        await closeTabs!.ExecuteAsync(
             new TuiCommandContext(rig.Runner, "close-other-tabs"),
             CancellationToken.None);
 

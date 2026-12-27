@@ -567,12 +567,8 @@ internal sealed class ReplRunner
     }
 
     /// <summary>
-    ///     Line-buffered REPL loop for renderers that are not
-    ///     <see cref="IInteractiveTuiRenderer" />. Internal so the end-of-input
-    ///     contract is testable (#589) — this loop is what spun at 100% CPU on
-    ///     Ctrl-D and on any exhausted pipe, and a hang is only observable by
-    ///     driving the loop itself. The contract itself is pinned separately in
-    ///     <c>ReadLineAbsenceContractTests</c> and <c>TuiReadLineContractRules</c>.
+    ///     Adapts the active renderer to the renderer-free
+    ///     <see cref="SlashCommandDispatcher.DispatchAsync" /> entry point.
     /// </summary>
     private async Task<SlashCommandOutcome> DispatchSlashAsync(string input, Session session)
     {
@@ -598,6 +594,14 @@ internal sealed class ReplRunner
         }
     }
 
+    /// <summary>
+    ///     Line-buffered REPL loop for renderers that are not
+    ///     <see cref="IInteractiveTuiRenderer" />. Internal so the end-of-input
+    ///     contract is testable (#589) — this loop is what spun at 100% CPU on
+    ///     Ctrl-D and on any exhausted pipe, and a hang is only observable by
+    ///     driving the loop itself. The contract itself is pinned separately in
+    ///     <c>ReadLineAbsenceContractTests</c> and <c>TuiReadLineContractRules</c>.
+    /// </summary>
     internal async Task<int> RunLineReplAsync(Session session)
     {
         ReplRunnerLog.LineReplStarting(_logger);

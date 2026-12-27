@@ -25,23 +25,6 @@ internal sealed class SessionsCommand : ITuiCommand
     }
 
     /// <summary>
-    ///     Title regeneration from the sessions menu (issue #2684 S06). The
-    ///     shared core is the same one <c>harbor sessions retitle</c> uses, so
-    ///     the palette and the CLI cannot drift apart.
-    /// </summary>
-    private static async Task RegenerateTitleAsync(ITuiCommandSurface host, CancellationToken ct)
-    {
-        host.Palette.Model.Hide();
-        // The ProviderRegistry/SessionModel reads live in SessionTitleService,
-        // whose measured consumer shape already includes them (FatInterfaceShapeRatchet).
-        var result = await SessionTitleService.RegenerateForHostAsync(host, ct).ConfigureAwait(false);
-        host.Bridge.AppendSystemLine(result.IsSuccess
-            ? $"✎ новое название: {result.Value}"
-            : $"! не удалось обновить название: {result.Error}");
-        host.WakeUp();
-    }
-
-    /// <summary>
     ///     Pushes the "switch session" list. Public so the tab strip's
     ///     <c>Ctrl+T</c> open/switch action (#389) can reach the very same
     ///     palette instead of growing a second session browser.

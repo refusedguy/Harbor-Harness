@@ -97,7 +97,7 @@ internal sealed class SlashCommandDispatcher
     ///         Each <c>Register*Commands</c> group now closes over the field it
     ///         needs instead, so the compiler forbids a command from naming a
     ///         service it did not ask for. What remains is genuinely per-call: it
-    ///         arrives as a <see cref="HandleCoreAsync" /> argument and changes
+    ///         arrives as a <see cref="DispatchAsync" /> argument and changes
     ///         between dispatches. Narrowing further (four of seventeen commands
     ///         need only <c>Writer</c>) needs per-command handler types rather than
     ///         one shared bag.
@@ -288,7 +288,7 @@ internal sealed class SlashCommandDispatcher
     /// <summary>
     ///     Verifies the bound handlers and <see cref="SlashCommandCatalog" /> describe the
     ///     same command set. Loop-quitting commands (<c>/exit</c>, <c>/quit</c>) are handled
-    ///     by <see cref="HandleCoreAsync" /> before the registry lookup, so they carry no
+    ///     by <see cref="DispatchAsync" /> before the registry lookup, so they carry no
     ///     delegate and are excluded from the comparison.
     /// </summary>
     private static void AssertCatalogMatchesHandlers(Dictionary<string, SlashCommandRegistration> dict)
@@ -417,7 +417,7 @@ internal sealed class SlashCommandDispatcher
 
         // #650: the five delegating registrations below used to bind `(ctx, _)`
         // and call `ExecuteAsync(Array.Empty<string>(), …)`, throwing the
-        // arguments away at the call site. `HandleCoreAsync` had parsed them
+        // arguments away at the call site. `DispatchAsync` has parsed them
         // correctly all along — the loss was here, one frame from the parse.
         // Every argument-taking slash command was therefore a no-op: `/config
         // set model gpt-4` took the no-args branch and printed the config dump
