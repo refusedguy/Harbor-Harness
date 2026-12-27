@@ -57,6 +57,7 @@ public sealed class HarborClientHost : IEventBus, IDisposable, IAsyncDisposable
             factory.CreateLogger<SessionController>());
         Run = new RunController(client, Store, factory.CreateLogger<RunController>());
         Interactions = new InteractionController(client, factory.CreateLogger<InteractionController>());
+        InteractionUi = new InteractionUiController(Store, Interactions);
         Queue = new QueueController(Run);
         CostAlerts = new CostAlertMonitor();
         _projector = new EventProjector(
@@ -84,6 +85,9 @@ public sealed class HarborClientHost : IEventBus, IDisposable, IAsyncDisposable
 
     /// <summary>Pending approval/question queue and replies.</summary>
     public InteractionController Interactions { get; }
+
+    /// <summary>Store projection and effect-dispatching controller for remote interactions.</summary>
+    public InteractionUiController InteractionUi { get; }
 
     /// <summary>Queued prompt state and steering helper.</summary>
     public QueueController Queue { get; }
@@ -174,6 +178,7 @@ public sealed class HarborClientHost : IEventBus, IDisposable, IAsyncDisposable
         }
 
         Connection.Changed -= OnConnectionChanged;
+        InteractionUi.Dispose();
         Connection.Dispose();
         _lifetime.Cancel();
     }

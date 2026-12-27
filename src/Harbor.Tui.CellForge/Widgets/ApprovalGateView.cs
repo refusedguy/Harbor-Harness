@@ -1,29 +1,17 @@
 using System.Text;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Widgets;
-
-/// <summary>User decision produced by an <see cref="ApprovalGateView" /> gate.</summary>
-public enum ApprovalChoice : byte
-{
-    /// <summary>Still waiting.</summary>
-    None = 0,
-    Approve,
-    Deny,
-    /// <summary>Approve AND remember for this run (host decides the scope).</summary>
-    AlwaysAllow,
-}
 
 /// <summary>
 /// Interactive permission card in the chat timeline: shows which tool wants
 /// approval, what it targets, and the key bindings. Painted as a pending gate;
 /// after a decision the hint row is replaced with a colored stamp so the
 /// history keeps an audit trail (height stays identical — layout never jumps).
-/// Blocks stay paint-only in this renderer, so decisions are made by the host
-/// frame loop calling <see cref="HandleKey" /> first while the gate is focused.
-/// Implements <see cref="IFocusTarget" /> so the host <c>FocusRouter</c> can
-/// traverse it via Tab and hosts render a visible keyboard-focus rail.
+/// State lives in the renderer-neutral <see cref="ApprovalGateState" /> slice
+/// (ADR-088 S8); this widget is a paint/hit/key adapter over it.
 /// </summary>
 public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 {
@@ -43,9 +31,9 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     private int _wrappedWidth = -1;
     private (int Start, int End)[]? _hintSpans;
 
-    private bool _focused;
-    private bool _editingReason;
-    private string _reasonInput = string.Empty;
+    private readonly Func<ApprovalGateState>? _getState;
+    private readonly Action<ApprovalGateState>? _setState;
+    private ApprovalGateState _local;
 
     // #3432: the gate's five gestures live in one declarative context. Uppercase
     // runes keep the y/n/a bindings case-insensitive (the old switch upper-cased
@@ -64,15 +52,19 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         return ctx;
     }
 
-    // Instance-unique id source: tool names collide when two prompts for the
-    // same tool queue up (hotfix — router ids must not overwrite each other).
-    private static long _nextId;
-    private readonly long _id = Interlocked.Increment(ref _nextId);
+    private ApprovalGateState Current => _getState?.Invoke() ?? _local;
 
     /// <summary>Stable router id — unique per gate instance, suffixed with the tool name.</summary>
-    public string Id => $"approval:{_id}:{ToolName}";
+    public string Id => Current.Id;
 
-    public void OnFocusChanged(bool focused) => _focused = focused;
+    public void OnFocusChanged(bool focused)
+    {
+        ApprovalGateState current = Current;
+        if (current.IsPending && current.Focused != focused)
+        {
+            Commit(current.WithFocused(focused));
+        }
+    }
 
     /// <summary>
     /// Screen-space clip rect from the most recent <see cref="Paint" /> pass.
@@ -81,13 +73,39 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// </summary>
     internal Rect? LastPaintRect { get; private set; }
 
+    /// <summary>Standalone gate: the widget owns a private state snapshot.</summary>
     public ApprovalGateView(string toolName, string detail, string? invocationId = null, int generation = 1)
+        : this(ApprovalGateFactory.Create(toolName, detail, invocationId, generation), null, null)
     {
-        ToolName = SafeTool(toolName);
-        _detailText = Harbor.Abstractions.Extensions.TerminalTextSanitizer.Sanitize(detail).Trim();
-        Decision = ApprovalChoice.None;
-        InvocationId = invocationId;
-        Generation = generation;
+    }
+
+    /// <summary>
+    ///     Store/controller-backed gate: <paramref name="getState" /> reads the
+    ///     current slice snapshot and <paramref name="setState" /> publishes every
+    ///     transition to the controller.
+    /// </summary>
+    public ApprovalGateView(
+        ApprovalGateState initialState,
+        Func<ApprovalGateState>? getState,
+        Action<ApprovalGateState>? setState)
+    {
+        Harbor.Abstractions.Extensions.Ensure.NotNull(initialState);
+        _local = initialState;
+        _getState = getState;
+        _setState = setState;
+        _detailText = getState?.Invoke().Detail ?? initialState.Detail;
+    }
+
+    private void Commit(ApprovalGateState next)
+    {
+        if (_setState is not null)
+        {
+            _setState(next);
+        }
+        else
+        {
+            _local = next;
+        }
     }
 
     public string Kind => "approval";
@@ -97,17 +115,17 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     public int BudgetBytes => 128 + ((ToolName.Length + _detailText.Length) * 2);
 
     /// <summary>Tool requesting approval (header line and audit stamp).</summary>
-    public string ToolName { get; }
+    public string ToolName => Current.ToolName;
 
-    public bool IsPending => Decision == ApprovalChoice.None;
+    public bool IsPending => Current.IsPending;
 
-    public ApprovalChoice Decision { get; private set; }
+    public ApprovalChoice Decision => Current.Decision;
 
     /// <summary>Reason attached to a deny decision (empty for a plain deny).</summary>
-    public string RejectReason { get; private set; } = string.Empty;
+    public string RejectReason => Current.RejectReason;
 
     /// <summary>True while the inline one-line deny-reason input owns the keyboard.</summary>
-    public bool IsEditingReason => _editingReason;
+    public bool IsEditingReason => Current.EditingReason;
 
     /// <summary>
     ///     PR4 identity binding carried from the <c>PermissionRequest</c>: the
@@ -115,10 +133,10 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     ///     marks a legacy gate (e.g. a mid-execution <c>ToolContext.Ask</c>)
     ///     that resolves via the gate-only path.
     /// </summary>
-    public string? InvocationId { get; }
+    public string? InvocationId => Current.InvocationId;
 
     /// <summary>PR4 1-based approval attempt; meaningful only when <see cref="InvocationId" /> is set.</summary>
-    public int Generation { get; }
+    public int Generation => Current.Generation;
 
     /// <summary>
     /// Frame tick the pending-state warn glow started from, or -1 when no
@@ -162,19 +180,10 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// </summary>
     public event EventHandler? DecisionRecorded;
 
-    private void Decide(ApprovalChoice choice, string? reason = null)
+    private void ClearPulse()
     {
-        Decision = choice;
-        if (choice == ApprovalChoice.Deny && !string.IsNullOrWhiteSpace(reason))
-        {
-            RejectReason = reason.Trim();
-        }
-
-        _editingReason = false;
-        _reasonInput = string.Empty;
-        PulseBirthTick = -1; // gate is stamped — glow off
+        PulseBirthTick = -1;
         _pulseBirthMs = -1;
-        DecisionRecorded?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -189,25 +198,29 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
     private bool TryDecideCore(ApprovalChoice choice, string? reason)
     {
-        if (!IsPending || choice == ApprovalChoice.None)
+        ApprovalGateState current = Current;
+        if (!current.IsPending || choice == ApprovalChoice.None)
         {
             return false;
         }
 
-        Decide(choice, reason);
+        ApprovalGateState next = current.Decide(choice, reason);
+        Commit(next);
+        ClearPulse();
+        DecisionRecorded?.Invoke(this, EventArgs.Empty);
         return true;
     }
 
     /// <summary>Enters the inline deny-reason input (one line on the hint row).</summary>
     public bool BeginReasonEntry()
     {
-        if (!IsPending || _editingReason)
+        ApprovalGateState current = Current;
+        if (!current.IsPending || current.EditingReason)
         {
             return false;
         }
 
-        _editingReason = true;
-        _reasonInput = string.Empty;
+        Commit(current.BeginReasonEntry());
         return true;
     }
 
@@ -254,21 +267,28 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         // Registered for click-to-decide hit-testing (mouse routing is host-side).
         LastPaintRect = ctx.Rect;
 
+        ApprovalGateState state = Current;
+        bool pending = state.IsPending;
+        if (!pending)
+        {
+            ClearPulse();
+        }
+
         // Header — warning accent until decided, dim once stamped. While the
         // pulse is active, glow amount oscillates the accent between full
         // warning and a dimmed blend (HDS warn-glow), a pure function of time.
         // The tone formula lives in PanelFx.WarnToneMs — shared with the
         // post-render glow ledger so the bloom targets exactly this accent.
         long nowMs = PanelFx.ResolveNowMs(ctx.NowMs, ctx.Tick);
-        CellStyle headerStyle = IsPending
+        CellStyle headerStyle = pending
             ? PanelFx.WarnToneMs(_pulseBirthMs >= 0 ? _pulseBirthMs : PanelFx.TicksToMs(PulseBirthTick), nowMs)
             : ChatPalette.Dim;
 
         // Keyboard-focus rail (HDS §Accessibility): accent caret in column 0
         // while this gate is the routed target — visible without a mouse.
-        string focusRail = _focused && IsPending ? "▸" : string.Empty;
+        string focusRail = state.Focused && pending ? "▸" : string.Empty;
         buffer.SetText(ctx.Rect.X, ctx.Rect.Y,
-            Harbor.Abstractions.Extensions.StringTruncation.Truncate(focusRail + HeaderLabel + " · " + ToolName, ctx.Rect.Width, string.Empty), headerStyle);
+            Harbor.Abstractions.Extensions.StringTruncation.Truncate(focusRail + HeaderLabel + " · " + state.ToolName, ctx.Rect.Width, string.Empty), headerStyle);
 
         // Detail body, wrapped to the clip rect, plain tool-args tone.
         EnsureWrapped(inner);
@@ -284,21 +304,21 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             return;
         }
 
-        if (IsPending)
+        if (pending)
         {
-            string hint = _editingReason
-                ? "deny reason: " + _reasonInput + "_"
+            string hint = state.EditingReason
+                ? "deny reason: " + state.ReasonInput + "_"
                 : HintLine;
-            CellStyle hintStyle = _editingReason ? new CellStyle(ChatPalette.Warning) : ChatPalette.Dim;
+            CellStyle hintStyle = state.EditingReason ? new CellStyle(ChatPalette.Warning) : ChatPalette.Dim;
             buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(hint, ctx.Rect.Width, string.Empty), hintStyle);
             PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, headerStyle);
             return;
         }
 
-        (string stamp, CellStyle style) = Decision switch
+        (string stamp, CellStyle style) = state.Decision switch
         {
             ApprovalChoice.Approve => ("✓ approved", ChatPalette.ToolOk),
-            ApprovalChoice.Deny => (RejectReason.Length > 0 ? "✗ denied · " + RejectReason : "✗ denied", ChatPalette.ToolError),
+            ApprovalChoice.Deny => (state.RejectReason.Length > 0 ? "✗ denied · " + state.RejectReason : "✗ denied", ChatPalette.ToolError),
             _ => ("✓ approved (always)", new CellStyle(ChatPalette.SystemToken)),
         };
         buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(stamp, ctx.Rect.Width, string.Empty), style);
@@ -324,21 +344,22 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
     public string RawText()
     {
-        var sb = new System.Text.StringBuilder(HeaderLabel.Length + ToolName.Length + _detailText.Length + 32);
-        sb.Append(HeaderLabel).Append(" · ").AppendLine(ToolName);
+        ApprovalGateState state = Current;
+        var sb = new System.Text.StringBuilder(HeaderLabel.Length + state.ToolName.Length + _detailText.Length + 32);
+        sb.Append(HeaderLabel).Append(" · ").AppendLine(state.ToolName);
         if (_detailText.Length > 0)
         {
             sb.AppendLine(_detailText);
         }
 
-        sb.Append(IsPending
-            ? (_editingReason ? "deny reason: " + _reasonInput : HintLine)
-            : Decision switch
+        sb.Append(!state.IsPending
+            ? state.Decision switch
             {
                 ApprovalChoice.Approve => "approved",
-                ApprovalChoice.Deny => RejectReason.Length > 0 ? "denied: " + RejectReason : "denied",
+                ApprovalChoice.Deny => state.RejectReason.Length > 0 ? "denied: " + state.RejectReason : "denied",
                 _ => "approved (always)",
-            });
+            }
+            : state.EditingReason ? "deny reason: " + state.ReasonInput : HintLine);
         return sb.ToString();
     }
 
@@ -352,12 +373,13 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// </summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!IsPending || (key.EventType != KeyEventType.Press && key.EventType != KeyEventType.Repeat))
+        ApprovalGateState state = Current;
+        if (!state.IsPending || (key.EventType != KeyEventType.Press && key.EventType != KeyEventType.Repeat))
         {
             return false;
         }
 
-        if (_editingReason)
+        if (state.EditingReason)
         {
             return HandleReasonKey(key);
         }
@@ -396,20 +418,20 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
     private bool HandleReasonKey(in KeyEvent key)
     {
+        ApprovalGateState state = Current;
         switch (key.Key)
         {
             case KeyCode.Escape:
-                _editingReason = false;
-                _reasonInput = string.Empty;
+                Commit(state.CancelReasonEntry());
                 return true;
 
             case KeyCode.Enter:
-                return TryDenyWithReason(_reasonInput);
+                return TryDenyWithReason(state.ReasonInput);
 
             case KeyCode.Backspace:
-                if (_reasonInput.Length > 0)
+                if (state.ReasonInput.Length > 0)
                 {
-                    _reasonInput = _reasonInput[..^1];
+                    Commit(state.BackspaceReason());
                 }
 
                 return true;
@@ -419,7 +441,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
                     && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
                     && !char.IsControl((char)key.Character.Value))
                 {
-                    _reasonInput += key.Character.ToString();
+                    Commit(state.AppendReason(key.Character.ToString()));
                 }
 
                 return true;
@@ -433,7 +455,8 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// </summary>
     public ApprovalChoice? TryHitDecision(int col, int row)
     {
-        if (!IsPending || LastPaintRect is not { } rect)
+        ApprovalGateState state = Current;
+        if (!state.IsPending || LastPaintRect is not { } rect)
         {
             return null;
         }
@@ -461,7 +484,8 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// <summary>True when the click lands on the <c>[e] deny with reason</c> zone.</summary>
     public bool TryHitDenyReason(int col, int row)
     {
-        if (!IsPending || LastPaintRect is not { } rect)
+        ApprovalGateState state = Current;
+        if (!state.IsPending || LastPaintRect is not { } rect)
         {
             return false;
         }
@@ -480,7 +504,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
         EnsureHintSpans();
         var spans = _hintSpans!;
-        return _editingReason || (spans.Length > 3 && relCol >= spans[3].Start && relCol < spans[3].End);
+        return state.EditingReason || (spans.Length > 3 && relCol >= spans[3].Start && relCol < spans[3].End);
     }
 
     /// <summary>
@@ -531,16 +555,5 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
         _wrapped = lines;
         _wrappedWidth = width;
-    }
-
-    /// <summary>
-    ///     Tool name for the header and audit stamp. #2678 item 100: the name
-    ///     comes from the model, so strip control and bidi characters before
-    ///     the terminal paints it. A name made only of controls becomes "?".
-    /// </summary>
-    private static string SafeTool(string? toolName)
-    {
-        string safe = Harbor.Abstractions.Extensions.TerminalTextSanitizer.SanitizeSingleLine(toolName);
-        return safe.Length == 0 ? "?" : safe;
     }
 }

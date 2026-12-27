@@ -1,8 +1,10 @@
 using System.Collections.Immutable;
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Tools;
+using Harbor.Ipc;
 using Harbor.Ui.App.Client;
 using Microsoft.Extensions.Logging;
 using Harbor.Ui.Framework.State;
@@ -152,6 +154,8 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
         handlers.Register(new QuitAppHandler(this));
         handlers.Register(new ActivateSessionHandler(this));
         handlers.Register(new RequestOpenSessionHandler(this));
+        handlers.Register(new RespondApprovalHandler(this));
+        handlers.Register(new RespondQuestionHandler(this));
         return handlers;
     }
 
@@ -274,6 +278,66 @@ public sealed class HarborEffectHost : IEffectRunner<HarborEffect>
         }
     }
 
+
+    private sealed class RespondApprovalHandler(HarborEffectHost host)
+        : IHarborEffectHandler<HarborEffect.RespondApproval>
+    {
+        public void Execute(HarborEffect.RespondApproval effect) =>
+            TaskFireAndForget.Forget(
+                host.RespondApprovalAsync(effect.Reply),
+                ex => { if (host._logger is not null) HarborEffectHostLog.InteractionReplyFailed(host._logger, ex); });
+    }
+
+    private sealed class RespondQuestionHandler(HarborEffectHost host)
+        : IHarborEffectHandler<HarborEffect.RespondQuestion>
+    {
+        public void Execute(HarborEffect.RespondQuestion effect) =>
+            TaskFireAndForget.Forget(
+                host.RespondQuestionAsync(effect.Reply),
+                ex => { if (host._logger is not null) HarborEffectHostLog.InteractionReplyFailed(host._logger, ex); });
+    }
+
+    private async Task RespondApprovalAsync(ApprovalReply reply)
+    {
+        var store = Volatile.Read(ref _store);
+        if (_clientHost is null)
+        {
+            store.Dispatch(new HarborAppMsg.Interaction(new InteractionMsg.CompleteApproval(
+                reply.SessionId, reply.ApprovalId, Success: false, Outcome: null, Error: "unavailable")));
+            return;
+        }
+
+        Result<InteractionReplyResult> result = await _clientHost.Interactions
+            .RespondApprovalAsync(reply, _appCt)
+            .ConfigureAwait(false);
+        store.Dispatch(new HarborAppMsg.Interaction(new InteractionMsg.CompleteApproval(
+            reply.SessionId,
+            reply.ApprovalId,
+            result.IsSuccess,
+            result.IsSuccess ? result.Value.Outcome : null,
+            result.IsSuccess ? result.Value.Message : result.Error)));
+    }
+
+    private async Task RespondQuestionAsync(QuestionReply reply)
+    {
+        var store = Volatile.Read(ref _store);
+        if (_clientHost is null)
+        {
+            store.Dispatch(new HarborAppMsg.Interaction(new InteractionMsg.CompleteQuestion(
+                reply.SessionId, reply.RequestId, Success: false, Outcome: null, Error: "unavailable")));
+            return;
+        }
+
+        Result<InteractionReplyResult> result = await _clientHost.Interactions
+            .RespondQuestionAsync(reply, _appCt)
+            .ConfigureAwait(false);
+        store.Dispatch(new HarborAppMsg.Interaction(new InteractionMsg.CompleteQuestion(
+            reply.SessionId,
+            reply.RequestId,
+            result.IsSuccess,
+            result.IsSuccess ? result.Value.Outcome : null,
+            result.IsSuccess ? result.Value.Message : result.Error)));
+    }
 
     private async Task PromptAsync(string text)
     {
@@ -464,4 +528,7 @@ internal static partial class HarborEffectHostLog
 
     [LoggerMessage(EventId = 9, Level = LogLevel.Error, Message = "PromptAsync failed")]
     public static partial void PromptFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 10, Level = LogLevel.Warning, Message = "Interaction reply failed")]
+    public static partial void InteractionReplyFailed(ILogger logger, Exception ex);
 }

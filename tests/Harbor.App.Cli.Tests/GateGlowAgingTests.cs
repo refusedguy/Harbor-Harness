@@ -59,6 +59,7 @@
 // ever emit, and the assertion then fails on a build whose glow is perfect. The
 // intensity is read out of `_glowScratch` and carried into the expectation.
 
+using Harbor.Ui.App.State;
 using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;

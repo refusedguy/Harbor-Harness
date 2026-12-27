@@ -28,6 +28,9 @@ public sealed class InteractionController
     /// <summary>Raised when a new interaction request is accepted for a session.</summary>
     public event Action<InteractionRequest>? Requested;
 
+    /// <summary>Raised after all pending interactions of a closed/deleted session are cleared.</summary>
+    public event Action<string>? Cleared;
+
     /// <summary>Snapshot of all pending interaction requests, newest last.</summary>
     public IReadOnlyList<InteractionRequest> PendingInteractions
     {
@@ -150,6 +153,24 @@ public sealed class InteractionController
         {
             _pending.RemoveAll(request =>
                 string.Equals(request.SessionId, sessionId, StringComparison.Ordinal));
+        }
+
+        Action<string>? handler = Cleared;
+        if (handler is null)
+        {
+            return;
+        }
+
+        try
+        {
+            handler(sessionId);
+        }
+        catch (Exception ex)
+        {
+            if (_logger is not null)
+            {
+                HarborClientHostLog.InteractionPresenterFailed(_logger, ex);
+            }
         }
     }
 

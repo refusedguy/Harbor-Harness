@@ -1,3 +1,4 @@
+using Harbor.Ui.App.State;
 using System.Text;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
