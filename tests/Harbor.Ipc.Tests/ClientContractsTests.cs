@@ -136,7 +136,7 @@ public class ClientContractsTests
     {
         IServiceProvider sp = TestHost.Build();
         var logger = new RecordingLogger<RequestDispatcher>();
-        RequestDispatcher dispatcher = NewDispatcher(sp, logger);
+        RequestDispatcher dispatcher = TestHost.BuildDispatcher(sp, logger);
 
         Type[] newRequests =
         [
@@ -476,21 +476,4 @@ public class ClientContractsTests
             sp.GetRequiredService<IEventBus>(),
             sp.GetRequiredService<ILogger<InProcessHarborClient>>());
 
-    private static RequestDispatcher NewDispatcher(IServiceProvider sp, ILogger<RequestDispatcher> logger)
-    {
-        var leases = new SessionLeaseRegistry();
-        var broadcaster = new EventBroadcaster(
-            sp.GetRequiredService<IEventBus>(),
-            new LoggerFactory().CreateLogger<EventBroadcaster>(),
-            leases);
-        RequestHandlerRegistry registry = RequestHandlerRegistry.CreateDefault(
-            sp.GetRequiredService<IAgent>(),
-            sp.GetRequiredService<IAgentRegistry>(),
-            sp.GetRequiredService<ISessionStore>(),
-            sp.GetRequiredService<IProviderRegistry>(),
-            sp.GetRequiredService<IToolRegistry>(),
-            broadcaster,
-            leases);
-        return new RequestDispatcher(registry, leases, logger);
-    }
 }

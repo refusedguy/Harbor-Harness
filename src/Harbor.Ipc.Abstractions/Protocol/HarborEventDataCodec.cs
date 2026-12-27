@@ -194,60 +194,25 @@ internal static class HarborEventDataCodec
         }
     }
 
-    private static string[]? ReadNullableStringArray<TReadBuffer>(
-        ref TReadBuffer reader,
-        ref DeserializeState state)
-        where TReadBuffer : struct, IReadBuffer, allows ref struct
-    {
-        if (reader.TryReadNil())
-        {
-            return null;
-        }
-
-        int count = reader.ReadArrayHeader(ref state);
-        var values = new string[count];
-        for (int i = 0; i < count; i++)
-        {
-            values[i] = DomainWire.ReadString(ref reader) ?? string.Empty;
-        }
-
-        return values;
-    }
-
     private static HarborEventInteractionRequested ReadInteractionRequested<TReadBuffer>(
         ref TReadBuffer reader,
         ref DeserializeState state,
         int fields)
         where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
-        string sessionId = fields > 0 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
-        string requestId = fields > 1 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
-        int kind = fields > 2 ? reader.ReadInt32() : 0;
-        string? permission = fields > 3 ? DomainWire.ReadString(ref reader) : null;
-        string? pattern = fields > 4 ? DomainWire.ReadString(ref reader) : null;
-        string? argsJson = fields > 5 ? DomainWire.ReadString(ref reader) : null;
-        string[]? alwaysOptions = fields > 6 ? ReadNullableStringArray(ref reader, ref state) : null;
-        string? invocationId = fields > 7 ? DomainWire.ReadString(ref reader) : null;
-        int generation = fields > 8 ? reader.ReadInt32() : 1;
-        byte[]? questionsBytes = fields > 9 ? DomainWire.ReadBytes(ref reader) : null;
-        long? timeoutMs = fields > 10 ? DomainWire.ReadNullableLong(ref reader) : null;
-        for (int i = 11; i < fields; i++)
-        {
-            reader.Skip();
-        }
-
+        InteractionRequestFields f = InteractionRequestWire.ReadFields(ref reader, ref state, fields);
         return new HarborEventInteractionRequested(
-            sessionId,
-            requestId,
-            kind,
-            permission,
-            pattern,
-            argsJson,
-            alwaysOptions,
-            invocationId,
-            generation,
-            questionsBytes,
-            timeoutMs);
+            f.SessionId,
+            f.RequestId,
+            f.Kind,
+            f.Permission,
+            f.Pattern,
+            f.ArgsJson,
+            f.AlwaysOptions,
+            f.InvocationId,
+            f.Generation,
+            f.QuestionsBytes,
+            f.TimeoutMs);
     }
 
     private static HarborEventAgentStarted ReadAgentStarted<TReadBuffer>(

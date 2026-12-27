@@ -22,7 +22,7 @@ public sealed record RespondApprovalRequest(
 [MessagePackObject]
 public sealed record RespondQuestionRequest(
     [property: Key(1)] string SessionId,
-    [property: Key(2)] string RequestId,
+    [property: Key(2)] string QuestionRequestId,
     [property: Key(3)] byte[] ReplyBytes) : HarborRequest
 {
     /// <summary>Parameterless ctor for MessagePack deserialization.</summary>
