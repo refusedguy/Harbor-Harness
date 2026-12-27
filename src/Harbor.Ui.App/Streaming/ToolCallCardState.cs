@@ -1,17 +1,19 @@
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.Rendering.Widgets;
 using FrameworkStatusMappers = Harbor.Ui.App.ViewModels.StatusMappers;
 using VmToolCall = Harbor.Ui.App.ViewModels.ToolCallViewModel;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Streaming;
 
 /// <summary>
 ///     Owns a tool card's lifecycle and result state: running/completed/stopped
 ///     transitions (first terminal state wins), the result body, the one-shot
 ///     paint fragments computed at completion, parsed diff lines and the
-///     framework view-model snapshot. <see cref="ToolCallBlock" /> owns widget
-///     layout/expansion and paints this state through <see cref="ToolCallCardPainter" />.
+///     framework view-model snapshot. CellForge's tool-card block binds to this
+///     object for paint/measure/hit-testing and owns only widget geometry; card
+///     expansion and live-suffix state live here with the semantic state.
 /// </summary>
 public sealed class ToolCallCardState
 {
@@ -45,7 +47,8 @@ public sealed class ToolCallCardState
     private string[] _diffHeaderLines = [];
     private IReadOnlyList<DiffLine> _diffLines = [];
 
-    internal ToolCallCardState(in ToolCallInfo info)
+    /// <summary>Creates the running card state for one tool invocation.</summary>
+    public ToolCallCardState(in ToolCallInfo info)
     {
         _info = info;
         _status = ToolCallState.Running;
@@ -100,13 +103,11 @@ public sealed class ToolCallCardState
     public Maybe<ToolResultBody> Body => _body;
 
     /// <summary>
-    /// Framework-level <see cref="VmToolCall"/> snapshot for this call.
-    /// Bridges the pure-paint widget into the shared
-    /// <c>Harbor.Ui.App.ViewModels</c> vocabulary so renderers can
-    /// bind against the same status / duration / diff surface used by
-    /// Avalonia / WPF / Blazor. <see cref="Status"/> passes straight through —
-    /// both sides speak <see cref="ToolCallState"/>, so there is nothing left
-    /// to convert.
+    ///     Framework-level <see cref="VmToolCall" /> snapshot for this call.
+    ///     Bridges the streaming state into the shared
+    ///     <c>Harbor.Ui.App.ViewModels</c> vocabulary so renderers bind the same
+    ///     status, duration and diff surface. <see cref="Status" /> passes
+    ///     straight through; both sides speak <see cref="ToolCallState" />.
     /// </summary>
     public VmToolCall ViewModel => new()
     {
@@ -137,31 +138,54 @@ public sealed class ToolCallCardState
     /// </summary>
     public string StatusBrushKey => FrameworkStatusMappers.ToolCallStateToBrushKey(_status);
 
-    internal ToolCallInfo Info => _info;
+    public ToolCallInfo Info => _info;
 
     /// <summary>Full args text for the expanded row (falls back to the short summary).</summary>
-    internal string ArgsFullText => _info.ArgsFull ?? _info.ArgsSummary;
+    public string ArgsFullText => _info.ArgsFull ?? _info.ArgsSummary;
 
-    internal string ArgsRowText => _argsRowText;
+    public string ArgsRowText => _argsRowText;
 
-    internal string HeaderArgsText => _headerArgsText;
+    public string HeaderArgsText => _headerArgsText;
 
     /// <summary>Completed outcome fragment for group rows
     /// (<c>"ok 12ms"</c> / <c>"error &lt;1ms"</c>); null while running.
     /// Computed once at completion — group paint slices it span-wise.</summary>
-    internal string? OutcomeText => _outcomeText;
+    public string? OutcomeText => _outcomeText;
 
-    internal string DurationText => _durationText;
+    public string DurationText => _durationText;
 
-    internal string PillText => _pillText;
+    public string PillText => _pillText;
 
-    internal string DiffAddText => _diffAddText;
+    public string DiffAddText => _diffAddText;
 
-    internal string DiffDelText => _diffDelText;
+    public string DiffDelText => _diffDelText;
 
-    internal string[] DiffHeaderLines => _diffHeaderLines;
+    public string[] DiffHeaderLines => _diffHeaderLines;
 
-    internal IReadOnlyList<DiffLine> DiffLines => _diffLines;
+    public IReadOnlyList<DiffLine> DiffLines => _diffLines;
+
+    /// <summary>
+    ///     Whether the card is expanded. Expansion is semantic card state; the
+    ///     CellForge block delegates its <c>IsExpanded</c> contract here.
+    /// </summary>
+    public bool IsExpanded { get; private set; }
+
+    /// <summary>Flips <see cref="IsExpanded" /> (feed Enter/click path).</summary>
+    public void ToggleExpanded() => IsExpanded = !IsExpanded;
+
+    /// <summary>Sets <see cref="IsExpanded" /> explicitly (host-driven focus path).</summary>
+    public void SetExpanded(bool expanded) => IsExpanded = expanded;
+
+    /// <summary>
+    ///     Live one-line header suffix for task cards ([UX5] #265): the current
+    ///     child tool while running (<c>› read</c>), the retry fraction
+    ///     (<c>↻ read 1/3</c>), or the finished tally (<c>· 3 toolcalls</c>).
+    ///     Null/empty hides the suffix; non-task cards never set it.
+    /// </summary>
+    public string? LiveSuffix { get; set; }
+
+    /// <summary>True while <see cref="LiveSuffix" /> reports a retry.</summary>
+    public bool LiveSuffixIsError { get; set; }
 
     /// <summary>Completes the card; idempotent — first result wins.</summary>
     public void Complete(ToolResultBody body)
@@ -296,7 +320,7 @@ public sealed class ToolCallCardState
     /// "running" (#567). The Success/Error words are pinned by
     /// <c>ToolCallBlockMapperTests</c> and stay byte-identical.
     /// </summary>
-    internal static string OutcomeWord(ToolCallState state) => state switch
+    public static string OutcomeWord(ToolCallState state) => state switch
     {
         ToolCallState.Success => "ok",
         ToolCallState.Error => "error",
@@ -307,13 +331,11 @@ public sealed class ToolCallCardState
     };
 
     /// <summary>
-    /// Single glyph per <see cref="ToolCallState"/>, shared by
-    /// <see cref="ToolCallCardPainter.Paint"/> and
-    /// <see cref="ToolCallBlock.RawText"/> so the painted cell grid and the
-    /// plain-text pipe can never disagree about a call's state.
-    /// Every member named explicitly (#567).
+    /// Single glyph per <see cref="ToolCallState"/>, shared by the tool-card
+    /// painter and plain-text pipe so both can never disagree about a call's
+    /// state. Every member named explicitly (#567).
     /// </summary>
-    internal char StatusGlyph => _status switch
+    public char StatusGlyph => _status switch
     {
         ToolCallState.Pending => PendingGlyph,
         ToolCallState.Running => RunningGlyph,
@@ -324,28 +346,6 @@ public sealed class ToolCallCardState
         _ => throw ToolCallStateExtensions.Undeclared(_status)
     };
 
-    /// <summary>
-    /// Cell style paired with <see cref="StatusGlyph"/>, so the read-group member
-    /// rows and the card header cannot disagree about a member's state.
-    /// Every member named explicitly (#567).
-    /// </summary>
-    internal CellStyle StatusGlyphStyle => _status switch
-    {
-        ToolCallState.Pending or ToolCallState.Running => ChatPalette.ToolRunning,
-        ToolCallState.Success => ChatPalette.ToolOk,
-        ToolCallState.Error or ToolCallState.TimedOut => ChatPalette.ToolError,
-        ToolCallState.Cancelled => ChatPalette.Dim,
-        _ => throw ToolCallStateExtensions.Undeclared(_status)
-    };
-
-    internal CellStyle PillStyle => _status switch
-    {
-        ToolCallState.Pending or ToolCallState.Running => ChatPalette.ToolPillRunning,
-        ToolCallState.Success => ChatPalette.ToolPillOk,
-        ToolCallState.Error or ToolCallState.TimedOut => ChatPalette.ToolPillError,
-        ToolCallState.Cancelled => ChatPalette.Dim,
-        _ => throw ToolCallStateExtensions.Undeclared(_status)
-    };
-
+    /// <summary>True when a diff body is present (completion supplied <c>DiffText</c>).</summary>
     public bool HasDiffText => _body.HasValue && _body.Value.DiffText is not null;
 }

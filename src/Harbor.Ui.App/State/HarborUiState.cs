@@ -11,6 +11,7 @@ using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Shell;
+using Harbor.Ui.App.Streaming;
 using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -157,6 +158,9 @@ public sealed record HarborUiState
     public WelcomeUiState Welcome { get; init; } = WelcomeUiState.Empty;
     /// <summary>Command-palette state (frames/query/filter/rows/selection/pending actions).</summary>
     public CommandPaletteUiState CommandPalette { get; init; } = CommandPaletteUiState.Empty;
+
+    /// <summary>Streaming state slice (live tool/task cards, read groups, sub-agent runs, adaptation state).</summary>
+    public StreamingUiState Streaming { get; init; } = StreamingUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.

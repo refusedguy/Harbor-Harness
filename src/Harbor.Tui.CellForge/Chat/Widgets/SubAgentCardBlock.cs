@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Streaming;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -30,12 +31,19 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
     /// <summary>Stable card id for timeline routing.</summary>
     public string Id { get; }
 
-    /// <summary>Feed/activity/entry state painted by this card.</summary>
-    internal SubAgentCardTracker Tracker { get; } = new();
+    /// <summary>Canonical feed/activity/entry state painted by this card (owned by Ui.App).</summary>
+    internal SubAgentCardTracker Tracker { get; }
 
     public SubAgentCardBlock(string id = "subagents")
+        : this(id, new SubAgentCardTracker())
+    {
+    }
+
+    /// <summary>Binds the card to a streaming controller's shared sub-agent tracker.</summary>
+    internal SubAgentCardBlock(string id, SubAgentCardTracker tracker)
     {
         Id = string.IsNullOrWhiteSpace(id) ? "subagents" : id;
+        Tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
         IsExpanded = true;
         MaxBodyLines = ICollapsibleChatBlock.DefaultUniversalBodyLines;
     }

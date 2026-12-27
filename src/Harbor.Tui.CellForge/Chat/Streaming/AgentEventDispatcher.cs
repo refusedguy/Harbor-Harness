@@ -3,6 +3,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Terminal.Abstractions.Renderers;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Streaming;
 
 namespace Harbor.Tui.CellForge.Streaming;
 
@@ -10,77 +11,25 @@ namespace Harbor.Tui.CellForge.Streaming;
 ///     Render-path walker for <see cref="AgentEvent" /> (#1485). Every arm
 ///     is the old HandleEvent case body verbatim, with bridge state reached
 ///     through the owner. Child-traffic gates, history replay, retry and
-///     compaction/status wiring are unchanged. Owns the agent-event adaptation
-///     state: parent session id, run error flag, tool-retry mirror and error
-///     card sequence.
+///     compaction/status wiring are unchanged. The agent-event adaptation state
+///     (parent session id, run error flag, tool-retry mirror and error card
+///     sequence) lives in the renderer-neutral
+///     <see cref="AgentEventAdaptationState" /> owned by the shared
+///     <see cref="StreamingController" />; this visitor only forwards decisions.
 /// </summary>
 internal sealed class AgentEventDispatcher(ChatScreenBridge bridge) : AgentEventVisitor
 {
-    private string? _parentSessionId;
-    private bool _runHadError;
-    private bool _toolRetryShown;
-    private int _errorCardSeq;
+    private AgentEventAdaptationState Adaptation => bridge.Streaming.Agent;
 
-    private string NewErrorCardId() => $"err-{_errorCardSeq++}";
+    private SubAgentCardTracker SubAgents => bridge.Streaming.SubAgents;
 
-    /// <summary>One-line header blurb for an error card (the full text lives
-    /// in the collapsed body, expandable like any tool card).</summary>
-    private static string ErrorBlurb(string message)
-    {
-        int nl = message.IndexOf('\n');
-        string first = nl >= 0 ? message[..nl] : message;
-        return first.Length <= 200 ? first : first[..200] + "…";
-    }
+    private bool IsChildSession(string? sessionId) => Adaptation.IsChildSession(sessionId, SubAgents);
 
-    private bool IsChildSession(string? sessionId) =>
-        sessionId is not null
-        && !string.Equals(sessionId, _parentSessionId, StringComparison.Ordinal)
-        && bridge.SubAgentCard.Tracker.HasSubAgent(sessionId);
+    private bool IsForeignChild(string? sessionId) => Adaptation.IsForeignChild(sessionId, SubAgents, bridge.Streaming.Cards);
 
-    /// <summary>[UX5] #265: true for traffic from a non-parent session while a
-    /// <c>task</c> card runs or a known sub-agent owns the session. Gated on a
-    /// known parent for the legacy foreground-task path, and on a live task /
-    /// known child (no task, no children).</summary>
-    private bool IsForeignChild(string? sessionId) =>
-        sessionId is not null
-        && !string.Equals(sessionId, _parentSessionId, StringComparison.Ordinal)
-        && (bridge.SubAgentCard.Tracker.HasSubAgent(sessionId)
-            || (_parentSessionId is not null && bridge.Cards.TryGetRunningTask(out _)));
+    private bool IsForeignTurn(TurnEndEvent turnEnd) => Adaptation.IsForeignTurn(turnEnd, SubAgents, bridge.Streaming.Cards);
 
-    private bool IsForeignTurn(TurnEndEvent turnEnd) =>
-        turnEnd.SessionId is not null && IsForeignChild(turnEnd.SessionId);
-
-    private bool IsForeignAgentEnd(AgentEndEvent agentEnd)
-    {
-        if (agentEnd.NewMessages.Count == 0)
-        {
-            return false;
-        }
-
-        bool hasLegacyTask = bridge.Cards.TryGetRunningTask(out _);
-        if (_parentSessionId is null && !hasLegacyTask)
-        {
-            return false;
-        }
-
-        foreach (var message in agentEnd.NewMessages)
-        {
-            if (string.Equals(message.SessionId, _parentSessionId, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        foreach (var message in agentEnd.NewMessages)
-        {
-            if (bridge.SubAgentCard.Tracker.HasSubAgent(message.SessionId))
-            {
-                return true;
-            }
-        }
-
-        return hasLegacyTask;
-    }
+    private bool IsForeignAgentEnd(AgentEndEvent agentEnd) => Adaptation.IsForeignAgentEnd(agentEnd, SubAgents, bridge.Streaming.Cards);
 
     /// <summary>[UX5] #265: foreign (child-session) LLM traffic never touches
     /// the parent stream — text deltas buffer into the running task card for
@@ -115,12 +64,12 @@ internal sealed class AgentEventDispatcher(ChatScreenBridge bridge) : AgentEvent
             return;
         }
 
-        _parentSessionId = started.SessionId;
+        Adaptation.OnAgentStart(started.SessionId);
         bridge.History.Replay(started.Messages);
         bridge.Context.RememberContextWindow(started.Model);
-        _runHadError = false;
         bridge.Status.Phase = AgentPhase.Auto;
         bridge.Status.Mode = StatusBarMode.Running;
+        bridge.Streaming.Publish();
     }
 
     /// <summary>The bridge draws nothing for a turn start; the parent's
@@ -215,7 +164,7 @@ internal sealed class AgentEventDispatcher(ChatScreenBridge bridge) : AgentEvent
             update.RetryAttempt.Value,
             update.RetryMaxAttempts.Value,
             Math.Max(0, (int)Math.Ceiling(update.RetryBackoffSeconds ?? 0)));
-        _toolRetryShown = true;
+        Adaptation.NoteToolRetryShown();
 
         // [UX5] #265: retries also surface on the task suffix in red —
         // the task's own id, or any id without a card (live children
@@ -245,10 +194,11 @@ internal sealed class AgentEventDispatcher(ChatScreenBridge bridge) : AgentEvent
         }
 
         bridge.Cards.CompleteCard(execEnd);
-        if (_toolRetryShown)
+        if (Adaptation.ToolRetryShown)
         {
             bridge.Status.Retry = null;
-            _toolRetryShown = false;
+            Adaptation.ClearToolRetryShown();
+            bridge.Streaming.Publish();
         }
     }
 
@@ -298,13 +248,14 @@ internal sealed class AgentEventDispatcher(ChatScreenBridge bridge) : AgentEvent
             return;
         }
 
-        bridge.Status.Phase = _runHadError ? AgentPhase.Errored : AgentPhase.Succeeded;
-        if (!_runHadError)
+        bridge.Status.Phase = Adaptation.RunHadError ? AgentPhase.Errored : AgentPhase.Succeeded;
+        if (!Adaptation.RunHadError)
         {
             bridge.Status.SignalMascot(MascotReaction.SuccessBounce);
         }
 
         bridge.Status.Mode = StatusBarMode.Idle;
+        bridge.Streaming.Publish();
     }
 
     public override void Visit(AgentErrorEvent error)
@@ -315,12 +266,13 @@ internal sealed class AgentEventDispatcher(ChatScreenBridge bridge) : AgentEvent
         }
 
         bridge.Streams.FlushStreamNow();
-        bridge.Cards.CompleteError(NewErrorCardId(), "error", ErrorBlurb(error.Message), error.Message);
-        _runHadError = true;
+        bridge.Cards.CompleteError(Adaptation.NewErrorCardId(), "error", AgentEventAdaptationState.ErrorBlurb(error.Message), error.Message);
+        Adaptation.NoteAgentError();
         bridge.Status.Phase = AgentPhase.Errored;
         bridge.Status.SignalMascot(MascotReaction.ErrorBlink);
         bridge.Status.Mode = StatusBarMode.Idle;
         _ = bridge.Quips.OnError();
+        bridge.Streaming.Publish();
     }
 
     /// <summary>Sandbox enforcement is audited elsewhere; the feed has no
@@ -420,6 +372,7 @@ internal sealed class AgentEventDispatcher(ChatScreenBridge bridge) : AgentEvent
     {
         // [UX5] #265: keep the child-traffic filter aligned when the
         // user switches sessions.
-        _parentSessionId = changed.SessionId;
+        Adaptation.OnSessionChanged(changed.SessionId);
+        bridge.Streaming.Publish();
     }
 }

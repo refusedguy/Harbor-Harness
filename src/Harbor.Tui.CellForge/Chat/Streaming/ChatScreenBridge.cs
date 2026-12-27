@@ -7,6 +7,7 @@ using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Streaming;
 namespace Harbor.Tui.CellForge.Streaming;
 
 /// <summary>
@@ -59,6 +60,7 @@ public sealed class ChatScreenBridge : IDisposable
     /// </summary>
     private readonly AgentEventDispatcher _agentEvents;
 
+    private readonly StreamingController _streaming;
     private readonly ToolCardTracker _cards;
     private readonly SubAgentCardBlock _subAgentCard;
     private readonly SubAgentCardFeed _subAgentFeed;
@@ -67,6 +69,16 @@ public sealed class ChatScreenBridge : IDisposable
     private bool _subAgentCardAttached;
     private bool _currentEventIsChild;
     private bool _lastAcceptedEventWasChild;
+
+    private static bool ShouldPublishSubAgentSnapshot(AgentEvent evt) =>
+        evt is not (MessageUpdateEvent
+            or ToolExecutionUpdateEvent
+            or MessageStartEvent
+            or TurnStartEvent
+            or TurnEndEvent
+            or CompactionStartedEvent
+            or CompactionCompletedEvent
+            or CompactionFailedEvent);
 
     /// <summary>Bound on simultaneously pending gates; overflow auto-denies the
     /// oldest so its host-side await always wakes and no unreachable
@@ -88,9 +100,10 @@ public sealed class ChatScreenBridge : IDisposable
         _history = new HistoryReplay(panel, _streams, _images);
         _llmEvents = new BridgeLlmEventVisitor(this);
         _agentEvents = new AgentEventDispatcher(this);
-        _cards = new ToolCardTracker(panel, _images);
-        _subAgentCard = new SubAgentCardBlock("subagents");
-        _subAgentFeed = new SubAgentCardFeed(_subAgentCard, bus, autoSubscribe: false);
+        _streaming = new StreamingController();
+        _cards = new ToolCardTracker(panel, _images, _streaming);
+        _subAgentCard = new SubAgentCardBlock("subagents", _streaming.SubAgents);
+        _subAgentFeed = new SubAgentCardFeed(_streaming.Feed, bus, autoSubscribe: false);
         _context = new ContextSegmentSync(status);
         _gates = new ApprovalGateRouter(panel, status) { Coordinator = coordinator };
         // Auto-subscribe suits fire-and-forget hosts (CE-3 tests). A driven
@@ -115,6 +128,8 @@ public sealed class ChatScreenBridge : IDisposable
     internal StreamCoalescer Streams => _streams;
 
     internal ToolCardTracker Cards => _cards;
+
+    internal StreamingController Streaming => _streaming;
 
     internal ContextSegmentSync Context => _context;
 
@@ -163,6 +178,10 @@ public sealed class ChatScreenBridge : IDisposable
         _subAgentFeed.Apply(evt);
         _currentEventIsChild = _subAgentFeed.LastEventWasChild;
         _lastAcceptedEventWasChild = _currentEventIsChild;
+        if (_currentEventIsChild && ShouldPublishSubAgentSnapshot(evt))
+        {
+            _ = _streaming.Publish();
+        }
         if (_mascotPanel is not null)
         {
             _mascotPanel.ActiveSubagents = _subAgentCard.Tracker.RunningCount;
@@ -412,7 +431,22 @@ public sealed class ChatScreenBridge : IDisposable
     public HarborUiStore? Store
     {
         get => _gates.Store;
-        set => _gates.Store = value;
+        set
+        {
+            _gates.Store = value;
+            _streaming.Store = value;
+        }
+    }
+
+    /// <summary>
+    ///     Shared store for the renderer-neutral streaming slice only
+    ///     (ADR-088 S14): the host wires this without touching approval-gate
+    ///     store ownership.
+    /// </summary>
+    public HarborUiStore? StreamingStore
+    {
+        get => _streaming.Store;
+        set => _streaming.Store = value;
     }
 
     private MascotPanel? _mascotPanel;

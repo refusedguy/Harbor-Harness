@@ -4,6 +4,7 @@ using Harbor.Ui.App.Welcome;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Shell;
+using Harbor.Ui.App.Streaming;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -121,6 +122,10 @@ public static class HarborAppReducer
         HarborAppMsg.CommandPalette message => HarborEffects.NoOp(state with
         {
             CommandPalette = CommandPaletteReducer.Reduce(state.CommandPalette, message.Message),
+        }),
+        HarborAppMsg.Streaming message => HarborEffects.NoOp(state with
+        {
+            Streaming = StreamingReducer.Reduce(state.Streaming, message.Message),
         }),
         _ => HarborEffects.NoOp(state)
     };

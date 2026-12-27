@@ -1,9 +1,10 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
-using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Streaming;
+using TUnit.Assertions;
 using TUnit.Core;
 
-namespace Harbor.Tui.CellForge.Tests;
+namespace Harbor.Ui.App.Tests;
 
 public sealed class SubAgentCardTrackerTests
 {
@@ -185,22 +186,21 @@ public sealed class SubAgentCardTrackerTests
     [Test]
     public async Task Feed_OwnsChildTrackingMapsAndParentTrafficPassesThrough()
     {
-        var bus = new FakeEventBus();
-        var block = new SubAgentCardBlock();
-        using var feed = new SubAgentCardFeed(block, bus);
+        var tracker = new SubAgentCardTracker();
+        var feed = new SubAgentEventFeed(tracker);
         feed.Apply(new AgentStartEvent(
             "parent",
             [new UserMessage("u-parent", "parent", Start, "prompt", "code", "gpt-p")],
             Kind: SessionKind.User) { Timestamp = Start });
         await Assert.That(feed.LastEventWasChild).IsFalse();
-        await Assert.That(block.Tracker.Count).IsEqualTo(0);
+        await Assert.That(tracker.Count).IsEqualTo(0);
 
         feed.Apply(new AgentStartEvent(
             "sub-a",
             [new UserMessage("u-sub-a", "sub-a", Start, "prompt", "explore", "gpt-a")],
             Kind: SessionKind.Subagent) { Timestamp = Start.AddSeconds(1) });
         await Assert.That(feed.LastEventWasChild).IsTrue();
-        await Assert.That(block.Tracker.Count).IsEqualTo(1);
+        await Assert.That(tracker.Count).IsEqualTo(1);
 
         // Parent stream text and task tool calls are tracked as non-child.
         feed.Apply(new MessageUpdateEvent(
@@ -226,8 +226,8 @@ public sealed class SubAgentCardTrackerTests
         });
         await Assert.That(feed.LastEventWasChild).IsTrue();
         string[] transcript;
-        lock (block.Tracker.Gate)
-            transcript = [.. block.Tracker.Entries[0].Transcript];
+        lock (tracker.Gate)
+            transcript = [.. tracker.Entries[0].Transcript];
         await Assert.That(transcript.Any(l => l == "child note")).IsTrue();
         await Assert.That(transcript.Any(l => l.Contains("parent text"))).IsFalse();
 
