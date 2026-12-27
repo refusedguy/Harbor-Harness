@@ -390,6 +390,17 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > renderer-neutral `SessionsCommand` moved to `Harbor.Ui.App.Commands.Handlers`.
 > The CLI adapts local `ISessionStore` through `SessionStoreHarborSessionClient`
 > and keeps the palette fallback in `ReplSessionSwitch`.
+> **ADR-088 S3 model-picker slice (2026-12-27).** `Harbor.Ui.App/ModelPicker/`
+> owns `ModelPickerUiState`, `ModelPickerMsg`, `ModelPickerReducer`,
+> `ModelPickerKeyRouter`, `ModelPickerController`, `IModelPickerHostPort` and
+> `IModelPickerCatalogProjector`, stored as `HarborUiState.ModelPicker` and folded
+> through `HarborAppMsg.ModelPicker` in the shared `HarborUiStore`. The controller
+> loads models/providers through `IHarborCatalogClient` and applies selections
+> through the host port; `ModelPickerCatalogState` and the CellForge model-picker
+> models are deleted. The CellForge `ModelPickerOverlay` keeps paint, hit-testing
+> and key forwarding only. `ModelCommand` moved to
+> `Harbor.Ui.App.Commands.Handlers`; the CLI keeps the `ReplModelPickerController`
+> host adapter and a fallback palette adapter. No project references changed.
 
 ### Why so many projects in the Domain layer?
 

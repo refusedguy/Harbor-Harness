@@ -47,6 +47,15 @@ public interface ICommandPorts
     /// <summary>Opens the settings window (hides any palette first).</summary>
     void OpenSettings();
 
+    /// <summary>True when this host owns the unified model picker.</summary>
+    bool HasModelPicker { get; }
+
+    /// <summary>Loads the catalogue and opens the unified model picker.</summary>
+    Task OpenModelPickerAsync(CancellationToken ct);
+
+    /// <summary>Opens the host's fallback model palette when no unified picker exists.</summary>
+    Task ShowModelPaletteAsync(CancellationToken ct);
+
     /// <summary>Requests the interactive loop to quit with <paramref name="exitCode" />.</summary>
     void RequestQuit(int exitCode);
 

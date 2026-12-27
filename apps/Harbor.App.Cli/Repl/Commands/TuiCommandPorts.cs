@@ -93,6 +93,12 @@ internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
 
     public void OpenSettings() => host.OpenSettings();
 
+    public bool HasModelPicker => host.HasModelPicker;
+
+    public Task OpenModelPickerAsync(CancellationToken ct) => host.OpenModelPickerAsync(ct);
+
+    public Task ShowModelPaletteAsync(CancellationToken ct) => TuiModelPalette.ShowAsync(host, ct);
+
     public void RequestQuit(int exitCode) => host.RequestQuit(exitCode);
 
     public void WakeUp() => host.WakeUp();

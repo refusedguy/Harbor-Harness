@@ -5,6 +5,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.Application.Configuration;
 using Harbor.Application.Observability;
 using Harbor.Hosting.Rendering;
+using Harbor.Ipc;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
 using Microsoft.Extensions.Logging;
@@ -81,4 +82,11 @@ internal sealed record CellForgeOptionalServices(
     ///     onboarding persistence (ADR-088 S5). Null only in minimal test doubles.
     /// </summary>
     public Harbor.Ipc.IHarborSettingsClient? SettingsClient { get; init; }
+
+    /// <summary>
+    ///     Catalog role client for renderer-neutral UI controllers (model picker).
+    ///     Local composition falls back to <see cref="ProviderRegistryCatalogClient" />
+    ///     when no <see cref="IHarborClient" /> is registered.
+    /// </summary>
+    public IHarborCatalogClient? CatalogClient { get; init; }
 }

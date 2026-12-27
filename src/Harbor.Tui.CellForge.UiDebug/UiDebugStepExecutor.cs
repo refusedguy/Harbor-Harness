@@ -516,7 +516,7 @@ internal sealed partial class UiDebugStepExecutor
                 return ApplyModelPickerStep(step);
 
             case "closemodelpicker":
-                _host.ModelPicker.Hide();
+                _host.ModelPickerController.Hide();
                 return Result.Success();
 
             case "opensessionpicker":

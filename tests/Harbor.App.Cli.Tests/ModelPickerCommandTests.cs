@@ -7,6 +7,7 @@ using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using TUnit.Assertions;

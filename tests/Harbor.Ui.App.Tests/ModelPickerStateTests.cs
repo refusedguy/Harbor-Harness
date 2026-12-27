@@ -1,10 +1,12 @@
+using System.Collections.Immutable;
+using System.Collections.Immutable;
 using System.Text;
 using CSharpFunctionalExtensions;
-using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.ModelPicker;
 
-namespace Harbor.Tui.CellForge.Tests;
+namespace Harbor.Ui.App.Tests;
 
-public sealed class ModelPickerCatalogStateTests
+public sealed class ModelPickerStateTests
 {
     private static readonly ModelPickerProviderInfo[] Providers =
     [
@@ -30,18 +32,43 @@ public sealed class ModelPickerCatalogStateTests
 
     private static ModelPickerModel[] StateCatalog()
     {
-        var rows = new List<ModelPickerModel>
-        {
+        return
+        [
             Row("stepfun/step-3.7-flash:free", "kilocode", "Stepfun 3.7 Flash", 256_000, free: true),
             Row("anthropic/claude-sonnet-4.5", "openrouter", "Claude Sonnet 4.5", 200_000, price: "$3.00 / $15.00"),
             Row("meta-llama/llama-4-maverick:free", "openrouter", "Llama 4 Maverick", 1_000_000, free: true),
             Row("qwen/qwen3-coder:free", "openrouter", "Qwen3 Coder", 256_000, free: true),
             Row("qwen3-coder:30b", "ollama", "Qwen3 Coder 30B", 256_000, free: true, local: true),
-        };
-        return [.. rows];
+        ];
     }
 
-    private static int ProviderRailIndex(ModelPickerCatalogState state, string providerId)
+    private static ModelPickerUiState Step(ModelPickerUiState state, ModelPickerMsg msg) =>
+        ModelPickerReducer.Reduce(state, msg);
+
+    private static ModelPickerUiState Show(
+        ModelPickerUiState state,
+        IReadOnlyList<ModelPickerModel> models,
+        IReadOnlyList<ModelPickerProviderInfo> providers,
+        string currentProviderId = "",
+        string currentModelId = "") =>
+        Step(state, new ModelPickerMsg.Show([.. models], [.. providers], currentProviderId, currentModelId));
+
+    private static ModelPickerUiState ShowLoading(
+        ModelPickerUiState state,
+        IReadOnlyList<ModelPickerProviderInfo> providers,
+        string currentProviderId = "",
+        string currentModelId = "") =>
+        Step(state, new ModelPickerMsg.ShowLoading([.. providers], currentProviderId, currentModelId));
+
+    private static ModelPickerUiState ShowError(
+        ModelPickerUiState state,
+        string error,
+        IReadOnlyList<ModelPickerProviderInfo> providers,
+        string currentProviderId = "",
+        string currentModelId = "") =>
+        Step(state, new ModelPickerMsg.ShowError(error, [.. providers], currentProviderId, currentModelId));
+
+    private static int ProviderRailIndex(ModelPickerUiState state, string providerId)
     {
         for (int i = 0; i < state.RailCount; i++)
         {
@@ -59,15 +86,15 @@ public sealed class ModelPickerCatalogStateTests
     [Test]
     public async Task EntryFormatting_FallsBackForBlankFields_AndFormatsColumns()
     {
-        var state = new ModelPickerCatalogState();
-        state.Show(
+        ModelPickerUiState state = Show(
+            ModelPickerUiState.Empty,
             [
                 new ModelPickerModel("m1", "openrouter", "  ", 128_000, "", false),
                 new ModelPickerModel("m2", "openrouter", "Named", 1_040_000, "$1 / $2", true),
             ],
             []);
 
-        ModelPickerEntry[] entries = [.. state.VisibleEntries];
+        ImmutableArray<ModelPickerEntry> entries = state.VisibleEntries;
         await Assert.That(entries.Length).IsEqualTo(2);
         await Assert.That(entries[0].DisplayName).IsEqualTo("m1");
         await Assert.That(entries[0].SearchText).IsEqualTo("m1 m1 openrouter");
@@ -85,8 +112,8 @@ public sealed class ModelPickerCatalogStateTests
     [Test]
     public async Task Show_DiscoversProvidersFromModels_DeduplicatesAndPropagatesLocalFlag()
     {
-        var state = new ModelPickerCatalogState();
-        state.Show(
+        ModelPickerUiState state = Show(
+            ModelPickerUiState.Empty,
             [
                 new ModelPickerModel("keep", "openrouter", "Keep", 128_000, "$1 / $2", false),
                 new ModelPickerModel("local", "ollama", "Local", 128_000, "$0 / $0", true),
@@ -135,18 +162,19 @@ public sealed class ModelPickerCatalogStateTests
             models.Add(Row($"m{i}", $"p{i}", $"Model {i}", free: i % 2 == 0));
         }
 
-        var state = new ModelPickerCatalogState();
+        ModelPickerUiState state = ModelPickerUiState.Empty;
         for (int i = 0; i < 10; i++)
         {
-            state.Show(models, providers);
-            state.SelectRailAt(ProviderRailIndex(state, $"p{i}"));
-            Maybe<ModelPickerModel> chosen = state.CommitSelected();
+            state = Show(state, models, providers);
+            state = Step(state, new ModelPickerMsg.SelectRailAt(ProviderRailIndex(state, $"p{i}")));
+            Maybe<ModelPickerModel> chosen = state.SelectedModel;
             await Assert.That(chosen.HasValue).IsTrue();
             await Assert.That(chosen.Value.ProviderId).IsEqualTo($"p{i}");
+            state = Step(state, new ModelPickerMsg.CommitSelection());
         }
 
-        state.Show(models, providers);
-        state.SelectRailAt(1);
+        state = Show(state, models, providers);
+        state = Step(state, new ModelPickerMsg.SelectRailAt(1));
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.Recent);
         await Assert.That(state.Rail[1].Count).IsEqualTo(8);
         await Assert.That(state.ScopeTotalCount).IsEqualTo(8);
@@ -154,14 +182,14 @@ public sealed class ModelPickerCatalogStateTests
         await Assert.That(state.VisibleModels.Select(static m => m.ProviderId).ToArray())
             .IsEquivalentTo(new[] { "p9", "p8", "p7", "p6", "p5", "p4", "p3", "p2" });
 
-        state.SelectRailAt(ProviderRailIndex(state, "p5"));
-        _ = state.CommitSelected();
-        state.Show(models, providers);
-        state.SelectRailAt(1);
+        state = Step(state, new ModelPickerMsg.SelectRailAt(ProviderRailIndex(state, "p5")));
+        state = Step(state, new ModelPickerMsg.CommitSelection());
+        state = Show(state, models, providers);
+        state = Step(state, new ModelPickerMsg.SelectRailAt(1));
         await Assert.That(state.VisibleModels.Select(static m => m.ProviderId).ToArray())
             .IsEquivalentTo(new[] { "p5", "p9", "p8", "p7", "p6", "p4", "p3", "p2" });
 
-        state.ToggleFreeOnly();
+        state = Step(state, new ModelPickerMsg.ToggleFreeOnly());
         await Assert.That(state.FreeOnly).IsTrue();
         await Assert.That(state.ScopeTotalCount).IsEqualTo(8);
         await Assert.That(state.ScopeFreeCount).IsEqualTo(4);
@@ -172,24 +200,26 @@ public sealed class ModelPickerCatalogStateTests
     [Test]
     public async Task FavoritesCache_RebuildsOnChange_TrimsDuplicatesAndCatchesLateProviders()
     {
-        var state = new ModelPickerCatalogState();
-        state.SetFavoriteProviders([" kilocode ", "", "  ", "KILOCODE", "future"]);
-        state.Show(StateCatalog(), Providers);
+        ModelPickerUiState state = Step(
+            ModelPickerUiState.Empty,
+            new ModelPickerMsg.SetFavoriteProviders([" kilocode ", "", "  ", "KILOCODE", "future"]));
+        state = Show(state, StateCatalog(), Providers);
 
         await Assert.That(state.Rail[2].Count).IsEqualTo(1);
-        state.SelectRailAt(2);
+        state = Step(state, new ModelPickerMsg.SelectRailAt(2));
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.Favorites);
         await Assert.That(state.VisibleCount).IsEqualTo(1);
         await Assert.That(state.VisibleModels[0].ProviderId).IsEqualTo("kilocode");
 
-        state.SetFavoriteProviders(["openrouter"]);
+        state = Step(state, new ModelPickerMsg.SetFavoriteProviders(["openrouter"]));
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.Favorites);
         await Assert.That(state.Rail[2].Count).IsEqualTo(3);
         await Assert.That(state.VisibleCount).IsEqualTo(3);
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
         await Assert.That(state.VisibleModels.All(static m => m.ProviderId == "openrouter")).IsTrue();
 
-        state.Show(
+        state = Show(
+            state,
             [
                 Row("kilocode-a", "kilocode", free: true),
                 Row("kilocode-b", "kilocode"),
@@ -197,8 +227,8 @@ public sealed class ModelPickerCatalogStateTests
                 Row("openrouter-a", "openrouter"),
             ],
             [new ModelPickerProviderInfo("kilocode", "Kilocode", true, true, false)]);
-        state.SetFavoriteProviders(["future"]);
-        state.SelectRailAt(2);
+        state = Step(state, new ModelPickerMsg.SetFavoriteProviders(["future"]));
+        state = Step(state, new ModelPickerMsg.SelectRailAt(2));
         await Assert.That(state.VisibleCount).IsEqualTo(1);
         await Assert.That(state.VisibleModels[0].ProviderId).IsEqualTo("future");
         await Assert.That(state.Rail.Any(static r => r.ProviderId == "future" && r.Count == 1)).IsTrue();
@@ -207,22 +237,21 @@ public sealed class ModelPickerCatalogStateTests
     [Test]
     public async Task Filtering_FreeOnlyQueryAndScopes_UpdateCountsSelectionAndEmptyText()
     {
-        var state = new ModelPickerCatalogState();
-        state.Show(StateCatalog(), Providers);
+        ModelPickerUiState state = Show(ModelPickerUiState.Empty, StateCatalog(), Providers);
 
         await Assert.That(state.SummaryText).IsEqualTo("5 models · 4 free");
         await Assert.That(state.PositionText).IsEqualTo("1 / 5");
-        state.MoveSelection(1);
+        state = Step(state, new ModelPickerMsg.MoveSelection(1));
         await Assert.That(state.SelectedIndex).IsEqualTo(1);
 
-        state.SelectRailAt(ProviderRailIndex(state, "openrouter"));
+        state = Step(state, new ModelPickerMsg.SelectRailAt(ProviderRailIndex(state, "openrouter")));
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.Provider);
         await Assert.That(state.ActiveProviderId).IsEqualTo("openrouter");
         await Assert.That(state.VisibleCount).IsEqualTo(3);
         await Assert.That(state.ScopeTotalCount).IsEqualTo(3);
         await Assert.That(state.ScopeFreeCount).IsEqualTo(2);
 
-        state.ToggleFreeOnly();
+        state = Step(state, new ModelPickerMsg.ToggleFreeOnly());
         await Assert.That(state.FreeOnly).IsTrue();
         await Assert.That(state.VisibleCount).IsEqualTo(2);
         await Assert.That(state.SummaryText).IsEqualTo("2 free of 3");
@@ -230,7 +259,7 @@ public sealed class ModelPickerCatalogStateTests
 
         foreach (char c in "claude")
         {
-            state.AppendQuery(new Rune(c));
+            state = Step(state, new ModelPickerMsg.AppendQuery(c.ToString()));
         }
 
         await Assert.That(state.Query).IsEqualTo("claude");
@@ -240,44 +269,44 @@ public sealed class ModelPickerCatalogStateTests
         await Assert.That(state.EmptyTitle).IsEqualTo("No models match \"claude\"");
         await Assert.That(state.EmptyHint).IsEqualTo("Esc clears search");
 
-        state.ClearQuery();
+        state = Step(state, new ModelPickerMsg.ClearQuery());
         await Assert.That(state.Query).IsEmpty();
         await Assert.That(state.VisibleCount).IsEqualTo(2);
-        state.ClearFreeOnly();
+        state = Step(state, new ModelPickerMsg.ClearFreeOnly());
         await Assert.That(state.FreeOnly).IsFalse();
         await Assert.That(state.VisibleCount).IsEqualTo(3);
 
-        state.SelectRailAt(0);
+        state = Step(state, new ModelPickerMsg.SelectRailAt(0));
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(state.VisibleCount).IsEqualTo(5);
-        state.MoveSelection(3);
+        state = Step(state, new ModelPickerMsg.MoveSelection(3));
         foreach (char c in "claude")
         {
-            state.AppendQuery(new Rune(c));
+            state = Step(state, new ModelPickerMsg.AppendQuery(c.ToString()));
         }
 
         await Assert.That(state.VisibleCount).IsEqualTo(1);
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
         await Assert.That(state.SelectedModel.Value.ModelId).IsEqualTo("anthropic/claude-sonnet-4.5");
         await Assert.That(state.SummaryText).IsEqualTo("1 of 5 models");
-        state.RemoveLastQueryChar();
+        state = Step(state, new ModelPickerMsg.BackspaceQuery());
         await Assert.That(state.Query).IsEqualTo("claud");
         await Assert.That(state.VisibleCount).IsEqualTo(1);
 
         foreach (char c in "zzz")
         {
-            state.AppendQuery(new Rune(c));
+            state = Step(state, new ModelPickerMsg.AppendQuery(c.ToString()));
         }
 
         await Assert.That(state.VisibleCount).IsEqualTo(0);
         await Assert.That(state.SummaryText).IsEqualTo("0 of 5 models");
         await Assert.That(state.SelectedModel.HasNoValue).IsTrue();
-        state.ClearQuery();
+        state = Step(state, new ModelPickerMsg.ClearQuery());
 
-        state.SelectRailAt(ProviderRailIndex(state, "anthropic"));
+        state = Step(state, new ModelPickerMsg.SelectRailAt(ProviderRailIndex(state, "anthropic")));
         await Assert.That(state.EmptyTitle).IsEqualTo("No API key for anthropic");
         await Assert.That(state.EmptyHint).IsEqualTo("Run /providers to set a key");
-        state.SelectRailAt(ProviderRailIndex(state, "ollama"));
+        state = Step(state, new ModelPickerMsg.SelectRailAt(ProviderRailIndex(state, "ollama")));
         await Assert.That(state.VisibleCount).IsEqualTo(1);
         await Assert.That(state.VisibleModels[0].ProviderId).IsEqualTo("ollama");
     }
@@ -285,8 +314,7 @@ public sealed class ModelPickerCatalogStateTests
     [Test]
     public async Task PhaseTransitions_ResetViewAndExposeLoadingAndErrorReadouts()
     {
-        var state = new ModelPickerCatalogState();
-        state.ShowLoading(Providers, "openrouter", "anthropic/claude-sonnet-4.5");
+        ModelPickerUiState state = ShowLoading(ModelPickerUiState.Empty, Providers, "openrouter", "anthropic/claude-sonnet-4.5");
 
         await Assert.That(state.Phase).IsEqualTo(ModelPickerPhase.Loading);
         await Assert.That(state.Query).IsEmpty();
@@ -301,30 +329,30 @@ public sealed class ModelPickerCatalogStateTests
         await Assert.That(state.CurrentModelId).IsEqualTo("anthropic/claude-sonnet-4.5");
         await Assert.That(state.RailCount).IsEqualTo(7);
 
-        state.ShowError("  network down  ", Providers);
+        state = ShowError(state, "  network down  ", Providers);
         await Assert.That(state.Phase).IsEqualTo(ModelPickerPhase.Error);
         await Assert.That(state.ErrorMessage).IsEqualTo("network down");
         await Assert.That(state.SummaryText).IsEqualTo("error");
         await Assert.That(state.EmptyTitle).IsEqualTo("Failed to load models");
         await Assert.That(state.EmptyHint).IsEqualTo("network down · Enter or R to retry");
 
-        state.ShowError("   ", Providers);
+        state = ShowError(state, "   ", Providers);
         await Assert.That(state.ErrorMessage).IsEqualTo("Unknown error");
         await Assert.That(state.EmptyHint).IsEqualTo("Unknown error · Enter or R to retry");
 
-        state.Show(StateCatalog(), Providers, "kilocode", "stepfun/step-3.7-flash:free");
+        state = Show(state, StateCatalog(), Providers, "kilocode", "stepfun/step-3.7-flash:free");
         await Assert.That(state.Phase).IsEqualTo(ModelPickerPhase.Ready);
         await Assert.That(state.ErrorMessage).IsEmpty();
         await Assert.That(state.VisibleCount).IsEqualTo(5);
         await Assert.That(state.CurrentProviderId).IsEqualTo("kilocode");
         await Assert.That(state.CurrentModelId).IsEqualTo("stepfun/step-3.7-flash:free");
 
-        state.SetCurrentModel("openrouter", "anthropic/claude-sonnet-4.5");
+        state = Step(state, new ModelPickerMsg.SetCurrentModel("openrouter", "anthropic/claude-sonnet-4.5"));
         await Assert.That(state.CurrentProviderId).IsEqualTo("openrouter");
         await Assert.That(state.CurrentModelId).IsEqualTo("anthropic/claude-sonnet-4.5");
         await Assert.That(state.VisibleCount).IsEqualTo(5);
 
-        state.Hide();
+        state = Step(state, new ModelPickerMsg.Close());
         await Assert.That(state.VisibleCount).IsEqualTo(0);
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
         await Assert.That(state.Offset).IsEqualTo(0);
@@ -341,45 +369,44 @@ public sealed class ModelPickerCatalogStateTests
             models.Add(Row($"m{i:00}", "openrouter", $"Model {i:00}"));
         }
 
-        var state = new ModelPickerCatalogState();
-        state.Show(models, Providers);
-        state.SetViewportRows(5);
-        state.EnsureVisible();
+        ModelPickerUiState state = Show(ModelPickerUiState.Empty, models, Providers);
+        state = Step(state, new ModelPickerMsg.SetViewportRows(5));
+        state = Step(state, new ModelPickerMsg.EnsureVisible());
         await Assert.That(state.Offset).IsEqualTo(0);
         await Assert.That(state.LastVisibleRows).IsEqualTo(5);
         await Assert.That(state.PositionText).IsEqualTo("1 / 30");
 
-        state.MoveSelection(1);
+        state = Step(state, new ModelPickerMsg.MoveSelection(1));
         await Assert.That(state.SelectedIndex).IsEqualTo(1);
         await Assert.That(state.Offset).IsEqualTo(0);
-        state.MoveSelection(-5);
+        state = Step(state, new ModelPickerMsg.MoveSelection(-5));
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
 
-        state.MoveSelectionTo(6);
-        state.EnsureVisible();
+        state = Step(state, new ModelPickerMsg.MoveSelectionTo(6));
+        state = Step(state, new ModelPickerMsg.EnsureVisible());
         await Assert.That(state.SelectedIndex).IsEqualTo(6);
         await Assert.That(state.Offset).IsEqualTo(2);
 
-        state.MoveSelectionPage(1);
+        state = Step(state, new ModelPickerMsg.MoveSelectionPage(1));
         await Assert.That(state.SelectedIndex).IsEqualTo(11);
         await Assert.That(state.Offset).IsEqualTo(7);
-        state.MoveSelectionPage(-1);
+        state = Step(state, new ModelPickerMsg.MoveSelectionPage(-1));
         await Assert.That(state.SelectedIndex).IsEqualTo(6);
         await Assert.That(state.Offset).IsEqualTo(6);
 
-        state.MoveSelectionTo(1000);
+        state = Step(state, new ModelPickerMsg.MoveSelectionTo(1000));
         await Assert.That(state.SelectedIndex).IsEqualTo(29);
         await Assert.That(state.Offset).IsEqualTo(25);
         await Assert.That(state.PositionText).IsEqualTo("30 / 30");
-        state.MoveSelectionTo(-10);
+        state = Step(state, new ModelPickerMsg.MoveSelectionTo(-10));
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
         await Assert.That(state.Offset).IsEqualTo(0);
-        state.MoveSelection(1);
+        state = Step(state, new ModelPickerMsg.MoveSelection(1));
         await Assert.That(state.SelectedIndex).IsEqualTo(1);
-        state.SetViewportRows(0);
+        state = Step(state, new ModelPickerMsg.SetViewportRows(0));
         await Assert.That(state.LastVisibleRows).IsEqualTo(1);
 
-        state.AppendQuery(new Rune('z'));
+        state = Step(state, new ModelPickerMsg.AppendQuery("z"));
         await Assert.That(state.VisibleCount).IsEqualTo(0);
         await Assert.That(state.SelectedIndex).IsEqualTo(0);
         await Assert.That(state.Offset).IsEqualTo(0);
@@ -397,51 +424,50 @@ public sealed class ModelPickerCatalogStateTests
             Row("m0", "p0"), Row("m1", "p1"), Row("m2", "p2"), Row("m3", "p3"), Row("m4", "p4"),
         ];
 
-        var state = new ModelPickerCatalogState();
-        state.Show(models, providers);
+        ModelPickerUiState state = Show(ModelPickerUiState.Empty, models, providers);
         await Assert.That(state.RailCount).IsEqualTo(8);
         await Assert.That(state.ActiveRailIndex).IsEqualTo(0);
 
-        state.MoveRail(-1);
+        state = Step(state, new ModelPickerMsg.MoveRail(-1));
         await Assert.That(state.ActiveRailIndex).IsEqualTo(7);
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.Provider);
         await Assert.That(state.ActiveProviderId).IsEqualTo("p4");
-        state.EnsureRailVisible(3);
+        state = Step(state, new ModelPickerMsg.EnsureRailVisible(3));
         await Assert.That(state.RailOffset).IsEqualTo(5);
 
-        state.MoveRail(1);
+        state = Step(state, new ModelPickerMsg.MoveRail(1));
         await Assert.That(state.ActiveRailIndex).IsEqualTo(0);
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.All);
-        state.EnsureRailVisible(3);
+        state = Step(state, new ModelPickerMsg.EnsureRailVisible(3));
         await Assert.That(state.RailOffset).IsEqualTo(0);
 
-        state.SelectRailAt(-1);
-        state.SelectRailAt(99);
+        state = Step(state, new ModelPickerMsg.SelectRailAt(-1));
+        state = Step(state, new ModelPickerMsg.SelectRailAt(99));
         await Assert.That(state.Scope).IsEqualTo(ModelPickerScope.All);
     }
 
     [Test]
     public async Task CommitSelected_ReturnsNoneWhenEmpty_AndSupportsRowIndexPick()
     {
-        var state = new ModelPickerCatalogState();
-        Maybe<ModelPickerModel> empty = state.CommitSelected();
-        await Assert.That(empty.HasNoValue).IsTrue();
+        ModelPickerUiState empty = Step(ModelPickerUiState.Empty, new ModelPickerMsg.CommitSelection());
+        await Assert.That(empty.VisibleCount).IsEqualTo(0);
 
-        state.Show(StateCatalog(), Providers);
-        state.MoveSelection(1);
-        Maybe<ModelPickerModel> chosen = state.CommitSelected();
+        ModelPickerUiState state = Show(ModelPickerUiState.Empty, StateCatalog(), Providers);
+        state = Step(state, new ModelPickerMsg.MoveSelection(1));
+        Maybe<ModelPickerModel> chosen = state.SelectedModel;
         await Assert.That(chosen.HasValue).IsTrue();
         await Assert.That(chosen.Value.CanonicalId).IsEqualTo("openrouter/anthropic/claude-sonnet-4.5");
+        state = Step(state, new ModelPickerMsg.CommitSelection());
         await Assert.That(state.VisibleCount).IsEqualTo(0);
         await Assert.That(state.SelectedModel.HasNoValue).IsTrue();
 
-        state.Show(StateCatalog(), Providers);
-        Maybe<ModelPickerModel> row = state.CommitSelected(2);
-        await Assert.That(row.HasValue).IsTrue();
-        await Assert.That(row.Value.ModelId).IsEqualTo("meta-llama/llama-4-maverick:free");
+        state = Show(state, StateCatalog(), Providers);
+        ModelPickerModel row = state.VisibleEntries[2].Model;
+        await Assert.That(row.ModelId).IsEqualTo("meta-llama/llama-4-maverick:free");
+        state = Step(state, new ModelPickerMsg.CommitSelection(2));
 
-        state.Show(StateCatalog(), Providers);
-        state.SelectRailAt(1);
+        state = Show(state, StateCatalog(), Providers);
+        state = Step(state, new ModelPickerMsg.SelectRailAt(1));
         await Assert.That(state.VisibleCount).IsEqualTo(3);
         await Assert.That(state.VisibleModels.All(static m => m.ProviderId == "openrouter")).IsTrue();
     }

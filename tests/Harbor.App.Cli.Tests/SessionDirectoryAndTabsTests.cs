@@ -18,6 +18,7 @@ using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
+using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
 using Harbor.App.Cli.Configuration;
@@ -191,7 +192,7 @@ public class SessionDirectoryAndTabsTests
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsTrue();
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.State.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(rig.Runner._palette.Model.Visible).IsFalse();
-        rig.Runner.Overlays.ModelPicker.Overlay.Hide();
+        rig.Runner.Overlays.ModelPicker.Controller.Hide();
 
         sidebar.Paint(rig.ScreenSession.PaintBuffer);
         int sessionRow = FindRow(rig.ScreenSession.PaintBuffer, sidebar.Rect, "● SESSION");

@@ -282,7 +282,9 @@ public class KeyGateFamilyRules
         new("QuestionFormView(custom row)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Widgets/QuestionFormView.cs"),
         new("FilePickerView", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/FilePickerView.cs"),
         new("CommandPaletteView", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/CommandPaletteView.cs"),
-        new("ModelPickerOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/ModelPickerOverlay.cs"),
+        // Model picker key routing moved to Harbor.Ui.App (ADR-088 S3); the
+        // CellForge overlay only forwards keys to the controller.
+        new("ModelPickerKeyRouter", KeyGateFamily.Buffer, "src/Harbor.Ui.App/ModelPicker/ModelPickerKeyRouter.cs"),
         // AutocompleteTriggerScan (#1172) feeds the composer's query buffer:
         // Shift types (AcceptsTypedChar admits Shift) and Ctrl/Alt chords fall
         // through to the host — the buffer gate, not the command one.

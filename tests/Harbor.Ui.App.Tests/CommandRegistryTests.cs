@@ -130,6 +130,7 @@ public class CommandRegistryTests
         await new ExitCommand().ExecuteAsync(context, CancellationToken.None);
         await new SettingsCommand().ExecuteAsync(context, CancellationToken.None);
         await new SessionsCommand().ExecuteAsync(context, CancellationToken.None);
+        await new ModelCommand().ExecuteAsync(context, CancellationToken.None);
 
         await Assert.That(ports.SlashPalettes).IsEqualTo(1);
         await Assert.That(ports.VimToggles).IsEqualTo(1);
@@ -141,8 +142,23 @@ public class CommandRegistryTests
         await Assert.That(ports.EditorOpens).IsEqualTo(1);
         await Assert.That(ports.SettingsOpens).IsEqualTo(1);
         await Assert.That(ports.SessionPickerOpens).IsEqualTo(1);
+        await Assert.That(ports.ModelPickerOpens).IsEqualTo(1);
+        await Assert.That(ports.ModelPaletteOpens).IsEqualTo(0);
         await Assert.That(ports.QuitCodes).IsEquivalentTo(new[] { 0 });
         await Assert.That(ports.HiddenPalettes).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task ModelCommand_UsesFallbackPalettePortWhenHostHasNoPicker()
+    {
+        HarborUiStore store = HarborAppReducer.CreateStore();
+        var ports = new RecordingPorts { HasModelPicker = false };
+        var context = new CommandContext(_ => { }, null, store, ports, "model");
+
+        await new ModelCommand().ExecuteAsync(context, CancellationToken.None);
+
+        await Assert.That(ports.ModelPaletteOpens).IsEqualTo(1);
+        await Assert.That(ports.ModelPickerOpens).IsEqualTo(0);
     }
 
     private sealed class RecordingPorts : ICommandPorts
@@ -157,6 +173,8 @@ public class CommandRegistryTests
         public int QueueOpens { get; private set; }
         public int ContextOpens { get; private set; }
         public int EditorOpens { get; private set; }
+        public int ModelPickerOpens { get; private set; }
+        public int ModelPaletteOpens { get; private set; }
         public int HiddenPalettes { get; private set; }
         public int SessionPickerOpens { get; private set; }
         public int WakeUps { get; private set; }
@@ -180,6 +198,9 @@ public class CommandRegistryTests
         public bool HasSettingsOverlay { get; init; } = true;
         public int SettingsOpens { get; private set; }
         public void OpenSettings() => SettingsOpens++;
+        public bool HasModelPicker { get; init; } = true;
+        public Task OpenModelPickerAsync(CancellationToken ct) { ModelPickerOpens++; return Task.CompletedTask; }
+        public Task ShowModelPaletteAsync(CancellationToken ct) { ModelPaletteOpens++; return Task.CompletedTask; }
         public void RequestQuit(int exitCode) => QuitCodes.Add(exitCode);
         public void WakeUp() => WakeUps++;
         public bool HasPanel(string panelId) => PanelPresent;

@@ -136,6 +136,7 @@ internal static class AttachRunner
                 {
                     ClientHost = clientHost,
                     SettingsClient = clientHost.Client,
+                    CatalogClient = clientHost.Client,
                 };
             var runner = new CellForgeReplRunner(
                 new CellForgeCoreServices(

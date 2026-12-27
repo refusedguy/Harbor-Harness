@@ -157,7 +157,7 @@ public sealed class SlashResultChannelTests
         // cannot fail is a lie, and the honest form here is a plain call.
         (Path.Combine("apps", "Harbor.App.Cli", "Repl", "Commands", "AgentCommand.cs"), "agentDef",
             "IReplCommand returns Task (no Result channel); GetAgent on a name just listed as registered cannot fail"),
-        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "Commands", "ModelCommand.cs"), "agentDef",
+        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "Commands", "TuiModelPalette.cs"), "agentDef",
             "IReplCommand returns Task (no Result channel); GetAgent on the current session's agent cannot fail"),
         // Boot-time theme palette load, not a command. A malformed theme.json
         // keeps the built-in palette on purpose — it must not take the boot

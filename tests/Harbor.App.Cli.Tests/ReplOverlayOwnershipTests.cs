@@ -77,7 +77,7 @@ public class ReplOverlayOwnershipTests
         await Assert.That(overlays.ContextBreakdown).IsSameReferenceAs(overlays.ContextBreakdown);
 
         overlays.ProviderAuth.Overlay.Show([]);
-        overlays.ModelPicker.Overlay.ShowLoading([], "test", "test-model");
+        overlays.ModelPicker.Controller.ShowLoading([], "test", "test-model");
         overlays.SessionPicker.Overlay.Show([]);
         rig.Composer.EnqueueQueued("waiting");
         overlays.QueuedDock.Open();
@@ -99,7 +99,7 @@ public class ReplOverlayOwnershipTests
 
         overlays.CloseProviderAuthIfVisible();
         await Assert.That(overlays.ProviderAuth.Visible).IsFalse();
-        overlays.ModelPicker.Overlay.Hide();
+        overlays.ModelPicker.Controller.Hide();
         overlays.SessionPicker.Overlay.Hide();
         overlays.QueuedDock.Dock.Close();
         overlays.ContextBreakdown.Overlay.Hide();

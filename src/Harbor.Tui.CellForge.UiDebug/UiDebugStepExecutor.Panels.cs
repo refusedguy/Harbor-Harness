@@ -280,14 +280,15 @@ internal sealed partial class UiDebugStepExecutor
     private Result ApplyModelPickerStep(UiDebugStep step)
     {
         string state = UiDebugStepParser.Normalize(step.Name ?? step.Kind ?? string.Empty);
-        _host.ModelPicker.State.SetFavoriteProviders(["openrouter", "kilocode"]);
+        ModelPickerController controller = _host.ModelPickerController;
+        controller.SetFavoriteProviders(["openrouter", "kilocode"]);
         if (state == "loading")
         {
-            _host.ModelPicker.ShowLoading(UiDebugFixtures.ModelProviders, _host.Scenario.Provider, _host.Scenario.Model);
+            controller.ShowLoading(UiDebugFixtures.ModelProviders, _host.Scenario.Provider, _host.Scenario.Model);
         }
         else if (state is "error" or "failed")
         {
-            _host.ModelPicker.ShowError(
+            controller.ShowError(
                 string.IsNullOrWhiteSpace(step.Text) ? "catalogue request failed: timeout" : step.Text!,
                 UiDebugFixtures.ModelProviders,
                 _host.Scenario.Provider,
@@ -295,11 +296,11 @@ internal sealed partial class UiDebugStepExecutor
         }
         else if (state == "empty")
         {
-            _host.ModelPicker.Show(Array.Empty<ModelPickerModel>(), UiDebugFixtures.ModelProviders, _host.Scenario.Provider, _host.Scenario.Model);
+            controller.Show(Array.Empty<ModelPickerModel>(), UiDebugFixtures.ModelProviders, _host.Scenario.Provider, _host.Scenario.Model);
         }
         else
         {
-            _host.ModelPicker.Show(UiDebugFixtures.Models, UiDebugFixtures.ModelProviders, _host.Scenario.Provider, _host.Scenario.Model);
+            controller.Show(UiDebugFixtures.Models, UiDebugFixtures.ModelProviders, _host.Scenario.Provider, _host.Scenario.Model);
             if (!string.IsNullOrWhiteSpace(step.Text))
             {
                 foreach (System.Text.Rune rune in step.Text!.EnumerateRunes())
