@@ -1,6 +1,7 @@
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Raster;
+using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.State;

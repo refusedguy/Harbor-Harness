@@ -143,7 +143,7 @@ public sealed class WelcomeStateTests
             Welcome = welcome,
         };
 
-        HarborUiState reset = HarborChatReducer.Update(state, new HarborAppMsg.Reset).State;
+        HarborUiState reset = HarborChatReducer.Update(state, new HarborAppMsg.Reset()).State;
         await Assert.That(reset.Welcome).IsEqualTo(welcome);
         await Assert.That(reset.Welcome.SplashEnabled).IsTrue();
         await Assert.That(reset.Welcome.ResolvedScene).IsEqualTo(WelcomeSceneChoice.HermitSignal);
