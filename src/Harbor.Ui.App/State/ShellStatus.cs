@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 namespace Harbor.Ui.App.State;
 
-public sealed partial class ShellStatus : ObservableValidator
+public sealed partial class ShellStatus : ObservableObject
 {
     [ObservableProperty] private string _status = "idle";
     [ObservableProperty] private string _provider = "ollama";
