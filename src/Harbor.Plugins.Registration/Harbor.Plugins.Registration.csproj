@@ -24,6 +24,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
     <ProjectReference Include="..\Harbor.Plugins.Abstractions\Harbor.Plugins.Abstractions.csproj"/>
     <!--
       Registration depends on Instantiation for PluginLifecycle (BuildContext,

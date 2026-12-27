@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/Harbor.Ui.Framework.State/Harbor.Ui.Framework.State.csproj"/>
     <ProjectReference Include="../../src/Harbor.Application/Harbor.Application.csproj"/>
     <!-- #1625: MultiSessionLoadHarness constructs a PermissionService directly.
          The permissions subdomain moved out of Harbor.Application in #1615 and
