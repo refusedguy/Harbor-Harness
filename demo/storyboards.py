@@ -611,19 +611,46 @@ def main() -> int:
                 snapshot = json.loads(line)
                 cells = snapshot.get("cellGrid")
                 if cells:
-                    # Full visual state: rune + colours + attributes + width.
-                    visual = [
-                        (
-                            cell.get("x"),
-                            cell.get("y"),
-                            cell.get("rune"),
-                            cell.get("width"),
-                            cell.get("fg"),
-                            cell.get("bg"),
-                            cell.get("attrs"),
-                        )
-                        for cell in cells
-                    ]
+                    # Visual state only: foreground/weight changes on a blank
+                    # cell are invisible in a terminal, so ignore them; keep
+                    # the background, and underline/strike/reverse which do
+                    # paint on blanks.
+                    visual = []
+                    for cell in cells:
+                        rune = cell.get("rune", "")
+                        attrs = cell.get("attrs", "")
+                        reverse = "reverse" in attrs
+                        fg = cell.get("fg")
+                        bg = cell.get("bg")
+                        blank = not rune.strip()
+                        if blank:
+                            visual.append(
+                                (
+                                    cell.get("x"),
+                                    cell.get("y"),
+                                    rune,
+                                    cell.get("width"),
+                                    fg if reverse else None,
+                                    bg if not reverse else None,
+                                    "".join(
+                                        flag
+                                        for flag in ("reverse", "underline", "strike")
+                                        if flag in attrs
+                                    ),
+                                )
+                            )
+                        else:
+                            visual.append(
+                                (
+                                    cell.get("x"),
+                                    cell.get("y"),
+                                    rune,
+                                    cell.get("width"),
+                                    fg,
+                                    bg,
+                                    attrs,
+                                )
+                            )
                     key = hashlib.sha256(
                         json.dumps(visual, separators=(",", ":")).encode("utf-8")
                     ).hexdigest()
