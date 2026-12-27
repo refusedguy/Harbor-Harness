@@ -6,15 +6,10 @@ using Harbor.Tui.CellForge.Widgets;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Renderer switcher: swap the active render backend live.</summary>
-internal sealed class RendererCommand : IReplCommand
+internal sealed class RendererCommand : ITuiCommand
 {
-    public string Id => "renderer";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Renderer";
-    public string Description => "swap render backend live";
-    public string Group => "Runtime";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -45,7 +40,7 @@ internal sealed class RendererCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private static async Task ApplyRendererAsync(IReplHost host, IRendererPipeline pipeline, CommandItem item, CancellationToken ct)
+    private static async Task ApplyRendererAsync(ITuiCommandSurface host, IRendererPipeline pipeline, CommandItem item, CancellationToken ct)
     {
         bool swapped = await pipeline.SwapRendererAsync(item.Id, ct).ConfigureAwait(false);
         host.Bridge.AppendSystemLine(swapped

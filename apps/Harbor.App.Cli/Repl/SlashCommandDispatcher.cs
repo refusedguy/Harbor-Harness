@@ -77,7 +77,7 @@ internal sealed class SlashCommandDispatcher
     /// <summary>All registered slash commands (canonical + aliases → single registration).</summary>
     private sealed record SlashCommandRegistration(
         SlashCommandDefinition Definition,
-        Func<CommandContext, IReadOnlyList<string>, Task<Result>> Execute);
+        Func<CliCommandContext, IReadOnlyList<string>, Task<Result>> Execute);
 
     /// <summary>
     ///     The per-call state a command is handed.
@@ -97,7 +97,7 @@ internal sealed class SlashCommandDispatcher
     ///         Each <c>Register*Commands</c> group now closes over the field it
     ///         needs instead, so the compiler forbids a command from naming a
     ///         service it did not ask for. What remains is genuinely per-call: it
-    ///         arrives as a <see cref="HandleCoreAsync" /> argument and changes
+    ///         arrives as a <see cref="DispatchAsync" /> argument and changes
     ///         between dispatches. Narrowing further (four of seventeen commands
     ///         need only <c>Writer</c>) needs per-command handler types rather than
     ///         one shared bag.
@@ -106,7 +106,7 @@ internal sealed class SlashCommandDispatcher
     ///         Guarded by <c>tests/Harbor.Architecture.Tests/SlashCommandContextScopeTests.cs</c>.
     ///     </para>
     /// </remarks>
-    public sealed record CommandContext(
+    private sealed record CliCommandContext(
         Action<string> Writer,
         Func<string, Task<string>>? Reader,
         Session Session,
@@ -137,43 +137,15 @@ internal sealed class SlashCommandDispatcher
         _rendererPipeline = rendererPipeline;
         _skillRefresh = skillRefresh;
         _skillUpdate = skillUpdate;
-        ReplCommands.ReplCommandRegistry.ValidateSlashCatalog();
         _byName = BuildRegistry();
     }
 
-    public async Task<SlashCommandOutcome> HandleAsync(
-        string input, ITuiRenderer renderer,
-        IAgent agent, IAgentRegistry agentRegistry,
-        IConfigStore configStore, AuthStore authStore,
-        IProviderRegistry providers, Session session)
-    {
-        var writer = new ObservedSequentialWriter(
-            ObservedSequentialWriter.ForRenderer(renderer),
-            ex => SlashCommandDispatcherLog.WriterFaulted(_logger, ex));
-        try
-        {
-            return await HandleCoreAsync(input,
-                writer: writer.Write,
-                reader: async prompt =>
-                {
-                    var r = await renderer.ReadLineAsync(prompt).ConfigureAwait(false);
-                    return r.GetValueOrDefault(string.Empty);
-                },
-                agent, agentRegistry, configStore, authStore, providers, session,
-                onAgentSwitched: name => (renderer as BaseTuiRenderer)?.SetActiveAgent(name)).ConfigureAwait(false);
-        }
-        finally
-        {
-            await writer.FlushAsync().ConfigureAwait(false);
-        }
-    }
-
     /// <summary>
-    ///     CE-4: renderer-free overload for the CellForge REPL — output goes to
-    ///     the chat timeline and input comes from the composer instead of an
-    ///     <see cref="ITuiRenderer" />.
+    ///     Dispatches one slash line. Output goes to <paramref name="writer" /> and
+    ///     input comes from <paramref name="reader" />; renderers adapt their own
+    ///     write/read surfaces before calling this single entry point.
     /// </summary>
-    public Task<SlashCommandOutcome> HandleCoreAsync(
+    public Task<SlashCommandOutcome> DispatchAsync(
         string input,
         Action<string> writer, Func<string, Task<string>> reader,
         IAgent agent, IAgentRegistry agentRegistry,
@@ -182,6 +154,17 @@ internal sealed class SlashCommandDispatcher
         Action<string>? onAgentSwitched = null,
         bool enforceSurface = true)
     {
+        Action<string> observedWriter = text =>
+        {
+            try
+            {
+                writer(text);
+            }
+            catch (Exception ex)
+            {
+                SlashCommandDispatcherLog.WriterFaulted(_logger, ex);
+            }
+        };
         string[] parts = input[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0) return Task.FromResult(SlashCommandOutcome.Continue);
 
@@ -195,25 +178,25 @@ internal sealed class SlashCommandDispatcher
         }
 
         if (enforceSurface
-            && ReplCommands.ReplCommandRegistry.Find(cmd) is { } descriptor
-            && !descriptor.Allows(ReplCommands.ReplCommandSurface.Slash))
+            && SlashCommandCatalog.Find(cmd) is { } descriptor
+            && !descriptor.Allows(CommandSurface.Slash))
         {
             SlashCommandDispatcherLog.PaletteRedirect(_logger, cmd);
-            writer($"/{cmd} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.Title}.");
+            observedWriter($"/{cmd} is a Ctrl+P palette command — press Ctrl+P to open {descriptor.DisplayTitle}.");
             return Task.FromResult(SlashCommandOutcome.Continue);
         }
 
         if (!_byName.TryGetValue(cmd, out var reg))
         {
             SlashCommandDispatcherLog.UnknownCommand(_logger, cmd);
-            writer($"Unknown: /{cmd}. /help for commands.");
+            observedWriter($"Unknown: /{cmd}. /help for commands.");
             return Task.FromResult(SlashCommandOutcome.Continue);
         }
 
         // #483: only per-call state travels here. Everything the dispatcher owns
         // for its own lifetime was closed over by the registration groups, so it
         // is not re-boxed per dispatch and not in reach of a command.
-        var ctx = new CommandContext(writer, reader, session, agent, agentRegistry, providers,
+        var ctx = new CliCommandContext(observedWriter, reader, session, agent, agentRegistry, providers,
             configStore, authStore, onAgentSwitched);
 
         return ExecuteRegisteredAsync(reg, ctx, args);
@@ -241,7 +224,7 @@ internal sealed class SlashCommandDispatcher
     }
 
     private async Task<SlashCommandOutcome> ExecuteRegisteredAsync(
-        SlashCommandRegistration reg, CommandContext ctx, IReadOnlyList<string> args)
+        SlashCommandRegistration reg, CliCommandContext ctx, IReadOnlyList<string> args)
     {
         try
         {
@@ -291,6 +274,7 @@ internal sealed class SlashCommandDispatcher
         RegisterSessionCommands(dict);
         RegisterHostCommands(dict);
         RegisterSkillCommands(dict);
+        RegisterInteractiveOnlyCommands(dict);
 
         // #462: the catalog is the single source of truth, so a handler that
         // drifted out of it (or a catalog entry nobody bound) fails loudly at
@@ -304,7 +288,7 @@ internal sealed class SlashCommandDispatcher
     /// <summary>
     ///     Verifies the bound handlers and <see cref="SlashCommandCatalog" /> describe the
     ///     same command set. Loop-quitting commands (<c>/exit</c>, <c>/quit</c>) are handled
-    ///     by <see cref="HandleCoreAsync" /> before the registry lookup, so they carry no
+    ///     by <see cref="DispatchAsync" /> before the registry lookup, so they carry no
     ///     delegate and are excluded from the comparison.
     /// </summary>
     private static void AssertCatalogMatchesHandlers(Dictionary<string, SlashCommandRegistration> dict)
@@ -354,7 +338,7 @@ internal sealed class SlashCommandDispatcher
     private static void Register(
         Dictionary<string, SlashCommandRegistration> dict,
         string canonical,
-        Func<CommandContext, IReadOnlyList<string>, Task<Result>> execute)
+        Func<CliCommandContext, IReadOnlyList<string>, Task<Result>> execute)
     {
         // Aliases, argument suggestions and descriptions live in the catalog
         // (#462). Passing them here as well is what let the advertised lists
@@ -392,8 +376,7 @@ internal sealed class SlashCommandDispatcher
             var advertised = new List<string>(SlashCommandCatalog.All.Count);
             foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
             {
-                if (ReplCommands.ReplCommandRegistry.Find(def.Name) is { } descriptor
-                    && descriptor.Allows(ReplCommands.ReplCommandSurface.Slash))
+                if (def.Allows(CommandSurface.Slash))
                 {
                     advertised.Add($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
                 }
@@ -434,7 +417,7 @@ internal sealed class SlashCommandDispatcher
 
         // #650: the five delegating registrations below used to bind `(ctx, _)`
         // and call `ExecuteAsync(Array.Empty<string>(), …)`, throwing the
-        // arguments away at the call site. `HandleCoreAsync` had parsed them
+        // arguments away at the call site. `DispatchAsync` has parsed them
         // correctly all along — the loss was here, one frame from the parse.
         // Every argument-taking slash command was therefore a no-op: `/config
         // set model gpt-4` took the no-args branch and printed the config dump
@@ -704,15 +687,35 @@ internal sealed class SlashCommandDispatcher
         });
     }
 
+    private static readonly string[] InteractiveOnlyCommands =
+    [
+        "undo", "cd", "jump", "close-other-tabs", "editor", "attach", "queue", "context",
+        "boop", "panels", "toggle-sidebar", "diagnostics", "settings", "theme",
+        "keybindings", "about", "vim",
+    ];
+
+    private void RegisterInteractiveOnlyCommands(Dictionary<string, SlashCommandRegistration> dict)
+    {
+        foreach (string name in InteractiveOnlyCommands)
+        {
+            string captured = name;
+            Register(dict, captured, (ctx, _) =>
+            {
+                ctx.Writer($"Use /{captured} in the interactive CellForge REPL.");
+                return Task.FromResult(Result.Success());
+            });
+        }
+    }
+
     /// <summary><c>/skills</c> usage lines (verb forms only — args are documented in the flow).</summary>
-    private static void WriteSkillsUsage(CommandContext ctx)
+    private static void WriteSkillsUsage(CliCommandContext ctx)
     {
         ctx.Writer("Usage: /skills refresh — reseed skill freshness from skills-lock.json.");
         ctx.Writer("Usage: /skills update [name…] — re-resolve stale skills from their source (all stale when no names).");
     }
 
     /// <summary>One-line freshness summary; identical wording for refresh and update.</summary>
-    private static void WriteSkillsSummary(CommandContext ctx, IReadOnlyList<SkillFreshnessEntry> entries)
+    private static void WriteSkillsSummary(CliCommandContext ctx, IReadOnlyList<SkillFreshnessEntry> entries)
     {
         int stale = 0;
         for (int i = 0; i < entries.Count; i++)
@@ -731,7 +734,7 @@ internal sealed class SlashCommandDispatcher
     // #483: `_tools` is the dispatcher's own field, so it is closed over here
     // rather than carried in the bag. The five delegating commands are the only
     // callers, and they are the only commands that build an `ICommandContext`.
-    private ICommandContext MakeCtx(CommandContext ctx) =>
+    private ICommandContext MakeCtx(CliCommandContext ctx) =>
         new SimpleCommandContext(ctx.Session, ctx.Agent, ctx.Providers, _tools, ctx.Writer, ctx.Reader!);
 
     private static string FormatTuiHelp()

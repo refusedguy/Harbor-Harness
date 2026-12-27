@@ -22,9 +22,9 @@ namespace Harbor.App.Cli.Repl;
 ///     the first user prompt as an instant heuristic title, then a background
 ///     micro-request asks the model for a real 2-5 word title. The loop is never
 ///     blocked and never hijacked — the title call bypasses the agent entirely.
-///     All collaboration flows through <see cref="IReplHost"/>; no service locator.
+///     All collaboration flows through <see cref="ITuiCommandSurface"/>; no service locator.
 /// </summary>
-internal sealed class SessionTitleService(IReplHost host, ILogger logger)
+internal sealed class SessionTitleService(ITuiCommandSurface host, ILogger logger)
 {
     private readonly HashSet<string> _autoTitledSessions = new();
 
@@ -33,7 +33,7 @@ internal sealed class SessionTitleService(IReplHost host, ILogger logger)
     ///     (issue #2684 S06). Kept here, next to the one-shot auto-title, so
     ///     both paths share the host surface already measured for this file.
     /// </summary>
-    public static Task<Result<string>> RegenerateForHostAsync(IReplHost host, CancellationToken ct)
+    public static Task<Result<string>> RegenerateForHostAsync(ITuiCommandSurface host, CancellationToken ct)
     {
         if (host.SessionStore is not { } store)
         {

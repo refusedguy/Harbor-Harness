@@ -81,17 +81,12 @@ internal sealed class ReplTestRig : IDisposable
         Bridge = bridge;
         Input = input;
 
-        var legacySlash = new LegacySlashRunner(
-            new SlashCommandDispatcher(
+        var slashes = new SlashCommandDispatcher(
                 NullLogger<SlashCommandDispatcher>.Instance,
                 new FakeToolRegistry(),
                 SessionStore ?? new FakeSessionStore(sessionModel),
                 new OnboardingWizard(configStore, new AuthStore(configStore)),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
-            agentRegistry,
-            configStore,
-            new AuthStore(configStore),
-            providerRegistry);
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
 
         Runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
@@ -101,7 +96,7 @@ internal sealed class ReplTestRig : IDisposable
                 new AuthStore(configStore),
                 bus,
                 agent,
-                legacySlash,
+                slashes,
                 NullLogger<CellForgeReplRunner>.Instance),
             new CellForgeOptionalServices(SessionStore, null, null, null, healthCheck, panelRegistry, null, null)
             {

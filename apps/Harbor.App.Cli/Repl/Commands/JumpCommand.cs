@@ -12,7 +12,7 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     already ships three times over (<see cref="SessionTreeCommand" />,
 ///     <see cref="ProvidersCommand" />, <see cref="PluginsPanelCommand" />):
 ///     build a panel model, project its rows into <see cref="CommandItem" />s
-///     and hand them to <see cref="IReplHost.Palette" />. Ctrl+J
+///     and hand them to <see cref="ITuiCommandSurface.Palette" />. Ctrl+J
 ///     (<c>ReplInputLoop</c>) dispatches this command, so the keystroke
 ///     reaches the one palette input path the REPL already keys directly.
 /// </summary>
@@ -49,7 +49,7 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///         directory inside <see cref="WorktreeJumpSeeder" />.
 ///     </para>
 /// </remarks>
-internal sealed class JumpCommand : IReplCommand
+internal sealed class JumpCommand : ITuiCommand
 {
     /// <summary>
     ///     Catalog id. Also what the Ctrl+J chord dispatches by, so it is a
@@ -64,14 +64,7 @@ internal sealed class JumpCommand : IReplCommand
     /// </summary>
     internal const string Breadcrumb = "worktrees / jump";
 
-    public string Id => CommandId;
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Jump";
-    public string Description => "jump to a worktree or session";
-    public string Group => "Sessions";
-    public string? Shortcut => "Ctrl+J";
-
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -128,7 +121,7 @@ internal sealed class JumpCommand : IReplCommand
     ///     contract <see cref="WorktreeJumpSeeder" /> documents for the empty
     ///     <see cref="WorktreeJumpEntry.SessionId" /> it writes.
     /// </summary>
-    private static async Task SwitchAsync(IReplHost host, CommandItem selected, CancellationToken ct)
+    private static async Task SwitchAsync(ITuiCommandSurface host, CommandItem selected, CancellationToken ct)
     {
         if (!string.IsNullOrEmpty(selected.Id))
         {
@@ -173,7 +166,7 @@ internal sealed class JumpCommand : IReplCommand
     ///     exception here would take the input loop down rather than leave a
     ///     thinner list.
     /// </remarks>
-    private static IReadOnlyList<GitWorktreeInfo> Worktrees(IReplHost host)
+    private static IReadOnlyList<GitWorktreeInfo> Worktrees(ITuiCommandSurface host)
     {
         if (host.Git is not { } git)
         {

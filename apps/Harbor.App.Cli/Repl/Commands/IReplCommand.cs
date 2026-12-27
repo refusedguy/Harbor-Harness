@@ -1,9 +1,8 @@
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>
-///     Single REPL command (GoF Command): slash text + palette entry resolve
-///     to one object. OCP: new command = new file + register, no switch edits.
-///     AOT-friendly: no reflection, plain Task (I/O-bound, ValueTask buys nothing).
+///     Resolved REPL command view: metadata projected from the single
+///     <c>Harbor.Ui.App.Commands.SlashCommandCatalog</c> plus the bound handler.
 /// </summary>
 internal interface IReplCommand
 {
@@ -16,5 +15,5 @@ internal interface IReplCommand
     /// <summary>Optional working shortcut hint shown in the command palette.</summary>
     string? Shortcut => null;
 
-    Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct);
+    Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct);
 }

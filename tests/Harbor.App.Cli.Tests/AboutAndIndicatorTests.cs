@@ -1,4 +1,5 @@
 using Harbor.App.Cli.Repl;
+using Harbor.Ui.App.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.App.Cli.Update;
 using Harbor.TestKit;
@@ -105,10 +106,10 @@ public class AboutAndIndicatorTests
         await Assert.That(about.Group).IsEqualTo("App");
         await Assert.That(about.Detail).IsEqualTo("version, install info, and updates");
 
-        ReplCommandDescriptor descriptor = ReplCommandRegistry.Find("about")!;
-        await Assert.That(descriptor.Allows(ReplCommandSurface.Palette)).IsTrue();
-        await Assert.That(descriptor.Allows(ReplCommandSurface.Slash)).IsFalse();
-        await Assert.That(descriptor.Scope).IsEqualTo(ReplCommandScope.App);
+        SlashCommandDefinition descriptor = SlashCommandCatalog.Find("about")!;
+        await Assert.That(descriptor.Allows(CommandSurface.Palette)).IsTrue();
+        await Assert.That(descriptor.Allows(CommandSurface.Slash)).IsFalse();
+        await Assert.That(descriptor.Scope).IsEqualTo(CommandScope.App);
 
         rig.Runner.Commands.OpenSlashPalette();
         await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "about")).IsFalse();

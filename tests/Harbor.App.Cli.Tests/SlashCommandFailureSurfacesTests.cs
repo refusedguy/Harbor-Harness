@@ -46,6 +46,7 @@
 // up. A failed command is a command error, not a crash — the REPL keeps running,
 // which `Sessions_StoreFailure_KeepsTheReplRunning` pins.
 
+using Harbor.Ui.App.Commands;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
@@ -343,7 +344,7 @@ public class SlashCommandFailureSurfacesTests
             permissions ?? new PermissionService(new FakeAgentRegistry(), NullLogger<PermissionService>.Instance),
             skillUpdate: skillUpdate);
 
-        var outcome = await dispatcher.HandleCoreAsync(input,
+        var outcome = await dispatcher.DispatchAsync(input,
             writer: lines.Add,
             reader: _ => Task.FromResult(string.Empty),
             agent: null!, agentRegistry: new FakeAgentRegistry(), configStore: configStore,
@@ -365,7 +366,7 @@ public class SlashCommandFailureSurfacesTests
             new OnboardingWizard(config, new AuthStore(config)),
             new PermissionService(new FakeAgentRegistry(), NullLogger<PermissionService>.Instance));
 
-        return await dispatcher.HandleCoreAsync(input,
+        return await dispatcher.DispatchAsync(input,
             writer: _ => { },
             reader: _ => Task.FromResult(string.Empty),
             agent: null!, agentRegistry: null!, configStore: config, authStore: new AuthStore(config),

@@ -2,17 +2,12 @@ namespace Harbor.Ui.App.Commands;
 
 /// <summary>
 ///     Where a slash command comes from (#2686 Q06). A command can be declared by
-///     Harbor itself, contributed by a provider, or surfaced from a skill. The
-///     value travels on <see cref="SlashCommandDefinition" /> so every surface that
-///     advertises commands (help screens, palettes, autocomplete) can say where a
-///     command came from instead of showing one flat, source-less list.
+///     Harbor itself, contributed by a provider, surfaced from a skill, contributed
+///     by a user, or registered by a plugin or MCP server. The value travels on
+///     <see cref="SlashCommandDefinition" /> so every surface that advertises
+///     commands (help screens, palettes, autocomplete) can say where a command came
+///     from instead of showing one flat, source-less list.
 /// </summary>
-/// <remarks>
-///     Builtins default to <see cref="Builtin" />; a provider or skill that adds a
-///     command says so by passing its own value. Keeping provenance on the shared
-///     definition — rather than in one surface's private list — is what makes the
-///     registry a single source of truth for commands <em>and</em> their origin.
-/// </remarks>
 public enum CommandSource
 {
     /// <summary>The command ships with Harbor.</summary>
@@ -22,7 +17,16 @@ public enum CommandSource
     Provider,
 
     /// <summary>The command is surfaced from an installed skill.</summary>
-    Skill
+    Skill,
+
+    /// <summary>The command is defined by the user.</summary>
+    User,
+
+    /// <summary>The command is registered by a plugin.</summary>
+    Plugin,
+
+    /// <summary>The command is exposed by an MCP server.</summary>
+    Mcp
 }
 
 /// <summary>Display helpers for <see cref="CommandSource" />.</summary>
@@ -33,6 +37,9 @@ public static class CommandSourceLabels
     {
         CommandSource.Provider => "provider",
         CommandSource.Skill => "skill",
+        CommandSource.User => "user",
+        CommandSource.Plugin => "plugin",
+        CommandSource.Mcp => "mcp",
         _ => "builtin"
     };
 }

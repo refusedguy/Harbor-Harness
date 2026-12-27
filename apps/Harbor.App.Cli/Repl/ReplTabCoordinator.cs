@@ -89,7 +89,7 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
     private async Task RecoverToFreshSessionAsync()
     {
         await new NewSessionCommand()
-            .ExecuteAsync(new ReplCommandContext(host, "new"), CancellationToken.None)
+            .ExecuteAsync(new TuiCommandContext(host, "new"), CancellationToken.None)
             .ConfigureAwait(false);
         if (host._replStore.State.Chat.TabStrip.Tabs.Length == 0)
         {

@@ -26,7 +26,7 @@ public class KeybindingsCommandTests
         await Assert.That(rig.Runner._palette.Model.Results.Any(i => i.Id == "keybindings")).IsTrue();
 
         await new KeybindingsCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
+            new TuiCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         CommandPaletteView palette = rig.Runner._palette;
         await Assert.That(palette.Model.Visible).IsTrue();
         await Assert.That(palette.Model.CurrentBreadcrumb).IsEqualTo("keybindings");
@@ -68,7 +68,7 @@ public class KeybindingsCommandTests
     {
         using var rig = ReplTestRig.Create();
         await new KeybindingsCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
+            new TuiCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         foreach (HelpKeymap.Entry row in HelpKeymap.Rows)
         {
             await Assert.That(rig.Runner._palette.Model.Results.Any(
@@ -82,7 +82,7 @@ public class KeybindingsCommandTests
     {
         using var rig = ReplTestRig.Create();
         await new KeybindingsCommand().ExecuteAsync(
-            new ReplCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
+            new TuiCommandContext(rig.Runner, "keybindings"), CancellationToken.None);
         PaletteKeys.Type(rig.Runner._palette, "panel");
 
         IReadOnlyList<CommandItem> results = rig.Runner._palette.Model.Results;

@@ -17,7 +17,7 @@ namespace Harbor.App.Cli.Repl;
 
 /// <summary>
 ///     Narrow target surface for the session-switch coordinator steps (#197):
-///     steps talk to this contract, never directly to <see cref="IReplHost" />
+///     steps talk to this contract, never directly to <see cref="ITuiCommandSurface" />
 ///     (fixes the Feature Envy spread across Bridge/Timeline/Selection/Screen).
 /// </summary>
 internal interface ISessionSwitchTarget
@@ -42,12 +42,12 @@ internal interface ISessionSwitchTarget
 ///     Session lifecycle behind the REPL (SRP extraction from the runner):
 ///     full-context switches with history replay, quick-switch slots, session
 ///     list sync into the TEA store, and welcome-time chrome seeding (sidebar
-///     identity, slot seeding). Collaborates through <see cref="IReplHost"/>.
+///     identity, slot seeding). Collaborates through <see cref="ITuiCommandSurface"/>.
 ///     The <c>onSwitched</c> hook lets the owner drop cross-cutting state
 ///     (queued prompts) without the manager knowing the prompt pipeline.
 /// </summary>
 internal sealed class SessionSwitchManager(
-    IReplHost host,
+    ITuiCommandSurface host,
     Action onSwitched,
     Action? onSessionApplied = null)
 {
@@ -499,7 +499,7 @@ internal sealed class SessionSwitchManager(
 
         string before = host.SessionModel.Id;
         await new NewSessionCommand()
-            .ExecuteAsync(new ReplCommandContext(host, "new"), ct)
+            .ExecuteAsync(new TuiCommandContext(host, "new"), ct)
             .ConfigureAwait(false);
         if (string.Equals(host.SessionModel.Id, before, StringComparison.Ordinal))
         {
@@ -613,11 +613,11 @@ internal sealed class SessionSwitchManager(
         new HostSwitchTarget(host, this).RefreshSidebarAsync(session, history, ct);
 
     /// <summary>
-    ///     Default <see cref="ISessionSwitchTarget" /> over <see cref="IReplHost" />:
+    ///     Default <see cref="ISessionSwitchTarget" /> over <see cref="ITuiCommandSurface" />:
     ///     owns every host touchpoint (Bridge/Timeline/Selection/Screen/Sidebar/
     ///     Agent) so the coordinator steps stay envy-free (#197).
     /// </summary>
-    private sealed class HostSwitchTarget(IReplHost host, SessionSwitchManager manager) : ISessionSwitchTarget
+    private sealed class HostSwitchTarget(ITuiCommandSurface host, SessionSwitchManager manager) : ISessionSwitchTarget
     {
         public string? CheckGuard(string sessionId)
         {

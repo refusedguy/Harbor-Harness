@@ -2,6 +2,7 @@ using System.Text;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Commands;
 using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;
@@ -72,17 +73,17 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     {
         IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(
             host.Panels.Registry, host._replStore.State, host.SettingsFlow.Current);
-        var items = new List<CommandItem>(ReplCommandRegistry.All.Count + panelRows.Count);
+        var items = new List<CommandItem>(SlashCommandCatalog.All.Count + panelRows.Count);
         AddPalettePanelRows(items, panelRows);
-        foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.PaletteSurface))
+        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Palette))
         {
             items.Add(new CommandItem(
-                descriptor.Id,
-                descriptor.Title,
+                descriptor.Name,
+                descriptor.DisplayTitle,
                 descriptor.Description,
                 descriptor.Shortcut ?? string.Empty,
                 descriptor.Group));
-            AddAliases(descriptor.Aliases, descriptor.Id);
+            AddAliases(descriptor.Aliases, descriptor.Name);
         }
 
         return items;
@@ -110,16 +111,16 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     internal void OpenSlashPalette()
     {
         host._palette.Model.ClearAliases();
-        var items = new List<CommandItem>(ReplCommandRegistry.All.Count);
-        foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.SlashSurface))
+        var items = new List<CommandItem>(SlashCommandCatalog.All.Count);
+        foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Slash))
         {
             items.Add(new CommandItem(
-                descriptor.Id,
-                "/" + descriptor.Id,
+                descriptor.Name,
+                "/" + descriptor.Name,
                 $"{descriptor.Scope} · {descriptor.Description}",
                 string.Empty,
                 string.Empty));
-            AddAliases(descriptor.Aliases, descriptor.Id);
+            AddAliases(descriptor.Aliases, descriptor.Name);
         }
 
         host._palette.Model.PushFrame(new PaletteFrame(
@@ -284,7 +285,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 
         try
         {
-            var outcome = await host.LegacySlash.RunAsync(
+            var outcome = await host.Slashes.DispatchAsync(
                 text,
                 writer,
                 prompt =>
@@ -292,7 +293,8 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
                     captured.Add($"{prompt} — interactive input unavailable in consoleex");
                     return Task.FromResult(string.Empty);
                 },
-                host.Agent, host.SessionModel).ConfigureAwait(false);
+                host.Agent, host.AgentRegistry, host.ConfigStore, host.AuthStore,
+                host.ProviderRegistry, host.SessionModel).ConfigureAwait(false);
 
             if (outcome.ShouldQuit)
             {
@@ -352,14 +354,14 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         // Register, no switch edits (OCP).
         if (host._catalog.TryResolve(item.Id, out var cmd) && cmd is not null)
         {
-            await cmd.ExecuteAsync(new ReplCommandContext(host, item.Id), ct).ConfigureAwait(false);
+            await cmd.ExecuteAsync(new TuiCommandContext(host, item.Id), ct).ConfigureAwait(false);
             return;
         }
 
         string slash = '/' + item.Id;
         try
         {
-            SlashCommandOutcome outcome = await host.LegacySlash.RunAsync(
+            SlashCommandOutcome outcome = await host.Slashes.DispatchAsync(
                 slash,
                 line => { host.Bridge.AppendSystemLine(line); host._wake.Writer.TryWrite(null); },
                 prompt =>
@@ -368,16 +370,17 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
                     host._wake.Writer.TryWrite(null);
                     return Task.FromResult(string.Empty);
                 },
-                host.Agent, host.SessionModel).ConfigureAwait(false);
+                host.Agent, host.AgentRegistry, host.ConfigStore, host.AuthStore,
+                host.ProviderRegistry, host.SessionModel).ConfigureAwait(false);
 
             // #462: the slash palette now lists every registry entry, which
             // includes /exit. Mirror the composer submit path (PromptPipeline)
             // so committing it from the palette actually quits instead of
-            // silently doing nothing. RequestQuit is an explicit IReplHost
+            // silently doing nothing. RequestQuit is an explicit ITuiCommandSurface
             // implementation, hence the interface-typed call.
             if (outcome.ShouldQuit)
             {
-                ((IReplHost)host).RequestQuit(outcome.ExitCode);
+                ((ITuiCommandSurface)host).RequestQuit(outcome.ExitCode);
             }
         }
         catch (Exception ex)

@@ -71,7 +71,7 @@ public class ToolRetryProjectionTests
 
     private static PromptPipeline NewPipeline(StatusViewModel status) =>
         new(new StubHost(status, new RunningAgent()), new ReplCommandCatalog(), NullLogger.Instance,
-            new Lazy<LegacySlashRunner>(static () => null!));
+            null!);
 
     private sealed class RunningAgent : FakeAgentBase
     {
@@ -103,7 +103,7 @@ public class ToolRetryProjectionTests
         }
     }
 
-    private sealed class StubHost(StatusViewModel status, IAgent agent) : IReplHost
+    private sealed class StubHost(StatusViewModel status, IAgent agent) : ITuiCommandSurface
     {
         public IAgent Agent { get; } = agent;
         public Session SessionModel { get; set; } = null!;
@@ -137,5 +137,15 @@ public class ToolRetryProjectionTests
         public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
+        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
+        public bool HasProviderAuthModal => false;
+        public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
+        public bool HasSettingsOverlay => false;
+        public void OpenSettings() { }
+        public void ToggleSettings() { }
+        public bool HasModelPicker => false;
+        public Task OpenModelPickerAsync(CancellationToken ct) => Task.CompletedTask;
+        public string CurrentSessionId => string.Empty;
+        public Task<bool> TryOpenSessionPickerAsync(CancellationToken ct) => Task.FromResult(false);
     }
 }

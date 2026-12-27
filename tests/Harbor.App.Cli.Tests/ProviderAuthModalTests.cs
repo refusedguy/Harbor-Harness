@@ -77,7 +77,7 @@ public sealed class ProviderAuthModalTests
         var store = new MemoryAuthConfigStore();
         using var rig = CreateRig(store);
         await new ProvidersCommand().ExecuteAsync(
-            new ReplCommandContext((IReplHost)rig.Runner, "providers"), CancellationToken.None);
+            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "providers"), CancellationToken.None);
 
         await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsTrue();
         ProviderAuthOverlay overlay = rig.Runner.Overlays.ProviderAuth.Overlay;
@@ -111,7 +111,7 @@ public sealed class ProviderAuthModalTests
         var store = new MemoryAuthConfigStore { FailWrites = true };
         using var rig = CreateRig(store);
         await new ProvidersCommand().ExecuteAsync(
-            new ReplCommandContext((IReplHost)rig.Runner, "providers"), CancellationToken.None);
+            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "providers"), CancellationToken.None);
         ProviderAuthOverlay overlay = rig.Runner.Overlays.ProviderAuth.Overlay;
 
         await rig.Runner.Input.HandleInputAsync(
@@ -138,7 +138,7 @@ public sealed class ProviderAuthModalTests
         var store = new MemoryAuthConfigStore();
         using var rig = CreateRig(store);
         await new ProvidersCommand().ExecuteAsync(
-            new ReplCommandContext((IReplHost)rig.Runner, "providers"), CancellationToken.None);
+            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "providers"), CancellationToken.None);
         var launcher = new NoopLauncher();
         rig.Runner.Overlays.ProviderAuth.Overlay.UrlLauncher = launcher;
 
@@ -167,7 +167,7 @@ public sealed class ProviderAuthModalTests
         var store = new MemoryAuthConfigStore();
         using var rig = CreateRig(store);
         await new AuthCommand().ExecuteAsync(
-            new ReplCommandContext((IReplHost)rig.Runner, "auth"), CancellationToken.None);
+            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "auth"), CancellationToken.None);
         await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         PaletteKeys.Type(rig.Runner._palette, "set");
         _ = rig.Runner._palette.HandleKey(Enter());

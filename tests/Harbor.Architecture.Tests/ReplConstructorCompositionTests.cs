@@ -225,7 +225,7 @@ public sealed class ReplConstructorCompositionTests
     ///     <c>ITerminalModeController</c> this OS needs. Two names, each justified
     ///     where it is declared, is the honest shape.
     /// </summary>
-    private static readonly string[] SlashLayerTypes = [DispatcherType, AdapterType];
+    private static readonly string[] SlashLayerTypes = [DispatcherType];
 
     /// <summary>
     ///     The composition root for the REPL: the one place allowed to build the

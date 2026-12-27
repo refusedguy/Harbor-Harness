@@ -12,15 +12,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 /// user prompt through the store's append-only rewind (which sets the rewind
 /// trail and the <c>HasRewinds</c> cache invalidation path).
 /// </summary>
-internal sealed class UndoCommand : IReplCommand
+internal sealed class UndoCommand : ITuiCommand
 {
-    public string Id => "undo";
-    public IReadOnlyList<string> Aliases => ["rewind"];
-    public string Title => "Undo";
-    public string Description => "undo the last turn (rewind the session surface)";
-    public string Group => "Sessions";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;

@@ -17,7 +17,7 @@ implementations.
 
 | Subfolder | Contents |
 |-----------|----------|
-| `Commands/` | `SlashCommandCatalog`, `SlashCommandDefinition`, `CommandSource` and `CommandSourceLabels` - the canonical slash-command vocabulary and provenance labels. |
+| `Commands/` | The single command metadata catalog (`SlashCommandCatalog`, `SlashCommandDefinition`, `CommandMetadata`, `CommandSource`/`CommandSourceLabels`), the renderer-neutral `CommandContext`/`ICommandPorts`/`IHarborCommand` seam, `SlashCommandOutcome` and the moved app command handlers under `Handlers/` (`HelpCommand`, `ExitCommand`, `VimCommand`, `ThemeCommand`, `ToggleSidebarCommand`, `BoopCommand`, `QueueCommand`, `ContextCommand`, `EditorCommand`, `CloseOtherTabsCommand`, `DiagnosticsCommand`). |
 | `Configuration/` | `ICommonConfigModelRefReader` - read-only port over the one provider/model reference session bootstrap needs. |
 | `Forking/` | `ISessionForker` and `SessionForked` - narrow port over the core session fork operation. |
 | `Navigation/` | `IWorkspaceCommands` and `OverlayIds` - Harbor workspace command and overlay identifier contracts. |
@@ -32,8 +32,14 @@ implementations.
 
 ## Public API
 
-- `SlashCommandCatalog.All`, `.Invocations` and `.Find(text)`, plus
-  `SlashCommandDefinition` and `CommandSource`.
+- `SlashCommandCatalog.All`, `.Invocations`, `.Find(text)`, `.Require(text)`,
+  `.ForSurface(CommandSurface)` and the `.SlashCommands`/`.PaletteCommands` views,
+  plus `SlashCommandDefinition` (name, aliases, title, description, scope,
+  surface, group, shortcut, argument suggestions, provenance), `CommandSource`
+  and `CommandSourceLabels`.
+- `CommandContext`, `ICommandPorts`, `IHarborCommand`, `SlashCommandOutcome` and
+  the renderer-neutral `Handlers/*` commands dispatch through the UI store and
+  host ports; TUI-only commands register through the CLI's TUI adapter seam.
 - `ICommonConfigModelRefReader.ReadModelRefAsync(CancellationToken)` returns
   `Task<Maybe<ModelRef>>`.
 - `ISessionForker.ForkAsync(sessionId, upToMessageId, title, ct)` returns
@@ -84,6 +90,7 @@ using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Strings;
 
 SlashCommandDefinition? help = SlashCommandCatalog.Find("/help");
+bool onSlash = help?.Allows(CommandSurface.Slash) ?? false;
 string title = UiStrings.Get("Settings_Title", "en");
 ```
 
@@ -115,8 +122,6 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
 
 - Non-packable product layer: not a reusable NuGet package and not shipped to
   external consumers.
-- `SlashCommandCatalog` remains the single command registry until the ADR-088
-  S1 metadata registry unifies help and palette surfaces.
 - Harbor view-model types moved here in ADR-088 F4; the remaining generic
   `Harbor.Ui.Framework.ViewModels` base and the generic TEA engine in
   `Harbor.Ui.Framework.State` stay there.

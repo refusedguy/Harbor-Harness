@@ -277,16 +277,16 @@ absent surface to a plausible lie.
 
 ## 4. Command — the REPL slash palette
 
-**The convention.** A slash command is an object, not a `switch` arm.
-Contract: `apps/Harbor.App.Cli/Repl/Commands/IReplCommand.cs::IReplCommand` — `Id`,
-`Aliases`, `Title`, `Description`, `Group`, `ExecuteAsync`. Registry:
-`ReplCommandCatalog.cs::ReplCommandCatalog` — an `OrdinalIgnoreCase` dictionary, one
-registration point, and `GetAll()` returning `Distinct()` so alias expansion does
-not duplicate a command.
-
-18 implementations live beside it. The catalog's own doc comment
-(`:1-8`) says what it replaced: "two mirrored 12-branch switches in
-CellForgeReplRunner (ExecutePaletteCommandAsync/SubmitAsync)".
+**The convention.** A command is an object plus one metadata row, not a `switch`
+arm. Metadata lives in `src/Harbor.Ui.App/Commands/SlashCommandCatalog.cs`
+(`SlashCommandDefinition`: name, aliases, title, description, scope, surface,
+group, shortcut, argument hints, provenance); `/help`, autocomplete and the palette
+all project that single table. Renderer-neutral handlers live in
+`Harbor.Ui.App.Commands.Handlers` behind `IHarborCommand`/`CommandContext` and
+`ICommandPorts`; TUI-only commands implement the CLI's `ITuiCommand` adapter
+seam and resolve through `ReplCommandCatalog.cs::ReplCommandCatalog` — an
+`OrdinalIgnoreCase` dictionary, one registration point, and `GetAll()` returning
+`Distinct()` so alias expansion does not duplicate a command.
 
 **AOT-friendly by construction**: plain `Task`, no reflection, no
 `Spectre.Console.Cli`. `IReplCommand` is `internal` — deliberately; a plugin

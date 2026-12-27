@@ -6,15 +6,10 @@ using Harbor.Tui.CellForge.Widgets;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Auth menu: list / set / remove API keys (set uses an input frame).</summary>
-internal sealed class AuthCommand : IReplCommand
+internal sealed class AuthCommand : ITuiCommand
 {
-    public string Id => "auth";
-    public IReadOnlyList<string> Aliases => ["key"];
-    public string Title => "Auth";
-    public string Description => "manage provider API keys";
-    public string Group => "Config";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -32,7 +27,7 @@ internal sealed class AuthCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private static async Task HandleMenuAsync(IReplHost host, CommandItem item, CancellationToken ct)
+    private static async Task HandleMenuAsync(ITuiCommandSurface host, CommandItem item, CancellationToken ct)
     {
         if (item.Id == "list")
         {
@@ -52,7 +47,7 @@ internal sealed class AuthCommand : IReplCommand
         }
     }
 
-    private static async Task ListKeysAsync(IReplHost host, CancellationToken ct)
+    private static async Task ListKeysAsync(ITuiCommandSurface host, CancellationToken ct)
     {
         var authStore = host.AuthStore;
         var keysResult = await authStore.ListApiKeysAsync(ct).ConfigureAwait(false);
@@ -74,7 +69,7 @@ internal sealed class AuthCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static async Task ShowResetListAsync(IReplHost host, CancellationToken ct)
+    private static async Task ShowResetListAsync(ITuiCommandSurface host, CancellationToken ct)
     {
         var authStore = host.AuthStore;
         var keysResult = await authStore.ListApiKeysAsync(ct).ConfigureAwait(false);
@@ -96,7 +91,7 @@ internal sealed class AuthCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static async Task RemoveKeyAsync(IReplHost host, AuthStore authStore, CommandItem providerItem, CancellationToken ct)
+    private static async Task RemoveKeyAsync(ITuiCommandSurface host, AuthStore authStore, CommandItem providerItem, CancellationToken ct)
     {
         var result = await authStore.RemoveApiKeyAsync(providerItem.Id, ct).ConfigureAwait(false);
         host.Bridge.AppendSystemLine(result.IsSuccess
@@ -106,12 +101,12 @@ internal sealed class AuthCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static async Task ShowSetListAsync(IReplHost host, CancellationToken ct)
+    private static async Task ShowSetListAsync(ITuiCommandSurface host, CancellationToken ct)
     {
-        if (host is IProviderAuthHost authHost)
+        if (host.HasProviderAuthModal)
         {
             host.Palette.Model.Hide();
-            await authHost.OpenProviderAuthAsync(null, ct).ConfigureAwait(false);
+            await host.OpenProviderAuthAsync(null, ct).ConfigureAwait(false);
             host.WakeUp();
             return;
         }
@@ -126,7 +121,7 @@ internal sealed class AuthCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static Task ShowKeyInput(IReplHost host, CommandItem providerItem)
+    private static Task ShowKeyInput(ITuiCommandSurface host, CommandItem providerItem)
     {
         var authStore = host.AuthStore;
         host.Palette.Model.PushFrame(new PaletteFrame(
@@ -139,7 +134,7 @@ internal sealed class AuthCommand : IReplCommand
         return Task.CompletedTask;
     }
 
-    private static async Task SaveKeyAsync(IReplHost host, AuthStore authStore, string providerId, string key, CancellationToken ct)
+    private static async Task SaveKeyAsync(ITuiCommandSurface host, AuthStore authStore, string providerId, string key, CancellationToken ct)
     {
         var result = await authStore.SetApiKeyAsync(providerId, key, ct).ConfigureAwait(false);
         host.Bridge.AppendSystemLine(result.IsSuccess

@@ -11,22 +11,16 @@ using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Model switcher: provider/model list → config update → agent rebind.</summary>
-internal sealed class ModelCommand : IReplCommand
+internal sealed class ModelCommand : ITuiCommand
 {
-    public string Id => "model";
-    public IReadOnlyList<string> Aliases => ["m"];
-    public string Title => "Model";
-    public string Description => "switch LLM model";
-    public string Group => "Runtime";
-    public string? Shortcut => "Ctrl+X m";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
-        if (host is IModelPickerHost picker)
+        if (host.HasModelPicker)
         {
-            await picker.OpenModelPickerAsync(ct).ConfigureAwait(false);
+            await host.OpenModelPickerAsync(ct).ConfigureAwait(false);
             return;
         }
 
@@ -66,7 +60,7 @@ internal sealed class ModelCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static async Task ApplyModelAsync(IReplHost host, CommandItem item, CancellationToken ct)
+    private static async Task ApplyModelAsync(ITuiCommandSurface host, CommandItem item, CancellationToken ct)
     {
         string providerId = !string.IsNullOrEmpty(item.Group) ? item.Group : host.SessionModel.ProviderId;
         string modelId = item.Id;

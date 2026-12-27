@@ -110,8 +110,7 @@ public sealed class SlashResultChannelTests
     private static readonly string[] ScopeMarkerFiles =
     [
         Path.Combine("apps", "Harbor.App.Cli", "Repl", "SlashCommandDispatcher.cs"),
-        Path.Combine("apps", "Harbor.App.Cli", "Repl", "SlashCommandOutcome.cs"),
-        Path.Combine("apps", "Harbor.App.Cli", "Repl", "LegacySlashRunner.cs"),
+        Path.Combine("src", "Harbor.Ui.App", "Commands", "SlashCommandOutcome.cs"),
         Path.Combine("apps", "Harbor.App.Cli", "Commands", "AuthCommand.cs"),
     ];
 

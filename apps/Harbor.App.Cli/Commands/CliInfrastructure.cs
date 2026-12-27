@@ -79,9 +79,8 @@ internal static class CliInfrastructure
         // LegacySlashRunner.FromServices built a SECOND one through
         // services.GetRequiredService that nothing ever called. Two wirings of one
         // type: one dead, one a service locator (#470's shape, third file).
-        LegacySlashRunner legacySlash = CreateLegacySlashRunner(
+        SlashCommandDispatcher slashes = CreateHostSlashDispatcher(
             services, services.GetRequiredService<ISessionStore>());
-        SlashCommandDispatcher slashes = legacySlash.Dispatcher;
 
         return new ReplRunner(
             services.GetRequiredService<ILogger<ReplRunner>>(),
@@ -95,7 +94,6 @@ internal static class CliInfrastructure
             services.GetRequiredService<IAgentRegistry>(),
             services.GetRequiredService<IProviderRegistry>(),
             slashes,
-            legacySlash,
             services.GetRequiredService<ILoggerFactory>(),
             services.GetService<Harbor.Hosting.PluginReloadService>(),
             services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
@@ -106,12 +104,13 @@ internal static class CliInfrastructure
     }
 
     /// <summary>
-    ///     Build the slash layer once, in the composition root, for the given
+    ///     Build the slash dispatcher once, in the composition root, for the given
     ///     session store. Reused by the in-process REPL and by <c>harbor attach</c>.
     /// </summary>
-    internal static LegacySlashRunner CreateLegacySlashRunner(IServiceProvider services, ISessionStore sessionStore)
+    internal static SlashCommandDispatcher CreateHostSlashDispatcher(
+        IServiceProvider services, ISessionStore sessionStore)
     {
-        SlashCommandDispatcher slashes = CreateSlashDispatcher(
+        return CreateSlashDispatcher(
             services.GetRequiredService<ILogger<SlashCommandDispatcher>>(),
             services.GetRequiredService<IToolRegistry>(),
             sessionStore,
@@ -121,33 +120,22 @@ internal static class CliInfrastructure
             services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
             SkillFreshnessStartup.RefreshCommand(services),
             SkillFreshnessStartup.UpdateCommand(services));
-        return CreateLegacySlashRunner(
-            slashes,
-            services.GetRequiredService<IAgentRegistry>(),
-            services.GetRequiredService<IConfigStore>(),
-            services.GetRequiredService<AuthStore>(),
-            services.GetRequiredService<IProviderRegistry>());
     }
 
     /// <summary>
     ///     Thin attach composition: the same slash layer over client-side
     ///     adapters, without registering daemon registries in the container.
     /// </summary>
-    internal static LegacySlashRunner CreateThinClientLegacySlashRunner(
+    internal static SlashCommandDispatcher CreateThinClientSlashDispatcher(
         ILogger<SlashCommandDispatcher> logger,
         IToolRegistry tools,
         ISessionStore sessionStore,
         OnboardingWizard wizard,
-        IPermissionService permissions,
-        IAgentRegistry agents,
-        IConfigStore config,
-        AuthStore auth,
-        IProviderRegistry providers)
+        IPermissionService permissions)
     {
-        SlashCommandDispatcher slashes = CreateSlashDispatcher(
+        return CreateSlashDispatcher(
             logger, tools, sessionStore, wizard, permissions,
             pluginReload: null, rendererPipeline: null, skillRefresh: null, skillUpdate: null);
-        return CreateLegacySlashRunner(slashes, agents, config, auth, providers);
     }
 
     private static SlashCommandDispatcher CreateSlashDispatcher(
@@ -170,14 +158,6 @@ internal static class CliInfrastructure
             rendererPipeline,
             skillRefresh,
             skillUpdate);
-
-    private static LegacySlashRunner CreateLegacySlashRunner(
-        SlashCommandDispatcher slashes,
-        IAgentRegistry agents,
-        IConfigStore config,
-        AuthStore auth,
-        IProviderRegistry providers) =>
-        new LegacySlashRunner(slashes, agents, config, auth, providers);
 
     /// <summary>
     ///     Build the optional CellForge services bundle from the host container.

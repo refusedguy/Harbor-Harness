@@ -27,11 +27,12 @@ namespace Harbor.App.Cli.Tests;
 /// </summary>
 public class ConfigCommandPaletteHumanizationTests
 {
-    private sealed class FakeHost : IReplHost, ISettingsOverlayHost
+    private sealed class FakeHost : ITuiCommandSurface
     {
         public int OpenSettingsCalls { get; private set; }
         public int ToggleSettingsCalls { get; private set; }
 
+        public bool HasSettingsOverlay => true;
         public void OpenSettings() => OpenSettingsCalls++;
 
         public void ToggleSettings() => ToggleSettingsCalls++;
@@ -68,6 +69,13 @@ public class ConfigCommandPaletteHumanizationTests
         public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
+        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
+        public bool HasProviderAuthModal => false;
+        public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
+        public bool HasModelPicker => false;
+        public Task OpenModelPickerAsync(CancellationToken ct) => Task.CompletedTask;
+        public string CurrentSessionId => string.Empty;
+        public Task<bool> TryOpenSessionPickerAsync(CancellationToken ct) => Task.FromResult(false);
     }
 
     [Test]
@@ -76,7 +84,7 @@ public class ConfigCommandPaletteHumanizationTests
         var host = new FakeHost();
         var command = new ConfigCommand();
 
-        await command.ExecuteAsync(new ReplCommandContext(host, "config"), CancellationToken.None);
+        await command.ExecuteAsync(new TuiCommandContext(host, "config"), CancellationToken.None);
 
         // Menu frame: view / set / path. Select "Set Option" and commit it to
         // drill into the key list the same way the live palette does.
@@ -107,7 +115,7 @@ public class ConfigCommandPaletteHumanizationTests
         var host = new FakeHost();
         var command = new ConfigCommand();
 
-        await command.ExecuteAsync(new ReplCommandContext(host, "config"), CancellationToken.None);
+        await command.ExecuteAsync(new TuiCommandContext(host, "config"), CancellationToken.None);
 
         var settingsRow = host.Palette.Model.Results.Single(r => r.Id == "settings");
         await Assert.That(settingsRow.Title).IsEqualTo("Settings");

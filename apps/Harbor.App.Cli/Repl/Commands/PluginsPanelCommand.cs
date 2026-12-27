@@ -15,18 +15,12 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     output stays textual (<c>harbor plugin list</c> and the legacy
 ///     <c>/plugins</c> dispatcher path are untouched).
 /// </summary>
-internal sealed class PluginsPanelCommand : IReplCommand
+internal sealed class PluginsPanelCommand : ITuiCommand
 {
     /// <summary>Suffix marking a disabled plugin source (loader glob skips it).</summary>
     internal const string DisabledSuffix = ".disabled";
 
-    public string Id => "plugins";
-    public IReadOnlyList<string> Aliases => ["plugin"];
-    public string Title => "Plugins";
-    public string Description => "list installed plugins, toggle enable/disable";
-    public string Group => "Config";
-
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -56,7 +50,7 @@ internal sealed class PluginsPanelCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static void PushPanel(IReplHost host, Harbor.Hosting.PluginReloadService reload)
+    private static void PushPanel(ITuiCommandSurface host, Harbor.Hosting.PluginReloadService reload)
     {
         var installed = reload.ListInstalled();
         var seeds = new List<PluginSeed>(installed.Count);
@@ -88,7 +82,7 @@ internal sealed class PluginsPanelCommand : IReplCommand
     }
 
     private static Task ToggleAsync(
-        IReplHost host, Harbor.Hosting.PluginReloadService reload, CommandItem selected, CancellationToken ct)
+        ITuiCommandSurface host, Harbor.Hosting.PluginReloadService reload, CommandItem selected, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         string current = selected.Id;
@@ -130,7 +124,7 @@ internal sealed class PluginsPanelCommand : IReplCommand
         return disabling ? current + DisabledSuffix : current[..^DisabledSuffix.Length];
     }
 
-    private static void Refresh(IReplHost host, Harbor.Hosting.PluginReloadService reload)
+    private static void Refresh(ITuiCommandSurface host, Harbor.Hosting.PluginReloadService reload)
     {
         // Re-push instead of mutating: frames are immutable, and hiding first
         // keeps Esc closing a fresh panel instead of a stale stacked one.

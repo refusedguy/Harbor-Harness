@@ -275,21 +275,15 @@ public class AttachTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var legacySlash = new LegacySlashRunner(
-            new SlashCommandDispatcher(
+        var slashes = new SlashCommandDispatcher(
                 NullLogger<SlashCommandDispatcher>.Instance,
                 new FakeToolRegistry(),
                 sessionStore,
                 new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
-            agentRegistry,
-            configStore,
-            authStore,
-            providerRegistry);
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, eventBus, remoteAgent,
-                legacySlash, NullLogger<CellForgeReplRunner>.Instance),
+                configStore, providerRegistry, agentRegistry, authStore, eventBus, remoteAgent, slashes, NullLogger<CellForgeReplRunner>.Instance),
             new CellForgeOptionalServices(sessionStore, null, null, null, null, null, null, null),
             new CellForgeScreens(
                 screenSession, screen, bridge, input, backend,

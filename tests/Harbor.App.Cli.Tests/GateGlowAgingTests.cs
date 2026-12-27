@@ -391,22 +391,16 @@ public sealed class GateGlowAgingTests
             new MemoryStream(Encoding.UTF8.GetBytes(string.Empty)),
             new TerminalInputSourceOptions { SizeProvider = () => (Cols, Rows) });
 
-        var legacySlash = new LegacySlashRunner(
-            new SlashCommandDispatcher(
+        var slashes = new SlashCommandDispatcher(
                 NullLogger<SlashCommandDispatcher>.Instance,
                 new FakeToolRegistry(),
                 new FakeSessionStore(),
                 new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
-            agentRegistry,
-            configStore,
-            authStore,
-            providerRegistry);
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
 
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent,
-                legacySlash, NullLogger<CellForgeReplRunner>.Instance),
+                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
             new CellForgeOptionalServices(null, null, null, null, null, null, null, null),
             new CellForgeScreens(
                 screen, chatScreen, bridge, input, backend,

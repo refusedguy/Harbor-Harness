@@ -64,6 +64,7 @@
 // so the `IsFailure` assertions here are the same signal `echo $?` reads. That
 // is asserted directly in `RefusedValue_ReturnsFailure_WhichIsTheExitCode`.
 
+using Harbor.Ui.App.Commands;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
@@ -434,7 +435,7 @@ public class ConfigSetValueReportingTests
     private static async Task<List<string>> CaptureAsync(
         SlashCommandDispatcher dispatcher, IConfigStore config, string input, List<string> lines)
     {
-        SlashCommandOutcome outcome = await dispatcher.HandleCoreAsync(
+        SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
             input,
             writer: lines.Add,
             reader: _ => Task.FromResult(string.Empty),

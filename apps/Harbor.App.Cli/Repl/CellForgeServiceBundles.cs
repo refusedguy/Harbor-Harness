@@ -25,7 +25,7 @@ internal sealed record CellForgeCoreServices(
     AuthStore AuthStore,
     IEventBus EventBus,
     IAgent Agent,
-    LegacySlashRunner LegacySlash,
+    SlashCommandDispatcher Slashes,
     ILogger Logger);
 
 /// <summary>

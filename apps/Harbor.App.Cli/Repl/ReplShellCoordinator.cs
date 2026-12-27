@@ -570,7 +570,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
                 Hint = "New session";
                 ActiveIcon = "new";
                 await new NewSessionCommand()
-                    .ExecuteAsync(new ReplCommandContext(host, "new"), ct).ConfigureAwait(false);
+                    .ExecuteAsync(new TuiCommandContext(host, "new"), ct).ConfigureAwait(false);
                 return true;
             case ShellSidebarZone.Search:
                 ActiveIcon = "search";
@@ -639,7 +639,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
                 ActiveIcon = "update";
                 Hint = "About · update available";
                 await new AboutCommand()
-                    .ExecuteAsync(new ReplCommandContext(host, "about"), ct).ConfigureAwait(false);
+                    .ExecuteAsync(new TuiCommandContext(host, "about"), ct).ConfigureAwait(false);
                 return true;
             default:
                 return false;

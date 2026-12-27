@@ -120,16 +120,12 @@ internal static class AttachRunner
                 providers: clientProviders,
                 agents: clientAgents);
 
-            LegacySlashRunner legacySlash = CliInfrastructure.CreateThinClientLegacySlashRunner(
+            SlashCommandDispatcher slashes = CliInfrastructure.CreateThinClientSlashDispatcher(
                 loggerFactory.CreateLogger<SlashCommandDispatcher>(),
                 clientTools,
                 sessionStore,
                 onboarding,
-                permissionService,
-                clientAgents,
-                configStore,
-                authStore,
-                clientProviders);
+                permissionService);
 
             ITerminalModeController modeController =
                 services.GetService<ITerminalModeController>()
@@ -143,7 +139,7 @@ internal static class AttachRunner
                     authStore,
                     runtime.EventBus,
                     attachAgent,
-                    legacySlash,
+                    slashes,
                     loggerFactory.CreateLogger<CellForgeReplRunner>()),
                 CliInfrastructure.CreateCellForgeOptionalServices(services, sessionStore),
                 builtScreens,

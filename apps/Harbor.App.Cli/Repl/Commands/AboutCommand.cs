@@ -10,15 +10,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     live update state with explicit Check now / Install actions. Palette
 ///     only; slash input for it is rejected with the Ctrl+P redirect.
 /// </summary>
-internal sealed class AboutCommand : IReplCommand
+internal sealed class AboutCommand : ITuiCommand
 {
-    public string Id => "about";
-    public IReadOnlyList<string> Aliases => ["updates"];
-    public string Title => "About";
-    public string Description => "version, install info, and updates";
-    public string Group => "App";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         Show(ctx.Host);
@@ -27,7 +22,7 @@ internal sealed class AboutCommand : IReplCommand
     }
 
     /// <summary>Pushes or refreshes the About frame on the host palette.</summary>
-    internal static void Show(IReplHost host)
+    internal static void Show(ITuiCommandSurface host)
     {
         Ensure.NotNull(host);
         if (IsAboutOpen(host))
@@ -46,7 +41,7 @@ internal sealed class AboutCommand : IReplCommand
     }
 
     /// <summary>Rebuilds the frame items when the update state changed while the view is open.</summary>
-    internal static void Refresh(IReplHost host)
+    internal static void Refresh(ITuiCommandSurface host)
     {
         if (!IsAboutOpen(host))
         {
@@ -56,14 +51,13 @@ internal sealed class AboutCommand : IReplCommand
         host.Palette.Model.RefreshItems(BuildItems(host));
     }
 
-    private static UpdateService UpdateOf(IReplHost host) =>
-        host is IUpdateHost updateHost ? updateHost.Update : UpdateService.Inert;
+    private static UpdateService UpdateOf(ITuiCommandSurface host) => host.Update;
 
-    private static bool IsAboutOpen(IReplHost host) =>
+    private static bool IsAboutOpen(ITuiCommandSurface host) =>
         host.Palette.Model.Visible
         && string.Equals(host.Palette.Model.CurrentBreadcrumb, "about", StringComparison.Ordinal);
 
-    internal static IReadOnlyList<CommandItem> BuildItems(IReplHost host)
+    internal static IReadOnlyList<CommandItem> BuildItems(ITuiCommandSurface host)
     {
         UpdateService update = UpdateOf(host);
         UpdateSnapshot snapshot = update.Snapshot;
@@ -135,7 +129,7 @@ internal sealed class AboutCommand : IReplCommand
         return items;
     }
 
-    private static async Task HandleCommitAsync(IReplHost host, CommandItem item, CancellationToken ct)
+    private static async Task HandleCommitAsync(ITuiCommandSurface host, CommandItem item, CancellationToken ct)
     {
         if (string.Equals(item.Id, "about:check", StringComparison.Ordinal))
         {

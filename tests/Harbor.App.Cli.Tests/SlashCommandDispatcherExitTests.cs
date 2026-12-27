@@ -1,3 +1,4 @@
+using Harbor.Ui.App.Commands;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
@@ -44,9 +45,10 @@ public class SlashCommandDispatcherExitTests
     private static async Task<SlashCommandOutcome> DispatchAsync(string input)
     {
         var dispatcher = CreateDispatcher();
-        return await dispatcher.HandleAsync(
+        return await dispatcher.DispatchAsync(
             input,
-            new FakeRenderer(),
+            _ => { },
+            _ => Task.FromResult(string.Empty),
             new FakeAgent(),
             new FakeAgentRegistry(),
             new JsonConfigStore(),
@@ -105,9 +107,10 @@ public class SlashCommandDispatcherExitTests
             new OnboardingWizard(configStore, new AuthStore(configStore)),
             new PermissionService(agents, NullLogger<PermissionService>.Instance));
 
-        SlashCommandOutcome outcome = await dispatcher.HandleAsync(
+        SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
             "/help",
-            new FaultingWriterRenderer(),
+            _ => throw new InvalidOperationException("renderer writer is down"),
+            _ => Task.FromResult(string.Empty),
             new FakeAgent(),
             agents,
             configStore,
@@ -116,15 +119,6 @@ public class SlashCommandDispatcherExitTests
             Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"));
 
         await Assert.That(outcome.ShouldQuit).IsFalse();
-
-        // TaskFireAndForget's observer runs on the thread pool; wait for it.
-        for (int attempt = 0;
-             attempt < 200 && !logger.Capture.DetailedEntries.Any(static entry => entry.EventId == WriterFaultedEventId);
-             attempt++)
-        {
-            await Task.Delay(10);
-        }
-
         await Assert.That(logger.Capture.DetailedEntries.Any(static entry => entry.EventId == WriterFaultedEventId)).IsTrue()
             .Because("the slash writer fault must reach SlashCommandDispatcherLog.WriterFaulted instead of vanishing");
     }
@@ -132,57 +126,7 @@ public class SlashCommandDispatcherExitTests
     private const int WriterFaultedEventId = 7;
 
     // ── Minimal fakes: the quit path touches no dependencies, but the handler
-    //    signature requires instances. /help exercises the renderer writer. ──
-
-    private sealed class FakeRenderer : ITuiRenderer
-    {
-        public ITuiRenderContext Context { get; } = new CaptureRenderContext();
-
-        public ViewRegistry Views { get; } = new();
-
-        public ViewModelRegistry ViewModels { get; } = new();
-
-        public Task<Result> InitializeAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
-
-        public Task RenderAsync(AgentEvent @event, CancellationToken ct = default) => Task.CompletedTask;
-
-        public Task<Maybe<string>> ReadLineAsync(string prompt, CancellationToken ct = default) =>
-            Task.FromResult(Maybe.From(string.Empty));
-
-        public Task<Result> WriteAsync(string text, CancellationToken ct = default) => Task.FromResult(Result.Success());
-
-        public Task<Result> WriteLineAsync(string? text = null, CancellationToken ct = default) =>
-            Task.FromResult(Result.Success());
-
-        public Task<Result> ClearAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
-
-        public void Dispose() { }
-    }
-
-    private sealed class FaultingWriterRenderer : ITuiRenderer
-    {
-        public ITuiRenderContext Context { get; } = new CaptureRenderContext();
-
-        public ViewRegistry Views { get; } = new();
-
-        public ViewModelRegistry ViewModels { get; } = new();
-
-        public Task<Result> InitializeAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
-
-        public Task RenderAsync(AgentEvent @event, CancellationToken ct = default) => Task.CompletedTask;
-
-        public Task<Maybe<string>> ReadLineAsync(string prompt, CancellationToken ct = default) =>
-            Task.FromResult(Maybe.From(string.Empty));
-
-        public Task<Result> WriteAsync(string text, CancellationToken ct = default) => Task.FromResult(Result.Success());
-
-        public Task<Result> WriteLineAsync(string? text = null, CancellationToken ct = default) =>
-            Task.FromException<Result>(new InvalidOperationException("renderer writer is down"));
-
-        public Task<Result> ClearAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
-
-        public void Dispose() { }
-    }
+    //    signature requires instances. ──
 
     private sealed class FakeAgent : FakeAgentBase
     {

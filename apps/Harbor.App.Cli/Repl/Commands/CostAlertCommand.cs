@@ -8,15 +8,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     threshold in the chat timeline. The frame loop then warns when a
 ///     <c>SessionStatsEvent</c> pushes spend past it.
 /// </summary>
-internal sealed class CostAlertCommand(CostAlertMonitor monitor) : IReplCommand
+internal sealed class CostAlertCommand(CostAlertMonitor monitor) : ITuiCommand
 {
-    public string Id => "cost-alert";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Cost Alert";
-    public string Description => "warn when session spend exceeds a threshold";
-    public string Group => "Config";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;

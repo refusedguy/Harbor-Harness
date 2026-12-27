@@ -38,7 +38,7 @@ public class CopyCollapseCommandTests
         runner.Screen.Timeline.Timeline.Append(answer);
         int beforeCount = runner.Screen.Timeline.Timeline.Count;
 
-        await new CopyCommand().ExecuteAsync(new ReplCommandContext((IReplHost)runner, "copy"), CancellationToken.None);
+        await new CopyCommand().ExecuteAsync(new TuiCommandContext((ITuiCommandSurface)runner, "copy"), CancellationToken.None);
 
         await Assert.That(runner.Screen.Timeline.Timeline.Count).IsEqualTo(beforeCount);
         await Assert.That(backend.Text).Contains(Harbor.Tui.CellForge.Rendering.Osc52Clipboard.Encode(full));
@@ -104,7 +104,7 @@ public class CopyCollapseCommandTests
         timeline.Append(notice);
         _ = timeline.PrepareFrame(Cols, 40);
 
-        await new ExpandAllCommand().ExecuteAsync(new ReplCommandContext((IReplHost)runner, "expand-all"), CancellationToken.None);
+        await new ExpandAllCommand().ExecuteAsync(new TuiCommandContext((ITuiCommandSurface)runner, "expand-all"), CancellationToken.None);
         await Assert.That(user.IsExpanded).IsTrue();
         await Assert.That(answer.IsExpanded).IsTrue();
         await Assert.That(notice.IsExpanded).IsFalse();
@@ -113,7 +113,7 @@ public class CopyCollapseCommandTests
         timeline.Paint(TestRender.Buffer(Cols, 40), new Rect(0, 0, Cols, 40));
         await Assert.That(answer.IsExpanded).IsTrue();
 
-        await new CollapseAllCommand().ExecuteAsync(new ReplCommandContext((IReplHost)runner, "collapse-all"), CancellationToken.None);
+        await new CollapseAllCommand().ExecuteAsync(new TuiCommandContext((ITuiCommandSurface)runner, "collapse-all"), CancellationToken.None);
         await Assert.That(user.IsExpanded).IsFalse();
         await Assert.That(answer.IsExpanded).IsFalse();
         await Assert.That(notice.IsExpanded).IsFalse();
@@ -180,22 +180,16 @@ public class CopyCollapseCommandTests
         var input = new TerminalInputSource(
             new MemoryStream(Encoding.UTF8.GetBytes(string.Empty)),
             new TerminalInputSourceOptions { SizeProvider = () => (Cols, Rows) });
-        var legacySlash = new LegacySlashRunner(
-            new SlashCommandDispatcher(
+        var slashes = new SlashCommandDispatcher(
                 NullLogger<SlashCommandDispatcher>.Instance,
                 new FakeToolRegistry(),
                 new FakeSessionStore(),
                 new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
-            agentRegistry,
-            configStore,
-            authStore,
-            providerRegistry);
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
 
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent,
-                legacySlash, NullLogger<CellForgeReplRunner>.Instance),
+                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
             new CellForgeOptionalServices(null, null, null, null, null, null, null, null),
             new CellForgeScreens(
                 screenSession, screen, bridge, input, backend,

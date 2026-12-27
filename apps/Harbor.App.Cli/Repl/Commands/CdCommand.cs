@@ -12,15 +12,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     the session's directory and project id (persisted when a store is wired),
 ///     and refresh the sidebar.
 /// </summary>
-internal sealed class CdCommand : IReplCommand
+internal sealed class CdCommand : ITuiCommand
 {
-    public string Id => "cd";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Change Directory";
-    public string Description => "change the session working directory";
-    public string Group => "Sessions";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -47,7 +42,7 @@ internal sealed class CdCommand : IReplCommand
         return ChangeDirectoryAsync(host, requested, ct);
     }
 
-    private static bool RejectIfBusy(IReplHost host)
+    private static bool RejectIfBusy(ITuiCommandSurface host)
     {
         if (!host.Agent.IsRunning())
         {
@@ -59,7 +54,7 @@ internal sealed class CdCommand : IReplCommand
         return true;
     }
 
-    private static async Task ChangeDirectoryAsync(IReplHost host, string? requested, CancellationToken ct)
+    private static async Task ChangeDirectoryAsync(ITuiCommandSurface host, string? requested, CancellationToken ct)
     {
         host.Palette.Model.Hide();
         if (RejectIfBusy(host))

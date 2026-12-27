@@ -305,8 +305,8 @@ public class PaletteCatalogTests
         palette.Paint(buffer, new Rect(2, 1, 56, 32));
         string art = TestRender.Art(buffer);
 
-        await Assert.That(art).Contains("/agent");
-        await Assert.That(art).Contains("New Session");
+        await Assert.That(art).Contains("/help");
+        await Assert.That(art).Contains("Open Session");
         await Assert.That(art).Contains("esc close");
     }
 }

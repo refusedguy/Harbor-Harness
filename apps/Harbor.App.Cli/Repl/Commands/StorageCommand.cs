@@ -5,15 +5,10 @@ using Harbor.Tui.CellForge.Widgets;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Storage switcher: persist the session storage backend.</summary>
-internal sealed class StorageCommand : IReplCommand
+internal sealed class StorageCommand : ITuiCommand
 {
-    public string Id => "storage";
-    public IReadOnlyList<string> Aliases => [];
-    public string Title => "Storage";
-    public string Description => "set session storage backend";
-    public string Group => "Runtime";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -42,7 +37,7 @@ internal sealed class StorageCommand : IReplCommand
         host.WakeUp();
     }
 
-    private static async Task ApplyStorageAsync(IReplHost host, IConfigStore configStore, CommandItem item, CancellationToken ct)
+    private static async Task ApplyStorageAsync(ITuiCommandSurface host, IConfigStore configStore, CommandItem item, CancellationToken ct)
     {
         var result = await configStore.UpdateAsync(c =>
         {
