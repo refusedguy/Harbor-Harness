@@ -21,7 +21,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <summary>
 /// Setup-guide checklist overlay (issue #383): "you are 3/5 done, here is what
 /// is left". The post-wizard surface — the linear
-/// <see cref="Harbor.Tui.CellForge.Onboarding.OnboardingFlow" /> wizard stays a
+/// <see cref="Harbor.Ui.App.Onboarding.OnboardingController" /> wizard stays a
 /// separate, optional flow.
 /// </summary>
 public sealed class SetupChecklistOverlay

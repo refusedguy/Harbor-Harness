@@ -5,6 +5,8 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Ui.App.Auth;
+using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
 
@@ -121,6 +123,12 @@ public sealed record HarborUiState
 
     /// <summary>Harbor chat-domain state (transcript, streaming, agent, costs, sessions).</summary>
     public ChatDomainState Chat { get; init; } = ChatDomainState.Empty;
+
+    /// <summary>Provider auth modal state (masked only; raw key lives in the host buffer).</summary>
+    public ProviderAuthUiState ProviderAuth { get; init; } = ProviderAuthUiState.Empty;
+
+    /// <summary>First-run onboarding flow state (masked key length only).</summary>
+    public OnboardingUiState Onboarding { get; init; } = OnboardingUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.

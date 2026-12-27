@@ -75,4 +75,10 @@ internal sealed record CellForgeOptionalServices(
     ///     keep the direct in-process agent path until the TUI adapter extraction.
     /// </summary>
     public Harbor.Ui.App.Client.HarborClientHost? ClientHost { get; init; }
+
+    /// <summary>
+    ///     Daemon-owned settings/auth client used by the provider auth modal and
+    ///     onboarding persistence (ADR-088 S5). Null only in minimal test doubles.
+    /// </summary>
+    public Harbor.Ipc.IHarborSettingsClient? SettingsClient { get; init; }
 }

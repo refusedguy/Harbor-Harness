@@ -25,14 +25,14 @@ internal sealed class UiDebugInputRouter
         if (_host.ProviderAuth.Visible)
         {
             _ = _host.ProviderAuth.HandleKey(key);
-            if (_host.ProviderAuth.StateMachine.TakePendingSave() is { } save)
+            if (_host.ProviderAuth.State.PendingSaveProviderId is { } saveId)
             {
-                _host.ProviderAuth.StateMachine.CompleteSave(save.ProviderId, save.Key);
+                _host.ProviderAuthController.CompleteSave(saveId, _host.ProviderAuthController.Buffer.Fingerprint());
             }
 
-            if (_host.ProviderAuth.StateMachine.TakePendingRemove() is { } remove)
+            if (_host.ProviderAuth.State.PendingRemoveProviderId is { } removeId)
             {
-                _host.ProviderAuth.StateMachine.CompleteRemove(remove.ProviderId);
+                _host.ProviderAuthController.CompleteRemove(removeId);
             }
 
             return;

@@ -2,12 +2,11 @@
 // test scaffolding.
 //
 // Raw provider/onboarding keys are not allowed in immutable UI state, records,
-// snapshots or debug artifacts. The existing raw-key holders in
-// ProviderAuthStateMachine/ProviderAuthModels and OnboardingFlow are frozen in
-// a shrink-only debt allowlist; any new sensitive field in those auth files,
-// UiDebug or the future Harbor.Ui.App* fails immediately. The sentinel helper
-// is the reusable test scaffold for the later state/snapshot/manifest/frame/
-// trace/log assertions.
+// snapshots or debug artifacts. ADR-088 S5 retired the five pre-migration
+// raw-key rows into Harbor.Ui.App's ProviderAuthSecretBuffer (the one sanctioned
+// host-side holder); any sensitive field in Ui.App*, the auth widgets or
+// UiDebug snapshot files fails immediately. The sentinel helper is the reusable
+// test scaffold for state/snapshot/manifest/frame/trace/log assertions.
 
 using System.Text.RegularExpressions;
 
@@ -59,10 +58,15 @@ internal static class StateSecretProbe
 
     private static string NormalizeType(string type) => type.Trim().TrimEnd('?').Replace("[]", string.Empty, StringComparison.Ordinal);
 
+    // ADR-088 S5: the host-owned secret buffer is the one sanctioned raw-key
+    // holder. Its file and its consumers under Harbor.Ui.App are allowed to
+    // name the type; UI state records and snapshots must never carry it.
+    private const string SanctionedSecretOwnerType = "ProviderAuthSecretBuffer";
+
     private static bool IsSensitive(string type, string name)
     {
         string normalized = NormalizeType(type);
-        if (RejectedScalarType.IsMatch(normalized))
+        if (RejectedScalarType.IsMatch(normalized) || string.Equals(normalized, SanctionedSecretOwnerType, StringComparison.Ordinal))
         {
             return false;
         }
@@ -110,12 +114,6 @@ internal static class StateSecretProbe
             {
                 files.Add(SourceScan.Relative(file));
             }
-        }
-
-        string onboarding = Path.Combine(root, "src", "Harbor.Tui.CellForge", "Chat", "Onboarding", "OnboardingFlow.cs");
-        if (File.Exists(onboarding))
-        {
-            files.Add(SourceScan.Relative(onboarding));
         }
 
         return [.. files.OrderBy(f => f, StringComparer.Ordinal)];
@@ -232,29 +230,10 @@ internal static class StateSecretProbe
 /// <summary>Shrink-only allowlist of raw-secret fields that exist before ADR-088 S5.</summary>
 internal static class StateSecretDebtLedger
 {
-    internal static readonly SecretDebtRow[] Rows =
-    [
-        new(
-            "src/Harbor.Tui.CellForge/Chat/Onboarding/OnboardingFlow.cs",
-            "OnboardingFlow._apiKey",
-            "Onboarding flow still stores the raw API key field; replace with a host secret buffer and masked result (ADR-088 S5)."),
-        new(
-            "src/Harbor.Tui.CellForge/Chat/Onboarding/OnboardingFlow.cs",
-            "OnboardingResult.ApiKey",
-            "Onboarding result carries the raw API key to the host; replace with an opaque secret token or masked result (ADR-088 S5)."),
-        new(
-            "src/Harbor.Tui.CellForge/Chat/Widgets/ProviderAuthModels.cs",
-            "ProviderAuthSaveRequest.Key",
-            "Raw provider key still travels in the save request record; the host secret buffer replaces it when provider auth moves to Harbor.Ui.App (ADR-088 S5)."),
-        new(
-            "src/Harbor.Tui.CellForge/Chat/Widgets/ProviderAuthStateMachine.cs",
-            "ProviderAuthStateMachine._key",
-            "Mutable key buffer currently lives in the auth state machine; moves to a host secret buffer outside HarborUiState (ADR-088 S5)."),
-        new(
-            "src/Harbor.Tui.CellForge/Chat/Widgets/ProviderAuthStateMachine.cs",
-            "ProviderAuthStateMachine._pendingSave",
-            "Pending save retains the raw-key request; replace with an opaque secret token or reference outside state snapshots (ADR-088 S5)."),
-    ];
+    // ADR-088 S5 retired all five pre-migration raw-key rows: ProviderAuth
+    // state lives in Harbor.Ui.App with a host ProviderAuthSecretBuffer, and
+    // onboarding no longer carries ApiKey in its result or state.
+    internal static readonly SecretDebtRow[] Rows = [];
 }
 
 /// <summary>Sentinel helper shared by future state, snapshot, manifest, trace and log leak tests.</summary>
@@ -289,9 +268,9 @@ public sealed class StateSecretRules
         List<SecretFieldFinding> findings = StateSecretProbe.ScanCurrentTree(root);
 
         await Assert.That(files.Length).IsGreaterThanOrEqualTo(4)
-            .Because("the secret scope must see the auth/onboarding debt files and any future Ui.App/UiDebug source");
-        await Assert.That(findings.Count).IsGreaterThanOrEqualTo(1)
-            .Because("the scanner must still find the recorded pre-migration raw-key fields");
+            .Because("the secret scope must see Harbor.Ui.App and any future UiDebug snapshot source");
+        await Assert.That(findings.Count).IsEqualTo(0)
+            .Because("ADR-088 S5 retired the pre-migration raw-key fields; no raw key may return to state, records or snapshots");
 
         var ledger = StateSecretDebtLedger.Rows.ToDictionary(r => r.Key, StringComparer.Ordinal);
         var findingsByKey = findings.ToDictionary(f => $"{f.File}::{f.Member}", StringComparer.Ordinal);
@@ -303,7 +282,7 @@ public sealed class StateSecretRules
             .ToList();
         await Assert.That(unlisted).IsEmpty()
             .Because("raw keys/secrets must never enter immutable UI state, records, snapshots or debug artifacts; "
-                + "only the reviewed pre-S5 debt rows are allowed. New findings: " + string.Join(" | ", unlisted));
+                + "only the reviewed pre-S5 debt rows are allowed (now empty). New findings: " + string.Join(" | ", unlisted));
 
         List<string> stale = ledger.Keys
             .Where(key => !findingsByKey.ContainsKey(key))

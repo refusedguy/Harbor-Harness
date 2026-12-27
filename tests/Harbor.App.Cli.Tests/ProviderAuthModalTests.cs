@@ -5,6 +5,9 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Auth;
+using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Commands.Handlers;
 using KeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using KeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using KeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
@@ -71,19 +74,34 @@ public sealed class ProviderAuthModalTests
 
     private static KeyEvent Enter() => KeyEvent.Simple(KeyCode.Enter);
 
+    private static Task RunCommandAsync(IHarborCommand command, ITuiCommandSurface host, string id, string? raw = null)
+    {
+        var context = new CommandContext(
+            line =>
+            {
+                host.Bridge.AppendSystemLine(line);
+                host.WakeUp();
+            },
+            Reader: null,
+            host.Store,
+            new TuiCommandPorts(host),
+            id,
+            raw);
+        return command.ExecuteAsync(context, CancellationToken.None);
+    }
+
     [Test]
     public async Task ProvidersCommand_OpensModal_PasteEventLandsOnlyInField_AndEnterSavesThroughAuthStore()
     {
         var store = new MemoryAuthConfigStore();
         using var rig = CreateRig(store);
-        await new ProvidersCommand().ExecuteAsync(
-            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "providers"), CancellationToken.None);
+        await RunCommandAsync(new ProvidersCommand(), (ITuiCommandSurface)rig.Runner, "providers");
 
         await Assert.That(rig.Runner.Overlays.ProviderAuth.Visible).IsTrue();
         ProviderAuthOverlay overlay = rig.Runner.Overlays.ProviderAuth.Overlay;
-        await Assert.That(overlay.StateMachine.Providers).Count().IsEqualTo(ProviderPresets.All.Count);
-        await Assert.That(overlay.StateMachine.SelectedProviderId).IsEqualTo("kilocode");
-        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Entry);
+        await Assert.That(overlay.State.Providers).Count().IsEqualTo(ProviderPresets.All.Count);
+        await Assert.That(overlay.State.SelectedProviderId).IsEqualTo("kilocode");
+        await Assert.That(overlay.State.State).IsEqualTo(ProviderAuthState.Entry);
 
         await rig.Runner.Input.HandleInputAsync(
             InputEvent.FromPaste(new PasteEvent("  sk-o,c,q\n  ", false)),
@@ -91,17 +109,17 @@ public sealed class ProviderAuthModalTests
 
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty)
             .Because("paste while the auth modal is visible must never reach the composer");
-        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-o,c,q".Length);
-        await Assert.That(overlay.StateMachine.KeyFieldMask.Contains("sk", StringComparison.Ordinal)).IsFalse();
+        await Assert.That(overlay.State.KeyLength).IsEqualTo("sk-o,c,q".Length);
+        await Assert.That(overlay.State.KeyFieldMask.Contains("sk", StringComparison.Ordinal)).IsFalse();
 
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saved);
+        await Assert.That(overlay.State.State).IsEqualTo(ProviderAuthState.Saved);
         await Assert.That(store.Current.ApiKeys.TryGetValue("kilocode", out string? saved)).IsTrue();
         await Assert.That(saved).IsEqualTo("sk-o,c,q");
-        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "kilocode").Status)
+        await Assert.That(overlay.State.Providers.Single(p => p.Id == "kilocode").Status)
             .IsEqualTo(ProviderAuthStatus.Ok);
-        await Assert.That(overlay.StateMachine.Providers.Single(p => p.Id == "kilocode").Fingerprint)
+        await Assert.That(overlay.State.Providers.Single(p => p.Id == "kilocode").Fingerprint)
             .IsEqualTo(new ProviderKeyFingerprint(8, ",c,q"));
     }
 
@@ -110,8 +128,7 @@ public sealed class ProviderAuthModalTests
     {
         var store = new MemoryAuthConfigStore { FailWrites = true };
         using var rig = CreateRig(store);
-        await new ProvidersCommand().ExecuteAsync(
-            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "providers"), CancellationToken.None);
+        await RunCommandAsync(new ProvidersCommand(), (ITuiCommandSurface)rig.Runner, "providers");
         ProviderAuthOverlay overlay = rig.Runner.Overlays.ProviderAuth.Overlay;
 
         await rig.Runner.Input.HandleInputAsync(
@@ -119,16 +136,16 @@ public sealed class ProviderAuthModalTests
             CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Error);
+        await Assert.That(overlay.State.State).IsEqualTo(ProviderAuthState.Error);
         await Assert.That(overlay.FocusTarget).IsEqualTo(ProviderAuthFocusTarget.KeyField);
-        await Assert.That(overlay.StateMachine.KeyLength).IsEqualTo("sk-retry-key".Length);
-        await Assert.That(overlay.StateMachine.ErrorMessage).Contains("read-only");
+        await Assert.That(overlay.State.KeyLength).IsEqualTo("sk-retry-key".Length);
+        await Assert.That(overlay.State.ErrorMessage).Contains("read-only");
         await Assert.That(store.Current.ApiKeys.ContainsKey("kilocode")).IsFalse();
 
         store.FailWrites = false;
         await rig.Runner.Input.HandleKeyAsync(Enter(), CancellationToken.None);
 
-        await Assert.That(overlay.StateMachine.State).IsEqualTo(ProviderAuthState.Saved);
+        await Assert.That(overlay.State.State).IsEqualTo(ProviderAuthState.Saved);
         await Assert.That(store.Current.ApiKeys["kilocode"]).IsEqualTo("sk-retry-key");
     }
 
@@ -137,8 +154,7 @@ public sealed class ProviderAuthModalTests
     {
         var store = new MemoryAuthConfigStore();
         using var rig = CreateRig(store);
-        await new ProvidersCommand().ExecuteAsync(
-            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "providers"), CancellationToken.None);
+        await RunCommandAsync(new ProvidersCommand(), (ITuiCommandSurface)rig.Runner, "providers");
         var launcher = new NoopLauncher();
         rig.Runner.Overlays.ProviderAuth.Overlay.UrlLauncher = launcher;
 
@@ -166,8 +182,7 @@ public sealed class ProviderAuthModalTests
     {
         var store = new MemoryAuthConfigStore();
         using var rig = CreateRig(store);
-        await new AuthCommand().ExecuteAsync(
-            new TuiCommandContext((ITuiCommandSurface)rig.Runner, "auth"), CancellationToken.None);
+        await RunCommandAsync(new AuthCommand(), (ITuiCommandSurface)rig.Runner, "auth");
         await Assert.That(rig.Runner._palette.Model.Visible).IsTrue();
         PaletteKeys.Type(rig.Runner._palette, "set");
         _ = rig.Runner._palette.HandleKey(Enter());

@@ -1,21 +1,20 @@
-using System.Collections.Concurrent;
-using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Auth;
 
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     Host-side wiring for the provider auth modal: projects ProviderPresets +
-///     AuthStore status into plain rows, persists saves/removes through AuthStore,
-///     and feeds the optional non-blocking health probe back into the widget.
+///     Thin TUI adapter for the provider auth modal (ADR-088 S5): projects the
+///     host preset catalogue, forwards keys/mouse/paste into the shared app
+///     controller, and drains its masked status/effects. State and the raw-key
+///     buffer live in <see cref="Harbor.Ui.App.Auth.ProviderAuthController" />.
 /// </summary>
 internal sealed class CellForgeProviderAuthController
 {
     private readonly CellForgeReplRunner _host;
-    private readonly ConcurrentQueue<(string ProviderId, string Text)> _pendingLiveChecks = new();
+    private readonly ProviderAuthController _controller;
     private ProviderAuthOverlay? _overlay;
     private ProviderAuthOverlayLayer? _layer;
     private readonly IUrlLauncher _urlLauncher = new SystemUrlLauncher();
@@ -23,13 +22,16 @@ internal sealed class CellForgeProviderAuthController
     internal CellForgeProviderAuthController(CellForgeReplRunner host)
     {
         _host = host;
+        _controller = ProviderAuthController.Create(host.StoreState, host.SettingsClient, wake: () => host._wake.Writer.TryWrite(null));
     }
+
+    internal ProviderAuthController Controller => _controller;
 
     internal ProviderAuthOverlay Overlay => _overlay ??= CreateOverlay();
 
     internal ProviderAuthOverlayLayer Layer => _layer ??= new ProviderAuthOverlayLayer(Overlay);
 
-    internal bool Visible => _overlay is { Visible: true };
+    internal bool Visible => _controller.Visible;
 
     internal void SetShowHints(bool showHints)
     {
@@ -41,7 +43,7 @@ internal sealed class CellForgeProviderAuthController
 
     private ProviderAuthOverlay CreateOverlay()
     {
-        var overlay = new ProviderAuthOverlay { UrlLauncher = _urlLauncher };
+        var overlay = new ProviderAuthOverlay(_controller) { UrlLauncher = _urlLauncher };
         overlay.CopyRequested = text => TaskFireAndForget.Forget(
             _host.Annotate.CopyToClipboardAsync(text, CancellationToken.None),
             ex => CellForgeReplRunnerLog.ProviderAuthBackgroundFailed(_host.Log, ex));
@@ -56,43 +58,19 @@ internal sealed class CellForgeProviderAuthController
             _host.Overlays.SessionPicker.Hide();
         }
 
-        var providers = new List<ProviderAuthProvider>(ProviderPresets.All.Count);
+        var presets = new List<ProviderAuthPreset>(ProviderPresets.All.Count);
         foreach (ProviderPresets.Preset preset in ProviderPresets.All)
         {
-            bool hasKey = false;
-            ProviderKeyFingerprint? fingerprint = null;
-            if (preset.RequiresApiKey)
-            {
-                var keyResult = await _host.AuthStore.GetApiKeyAsync(preset.Id, ct).ConfigureAwait(false);
-                hasKey = keyResult.IsSuccess;
-                var configKey = await _host.ConfigStore.GetApiKeyAsync(preset.Id, ct).ConfigureAwait(false);
-                if (configKey.IsSuccess)
-                {
-                    string configValue = configKey.Value;
-                    if (!string.IsNullOrWhiteSpace(configValue))
-                    {
-                        fingerprint = ProviderKeyFingerprint.FromKey(configValue);
-                    }
-                }
-                else
-                {
-                    // No config-file key (env-only or unreadable); AuthStore already decided HasKey.
-                }
-            }
-
-            providers.Add(new ProviderAuthProvider(
+            presets.Add(new ProviderAuthPreset(
                 preset.Id,
                 preset.DisplayName,
                 preset.Description,
                 preset.RequiresApiKey,
-                HasKey: hasKey,
-                IsAvailable: true,
-                KeyPageUrl: preset.KeyPageUrl,
-                SetupHint: preset.SetupHint,
-                Fingerprint: fingerprint));
+                preset.KeyPageUrl,
+                preset.SetupHint));
         }
 
-        Overlay.Show(providers, providerId);
+        await _controller.OpenAsync(presets, providerId, ct).ConfigureAwait(false);
         Overlay.ShowHints = _host.SettingsFlow.Current.Hints;
         _host._replStore.DamageAll();
         _host._wake.Writer.TryWrite(null);
@@ -106,7 +84,7 @@ internal sealed class CellForgeProviderAuthController
         }
 
         _ = Overlay.HandleKey(key);
-        await DrainPendingAsync(ct).ConfigureAwait(false);
+        await _controller.DrainPendingAsync(ct).ConfigureAwait(false);
         _host._replStore.DamageAll();
         _host._wake.Writer.TryWrite(null);
     }
@@ -129,112 +107,19 @@ internal sealed class CellForgeProviderAuthController
         }
 
         bool handled = Overlay.TryHandleMouse(column, row);
-        await DrainPendingAsync(ct).ConfigureAwait(false);
+        await _controller.DrainPendingAsync(ct).ConfigureAwait(false);
         _host._replStore.DamageAll();
         _host._wake.Writer.TryWrite(null);
         return handled;
     }
 
-    internal void DrainPendingUpdates()
-    {
-        if (_overlay is null)
-        {
-            return;
-        }
-
-        while (_pendingLiveChecks.TryDequeue(out (string ProviderId, string Text) update))
-        {
-            _overlay.StateMachine.SetLiveCheck(update.ProviderId, update.Text);
-        }
-    }
+    internal void DrainPendingUpdates() => _controller.DrainPendingUpdates();
 
     internal void CloseIfVisible()
     {
-        if (_overlay is { Visible: true })
+        if (Visible)
         {
-            _overlay.Hide();
+            Overlay.Hide();
         }
-    }
-
-    private async Task DrainPendingAsync(CancellationToken ct)
-    {
-        ProviderAuthSaveRequest? save = Overlay.StateMachine.TakePendingSave();
-        if (save is not null)
-        {
-            var result = await _host.AuthStore.SetApiKeyAsync(save.ProviderId, save.Key, ct).ConfigureAwait(false);
-            if (result.IsSuccess)
-            {
-                Overlay.StateMachine.CompleteSave(save.ProviderId, save.Key);
-                StartHealthCheck(_host.HealthCheck, save.ProviderId);
-            }
-            else
-            {
-                Overlay.StateMachine.FailSave(result.Error);
-            }
-
-            return;
-        }
-
-        ProviderAuthRemoveRequest? remove = Overlay.StateMachine.TakePendingRemove();
-        if (remove is not null)
-        {
-            var result = await _host.AuthStore.RemoveApiKeyAsync(remove.ProviderId, ct).ConfigureAwait(false);
-            if (result.IsSuccess)
-            {
-                Overlay.StateMachine.CompleteRemove(remove.ProviderId);
-            }
-            else
-            {
-                Overlay.StateMachine.FailRemove(remove.ProviderId, result.Error);
-            }
-        }
-    }
-
-    private void StartHealthCheck(IProviderHealthCheck? healthCheck, string providerId)
-    {
-        if (healthCheck is null)
-        {
-            Overlay.StateMachine.SetLiveCheck(providerId, "skipped (no health probe configured)");
-            return;
-        }
-
-        Overlay.StateMachine.SetLiveCheck(providerId, "checking…");
-        TaskFireAndForget.Forget(
-            RunHealthCheckAsync(healthCheck, providerId),
-            ex => CellForgeReplRunnerLog.ProviderAuthBackgroundFailed(_host.Log, ex));
-    }
-
-    private async Task RunHealthCheckAsync(IProviderHealthCheck healthCheck, string providerId)
-    {
-        string text;
-        try
-        {
-            var parsed = ProviderId.TryCreate(providerId);
-            if (parsed.IsSuccess)
-            {
-                using var timeout = new CancellationTokenSource(IProviderHealthCheck.DefaultTimeout);
-                var result = await healthCheck.CheckAsync(parsed.Value, timeout.Token).ConfigureAwait(false);
-                if (result.IsSuccess)
-                {
-                    ProviderHealth health = result.Value;
-                    text = $"ok · {health.ModelsCount} model(s) reachable ({health.LatencyMs} ms)";
-                }
-                else
-                {
-                    text = $"failed — {result.Error} (key stays saved)";
-                }
-            }
-            else
-            {
-                text = $"failed — {parsed.Error} (key stays saved)";
-            }
-        }
-        catch (Exception ex)
-        {
-            text = $"failed — {ex.Message} (key stays saved)";
-        }
-
-        _pendingLiveChecks.Enqueue((providerId, text));
-        _host._wake.Writer.TryWrite(null);
     }
 }

@@ -424,6 +424,10 @@ internal sealed class CellForgeReplRunner(
     }
     internal IConfigStore ConfigStore => core.ConfigStore;
     internal AuthStore AuthStore => core.AuthStore;
+    internal HarborUiStore StoreState => _replStore;
+    internal Harbor.Ipc.IHarborSettingsClient? SettingsClient =>
+        optional.SettingsClient
+        ?? (Harbor.Ipc.IHarborSettingsClient?)optional.ClientHost?.Client;
     internal IProviderHealthCheck? HealthCheck => optional.HealthCheck;
     internal IProviderRegistry ProviderRegistry => core.ProviderRegistry;
     internal IAgentRegistry AgentRegistry => core.AgentRegistry;

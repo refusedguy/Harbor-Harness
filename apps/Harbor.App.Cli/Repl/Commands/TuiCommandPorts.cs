@@ -1,3 +1,7 @@
+using Harbor.Application.Configuration;
+using Harbor.Ipc;
+using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.Commands;
 
 namespace Harbor.App.Cli.Repl.Commands;
@@ -97,4 +101,74 @@ internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
 
     public Task SwitchToSessionAsync(string sessionId, CancellationToken ct) =>
         host.SwitchToSessionAsync(sessionId, ct);
+
+    public IHarborSettingsClient? SettingsClient =>
+        host is CellForgeReplRunner runner ? runner.SettingsClient : null;
+
+    public IReadOnlyList<ProviderAuthPreset> ProviderAuthPresets
+    {
+        get
+        {
+            var presets = new List<ProviderAuthPreset>(ProviderPresets.All.Count);
+            foreach (ProviderPresets.Preset preset in ProviderPresets.All)
+            {
+                presets.Add(new ProviderAuthPreset(
+                    preset.Id,
+                    preset.DisplayName,
+                    preset.Description,
+                    preset.RequiresApiKey,
+                    preset.KeyPageUrl,
+                    preset.SetupHint));
+            }
+
+            return presets;
+        }
+    }
+
+    public bool HasProviderAuthModal => host.HasProviderAuthModal;
+
+    public Task OpenProviderAuthModalAsync(string? providerId, CancellationToken ct) =>
+        host.OpenProviderAuthAsync(providerId, ct);
+
+    public void ShowMenu(
+        string title,
+        string breadcrumb,
+        IReadOnlyList<CommandMenuItem> items,
+        Func<string, CancellationToken, Task> onCommit)
+    {
+        var frameItems = new List<CommandItem>(items.Count);
+        for (int i = 0; i < items.Count; i++)
+        {
+            CommandMenuItem item = items[i];
+            frameItems.Add(new CommandItem(item.Id, item.Title, item.Detail, item.Shortcut, item.Group));
+        }
+
+        host.Palette.Model.PushFrame(new PaletteFrame(
+            title,
+            breadcrumb,
+            frameItems,
+            OnCommitAsync: (item, frameCt) => onCommit(item.Id, frameCt)));
+    }
+
+    public void ShowPromptInput(
+        string title,
+        string breadcrumb,
+        string placeholder,
+        Func<string, CancellationToken, Task> onSubmit)
+    {
+        host.Palette.Model.PushFrame(new PaletteFrame(
+            title,
+            breadcrumb,
+            [],
+            IsInput: true,
+            InputPlaceholder: placeholder,
+            OnInputSubmitAsync: (text, frameCt) => onSubmit(text, frameCt)));
+    }
+
+    public Task OpenOnboardingAsync(CancellationToken ct) =>
+        host is CellForgeReplRunner runner
+            ? runner.Onboarding.OpenAsync(ct)
+            : Task.CompletedTask;
+
+    public void OpenSetupChecklist() => host.Screen.SetupChecklist.Show();
 }

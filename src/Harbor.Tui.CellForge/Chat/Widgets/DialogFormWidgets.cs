@@ -274,7 +274,7 @@ public sealed class DialogRadioGroup
 /// <see cref="PromptBuffer"/> editor (same engine as the composer) behind a
 /// dialog-owned facade. Holds embedded newlines (multiline prefill, paste,
 /// kitty Shift+Enter); plain Enter still submits — the uniform dialog contract
-/// (hosts own the commit gesture, as <c>OnboardingFlow</c> does) — while cursor
+/// (hosts own the commit gesture, as the onboarding controller does) — while cursor
 /// keys navigate lines. UI-only state.
 /// </summary>
 public sealed class DialogMultilineInput

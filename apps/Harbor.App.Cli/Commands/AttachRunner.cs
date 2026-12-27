@@ -135,6 +135,7 @@ internal static class AttachRunner
                 CliInfrastructure.CreateCellForgeOptionalServices(services, sessionStore) with
                 {
                     ClientHost = clientHost,
+                    SettingsClient = clientHost.Client,
                 };
             var runner = new CellForgeReplRunner(
                 new CellForgeCoreServices(

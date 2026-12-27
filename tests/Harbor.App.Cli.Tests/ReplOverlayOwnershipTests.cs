@@ -4,6 +4,7 @@ using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Auth;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
@@ -185,13 +186,13 @@ public class ReplOverlayOwnershipTests
         await rig.Runner.Input.HandleKeyAsync(KeyEvent.Simple(KeyCode.Enter), CancellationToken.None);
 
         await Assert.That(health.Calls).IsEqualTo(1);
-        ProviderAuthProvider provider = auth.Overlay.StateMachine.Providers.Single(p => p.Id == "kilocode");
+        ProviderAuthProvider provider = auth.Overlay.State.Providers.Single(p => p.Id == "kilocode");
         await Assert.That(provider.LiveCheck).IsEqualTo("checking…")
             .Because("the background probe result waits in the controller queue until the frame drains it");
 
         rig.Runner.Overlays.Sync(new Rect(0, 0, 100, 29), new Rect(0, 0, 100, 30));
 
-        provider = auth.Overlay.StateMachine.Providers.Single(p => p.Id == "kilocode");
+        provider = auth.Overlay.State.Providers.Single(p => p.Id == "kilocode");
         await Assert.That(provider.LiveCheck).IsEqualTo("ok · 3 model(s) reachable (12 ms)");
         await Assert.That(rig.Screen.Tree.Overlays.Get(ProviderAuthOverlayLayer.LayerId)).IsNotNull();
     }

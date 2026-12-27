@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using CSharpFunctionalExtensions;
-using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Auth;
 
 namespace Harbor.App.Cli.Repl;
 

@@ -1,6 +1,7 @@
 using System.Text;
-using Harbor.Tui.CellForge.Onboarding;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Onboarding;
+using Harbor.Ui.App.State;
 using TUnit.Core;
 
 namespace Harbor.Tui.CellForge.Tests;
@@ -18,9 +19,14 @@ public class OnboardingOverlaySyncTests
     private static readonly OnboardingProvider Ollama =
         new("ollama", "Ollama (local)", "llama3.2", false, null);
 
-    private static OnboardingFlow NewFlow() => new([Kilo, Ollama]);
+    private static OnboardingController NewFlow()
+    {
+        var controller = new OnboardingController(HarborAppReducer.CreateStore());
+        controller.Start([Kilo, Ollama]);
+        return controller;
+    }
 
-    private static void Type(OnboardingFlow flow, string text)
+    private static void Type(OnboardingController flow, string text)
     {
         foreach (char c in text)
         {
@@ -32,18 +38,16 @@ public class OnboardingOverlaySyncTests
     public async Task KeyEvent_Enter_AdvancesWelcomeToProvider()
     {
         var flow = NewFlow();
-        flow.Start();
 
         await Assert.That(flow.HandleKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
         await Assert.That(flow.Step).IsEqualTo(OnboardingStep.Provider);
-        await Assert.That(flow.Dialog.Kind).IsEqualTo(DialogKind.Prompt);
+        await Assert.That(flow.Dialog.Kind).IsEqualTo(OnboardingDialogKind.Prompt);
     }
 
     [Test]
     public async Task KeyEvent_Typing_SelectsProviderByNumber()
     {
         var flow = NewFlow();
-        flow.Start();
         flow.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
         Type(flow, "2");
@@ -57,7 +61,6 @@ public class OnboardingOverlaySyncTests
     public async Task KeyEvent_Release_AppliesNothing()
     {
         var flow = NewFlow();
-        flow.Start();
 
         var releaseEnter = new KeyEvent(KeyCode.Enter, default, KeyModifiers.None, KeyEventType.Release, isKittyEncoded: true);
         var releaseEsc = new KeyEvent(KeyCode.Escape, default, KeyModifiers.None, KeyEventType.Release, isKittyEncoded: true);
@@ -72,7 +75,6 @@ public class OnboardingOverlaySyncTests
     public async Task KeyEvent_Escape_Cancels()
     {
         var flow = NewFlow();
-        flow.Start();
 
         await Assert.That(flow.HandleKey(KeyEvent.Simple(KeyCode.Escape))).IsTrue();
         await Assert.That(flow.IsComplete).IsTrue();
@@ -83,7 +85,6 @@ public class OnboardingOverlaySyncTests
     public async Task SyncFrom_CopiesPromptInputAndFocus()
     {
         var flow = NewFlow();
-        flow.Start();
         flow.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         Type(flow, "2");
         flow.HandleKey(KeyEvent.Simple(KeyCode.Tab)); // focus Cancel
@@ -92,19 +93,18 @@ public class OnboardingOverlaySyncTests
         screen.SyncFrom(flow.Dialog);
 
         await Assert.That(screen.Visible).IsTrue();
-        await Assert.That(screen.Kind).IsEqualTo(flow.Dialog.Kind);
+        await Assert.That(screen.Kind).IsEqualTo(DialogKind.Prompt);
         await Assert.That(screen.Title).IsEqualTo(flow.Dialog.Title);
         await Assert.That(screen.Message).IsEqualTo(flow.Dialog.Message);
         await Assert.That(screen.Input).IsEqualTo("2");
         await Assert.That(screen.FocusedButtonIndex).IsEqualTo(1);
-        await Assert.That(screen.Buttons.Count).IsEqualTo(flow.Dialog.Buttons.Count);
+        await Assert.That(screen.Buttons.Count).IsEqualTo(flow.Dialog.Buttons.Length);
     }
 
     [Test]
     public async Task SyncFrom_HidesTargetWhenFlowDismissed()
     {
         var flow = NewFlow();
-        flow.Start();
         flow.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         Type(flow, "2");
         flow.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // local skips auth → model

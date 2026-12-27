@@ -43,7 +43,7 @@ Result outcome = await wizard.RunAsync(
 
 - The namespace stays `Harbor.Application.Configuration` (verbatim slice-1 move, the same convention as #1613 Hooks), so consumers keep their `using`s — do not "fix" it to `Harbor.Onboarding` without migrating every consumer and test projection at once.
 - Deliberately no ZLinq drop-in (Application's zero-alloc LINQ): the single LINQ call site compiles against the SDK's implicit `System.Linq`. Performance-drift rules must not demand ZLinq here without measuring.
-- No TUI of its own: the wizard is renderer-agnostic pipe I/O; the CellForge `OnboardingFlow` keeps its own copy of the pick logic until a seam visible outside `Harbor.Application` exists (#1577 records the follow-up).
+- No TUI of its own: the wizard is renderer-agnostic pipe I/O; the CellForge onboarding adapter forwards keys to `Harbor.Ui.App.Onboarding.OnboardingController`, whose flow owns its pick logic until a seam visible outside `Harbor.Application` exists (#1577 records the follow-up).
 - `OnboardingPicks` is internal to this assembly — external pickers (desktop `OnboardingViewModel`) must not bind it.
 
 ## See also

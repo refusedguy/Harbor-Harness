@@ -472,7 +472,7 @@ public sealed class DialogKeyDispatchCensusRule
 
     /// <summary>
     ///     The kinds product code can actually show. Alert and Prompt are in
-    ///     <c>Onboarding/OnboardingFlow.cs</c>; Select joined them with the
+    ///     <c>Onboarding/OnboardingReducer.cs</c>; Select joined them with the
     ///     queued-prompt dock (#1482), which shows the waiting queue via
     ///     <c>DialogOverlay.ShowSelect</c>. Alert is still the row that matters:
     ///     it is product-reachable and dispatched on neither key path.
@@ -609,7 +609,7 @@ public sealed class DialogKeyDispatchCensusRule
             + Describe(withHandler));
 
         await Assert.That(shown).IsEquivalentTo(ShownByProduct).Because(
-            "Alert and Prompt are reachable from product code in OnboardingFlow.cs; Select "
+            "Alert and Prompt are reachable from product code in OnboardingReducer.cs; Select "
             + "joined them with the queued-prompt dock (#1482), which drives ShowSelect from "
             + "src/. Confirm, Radio, Multiline and Approval still have no .Show*( call site in "
             + "src/ or apps/ and stay reachable from tests only. This is the fact that bounds "
@@ -676,13 +676,13 @@ public sealed class DialogKeyDispatchCensusRule
             }
         }
 
-        await Assert.That(Distinct(alert).ToArray()).IsEquivalentTo(new[] { "src/Harbor.Tui.CellForge/Chat/Onboarding/OnboardingFlow.cs" }).Because(
+        await Assert.That(Distinct(alert).ToArray()).IsEquivalentTo(new[] { "src/Harbor.Ui.App/Onboarding/OnboardingReducer.cs" }).Because(
             "ShowAlert is the live half of the product-reachable set, and it is reached only "
-            + "from the onboarding flow's own DialogOverlay instance — not the one "
+            + "from the onboarding dialog slice the host mirrors onto its DialogOverlay — not the one "
             + "ChatScreenLayout seats on the overlay stack. Measured: " + Describe(alert));
 
-        await Assert.That(Distinct(prompt).ToArray()).IsEquivalentTo(new[] { "src/Harbor.Tui.CellForge/Chat/Onboarding/OnboardingFlow.cs" }).Because(
-            "ShowPrompt is the other half, same file. Five call sites, all onboarding. "
+        await Assert.That(Distinct(prompt).ToArray()).IsEquivalentTo(new[] { "src/Harbor.Ui.App/Onboarding/OnboardingReducer.cs" }).Because(
+            "ShowPrompt is the other half, same file. All call sites are onboarding. "
             + "Measured: " + Describe(prompt));
 
         await Assert.That(confirm).IsEmpty().Because(
