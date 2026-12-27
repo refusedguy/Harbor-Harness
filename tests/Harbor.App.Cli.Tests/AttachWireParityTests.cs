@@ -193,7 +193,7 @@ public class AttachWireParityTests
     private static string LiveText(ChatTimelinePanel panel) =>
         ((StreamingMarkdownBlock)panel.Timeline.BlockAt(0)).RawText().TrimEnd('\n');
 
-    private static (ChatTimelinePanel Panel, ChatScreenBridge Bridge, ChannelReader<AgentEvent> Accepted)
+    private static (ChatTimelinePanel Panel, ChatScreenBridge Bridge, Channel<AgentEvent> Accepted)
         CreateCadenceProbe(HarborClientHost host, string sessionId)
     {
         host.Sessions.SetActiveSession(sessionId);
@@ -206,7 +206,7 @@ public class AttachWireParityTests
             await bridge.AcceptAsync(evt, ct).ConfigureAwait(false);
             accepted.Writer.TryWrite(evt);
         });
-        return (panel, bridge, accepted.Reader);
+        return (panel, bridge, accepted);
     }
 
     [Test]
