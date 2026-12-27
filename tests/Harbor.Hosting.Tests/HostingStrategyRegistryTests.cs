@@ -39,7 +39,7 @@ public class HostingStrategyRegistryTests
                 ArgumentException? caught = null;
                 try
                 {
-                    using var sp = CompositionFixtures.Compose(BaselineOptions());
+                    await using var sp = CompositionFixtures.Compose(BaselineOptions());
                 }
                 catch (ArgumentException ex)
                 {
@@ -61,13 +61,13 @@ public class HostingStrategyRegistryTests
         {
             await EnvScope.WithAsync("HARBOR_STORAGE", "MEMORY", async () =>
             {
-                using var sp = CompositionFixtures.Compose(BaselineOptions());
+                await using var sp = CompositionFixtures.Compose(BaselineOptions());
                 await Assert.That(sp.GetRequiredService<ISessionStore>()).IsTypeOf<MemorySessionStore>();
             });
 
             await EnvScope.WithAsync("HARBOR_STORAGE", "  Jsonl  ", async () =>
             {
-                using var sp = CompositionFixtures.Compose(BaselineOptions());
+                await using var sp = CompositionFixtures.Compose(BaselineOptions());
                 await Assert.That(sp.GetRequiredService<ISessionStore>()).IsTypeOf<JsonlSessionStore>();
             });
         });
@@ -82,7 +82,7 @@ public class HostingStrategyRegistryTests
         {
             await EnvScope.WithAsync("HARBOR_TUI", "consoleex", async () =>
             {
-                using var sp = CompositionFixtures.Compose(BaselineOptions());
+                await using var sp = CompositionFixtures.Compose(BaselineOptions());
                 await Assert.That(sp.GetRequiredService<ITuiRenderer>())
                     .IsTypeOf<Harbor.Tui.CellForge.CellForgeTuiRenderer>();
                 await Assert.That(sp.GetRequiredService<IRendererPipeline>().CurrentBackendId)
@@ -98,7 +98,7 @@ public class HostingStrategyRegistryTests
         {
             await EnvScope.WithAsync("HARBOR_TUI", "cellforge", async () =>
             {
-                using var sp = CompositionFixtures.Compose(BaselineOptions());
+                await using var sp = CompositionFixtures.Compose(BaselineOptions());
                 await Assert.That(sp.GetRequiredService<ITuiRenderer>())
                     .IsTypeOf<Harbor.Tui.CellForge.CellForgeTuiRenderer>();
                 await Assert.That(sp.GetRequiredService<IRendererPipeline>().CurrentBackendId)
@@ -114,7 +114,7 @@ public class HostingStrategyRegistryTests
         {
             await EnvScope.WithAsync("HARBOR_TUI", "bogus-tui-175", async () =>
             {
-                using var sp = CompositionFixtures.Compose(BaselineOptions());
+                await using var sp = CompositionFixtures.Compose(BaselineOptions());
                 object renderer = sp.GetRequiredService<ITuiRenderer>();
                 bool isAnsi = renderer is AnsiTuiRenderer;
                 bool isPlain = renderer is PlainTuiRenderer;
@@ -140,7 +140,7 @@ public class HostingStrategyRegistryTests
                 ArgumentException? caught = null;
                 try
                 {
-                    using var sp = CompositionFixtures.Compose(BaselineOptions());
+                    await using var sp = CompositionFixtures.Compose(BaselineOptions());
                 }
                 catch (ArgumentException ex)
                 {
@@ -164,13 +164,13 @@ public class HostingStrategyRegistryTests
                 {
                     await EnvScope.WithAsync("HARBOR_MODE", "ipc-server", async () =>
                     {
-                        using var sp = CompositionFixtures.Compose(BaselineOptions());
+                        await using var sp = CompositionFixtures.Compose(BaselineOptions());
                         await Assert.That(sp).IsNotNull();
                     });
 
                     await EnvScope.WithAsync("HARBOR_MODE", "ipc-client", async () =>
                     {
-                        using var sp = CompositionFixtures.Compose(BaselineOptions());
+                        await using var sp = CompositionFixtures.Compose(BaselineOptions());
                         await Assert.That(sp).IsNotNull();
                     });
                 });
