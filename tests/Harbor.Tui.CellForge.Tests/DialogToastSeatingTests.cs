@@ -80,8 +80,6 @@ public sealed class DialogToastSeatingTests
         await Assert.That(screen.Tree.Overlays.Count).IsEqualTo(1);
         await Assert.That(screen.Tree.Overlays.Layers[0].Id).IsEqualTo(ToastOverlayLayer.LayerId);
 
-        // First pass only drains the pending queue (same as the manual path).
-        _ = PaintAll(screen);
         string stacked = PaintAll(screen);
 
         var strip = screen.Toasts.ComputeBounds(Viewport);
@@ -90,7 +88,6 @@ public sealed class DialogToastSeatingTests
         {
             panel.Paint(manual);
         }
-        screen.Toasts.Paint(manual, strip);
         screen.Toasts.Paint(manual, strip);
 
         await Assert.That(strip.Width).IsEqualTo(31);

@@ -28,6 +28,8 @@ public static class GfmTableFormatter
     private const char H = '─';
     private const char V = '│';
     private const char X = '┼';
+    private const char T = '┬';
+    private const char B = '┴';
     private const char Lt = '├';
     private const char Rt = '┤';
     private const char Tl = '┌';
@@ -64,12 +66,12 @@ public static class GfmTableFormatter
         {
             StringBuilder sb = pooled.Builder;
             var outp = new List<string>(table.Rows.Count + 4);
-            outp.Add(HRule(sb, widths, Tl, Tr, X));
+            outp.Add(HRule(sb, widths, Tl, Tr, T));
             outp.Add(DataRow(sb, table.Headers, widths, table.Alignments));
             outp.Add(HRule(sb, widths, Lt, Rt, X));
             foreach (var row in table.Rows)
                 outp.Add(DataRow(sb, row, widths, table.Alignments));
-            outp.Add(HRule(sb, widths, Bl, Br, X));
+            outp.Add(HRule(sb, widths, Bl, Br, B));
 
             // Never emit a row wider than the panel; wrap would kill the grid.
             if (maxWidth > 0)

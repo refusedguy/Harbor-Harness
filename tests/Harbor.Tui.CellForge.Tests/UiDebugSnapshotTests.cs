@@ -150,7 +150,89 @@ public sealed class UiDebugSnapshotTests
         await Assert.That(frames[1].Toasts.Active).IsEqualTo(1);
         await Assert.That(frames[2].Toasts.Active).IsEqualTo(0);
         await Assert.That(frames[2].Toasts.Visible).IsFalse();
+        await Assert.That(GridText(frames[0])).Contains("скопировано 5");
     }
+
+    [Test]
+    public async Task ToastStep_RendersInSameCapturedFrame()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 120,
+            Rows: 32,
+            IncludeSidebar: false,
+            Steps:
+            [
+                new UiDebugStep("toast", Text: "settings saved", Kind: "success"),
+                new UiDebugStep("frame"),
+            ]);
+
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        await Assert.That(frames[0].Toasts.Active).IsEqualTo(1);
+        await Assert.That(GridText(frames[0])).Contains("settings saved");
+    }
+
+    [Test]
+    public async Task DialogStep_DefaultIsConfirmWithoutDuplicateOptionRow()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 100,
+            Rows: 30,
+            IncludeSidebar: false,
+            Steps:
+            [
+                new UiDebugStep("openDialog", Title: "Confirm", Message: "Delete the selected session?"),
+                new UiDebugStep("frame"),
+            ]);
+
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        string art = GridText(frames[0]);
+        await Assert.That(art).Contains("Delete the selected session?");
+        await Assert.That(art).Contains("[OK]");
+        await Assert.That(art).Contains("[Cancel]");
+        await Assert.That(art).DoesNotContain("› OK");
+        await Assert.That(CountOf(art, "[OK]")).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task DialogStep_SelectWithOptionsAndApprovalWithDiffRenderTruthfully()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 110,
+            Rows: 34,
+            IncludeSidebar: false,
+            Steps:
+            [
+                new UiDebugStep("openDialog", Title: "Pick target", Message: "Choose a branch", Options: ["main", "feature/ui", "release"]),
+                new UiDebugStep("frame"),
+                new UiDebugStep("closeDialog"),
+                new UiDebugStep(
+                    "openDialog",
+                    Kind: "approval",
+                    Tool: "edit",
+                    Args: "src/app.cs",
+                    Message: "Apply patch?",
+                    Output: "--- a/src/app.cs\n+++ b/src/app.cs\n@@ -1 +1 @@\n-old\n+new"),
+                new UiDebugStep("frame"),
+            ]);
+
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        string select = GridText(frames[0]);
+        await Assert.That(select).Contains("Choose a branch");
+        await Assert.That(select).Contains("feature/ui");
+        await Assert.That(select).Contains("release");
+
+        string approval = GridText(frames[1]);
+        await Assert.That(approval).Contains("permission required");
+        await Assert.That(approval).Contains("Allow once");
+        await Assert.That(approval).Contains("src/app.cs");
+        await Assert.That(approval).Contains("new");
+    }
+
+    private static string GridText(UiDebugSnapshot snapshot) =>
+        string.Join("\n", snapshot.Grid ?? Array.Empty<string>());
+
+    private static int CountOf(string text, string needle) =>
+        text.Split(needle, StringSplitOptions.None).Length - 1;
 
     [Test]
     public async Task ModalDialog_BlocksKeysUntilDismissed()

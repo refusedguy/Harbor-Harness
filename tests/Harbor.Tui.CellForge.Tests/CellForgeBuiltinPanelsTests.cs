@@ -444,8 +444,55 @@ public class CellForgeBuiltinPanelsTests
         _ = registry.Register(new TestPanelProvider("stub-a", "Stub A", "stub"));
         var services = new PanelServices { PanelRegistry = registry };
         string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(new UiState(), services: services)));
-        await Assert.That(text).Contains("stub-a");
+        await Assert.That(text).Contains("Stub A");
+        await Assert.That(text).DoesNotContain("Stub A  Stub A");
         await Assert.That(text).DoesNotContain("(no panels)");
+    }
+
+    [Test]
+    public async Task Help_PanelRows_ShowTitleOnceAndIdOnlyWhenDifferent()
+    {
+        var registry = new PanelRegistry();
+        _ = registry.Register(new TestPanelProvider("help", "Help", "stub"));
+        _ = registry.Register(new TestPanelProvider("diag-x", "Diagnostics", "stub"));
+        var services = new PanelServices { PanelRegistry = registry };
+        string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(new UiState(), width: 80, services: services)));
+        string[] rows = text.Split('\n');
+
+        string helpRow = rows.First(row => row.Contains("Help", StringComparison.Ordinal) && !row.Contains("Harbor", StringComparison.Ordinal));
+        await Assert.That(helpRow.Split("Help", StringSplitOptions.None).Length - 1).IsEqualTo(1);
+        await Assert.That(helpRow.Contains("help ", StringComparison.Ordinal)).IsFalse();
+
+        string diagRow = rows.First(row => row.Contains("Diagnostics", StringComparison.Ordinal));
+        await Assert.That(diagRow).Contains("Diagnostics [diag-x]");
+        await Assert.That(diagRow).Contains("closed");
+    }
+
+    [Test]
+    public async Task Help_PanelRows_KeepStateAndShortcutAligned()
+    {
+        var registry = new PanelRegistry();
+        _ = registry.Register(new TestPanelProvider("help", "Help", "stub"));
+        _ = registry.Register(new TestPanelProvider("todo-list", "Todo List", "stub"));
+        var store = new UiStore();
+        store.Dispatch(new AppMsg.SeedPanels(
+            ImmutableArray.Create("help", "todo-list"),
+            ImmutableDictionary<string, TuiPanelState>.Empty
+                .Add("help", TuiPanelState.Focused)
+                .Add("todo-list", TuiPanelState.Visible),
+            ImmutableDictionary<string, int>.Empty
+                .Add("help", 48)
+                .Add("todo-list", 40)));
+        var services = new PanelServices { Store = store, PanelRegistry = registry };
+        string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(store.State, width: 80, services: services)));
+        string[] rows = text.Split('\n');
+        string helpRow = rows.First(row => row.Contains("  Help ", StringComparison.Ordinal));
+        string todoRow = rows.First(row => row.Contains("Todo List", StringComparison.Ordinal));
+        await Assert.That(helpRow).Contains("*focused*");
+        await Assert.That(todoRow).Contains("open");
+        await Assert.That(helpRow.IndexOf("*focused*", StringComparison.Ordinal) + "*focused*".Length)
+            .IsEqualTo(todoRow.IndexOf("open", StringComparison.Ordinal) + "open".Length)
+            .Because("state column ends at the same cell on every row");
     }
 
     [Test]

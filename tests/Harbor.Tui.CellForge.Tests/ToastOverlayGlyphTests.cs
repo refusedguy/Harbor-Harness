@@ -44,11 +44,24 @@ public class ToastOverlayGlyphTests
             overlay.Show("hello", kind);
 
             var buffer = new ScreenBuffer(40, 6);
-            overlay.Paint(buffer, new Rect(0, 0, 40, 6)); // first pass drains the queue
-            overlay.Paint(buffer, new Rect(0, 0, 40, 6)); // second pass paints
+            overlay.Paint(buffer, new Rect(0, 0, 40, 6));
 
             await Assert.That(buffer.At(GlyphColumn, 0).Rune).IsEqualTo((int)presentation.Glyph)
                 .Because($"{kind} must lead the toast row with the glyph the shared table names");
         }
+    }
+
+    [Test]
+    public async Task SinglePaint_DrainsAndPaintsToastInSamePass()
+    {
+        var overlay = new ToastOverlay();
+        overlay.Show("saved immediately", ToastKind.Success);
+
+        var buffer = new ScreenBuffer(40, 6);
+        overlay.Paint(buffer, new Rect(0, 0, 40, 6));
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(overlay.Active.Count).IsEqualTo(1);
+        await Assert.That(art).Contains("saved immediately");
     }
 }

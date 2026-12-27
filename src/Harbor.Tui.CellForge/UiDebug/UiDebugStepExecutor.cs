@@ -390,12 +390,7 @@ internal sealed partial class UiDebugStepExecutor
             }
 
             case "opendialog":
-                _host.Palette.Model.Hide();
-                _host.Screen.Dialog.ShowSelect(
-                    string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!,
-                    step.Message ?? step.Text ?? string.Empty,
-                    new[] { "OK" });
-                return Result.Success();
+                return ApplyDialogOpen(step);
 
             case "closedialog":
                 _host.Screen.Dialog.Dismiss();
@@ -856,6 +851,49 @@ internal sealed partial class UiDebugStepExecutor
 
             default:
                 return Result.Failure($"unknown step op '{step.Op}'");
+        }
+    }
+
+    private Result ApplyDialogOpen(UiDebugStep step)
+    {
+        _host.Palette.Model.Hide();
+        string title = string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!;
+        string message = step.Message ?? step.Text ?? string.Empty;
+        string kind = UiDebugStepParser.Normalize(step.Kind ?? string.Empty);
+        if (kind == "approval")
+        {
+            _host.Screen.Dialog.ShowApproval(
+                toolName: string.IsNullOrWhiteSpace(step.Tool) ? "bash" : step.Tool,
+                detail: string.IsNullOrWhiteSpace(step.Message) ? step.Detail ?? string.Empty : step.Message,
+                diffText: step.Output,
+                filePath: step.Args,
+                selectedIndex: step.Count ?? 0);
+            return Result.Success();
+        }
+
+        if (step.Options is { Count: > 0 } options)
+        {
+            _host.Screen.Dialog.ShowSelect(title, message, options, selectedIndex: step.Count ?? 0);
+            return Result.Success();
+        }
+
+        switch (kind)
+        {
+            case "select":
+            case "radio":
+                return Result.Failure(kind + " dialog requires 'options'");
+            case "alert":
+                _host.Screen.Dialog.ShowAlert(title, message);
+                return Result.Success();
+            case "prompt":
+                _host.Screen.Dialog.ShowPrompt(title, message, step.Detail ?? string.Empty);
+                return Result.Success();
+            case "multiline":
+                _host.Screen.Dialog.ShowMultiline(title, message, step.Detail ?? string.Empty);
+                return Result.Success();
+            default:
+                _host.Screen.Dialog.ShowConfirm(title, message);
+                return Result.Success();
         }
     }
 

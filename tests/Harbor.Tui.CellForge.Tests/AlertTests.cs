@@ -112,7 +112,7 @@ public sealed class AlertTests
         // ToastOverlay needs a viewport wide enough for its 28-column strip.
         var buffer = TestRender.Buffer(48, 6);
         Rect box = toasts.ComputeBounds(new Rect(0, 0, 48, 6));
-        toasts.Paint(buffer, box); // first pass drains the queue
+        toasts.Paint(buffer, box); // drains the queue and paints in the same pass
         await Assert.That(toasts.Active.Count).IsEqualTo(1);
         await Assert.That(toasts.Active[0].Id).IsEqualTo(reported.Id);
         await Assert.That(toasts.Active[0].Message).IsEqualTo("saved");

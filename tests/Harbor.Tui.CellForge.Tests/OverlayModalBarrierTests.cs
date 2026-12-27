@@ -320,7 +320,7 @@ public sealed class OverlayModalBarrierTests
 
         var buffer = TestRender.Buffer(40, 6);
         Rect strip = toasts.ComputeBounds(new Rect(0, 0, 40, 6));
-        toasts.Paint(buffer, strip); // drains pending
+        toasts.Paint(buffer, strip); // drains pending and paints in the same pass
         await Assert.That(toasts.Active.Count).IsEqualTo(4);
         await Assert.That(toasts.Count).IsEqualTo(6);
 
