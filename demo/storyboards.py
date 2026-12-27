@@ -46,10 +46,10 @@ def read_lock() -> dict[str, str]:
 
 LOCK_VALUES = read_lock()
 FPS = int(LOCK_VALUES.get("GIF_FPS", "30"))
-PLAYBACK_HOLD = int(LOCK_VALUES.get("DEMO_PLAYBACK_HOLD_MS", "150"))
+PLAYBACK_HOLD = int(LOCK_VALUES.get("DEMO_PLAYBACK_HOLD_MS", "220"))
 MOTION_HOLD = int(LOCK_VALUES.get("DEMO_MOTION_HOLD_MS", "600"))
-START_HOLD = int(LOCK_VALUES.get("DEMO_START_HOLD_MS", "4000"))
-MAJOR_HOLD = 450
+START_HOLD = int(LOCK_VALUES.get("DEMO_START_HOLD_MS", "5000"))
+MAJOR_HOLD = 550
 
 # 1620x940 at FontSize 17 / Padding 24 is exactly 140x40 terminal cells.
 COLS = 140

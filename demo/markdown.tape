@@ -24,4 +24,4 @@ Type "demo/run-scene.sh markdown cellforge"
 Enter
 Sleep 2s
 Show
-Sleep 36s
+Sleep 44s

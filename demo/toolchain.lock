@@ -120,13 +120,13 @@ DEMO_CELLFORGE_STEP_MS=250
 # painted screen on the tty long enough for VHS to sample it at least once.
 # Motion frames repaint most of the 140x40 grid and need a longer hold than a
 # small terminal diff.
-DEMO_PLAYBACK_HOLD_MS=150
+DEMO_PLAYBACK_HOLD_MS=220
 DEMO_MOTION_HOLD_MS=600
-DEMO_START_HOLD_MS=4000
+DEMO_START_HOLD_MS=5000
 DEMO_STORY_LINGER_MS=30000
 
 # Trailing Sleep of the longest tape (hero). Each tape sleeps long enough for
 # its own storyboard to paint the final frame; the CLI keeps the alternate
 # screen alive past that point so the restored shell prompt never enters the
 # recording.
-DEMO_TAPE_TAIL_SECONDS=42
+DEMO_TAPE_TAIL_SECONDS=50

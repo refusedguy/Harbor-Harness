@@ -24,4 +24,4 @@ Type "demo/run-scene.sh approval cellforge"
 Enter
 Sleep 2s
 Show
-Sleep 22s
+Sleep 28s

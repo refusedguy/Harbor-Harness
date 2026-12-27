@@ -28,4 +28,4 @@ Type "demo/run-scene.sh plain cellforge"
 Enter
 Sleep 2s
 Show
-Sleep 22s
+Sleep 28s

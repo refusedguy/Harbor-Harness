@@ -8,7 +8,7 @@
 # Prepare:   demo/prepare-storyboards.sh hero
 # Local:     vhs demo/hero.tape
 # CLI:       ./apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli ui-debug \
-#                assets/demo/storyboard/hero.json --present --hold 150 --linger 30000
+#                assets/demo/storyboard/hero.json --present --hold 220 --linger 30000
 # CI:        .github/workflows/demo.yml (pinned toolchain in demo/toolchain.lock;
 #            every GIF is frame-normalised by harbor-gates demo-repro with the
 #            scene schedule).
@@ -34,4 +34,4 @@ Enter
 # ends while the final frame is still held in the alternate screen.
 Sleep 2s
 Show
-Sleep 42s
+Sleep 50s
