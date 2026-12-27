@@ -129,6 +129,83 @@ public class BackgroundPrecompactionTests
     }
 
     [Test]
+    public async Task TryPrecomputeAsync_ExistingWarmEntry_IsPeekedNotConsumed()
+    {
+        var (service, client) = CreateService();
+        var history = History(140);
+        await Assert.That(await service.TryPrecomputeAsync("s5", history, WideModel)).IsTrue();
+
+        await Assert.That(await service.TryPrecomputeAsync("s5", history, WideModel)).IsFalse()
+            .Because("a reusable warm entry makes another warm-up a no-op");
+
+        Result<CompactionResult> result = await service.CompactAsync("s5", history, WideModel);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Summary).IsEqualTo("warmed summary");
+        await Assert.That(client.Calls).IsEqualTo(1)
+            .Because("the peek must not consume the warmed entry");
+    }
+
+    [Test]
+    public async Task CompactAsync_ChangedTail_Recomputes()
+    {
+        var (service, client) = CreateService();
+        var history = History(140);
+        await Assert.That(await service.TryPrecomputeAsync("s6", history, WideModel)).IsTrue();
+
+        history[^1] = MessageFixtures.User("changed tail");
+        Result<CompactionResult> result = await service.CompactAsync("s6", history, WideModel);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(client.Calls).IsEqualTo(2)
+            .Because("a replaced tail object invalidates the warmed prefix");
+    }
+
+    [Test]
+    public async Task CompactAsync_ShrunkHistory_Recomputes()
+    {
+        var (service, client) = CreateService();
+        var history = History(140);
+        await Assert.That(await service.TryPrecomputeAsync("s7", history, WideModel)).IsTrue();
+
+        history.RemoveAt(history.Count - 1);
+        Result<CompactionResult> result = await service.CompactAsync("s7", history, WideModel);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(client.Calls).IsEqualTo(2)
+            .Because("a history shorter than the warmed prefix must not reuse that summary");
+    }
+
+    [Test]
+    public async Task CompactAsync_AppendedNewerSummary_Recomputes()
+    {
+        var (service, client) = CreateService();
+        var history = History(140);
+        await Assert.That(await service.TryPrecomputeAsync("s8", history, WideModel)).IsTrue();
+
+        history.Add(MessageFixtures.Summary("newer summary", firstKeptId: null));
+        Result<CompactionResult> result = await service.CompactAsync("s8", history, WideModel);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(client.Calls).IsEqualTo(2)
+            .Because("a newer summary in the appended window invalidates the warmed entry");
+    }
+
+    [Test]
+    public async Task CompactAsync_WarmedSummaryNoLongerFitsThreshold_Recomputes()
+    {
+        var (service, client) = CreateService();
+        var history = History(140);
+        await Assert.That(await service.TryPrecomputeAsync("s9", history, WideModel)).IsTrue();
+
+        Result<CompactionResult> result = await service.CompactAsync("s9", history, Model(20_000));
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(client.Calls).IsEqualTo(2)
+            .Because("a kept tail the narrower model cannot fit must not reuse the warmed summary");
+    }
+
+    [Test]
     public async Task ShouldPrecompute_UsesCachedEstimate_InsteadOfRescanningHistory()
     {
         var (service, _) = CreateService();

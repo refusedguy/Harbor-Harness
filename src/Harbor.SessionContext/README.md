@@ -23,7 +23,9 @@ Consumers bind the same types they did before the extraction — the move is
 rename-only (file contents + namespaces verbatim, only the assembly changed):
 
 ```csharp
-public sealed class CompactionService : ICompactionService;  // Sessions/ — anchored-summary compaction
+public sealed class CompactionService : ICompactionService;  // Sessions/ — anchored-summary compaction orchestration
+internal sealed class CompactionModelResolver;               // Sessions/ — secondary-model resolution and primary fallback
+internal sealed class PrecomputedSummaryCache;               // Sessions/ — background summary prefix cache and invalidation
 public static class CompactionPolicy;                         // Sessions/ — the pure truncation/view statics
 public sealed class CompactionView : ICompactionView;         // Sessions/ — the default view over the statics (#1612)
 public sealed class SystemPromptBuilder : ISystemPromptBuilder;// Sessions/ — assembles the per-turn system prompt

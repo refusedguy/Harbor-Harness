@@ -16,13 +16,12 @@ namespace Harbor.Application.Sessions;
 /// <remarks>
 ///     Ф8/A3: an optional <paramref name="secondaryModel" /> reference
 ///     (<c>"provider/model"</c>) routes the summarization request to a cheap
-///     model instead of the primary one. Resolution is lazy and cached per
-///     successful pair; ANY resolution failure (provider missing, model not
-///     found, catalog fetch failed) falls back to the primary model so a bad
-///     secondary config can never break compaction itself. An invalid
-///     configured value (unparseable reference) is logged at Warning at
-///     construction (#1582) — the feature degrades the same way, but the
-///     config typo is visible.
+///     model instead of the primary one through
+///     <see cref="CompactionModelResolver" />, which owns lazy resolution,
+///     caching and the primary fallback. Precomputed (background-warmed) summaries
+///     and their prefix/invalidation rules live in
+///     <see cref="PrecomputedSummaryCache" />. This service keeps the compaction
+///     orchestration, threshold policy and cut-point/trimming rules.
 /// </remarks>
 public sealed class CompactionService(
     ITokenTracker tokenTracker,
@@ -51,60 +50,11 @@ public sealed class CompactionService(
         RateLimitBaseDelay: TimeSpan.FromSeconds(5),
         MaxRetryAfter: TimeSpan.FromMinutes(5));
 
-    /// <summary>
-    ///     A successfully resolved secondary (cheap) summarization client+model pair.
-    /// </summary>
-    private sealed record ResolvedSecondary(ILlmClient Client, ModelInfo Model);
-
-    // Ф8/A3: lazily resolved secondary client; successes are cached for the
-    // service lifetime, failures are NOT cached (a transient provider outage
-    // must not pin the fallback forever). #2581: the resolution itself is now
-    // single-flight, so a burst of first compactions issues one catalog call
-    // instead of one per caller, while later calls take a volatile fast path.
-    private readonly ModelRef? _secondaryRef = ParseSecondary(secondaryModel, logger);
-
-    /// <summary>
-    ///     Parse the configured reference; an invalid value logs the reason at
-    ///     Warning and disables the feature. #1582 (ROP corridor, §ROP-001/§ROP-002
-    ///     precedent): the old
-    ///     <c>parsed.IsSuccess ? parsed.Value : null</c> threw the
-    ///     <see cref="ModelRef.TryParse" /> error away — a typo in the
-    ///     secondary-model config silently switched fallback summarization off
-    ///     with zero signal in logs or diagnostics. The raw invalid value and the
-    ///     parse reason now surface via
-    ///     <see cref="CompactionServiceLog.SecondaryModelInvalid" />,
-    ///     the same observability the resolution path gets from
-    ///     <see cref="LogSecondaryFallback" />. Silence stays legitimate only for
-    ///     a value that was never configured (null/blank) — feature off, not broken.
-    /// </summary>
-    private static ModelRef? ParseSecondary(string? value, ILogger logger)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        Result<ModelRef> parsed = ModelRef.TryParse(value);
-        if (parsed.IsFailure)
-        {
-            CompactionServiceLog.SecondaryModelInvalid(logger, value, parsed.Error);
-            return null;
-        }
-
-        return parsed.Value;
-    }
-
-    // #2581: a successful resolution is the lifetime cache. A volatile field
-    // publishes it to every reader without a lock, so the hot path stays a plain
-    // read. The companion task below makes the FIRST resolution single-flight.
-    private volatile ResolvedSecondary? _resolvedSecondary;
-
-    // #2581: CompactionService is an AddSingleton, so N simultaneous first
-    // compactions used to each call GetModelsAsync for the same secondary model.
-    // Interlocked elects one owner of the catalog lookup and every other caller
-    // awaits its task. An unresolved attempt clears the field so a transient
-    // outage never pins the primary fallback for the service lifetime.
-    private Task<ResolvedSecondary?>? _secondaryResolution;
+    // Ф8/A3: secondary-model parsing, single-flight resolution and primary
+    // fallback live in CompactionModelResolver. It shares this service's logger
+    // so log categories stay identical.
+    private readonly CompactionModelResolver _modelResolver =
+        new(providers, logger, secondaryModel);
 
     /// <summary>
     ///     The sessions whose compaction is running RIGHT NOW (#1767).
@@ -124,106 +74,6 @@ public sealed class CompactionService(
     /// </para>
     /// </remarks>
     private readonly ConcurrentDictionary<string, byte> _activeCompactions = new();
-
-    /// <summary>
-    ///     Resolve the secondary summarization client+model asynchronously, or
-    ///     null when no secondary is configured / it cannot be resolved right now.
-    /// </summary>
-    /// <remarks>
-    ///     ROP-B П.22: cache hit short-circuits up front; the miss path is one
-    ///     railway (client → catalog → matching model) with memoization as a
-    ///     <c>Tap</c> and every failure funneling into a single logged fallback.
-    /// </remarks>
-    private async Task<ResolvedSecondary?> TryResolveSecondaryAsync(ModelInfo primaryModel, CancellationToken ct)
-    {
-        if (_secondaryRef is null)
-        {
-            return null;
-        }
-
-        ResolvedSecondary? cached = _resolvedSecondary;
-        if (cached is not null)
-        {
-            return cached;
-        }
-
-        // #2581: single-flight the miss path. The winner of the CompareExchange
-        // owns the catalog lookup; the others await the very same task instead
-        // of starting their own. Before this, a first-use burst produced one
-        // GetModelsAsync per caller and a slow catalog delayed all of them.
-        Task<ResolvedSecondary?>? pending = Volatile.Read(ref _secondaryResolution);
-        if (pending is not null)
-        {
-            return await pending.ConfigureAwait(false);
-        }
-
-        var completion = new TaskCompletionSource<ResolvedSecondary?>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<ResolvedSecondary?>? winner = Interlocked.CompareExchange(
-            ref _secondaryResolution, completion.Task, null);
-        if (winner is not null)
-        {
-            return await winner.ConfigureAwait(false);
-        }
-
-        ModelRef secondaryRef = _secondaryRef;
-        ResolvedSecondary? resolved;
-        try
-        {
-            Result<ResolvedSecondary> outcome = await providers.GetClient(secondaryRef.ProviderId)
-                .Bind(client => client.GetModelsAsync(ct).Bind(models =>
-                    MatchById(models, secondaryRef.ModelId)
-                        .ToResult($"model '{secondaryRef.ModelId}' is not in provider '{secondaryRef.ProviderId}' catalog")
-                        .Map(model => new ResolvedSecondary(client, model))))
-                .ConfigureAwait(false);
-
-            resolved = outcome
-                .Match(static r => (ResolvedSecondary?)r, _ => LogSecondaryFallback(primaryModel));
-        }
-        catch (Exception ex)
-        {
-            // Never leave the waiters hanging on a task whose owner threw.
-            // Release them with the same exception and let the next attempt
-            // retry, the same way the failure branch below does.
-            _ = Interlocked.CompareExchange(ref _secondaryResolution, null, completion.Task);
-            completion.TrySetException(ex);
-            throw;
-        }
-
-        if (resolved is not null)
-        {
-            // Publish the success before releasing the waiters. A caller that
-            // already grabbed the shared task sees the same resolved pair.
-            _resolvedSecondary = resolved;
-            completion.TrySetResult(resolved);
-            return resolved;
-        }
-
-        // Unresolved is deliberately NOT cached: a provider that was down at
-        // first use must be retried on the next compaction. Clear the task so
-        // the next caller can start a fresh resolution, then release this batch.
-        _ = Interlocked.CompareExchange(ref _secondaryResolution, null, completion.Task);
-        completion.TrySetResult(null);
-        return null;
-    }
-
-    private Maybe<ModelInfo> MatchById(IReadOnlyList<ModelInfo> models, string modelId)
-    {
-        for (int i = 0; i < models.Count; i++)
-        {
-            if (string.Equals(models[i].Id, modelId, StringComparison.Ordinal))
-                return models[i];
-        }
-
-        return Maybe<ModelInfo>.None;
-    }
-
-    /// <summary>Log the fallback once per unresolved attempt and return null.</summary>
-    private ResolvedSecondary? LogSecondaryFallback(ModelInfo primaryModel)
-    {
-        CompactionServiceLog.SecondaryModelUnresolved(logger, _secondaryRef, primaryModel.Id);
-        return null;
-    }
 
     private const string SummarizationPrompt =
         "You are creating a summary of the conversation so far to provide context to a teammate who is taking over the task.\n" +
@@ -327,38 +177,14 @@ public sealed class CompactionService(
     /// <summary>Minimum history a precompute will summarize; shorter ones are cheap to fold synchronously.</summary>
     private const int PrecomputeMinMessages = 8;
 
-    /// <summary>
-    ///     Background-warmed summaries, one per session (#2225). Replaced on
-    ///     every successful warm-up and consumed (or dropped as stale) by the
-    ///     next <see cref="CompactAsync" /> for that session.
-    /// </summary>
-    private readonly ConcurrentDictionary<string, PrecomputedSummary> _precomputed = new();
+    // #2225: background-warmed summaries and their prefix/invalidation rules
+    // live in PrecomputedSummaryCache. The threshold policy stays here and is
+    // supplied as the cache's historyThreshold dependency.
+    private readonly PrecomputedSummaryCache _summaryCache = CreateSummaryCache(tokenTracker);
 
-    /// <summary>
-    ///     In-flight warm-ups, kept SEPARATE from <see cref="_activeCompactions" />:
-    ///     a warm-up never writes to the session log, so it must not block a
-    ///     foreground (or reactive overflow) compaction from taking THE lock.
-    /// </summary>
-    private readonly ConcurrentDictionary<string, byte> _activePrecomputes = new();
-
-    /// <summary>A warmed summary and the prefix shape it was built from.</summary>
-    private sealed record PrecomputedSummary(
-        int MessageCount,
-        AgentMessage FirstRef,
-        AgentMessage TailRef,
-        CompactionResult Result)
-    {
-        /// <summary>
-        ///     The warmed summary still covers the same prefix when the history
-        ///     only grew after the old tail. Appends after the warm-up do not
-        ///     invalidate the summary; they are kept verbatim after the anchor.
-        /// </summary>
-        public bool MatchesPrefix(IReadOnlyList<AgentMessage> messages) =>
-            MessageCount > 0
-            && messages.Count >= MessageCount
-            && ReferenceEquals(messages[0], FirstRef)
-            && ReferenceEquals(messages[MessageCount - 1], TailRef);
-    }
+    private static PrecomputedSummaryCache CreateSummaryCache(ITokenTracker tracker) =>
+        new(tracker.EstimateMessage,
+            (model, fixedOverheadTokens) => HistoryThreshold(tracker, model, fixedOverheadTokens));
 
     /// <summary>
     ///     Target token count for the kept tail when compacting.
@@ -415,7 +241,7 @@ public sealed class CompactionService(
         // Only warm a summary in the lead band: below it the next few messages
         // would invalidate the cache before it could ever be used, and at or
         // above the threshold the preventive pass summarizes synchronously.
-        int threshold = HistoryThreshold(model, fixedOverheadTokens);
+        int threshold = HistoryThreshold(tokenTracker, model, fixedOverheadTokens);
         bool overThreshold = fixedOverheadTokens > 0
             ? ShouldCompact(messages, model, fixedOverheadTokens)
             : tokenTracker.ShouldCompact(messages, model);
@@ -433,11 +259,11 @@ public sealed class CompactionService(
         return estimated >= (int)(threshold * PrecomputeTriggerShare) && estimated < threshold;
     }
 
-    private int HistoryThreshold(ModelInfo model, int fixedOverheadTokens)
+    private static int HistoryThreshold(ITokenTracker tokenTracker, ModelInfo model, int fixedOverheadTokens)
     {
         if (fixedOverheadTokens <= 0)
         {
-            return model.ContextWindow - ReserveTokensFor(model);
+            return model.ContextWindow - CompactionPolicy.EffectiveReserveTokens(tokenTracker, model);
         }
 
         int reserveFloor = tokenTracker is TokenTracker tracker
@@ -455,43 +281,6 @@ public sealed class CompactionService(
         tokenTracker is TokenTracker tracker
             ? tracker.GetOrEstimate(messages)
             : EstimateFrom(messages, 0, tokenTracker);
-
-    /// <summary>
-    ///     Whether a warmed summary can be reused for <paramref name="messages" />:
-    ///     the prefix it summarized is unchanged and the resulting compacted view
-    ///     still fits below the compaction threshold. Appended turns after the
-    ///     warm-up tail stay verbatim after the summary anchor.
-    /// </summary>
-    private bool ReusingSummaryFits(
-        IReadOnlyList<AgentMessage> messages,
-        PrecomputedSummary cached,
-        ModelInfo model,
-        int fixedOverheadTokens = 0)
-    {
-        int tailStart = cached.Result.PrunedMessageCount;
-        if (tailStart < 0 || tailStart > cached.MessageCount || tailStart > messages.Count)
-        {
-            return false;
-        }
-
-        for (int i = cached.MessageCount; i < messages.Count; i++)
-        {
-            if (messages[i] is AssistantMessage { IsSummary: true })
-            {
-                return false;
-            }
-        }
-
-        int threshold = HistoryThreshold(model, fixedOverheadTokens);
-        if (threshold <= 0)
-        {
-            return false;
-        }
-
-        int summaryTokens = tokenTracker.EstimateMessage(cached.Result.SummaryMessage);
-        int tailTokens = EstimateFrom(messages, tailStart, tokenTracker);
-        return summaryTokens + tailTokens <= threshold;
-    }
 
     /// <summary>
     ///     Compute a summary for <paramref name="messages" /> and cache it for
@@ -528,10 +317,7 @@ public sealed class CompactionService(
 
         // A warm entry that still covers this history is enough; a stale one
         // must not block a refresh.
-        if (_precomputed.TryGetValue(sessionId, out PrecomputedSummary? existing)
-            && existing is not null
-            && existing.MatchesPrefix(messages)
-            && ReusingSummaryFits(messages, existing, model, fixedOverheadTokens))
+        if (_summaryCache.HasReusableSummary(sessionId, messages, model, fixedOverheadTokens))
         {
             return false;
         }
@@ -539,14 +325,14 @@ public sealed class CompactionService(
         // Only one warm-up per session at a time. A separate guard from the
         // foreground compaction lock: a warm-up writes nothing to the session
         // log, and must not stop a reactive overflow compaction from running.
-        if (!_activePrecomputes.TryAdd(sessionId, 0))
+        if (!_summaryCache.TryBeginPrecompute(sessionId))
         {
             return false;
         }
 
         try
         {
-            _precomputed.TryRemove(sessionId, out _);
+            _summaryCache.Discard(sessionId);
             int tailStart = FindCutPoint(messages, model, KeepRecentTokens, TailTurns, fixedOverheadTokens);
             if (tailStart == 0)
             {
@@ -563,8 +349,7 @@ public sealed class CompactionService(
                 return false;
             }
 
-            _precomputed[sessionId] = new PrecomputedSummary(
-                messages.Count, messages[0], messages[^1], outcome.Value);
+            _summaryCache.Store(sessionId, messages, outcome.Value);
             CompactionServiceLog.SummaryPrecomputed(logger, sessionId);
             return true;
         }
@@ -579,7 +364,7 @@ public sealed class CompactionService(
         }
         finally
         {
-            _activePrecomputes.TryRemove(sessionId, out _);
+            _summaryCache.EndPrecompute(sessionId);
         }
     }
 
@@ -624,13 +409,12 @@ public sealed class CompactionService(
                 // intact frees the window without paying for another
                 // summarization under pressure. A stale entry is dropped and
                 // recomputed.
-                if (_precomputed.TryRemove(sessionId, out PrecomputedSummary? cached)
-                    && cached is not null
-                    && cached.MatchesPrefix(messages)
-                    && ReusingSummaryFits(messages, cached, model, fixedOverheadTokens))
+                CompactionResult? cachedResult =
+                    _summaryCache.TakeReusableSummary(sessionId, messages, model, fixedOverheadTokens);
+                if (cachedResult is not null)
                 {
                     CompactionServiceLog.PrecomputedSummaryReused(logger, sessionId);
-                    return Result.Success(cached.Result);
+                    return Result.Success(cachedResult);
                 }
 
                 // 1. Find cut point (index-based; no List allocations)
@@ -680,7 +464,7 @@ public sealed class CompactionService(
         try
             {
             (ILlmClient summaryClient, ModelInfo summaryModel) =
-                await ResolveSummaryTargetAsync(client, model, ct).ConfigureAwait(false);
+                await _modelResolver.ResolveSummaryTargetAsync(client, model, ct).ConfigureAwait(false);
 
             int promptStart = FindPromptStartByBudget(messages, tailStart, summaryModel);
             AssistantMessage? previousSummary = FindPreviousSummary(messages, tailStart, promptStart);
@@ -810,26 +594,6 @@ public sealed class CompactionService(
         activity.SetTag("compaction.retry_kind", retryKind);
         activity.SetTag("compaction.attempt", attempt);
         if (error is not null) activity.SetTag("error", error);
-    }
-
-    /// <summary>
-    ///     Prefer the configured cheap secondary model for the summarization
-    ///     call; fall back to the primary client/model when no secondary is
-    ///     configured or it cannot be resolved.
-    /// </summary>
-    private async Task<(ILlmClient Client, ModelInfo Model)> ResolveSummaryTargetAsync(
-        ILlmClient client,
-        ModelInfo model,
-        CancellationToken ct)
-    {
-        // Ф8/A3: prefer the configured cheap secondary model for the
-        // summarization call; fall back to the primary client/model when
-        // no secondary is configured or it cannot be resolved.
-        var secondary = await TryResolveSecondaryAsync(model, ct).ConfigureAwait(false);
-        if (secondary is not null)
-            return (secondary.Client, secondary.Model);
-
-        return (client, model);
     }
 
     /// <summary>Builds the summarization LLM request for the given prompt.</summary>
@@ -1300,9 +1064,6 @@ public sealed class CompactionService(
 /// </summary>
 internal static partial class CompactionServiceLog
 {
-    [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Secondary compaction model '{Secondary}' could not be resolved; falling back to primary model '{Primary}'")]
-    public static partial void SecondaryModelUnresolved(ILogger logger, ModelRef? secondary, string primary);
-
     [LoggerMessage(EventId = 2, Level = LogLevel.Error, Message = "Compaction failed for session {SessionId}")]
     public static partial void CompactionExecuteFailed(ILogger logger, Exception ex, string sessionId);
 
@@ -1317,9 +1078,6 @@ internal static partial class CompactionServiceLog
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Summarization attempt {Attempt} failed transiently ({Message}); retrying")]
     public static partial void SummaryTransientRetry(ILogger logger, int attempt, string message);
-
-    [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "Configured secondary compaction model '{Secondary}' is invalid ({Error}); fallback summarization stays on the primary model")]
-    public static partial void SecondaryModelInvalid(ILogger logger, string secondary, string error);
 
     [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "A compaction of session {SessionId} is already running; the second one is refused")]
     public static partial void CompactionAlreadyRunning(ILogger logger, string sessionId);
