@@ -48,7 +48,7 @@ internal static class CellForgeWidgetLayerProbe
             ["AgentPhase", "MascotReaction"]),
         ("src/Harbor.Ui.Framework.Rendering/Widgets/ApprovalGateView.cs",
             "src/Harbor.Tui.CellForge/Widgets/ApprovalGateView.cs",
-            ["ApprovalChoice", "ApprovalGateView"]),
+            ["ApprovalGateView"]),
         ("src/Harbor.Ui.Framework.Rendering/Widgets/QuestionFormView.cs",
             "src/Harbor.Tui.CellForge/Widgets/QuestionFormView.cs",
             ["QuestionFormView"]),

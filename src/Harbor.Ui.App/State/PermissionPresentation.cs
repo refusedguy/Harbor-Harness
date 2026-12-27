@@ -1,6 +1,4 @@
-using Harbor.Terminal.Abstractions;
-
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.State;
 
 /// <summary>
 /// Render density for a permission prompt ([steal/opencode] #1170, epic

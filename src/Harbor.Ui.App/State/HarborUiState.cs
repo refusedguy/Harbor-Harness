@@ -142,6 +142,15 @@ public sealed record HarborUiState
     /// <summary>Shell chrome state (sidebar mode/collapse/focus/search/selection/hints and geometry inputs).</summary>
     public ShellUiState Shell { get; init; } = ShellUiState.Empty;
 
+    /// <summary>Approval gates, pending queue, reject reasons, always patterns and stage machines.</summary>
+    public ApprovalUiState Approval { get; init; } = ApprovalUiState.Empty;
+
+    /// <summary>Modal dialog form state (kind, fields, focus, selection, approval data).</summary>
+    public DialogUiState Dialog { get; init; } = DialogUiState.Hidden;
+
+    /// <summary>Remote approval/question interaction requests and reply phases.</summary>
+    public InteractionUiState Interaction { get; init; } = InteractionUiState.Empty;
+
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.
     ///     Avoids allocating an intermediate list.

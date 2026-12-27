@@ -1,7 +1,7 @@
-using System.Text;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -279,114 +279,20 @@ public sealed class DialogRadioGroup
 /// </summary>
 public sealed class DialogMultilineInput
 {
-    private readonly PromptBuffer _buffer = new();
-    private char? _pendingHighSurrogate;
+    private readonly Func<DialogUiState> _getState;
+
+    /// <summary>Read-only facade over the renderer-neutral dialog editor buffer.</summary>
+    public DialogMultilineInput(Func<DialogUiState> getState)
+    {
+        _getState = getState ?? throw new ArgumentNullException(nameof(getState));
+    }
 
     /// <summary>Current text (may contain embedded newlines).</summary>
-    public string Text => _buffer.SnapshotText();
+    public string Text => _getState().Editor.Text;
 
     /// <summary>Number of logical lines (1 + embedded newlines).</summary>
-    public int LineCount => _buffer.LineCount;
+    public int LineCount => _getState().Editor.LineCount;
 
     /// <summary>UTF-16 caret offset.</summary>
-    public int Cursor => _buffer.Cursor;
-
-    /// <summary>Replaces the text; the caret parks at the end (prefill semantics).</summary>
-    public void SetText(string text)
-    {
-        _buffer.Clear();
-        _pendingHighSurrogate = null;
-        if (!string.IsNullOrEmpty(text))
-        {
-            _ = _buffer.InsertText(text);
-        }
-    }
-
-    /// <summary>
-    /// Inserts a char at the caret, recombining console-split surrogate halves
-    /// (legacy consoles deliver astral chars as two key events). Lone halves
-    /// are dropped — never crash, never corrupt.
-    /// </summary>
-    public void InsertChar(char c)
-    {
-        if (char.IsHighSurrogate(c))
-        {
-            _pendingHighSurrogate = c;
-            return;
-        }
-        if (char.IsLowSurrogate(c))
-        {
-            if (_pendingHighSurrogate is char hi)
-            {
-                _pendingHighSurrogate = null;
-                _ = _buffer.Insert(new Rune(hi, c));
-            }
-            return;
-        }
-        _pendingHighSurrogate = null;
-        _ = _buffer.Insert(new Rune(c));
-    }
-
-    /// <summary>Inserts a newline at the caret (kitty Shift+Enter path).</summary>
-    public void InsertNewline()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.Insert(new Rune('\n'));
-    }
-
-    /// <summary>Deletes the rune before the caret.</summary>
-    public void Backspace()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.Backspace();
-    }
-
-    /// <summary>Deletes the rune under the caret.</summary>
-    public void DeleteForward()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.DeleteForward();
-    }
-
-    /// <summary>Moves the caret one rune left.</summary>
-    public void MoveLeft()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.MoveLeft();
-    }
-
-    /// <summary>Moves the caret one rune right.</summary>
-    public void MoveRight()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.MoveRight();
-    }
-
-    /// <summary>Moves the caret one visual line up (column-preserving).</summary>
-    public void MoveUp()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.MoveUp();
-    }
-
-    /// <summary>Moves the caret one visual line down (column-preserving).</summary>
-    public void MoveDown()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.MoveDown();
-    }
-
-    /// <summary>Moves the caret to the current line start.</summary>
-    public void MoveToLineStart()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.MoveToLineStart();
-    }
-
-    /// <summary>Moves the caret to the current line end.</summary>
-    public void MoveToLineEnd()
-    {
-        _pendingHighSurrogate = null;
-        _ = _buffer.MoveToLineEnd();
-    }
+    public int Cursor => _getState().Editor.Cursor;
 }

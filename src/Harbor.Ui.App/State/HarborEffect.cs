@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Ipc;
 
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
@@ -64,6 +65,12 @@ public abstract record HarborEffect
     ///     commits once.
     /// </summary>
     public sealed record StopDictation : HarborEffect;
+
+    /// <summary>Reply to one pending remote approval request through the interaction role.</summary>
+    public sealed record RespondApproval(ApprovalReply Reply) : HarborEffect;
+
+    /// <summary>Reply to one pending remote question batch through the interaction role.</summary>
+    public sealed record RespondQuestion(QuestionReply Reply) : HarborEffect;
 }
 
 /// <summary>Harbor reducer helpers that pair a state with the no-op effect.</summary>

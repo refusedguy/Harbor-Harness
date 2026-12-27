@@ -103,10 +103,30 @@ public static class HarborAppReducer
         {
             Shell = ShellReducer.Reduce(state.Shell, message.Message),
         }),
+        HarborAppMsg.Approval message => HarborEffects.NoOp(state with
+        {
+            Approval = ApprovalReducer.Reduce(state.Approval, message.Message),
+        }),
+        HarborAppMsg.Dialog message => HarborEffects.NoOp(state with
+        {
+            Dialog = DialogReducer.Reduce(state.Dialog, message.Message),
+        }),
+        HarborAppMsg.Interaction message => ReduceInteraction(state, message.Message),
         _ => HarborEffects.NoOp(state)
     };
 
     // ── panel transitions (pure; no IPanelRegistry dependency) ────────────
+
+    private static ReduceResult<HarborUiState, HarborEffect> ReduceInteraction(HarborUiState state, InteractionMsg message)
+    {
+        InteractionUiState next = InteractionReducer.Reduce(state.Interaction, message, out HarborEffect effect);
+        if (ReferenceEquals(next, state.Interaction))
+        {
+            return new ReduceResult<HarborUiState, HarborEffect>(state, effect);
+        }
+
+        return new ReduceResult<HarborUiState, HarborEffect>(state with { Interaction = next }, effect);
+    }
 
     /// <summary>
     ///     Seed the enabled panel snapshot, keeping focus only when the focused

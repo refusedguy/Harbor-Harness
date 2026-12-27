@@ -92,6 +92,12 @@ public sealed record QuestionFormState
     /// <summary>True after submit; the answers are frozen from then on.</summary>
     public bool IsSubmitted { get; init; }
 
+    /// <summary>Active question tab index (clamped by the widget to the question count).</summary>
+    public int SelectedQuestion { get; init; }
+
+    /// <summary>True while the host focus router targets the form.</summary>
+    public bool Focused { get; init; }
+
     /// <summary>Fresh, pending state for <paramref name="count" /> questions.</summary>
     public static QuestionFormState Create(int count)
     {
@@ -115,6 +121,34 @@ public sealed record QuestionFormState
         builder[index] = state;
         return this with { Questions = builder.ToImmutable() };
     }
+
+    /// <summary>Select the active question tab (clamped to the question count; pure).</summary>
+    public QuestionFormState SelectQuestion(int index, int questionCount)
+    {
+        if (IsSubmitted || questionCount <= 0)
+        {
+            return this;
+        }
+
+        int next = Math.Clamp(index, 0, questionCount - 1);
+        return next == SelectedQuestion ? this : this with { SelectedQuestion = next };
+    }
+
+    /// <summary>Select the next question tab, wrapping (pure).</summary>
+    public QuestionFormState NextQuestion(int questionCount) =>
+        questionCount > 1 && !IsSubmitted
+            ? SelectQuestion((Math.Clamp(SelectedQuestion, 0, questionCount - 1) + 1) % questionCount, questionCount)
+            : this;
+
+    /// <summary>Select the previous question tab, wrapping (pure).</summary>
+    public QuestionFormState PrevQuestion(int questionCount) =>
+        questionCount > 1 && !IsSubmitted
+            ? SelectQuestion((Math.Clamp(SelectedQuestion, 0, questionCount - 1) - 1 + questionCount) % questionCount, questionCount)
+            : this;
+
+    /// <summary>Record whether the host focus router targets the form (pure).</summary>
+    public QuestionFormState SetFocused(bool focused) =>
+        Focused == focused ? this : this with { Focused = focused };
 
     /// <summary>Move the option cursor of one question by a signed delta (clamped).</summary>
     public QuestionFormState MoveCursor(int index, int delta, QuestionItem item)

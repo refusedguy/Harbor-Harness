@@ -36,8 +36,6 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
     private readonly List<QuestionItem> _questions;
     private readonly Func<QuestionFormState> _getState;
     private readonly Action<QuestionFormState> _setState;
-    private int _selectedQuestion;
-    private bool _focused;
 
     private List<string> _wrappedPrompt = [];
     private int _wrappedFor = -1;
@@ -46,7 +44,7 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
     /// <summary>Stable router id — unique per form instance.</summary>
     public string Id => $"question:{_id}";
 
-    public void OnFocusChanged(bool focused) => _focused = focused;
+    public void OnFocusChanged(bool focused) => SetState(State.SetFocused(focused));
 
     /// <summary>
     /// Screen-space clip rect from the most recent <see cref="Paint" /> pass.
@@ -133,7 +131,7 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
     public int Count => _questions.Count;
 
     /// <summary>Active tab index (0 when empty).</summary>
-    public int SelectedQuestion => _questions.Count == 0 ? 0 : Math.Clamp(_selectedQuestion, 0, _questions.Count - 1);
+    public int SelectedQuestion => _questions.Count == 0 ? 0 : Math.Clamp(State.SelectedQuestion, 0, _questions.Count - 1);
 
     /// <summary>True after <see cref="TrySubmit" /> — answers are frozen.</summary>
     public bool IsSubmitted => State.IsSubmitted;
@@ -175,22 +173,50 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
         }
 
         int next = Math.Clamp(index, 0, _questions.Count - 1);
-        if (next == _selectedQuestion)
+        if (next == SelectedQuestion)
         {
             return false;
         }
 
-        _selectedQuestion = next;
+        SetState(State.SelectQuestion(next, _questions.Count));
         return true;
     }
 
     /// <summary>Selects the next tab (wraps). Returns true when the selection changed.</summary>
-    public bool NextQuestion() =>
-        _questions.Count > 1 && !State.IsSubmitted && SelectQuestion(_selectedQuestion + 1 >= _questions.Count ? 0 : _selectedQuestion + 1);
+    public bool NextQuestion()
+    {
+        if (_questions.Count <= 1 || State.IsSubmitted)
+        {
+            return false;
+        }
+
+        var next = State.NextQuestion(_questions.Count);
+        if (ReferenceEquals(next, State))
+        {
+            return false;
+        }
+
+        SetState(next);
+        return true;
+    }
 
     /// <summary>Selects the previous tab (wraps). Returns true when the selection changed.</summary>
-    public bool PrevQuestion() =>
-        _questions.Count > 1 && !State.IsSubmitted && SelectQuestion(_selectedQuestion - 1 < 0 ? _questions.Count - 1 : _selectedQuestion - 1);
+    public bool PrevQuestion()
+    {
+        if (_questions.Count <= 1 || State.IsSubmitted)
+        {
+            return false;
+        }
+
+        var next = State.PrevQuestion(_questions.Count);
+        if (ReferenceEquals(next, State))
+        {
+            return false;
+        }
+
+        SetState(next);
+        return true;
+    }
 
     /// <summary>Moves the option cursor of the active question by a signed delta (clamped).</summary>
     public bool MoveCursor(int delta)
@@ -335,7 +361,7 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
         var checkedStyle = ChatPalette.ToolOk;
         var hintStyle = ChatPalette.Dim;
 
-        string focusRail = _focused && !State.IsSubmitted ? "▸" : string.Empty;
+        string focusRail = State.Focused && !State.IsSubmitted ? "▸" : string.Empty;
         var body = new List<Row>(TotalRows(width));
         body.Add(new Row(focusRail + HeaderLabel + $" · {q + 1}/{_questions.Count} · {item.Title}", headerStyle));
         if (StripRows() == 1)

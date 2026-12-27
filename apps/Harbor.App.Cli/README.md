@@ -164,7 +164,11 @@ submit classification and session prompt-history binding) lives in
 `Harbor.Ui.App.Composer` (ADR-088 S7); the CellForge `ComposerController` is
 the TUI key-routing adapter and `apps/Harbor.App.Cli/Repl` keeps only the
 spoken-backend/infrastructure adapters (`SessionPromptHistory`,
-`PromptPipeline`).
+`PromptPipeline`). Dialog/approval state and
+controllers live in `Harbor.Ui.App` (`ApprovalUiState`/`DialogUiState`/
+`InteractionUiState`); `CellForgePermissionAsker` and `PlainPermissionAsker`
+are thin adapters over the shared `PermissionAskFlow` mapping/description and
+keep the interactive card and fail-closed plain `y/a/n` semantics.
 
 | Surface / key       | Command                         | Description                                                       |
 |---------------------|---------------------------------|-------------------------------------------------------------------|

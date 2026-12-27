@@ -1,8 +1,8 @@
-using Harbor.Terminal.Abstractions;
+using Harbor.Ui.App.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
-namespace Harbor.Terminal.Abstractions.Tests;
+namespace Harbor.Ui.App.Tests;
 
 /// <summary>
 ///     One-line permission footer density ([steal/opencode] #1182):

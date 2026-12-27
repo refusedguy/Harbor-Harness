@@ -2,7 +2,7 @@ using System.Buffers;
 using System.Text;
 using Harbor.Abstractions.Extensions;
 
-namespace Harbor.Terminal.Abstractions;
+namespace Harbor.Ui.App.State;
 
 /// <summary>
 ///     One-line permission footer density ([steal/opencode] #1182, epic

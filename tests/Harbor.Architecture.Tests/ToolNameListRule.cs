@@ -193,7 +193,7 @@ public sealed class ToolNameListRule
             + "for a tool name so local quips can fire. Tool declarations do not carry a mascot "
             + "reaction class, so the grouping is presentation policy.",
 
-        ["src/Harbor.Tui.CellForge/Chat/Panels/PermissionPresentation.cs"] =
+        ["src/Harbor.Ui.App/State/PermissionPresentation.cs"] =
             "Per-tool permission presentation (opencode steal #1170): which gate "
             + "renders a diff, a command, a pattern or file:line:col. A tool does "
             + "not declare how its permission prompt is drawn; the renderer owns that. The presenter "
