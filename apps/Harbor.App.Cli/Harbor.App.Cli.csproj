@@ -228,6 +228,20 @@
     <DefineConstants Condition="'$(HarborWithDslDev)' == 'true'">$(DefineConstants);HARBOR_WITH_DSL_DEV</DefineConstants>
   </PropertyGroup>
 
+  <!--
+    ADR-088 Phase 1: the CellForge UI debug harness is a developer tool. The
+    dev CLI verb stays available in normal developer builds; HarborWithAot=true,
+    HARBOR_MINIMAL=true and the shipping publish (which passes
+    HarborWithUiDebug=false) exclude the ProjectReference, the verb files and
+    the registrations from the AOT/shipping closure.
+  -->
+  <PropertyGroup>
+    <HarborWithUiDebug Condition="'$(HARBOR_MINIMAL)' == 'true'">false</HarborWithUiDebug>
+    <HarborWithUiDebug Condition="'$(HarborWithAot)' == 'true'">false</HarborWithUiDebug>
+    <HarborWithUiDebug Condition="'$(HarborWithUiDebug)' == ''">true</HarborWithUiDebug>
+    <DefineConstants Condition="'$(HarborWithUiDebug)' == 'true'">$(DefineConstants);HARBOR_WITH_UI_DEBUG</DefineConstants>
+  </PropertyGroup>
+
   <!-- NativeAOT: optimize for size. StripSymbols/TrimmerRemoveSymbols are
        on only for release binaries (HarborReleaseSymbols=true); dev/CI AOT
        publishes keep symbols and stack traces for diagnostics. TrimMode=full
@@ -377,6 +391,17 @@
   -->
   <ItemGroup Condition="'$(HarborWithDslDev)' == 'true'">
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.CodeGen\Harbor.Tui.CellForge.CodeGen.csproj"/>
+  </ItemGroup>
+
+  <!-- ADR-088 Phase 1: dev-only UiDebug harness; see HarborWithUiDebug above. -->
+  <ItemGroup Condition="'$(HarborWithUiDebug)' == 'true'">
+    <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.UiDebug\Harbor.Tui.CellForge.UiDebug.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(HarborWithUiDebug)' != 'true'">
+    <Compile Remove="Commands/UiDebugVerb.cs"/>
+    <Compile Remove="Commands/UiDebugGallery.cs"/>
+    <Compile Remove="Commands/UiDebugGalleryOutput.cs"/>
   </ItemGroup>
 
   <ItemGroup>

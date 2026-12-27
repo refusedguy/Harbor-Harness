@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge\Harbor.Tui.CellForge.csproj"/>
+    <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.UiDebug\Harbor.Tui.CellForge.UiDebug.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Primitives\Harbor.Tui.CellForge.Primitives.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Effects\Harbor.Tui.CellForge.Effects.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Raster\Harbor.Tui.CellForge.Raster.csproj"/>

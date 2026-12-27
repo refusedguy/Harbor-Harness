@@ -30,7 +30,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
 │    .Primitives) / Harbor.Tui.CellForge.Effects /                │
-│    Harbor.Tui.CellForge.Raster                                  │
+│    Harbor.Tui.CellForge.Raster / Harbor.Tui.CellForge.UiDebug   │
 │  - Optional contrib/tui renderers: Spectre / .Fullscreen /      │
 │    SpectreTui / TerminalGui / Termina / RazorConsole / Sixel /  │
 │    Tui.NickConsoleEx (SharpConsoleUI — moved out of the         │
@@ -298,11 +298,12 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > **ADR-088 planned UI split (2026-12-27).**
 > [ADR-088](adr/ADR-088-generic-ui-library-harbor-ui-app-and-cellforge-primitives.md)
 > records the planned split of `Harbor.Ui.Framework` into a generic library and the new
-> `Harbor.Ui.App`, plus the CellForge widget, host and UiDebug boundaries. No new project
-> exists in this tree yet; the Phase 0 guardrails (`UiFrameworkPollutionRules`,
-> `UiAppLayerBoundaryRules`, `StateSecretRules`, `UiRendererOwnershipRules`,
-> `UiWorkflowFilterCoverageTests`) activate the future boundaries without adding matrix
-> rows here.
+> `Harbor.Ui.App`, plus the CellForge widget, host and UiDebug boundaries. Phase 1 has
+> extracted `Harbor.Tui.CellForge.UiDebug` into its own non-packable Presentation row;
+> `Harbor.Ui.App` and the CellForge host stay future rows. The Phase 0 guardrails
+> (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
+> `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
+> enforced.
 
 ### Why so many projects in the Domain layer?
 
@@ -1213,9 +1214,9 @@ the rule. Measured over the whole repository:
   opt-in per project; default off"). **No trimmer runs.**
 * `TrimmerRootAssembly` — **0**. `ILLink.Descriptors.xml` / `link.xml` / `rd.xml` — **0 files**.
   There is no root set to feed a trimmer, so any root-list audit bottoms out in "not specified".
-* `IsAotCompatible=true` — **9** projects: `Harbor.Tui.CellForge`, `Harbor.Tui.CellForge.Engine`,
+* `IsAotCompatible=true` — **10** projects: `Harbor.Tui.CellForge`, `Harbor.Tui.CellForge.Engine`,
   `Harbor.Tui.CellForge.Syntax`, `Harbor.Tui.CellForge.Prompts`, `Harbor.Tui.CellForge.Primitives`,
-  `Harbor.Tui.CellForge.Effects`, `Harbor.Tui.CellForge.Raster`,
+  `Harbor.Tui.CellForge.Effects`, `Harbor.Tui.CellForge.Raster`, `Harbor.Tui.CellForge.UiDebug`,
   `Harbor.Ui.Framework.Rendering`, `Harbor.DesignSystem`. (Two further textual hits are prose in
   comments.) That flag defaults `IsTrimmable`, `EnableTrimAnalyzer`, `EnableSingleFileAnalyzer` and
   `EnableAotAnalyzer` to true, so IL2xxx **is** machine-checked — **inside those nine projects

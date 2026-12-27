@@ -1,9 +1,9 @@
 using Harbor.Tui.CellForge.Widgets;
 
-namespace Harbor.Tui.CellForge.UiDebug;
+namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>Grouped keyboard reference shared by the Ctrl+P command and UI debug gallery.</summary>
-public static class UiDebugKeybindings
+public static class KeybindingsCatalog
 {
     private static readonly (string Group, string Key, string Action)[] Rows =
     [

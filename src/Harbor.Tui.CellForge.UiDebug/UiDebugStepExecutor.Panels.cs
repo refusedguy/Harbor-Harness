@@ -224,7 +224,7 @@ internal sealed partial class UiDebugStepExecutor
             }
             else if (mode is "keybindings" or "keys")
             {
-                _host.Palette.Model.PushFrame(new PaletteFrame("Keybindings", "keybindings", UiDebugKeybindings.BuildItems(), PreserveOrder: true));
+                _host.Palette.Model.PushFrame(new PaletteFrame("Keybindings", "keybindings", KeybindingsCatalog.BuildItems(), PreserveOrder: true));
             }
             else
             {

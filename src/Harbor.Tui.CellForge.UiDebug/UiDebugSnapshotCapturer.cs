@@ -109,7 +109,7 @@ internal sealed class UiDebugSnapshotCapturer
             toastItems);
 
         var blocks = new List<UiDebugTimelineBlock>();
-        _host.Screen.Timeline.Timeline.CaptureDebugTimeline(_host.Screen.Timeline.Rect, blocks, out UiDebugScroll scroll);
+        UiDebugTimelineCapture.Capture(_host.Screen.Timeline.Timeline, _host.Screen.Timeline.Rect, blocks, out UiDebugScroll scroll);
         VirtualizedChatTimeline debugTimeline = _host.Screen.Timeline.Timeline;
         for (int i = 0; i < blocks.Count; i++)
         {

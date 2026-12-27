@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Harbor.Tui.CellForge"/>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge.UiDebug"/>
     <InternalsVisibleTo Include="Harbor.Tui.CellForge.Tests"/>
     <InternalsVisibleTo Include="Harbor.Tui.PerfTests"/>
     <InternalsVisibleTo Include="Harbor.App.Cli"/>
