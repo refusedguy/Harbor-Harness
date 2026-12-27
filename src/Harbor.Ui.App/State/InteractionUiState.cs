@@ -122,7 +122,7 @@ public sealed record InteractionUiState
             Pattern = request.Pattern ?? string.Empty,
             InvocationId = request.InvocationId ?? string.Empty,
             Generation = request.Generation,
-            AlwaysOptions = request.AlwaysOptions is { } options ? [.. options] : ImmutableArray<string>.Empty,
+            AlwaysOptions = request.AlwaysOptions is { } options ? ImmutableArray.CreateRange(options) : ImmutableArray<string>.Empty,
             Phase = InteractionUiPhase.Pending,
         };
 

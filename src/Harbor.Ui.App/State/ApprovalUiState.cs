@@ -262,14 +262,14 @@ public sealed record ApprovalUiState
         while (next.PendingIds.Length > MaxPendingGates)
         {
             string dropped = next.PendingIds[0];
-            var gate = next.FindGate(dropped);
-            if (gate is null || !gate.IsPending)
+            var droppedGate = next.FindGate(dropped);
+            if (droppedGate is null || !droppedGate.IsPending)
             {
                 next = next with { PendingIds = next.PendingIds.RemoveAt(0) };
                 continue;
             }
 
-            next = next.ApplyDecision(gate.Decide(ApprovalChoice.Deny), modalRejectReason: null, recordModalReason: false);
+            next = next.ApplyDecision(droppedGate.Decide(ApprovalChoice.Deny), modalRejectReason: null, recordModalReason: false);
         }
 
         return next;

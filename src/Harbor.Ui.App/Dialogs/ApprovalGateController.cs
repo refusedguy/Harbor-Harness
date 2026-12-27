@@ -73,7 +73,7 @@ public sealed class ApprovalGateController
     public IReadOnlyList<string> AlwaysPatterns => State.AlwaysPatterns;
 
     public IReadOnlyList<string> PermissionAlwaysLines(string? toolName) =>
-        [.. State.PermissionAlwaysLines(toolName)];
+        State.PermissionAlwaysLines(toolName);
 
     public string GetRejectReason(string? gateId) => State.GetRejectReason(gateId);
 
