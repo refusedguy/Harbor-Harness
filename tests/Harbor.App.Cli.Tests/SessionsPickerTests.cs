@@ -14,6 +14,7 @@ using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.Settings;
 namespace Harbor.App.Cli.Tests;
 
@@ -78,7 +79,9 @@ public class SessionsPickerTests
             rows: 34,
             shell: ShellChromeConfig.Default);
 
-        await new SessionsCommand().ExecuteAsync(
+        var catalog = ReplCommandCatalog.CreateDefault();
+        await Assert.That(catalog.TryResolve("sessions", out IReplCommand? sessions)).IsTrue();
+        await sessions!.ExecuteAsync(
             new TuiCommandContext(rig.Runner, "sessions"),
             CancellationToken.None);
 

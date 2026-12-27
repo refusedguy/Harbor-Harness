@@ -7,6 +7,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Auth;
 using Harbor.Ui.Framework.Diagnostics;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.SessionPicker;
 using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;

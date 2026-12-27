@@ -1,19 +1,26 @@
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Tools;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Sessions;
+using Harbor.App.Cli.Repl.Commands;
+using Harbor.Ipc;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.SessionPicker;
 
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     Owns the grouped session picker: lazy overlay/layer creation, the
-///     session action callbacks, show/update/notice/preview/hide effects, and
-///     the pinned-session set shared with the shell sidebar.
+///     Thin CellForge adapter over the renderer-neutral sessions picker
+///     controller: lazy overlay/layer creation, host context sync and repaint
+///     wake. Session I/O lives in <see cref="SessionPickerController" />.
 /// </summary>
 internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
 {
     private SessionPickerOverlay? _overlay;
     private SessionPickerOverlayLayer? _layer;
-    private readonly HashSet<string> _pinnedSessionIds = new(StringComparer.Ordinal);
+    private SessionPickerController? _controller;
+
+    /// <summary>Renderer-neutral sessions picker controller.</summary>
+    internal SessionPickerController Controller => _controller ??= CreateController();
 
     /// <summary>Grouped-by-project session picker overlay.</summary>
     internal SessionPickerOverlay Overlay => _overlay ??= CreateOverlay();
@@ -24,34 +31,57 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
     /// <summary>True while the session picker is open.</summary>
     internal bool Visible => Overlay.Visible;
 
+    private SessionPickerController CreateController()
+    {
+        ISessionStore? store = ((ITuiCommandSurface)host).SessionStore;
+        IHarborSessionClient? client = store is not null
+            ? new SessionStoreHarborSessionClient(store)
+            : null;
+        return new SessionPickerController(
+            client,
+            host._replStore,
+            openSession: (sessionId, ct) => host.Sessions.SwitchToSessionAsync(sessionId, ct),
+            createNewSession: ct => host.Sessions.CreateSessionFromPickerAsync(ct),
+            sessionRenamed: ApplyRenamedSession,
+            changed: NotifyChanged,
+            pinChanged: _ => NotifyChanged(),
+            sessionsListed: sessions => host.Sessions.RememberListedSessions(sessions),
+            logger: host.Log);
+    }
+
     private SessionPickerOverlay CreateOverlay()
     {
-        var picker = new SessionPickerOverlay { ShowHints = host.SettingsFlow.Current.Hints };
-        picker.OnOpen = entry => TaskFireAndForget.Forget(
-            host.Sessions.SwitchToSessionAsync(entry.SessionId, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(host.Log, ex));
-        picker.OnRename = (entry, title) => TaskFireAndForget.Forget(
-            host.Sessions.RenameSessionAsync(entry.SessionId, title, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(host.Log, ex));
-        picker.OnDelete = entry => TaskFireAndForget.Forget(
-            host.Sessions.DeleteSessionAsync(entry, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(host.Log, ex));
-        picker.OnNew = () => TaskFireAndForget.Forget(
-            host.Sessions.CreateSessionFromPickerAsync(CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(host.Log, ex));
-        picker.OnRetry = () => TaskFireAndForget.Forget(
-            host.Sessions.TryOpenSessionPickerAsync(CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(host.Log, ex));
-        picker.OnPreviewRequested = entry => TaskFireAndForget.Forget(
-            host.Sessions.LoadSessionPreviewAsync(entry, CancellationToken.None),
-            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(host.Log, ex));
-        picker.OnPin = entry =>
+        return new SessionPickerOverlay(Controller.State)
         {
-            TogglePin(entry.SessionId);
-            host._replStore.DamageAll();
-            host._wake.Writer.TryWrite(null);
+            ShowHints = host.SettingsFlow.Current.Hints,
         };
-        return picker;
+    }
+
+    private void NotifyChanged()
+    {
+        host._replStore.DamageAll();
+        host._wake.Writer.TryWrite(null);
+    }
+
+    private void ApplyRenamedSession(Session updated)
+    {
+        host.SessionModel = updated;
+        if (host.Screen.Sidebar is { } sidebar)
+        {
+            sidebar.State = sidebar.State with { SessionTitle = updated.Title };
+        }
+
+        host.ApplySessionTitle();
+    }
+
+    /// <summary>Copies live host session context into the app-owned picker state.</summary>
+    internal void SyncHostContext()
+    {
+        SessionPickerUiState state = Controller.State;
+        state.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
+        state.ActiveSessionId = host.SessionModel.Id;
+        state.AgentBusy = host.Agent.IsRunning();
+        state.AwaitingApproval = host.IsAwaitingApproval;
     }
 
     internal void SetShowHints(bool showHints)
@@ -62,89 +92,60 @@ internal sealed class ReplSessionPickerController(CellForgeReplRunner host)
         }
     }
 
-    internal bool IsPinned(string sessionId) => _pinnedSessionIds.Contains(sessionId);
+    internal bool IsPinned(string sessionId) => Controller.IsPinned(sessionId);
 
-    internal void TogglePin(string sessionId)
+    internal void TogglePin(string sessionId) => _ = Controller.TogglePinned(sessionId);
+
+    internal Task<bool> OpenAsync(CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(sessionId))
-        {
-            return;
-        }
-
-        if (!_pinnedSessionIds.Remove(sessionId))
-        {
-            _pinnedSessionIds.Add(sessionId);
-        }
+        host._palette.Model.Hide();
+        SyncHostContext();
+        return Controller.OpenAsync(ct);
     }
 
     internal void ShowLoading()
     {
         host._palette.Model.Hide();
-        Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
-        Overlay.State.AgentBusy = host.Agent.IsRunning();
-        Overlay.ShowLoading();
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        SyncHostContext();
+        Controller.ShowLoading();
     }
 
     internal void ShowError(string error)
     {
         host._palette.Model.Hide();
-        Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
-        Overlay.State.AgentBusy = host.Agent.IsRunning();
-        Overlay.ShowError(error);
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        SyncHostContext();
+        Controller.ShowError(error);
     }
 
     internal void Show(IReadOnlyList<SessionPickerEntry> entries)
     {
         host._palette.Model.Hide();
-        Overlay.State.CurrentProjectDirectory = host.SessionModel.Directory ?? string.Empty;
-        Overlay.State.AgentBusy = host.Agent.IsRunning();
-        if (Overlay.Visible && !Overlay.State.IsLoading && !Overlay.State.IsError)
-        {
-            Overlay.State.UpdateEntries(entries);
-        }
-        else
-        {
-            Overlay.Show(entries);
-        }
-
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        SyncHostContext();
+        Controller.Show(entries);
     }
 
     internal void UpdateEntries(IReadOnlyList<SessionPickerEntry> entries)
     {
-        Overlay.State.UpdateEntries(entries);
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        Controller.UpdateEntries(entries);
     }
 
     internal void SetNotice(string notice)
     {
-        Overlay.State.SetNotice(notice);
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        Controller.SetNotice(notice);
     }
 
     internal void UpdatePreview(string sessionId, int messageCount, string recentPrompt)
     {
-        Overlay.State.UpdateEntryPreview(sessionId, messageCount, recentPrompt);
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        Controller.UpdatePreview(sessionId, messageCount, recentPrompt);
     }
 
     internal void Hide()
     {
-        if (!Overlay.Visible)
+        if (!Visible)
         {
             return;
         }
 
-        Overlay.Hide();
-        host._replStore.DamageAll();
-        host._wake.Writer.TryWrite(null);
+        Controller.Hide();
     }
 }

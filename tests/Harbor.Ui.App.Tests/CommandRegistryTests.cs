@@ -129,6 +129,7 @@ public class CommandRegistryTests
         await new EditorCommand().ExecuteAsync(context, CancellationToken.None);
         await new ExitCommand().ExecuteAsync(context, CancellationToken.None);
         await new SettingsCommand().ExecuteAsync(context, CancellationToken.None);
+        await new SessionsCommand().ExecuteAsync(context, CancellationToken.None);
         await new ModelCommand().ExecuteAsync(context, CancellationToken.None);
 
         await Assert.That(ports.SlashPalettes).IsEqualTo(1);
@@ -140,10 +141,11 @@ public class CommandRegistryTests
         await Assert.That(ports.ContextOpens).IsEqualTo(1);
         await Assert.That(ports.EditorOpens).IsEqualTo(1);
         await Assert.That(ports.SettingsOpens).IsEqualTo(1);
+        await Assert.That(ports.SessionPickerOpens).IsEqualTo(1);
         await Assert.That(ports.ModelPickerOpens).IsEqualTo(1);
         await Assert.That(ports.ModelPaletteOpens).IsEqualTo(0);
         await Assert.That(ports.QuitCodes).IsEquivalentTo(new[] { 0 });
-        await Assert.That(ports.HiddenPalettes).IsEqualTo(2);
+        await Assert.That(ports.HiddenPalettes).IsEqualTo(3);
     }
 
     [Test]
@@ -174,6 +176,7 @@ public class CommandRegistryTests
         public int ModelPickerOpens { get; private set; }
         public int ModelPaletteOpens { get; private set; }
         public int HiddenPalettes { get; private set; }
+        public int SessionPickerOpens { get; private set; }
         public int WakeUps { get; private set; }
         public List<int> QuitCodes { get; } = [];
         public List<string> SwitchedSessions { get; } = [];
@@ -187,6 +190,11 @@ public class CommandRegistryTests
         public bool OpenContextBreakdown() { ContextOpens++; return true; }
         public Task<bool> OpenExternalEditorAsync(CancellationToken ct) { EditorOpens++; return Task.FromResult(true); }
         public void HidePalette() => HiddenPalettes++;
+        public Task<bool> OpenSessionPickerAsync(CancellationToken ct)
+        {
+            SessionPickerOpens++;
+            return Task.FromResult(SessionPickerOpens <= 1);
+        }
         public bool HasSettingsOverlay { get; init; } = true;
         public int SettingsOpens { get; private set; }
         public void OpenSettings() => SettingsOpens++;

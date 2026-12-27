@@ -1,14 +1,15 @@
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.SessionPicker;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
 ///     Large sessions picker: search in the header, project scope toggle,
 ///     Pinned/Today/Earlier groups, status gutter, relative time, preview on
-///     demand, inline rename and two-step in-row delete. The host supplies rows
-///     and receives mutations through callbacks; <see cref="SessionPickerListState" />
-///     owns navigation, filtering, grouping and rename/delete/preview state while
-///     the overlay routes input, owns row hits and paints from that state.
+///     demand, inline rename and two-step in-row delete. State, key routing and
+///     I/O live in <see cref="SessionPickerUiState" /> and
+///     <see cref="SessionPickerController" />; this overlay only paints,
+///     hit-tests and forwards keys.
 /// </summary>
 public sealed class SessionPickerOverlay
 {
@@ -19,210 +20,59 @@ public sealed class SessionPickerOverlay
     public const string Shortcut = "Ctrl+T";
     public const string SlashCommand = "/sessions";
 
-    private const int PageRows = 8;
     private const int Padding = 1;
 
     private readonly record struct RowHit(Rect Rect, string SessionId);
 
-    private readonly SessionPickerListState _state;
+    private readonly SessionPickerUiState _state;
     private readonly List<RowHit> _rowHits = new();
     private Rect _currentScopeHit;
     private Rect _allScopeHit;
 
-    /// <summary>Creates the sessions picker overlay.</summary>
-    public SessionPickerOverlay()
+    /// <summary>Creates the sessions picker overlay over app-owned state.</summary>
+    public SessionPickerOverlay(SessionPickerUiState state)
     {
-        _state = new SessionPickerListState(() => Visible, entry => OnPreviewRequested(entry));
+        ArgumentNullException.ThrowIfNull(state);
+        _state = state;
     }
 
-    internal SessionPickerListState State => _state;
+    /// <summary>App-owned picker state this overlay paints and forwards keys to.</summary>
+    public SessionPickerUiState State => _state;
 
     /// <summary>True while the picker is visible.</summary>
-    public bool Visible { get; private set; }
+    public bool Visible => _state.IsOpen;
 
     /// <summary>Whether the footer keyboard hints are painted.</summary>
     public bool ShowHints { get; set; } = true;
-
-    /// <summary>Invoked with the chosen entry; the picker hides first.</summary>
-    public Action<SessionPickerEntry> OnOpen { get; set; } = static _ => { };
-
-    /// <summary>Invoked when inline rename commits a non-empty title.</summary>
-    public Action<SessionPickerEntry, string> OnRename { get; set; } = static (_, _) => { };
-
-    /// <summary>Invoked when the two-step delete confirm commits.</summary>
-    public Action<SessionPickerEntry> OnDelete { get; set; } = static _ => { };
-
-    /// <summary>Invoked on Ctrl+N.</summary>
-    public Action OnNew { get; set; } = static () => { };
-
-    /// <summary>Invoked on Enter/retry while the error state is shown.</summary>
-    public Action OnRetry { get; set; } = static () => { };
-
-    /// <summary>Invoked when a row is pinned or unpinned.</summary>
-    public Action<SessionPickerEntry> OnPin { get; set; } = static _ => { };
-
-    /// <summary>Invoked the first time preview needs data for an entry.</summary>
-    public Action<SessionPickerEntry> OnPreviewRequested { get; set; } = static _ => { };
 
     /// <summary>Opens the picker with the supplied entries.</summary>
     public void Show(IReadOnlyList<SessionPickerEntry> entries)
     {
         _state.Show(entries);
-        Visible = true;
     }
 
     /// <summary>Opens the picker in the Loading state.</summary>
     public void ShowLoading()
     {
         _state.ShowLoading();
-        Visible = true;
     }
 
     /// <summary>Opens the picker in the Error state with retry hint.</summary>
     public void ShowError(string error)
     {
         _state.ShowError(error);
-        Visible = true;
     }
 
     /// <summary>Hides the picker and clears transient rows.</summary>
     public void Hide()
     {
-        Visible = false;
         _state.Hide();
     }
 
-    /// <summary>Routes one key while visible.</summary>
+    /// <summary>Forwards one key while visible to the app-owned state.</summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!Visible || key.EventType == KeyEventType.Release)
-        {
-            return false;
-        }
-
-        if (_state.IsRenaming)
-        {
-            return HandleRenameKey(in key);
-        }
-
-        if (_state.IsError)
-        {
-            switch (key.Key)
-            {
-                case KeyCode.Escape:
-                    Hide();
-                    return true;
-                case KeyCode.Enter when key.EventType == KeyEventType.Press:
-                    _state.ClearNotice();
-                    OnRetry();
-                    return true;
-                default:
-                    return true;
-            }
-        }
-
-        if (key.Key == KeyCode.Char && (key.Modifiers & KeyModifiers.Ctrl) != 0)
-        {
-            char command = char.ToLowerInvariant((char)key.Character.Value);
-            switch (command)
-            {
-                case 'r':
-                    _state.TryBeginRename();
-                    return true;
-                case 'n':
-                    if (_state.TryNew())
-                    {
-                        OnNew();
-                    }
-
-                    return true;
-                case 'a':
-                    _state.ToggleScope();
-                    return true;
-                case 'p':
-                    if (_state.TryTogglePin(out SessionPickerEntry pinned))
-                    {
-                        OnPin(pinned);
-                    }
-
-                    return true;
-                default:
-                    return true;
-            }
-        }
-
-        if (key.Modifiers.IsCommandModifier())
-        {
-            return false;
-        }
-
-        switch (key.Key)
-        {
-            case KeyCode.Escape:
-                if (_state.ClearDeleteArmed())
-                {
-                    return true;
-                }
-
-                Hide();
-                return true;
-
-            case KeyCode.Enter:
-                if (_state.TryGetSelected(out SessionPickerEntry entry))
-                {
-                    Hide();
-                    OnOpen(entry);
-                }
-
-                return true;
-
-            case KeyCode.Up:
-                _state.MoveSelection(-1);
-                return true;
-
-            case KeyCode.Down:
-                _state.MoveSelection(1);
-                return true;
-
-            case KeyCode.PageUp:
-                _state.MoveSelection(-PageRows);
-                return true;
-
-            case KeyCode.PageDown:
-                _state.MoveSelection(PageRows);
-                return true;
-
-            case KeyCode.Home:
-                _state.MoveSelectionTo(0);
-                return true;
-
-            case KeyCode.End:
-                _state.MoveSelectionTo(_state.VisibleEntries.Count - 1);
-                return true;
-
-            case KeyCode.Delete:
-                if (_state.TryDeleteSelected() is { } deleted)
-                {
-                    OnDelete(deleted);
-                }
-
-                return true;
-
-            case KeyCode.Backspace:
-                _state.RemoveLastQueryChar();
-                return true;
-
-            case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == ' ':
-                _state.TogglePreview();
-                return true;
-
-            case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
-                _state.AppendQueryChar(key.Character);
-                return true;
-
-            default:
-                return false;
-        }
+        return _state.HandleKey(in key);
     }
 
     /// <summary>Left-click at screen cell (column, row).</summary>
@@ -280,35 +130,6 @@ public sealed class SessionPickerOverlay
         }
 
         return false;
-    }
-
-    private bool HandleRenameKey(in KeyEvent key)
-    {
-        switch (key.Key)
-        {
-            case KeyCode.Escape:
-                _state.CancelRename();
-                return true;
-
-            case KeyCode.Enter:
-                if (_state.TryCommitRename(out SessionPickerEntry updated, out string title))
-                {
-                    OnRename(updated, title);
-                }
-
-                return true;
-
-            case KeyCode.Backspace:
-                _state.RemoveRenameChar();
-                return true;
-
-            case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
-                _state.AppendRenameChar(key.Character);
-                return true;
-
-            default:
-                return true;
-        }
     }
 
     /// <summary>Centered box for the viewport; promoted to a full page below 100 columns.</summary>

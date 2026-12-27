@@ -507,7 +507,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
                 return true;
             case SidebarHeader.Sessions:
             case SidebarHeader.Directory:
-                await SessionsCommand.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
+                await ReplSessionSwitch.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
                 return true;
             default:
                 return false;

@@ -38,6 +38,9 @@ public interface ICommandPorts
     /// <summary>Hides any visible palette or picker.</summary>
     void HidePalette();
 
+    /// <summary>Opens the grouped sessions picker; false when the host has no picker.</summary>
+    Task<bool> OpenSessionPickerAsync(CancellationToken ct);
+
     /// <summary>True when this host owns the settings window.</summary>
     bool HasSettingsOverlay { get; }
 

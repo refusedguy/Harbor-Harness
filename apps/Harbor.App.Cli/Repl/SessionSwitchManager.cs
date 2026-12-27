@@ -12,6 +12,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Registries.Agents;
 
 using Harbor.Ui.App.State;
@@ -323,11 +324,11 @@ internal sealed class SessionSwitchManager(
     ///     strip's <c>Ctrl+T</c> open/switch action (#389). Lives here, next to
     ///     the switch coordinator, so the keyboard and the palette can never
     ///     disagree about what "switch session" opens: both go through
-    ///     <see cref="SessionsCommand" />.
+    ///     <see cref="Harbor.Ui.App.Commands.Handlers.SessionsCommand" />.
     /// </summary>
     public void OpenSessionsPalette() =>
         TaskFireAndForget.Forget(
-            SessionsCommand.ShowSwitchListAsync(host, CancellationToken.None));
+            ReplSessionSwitch.ShowSwitchListAsync(host, CancellationToken.None));
 
     /// <summary>
     ///     Loads stored sessions and opens the grouped picker overlay. Returns
@@ -336,115 +337,36 @@ internal sealed class SessionSwitchManager(
     /// </summary>
     public async Task<bool> TryOpenSessionPickerAsync(CancellationToken ct)
     {
-        if (host is not CellForgeReplRunner runner || host.SessionStore is not { } store)
+        if (host is not CellForgeReplRunner runner || host.SessionStore is null)
         {
             return false;
         }
 
-        runner.Overlays.SessionPicker.ShowLoading();
-        var listed = await store.ListAsync(ct: ct).ConfigureAwait(false);
-        if (listed.IsFailure)
-        {
-            runner.Overlays.SessionPicker.ShowError(listed.Error);
-            return true;
-        }
-
-        PublishSessions(listed.Value);
-        runner.Overlays.SessionPicker.Show(BuildPickerEntries(listed.Value));
-        return true;
+        return await runner.Overlays.SessionPicker.OpenAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>Persists an inline rename from the sessions picker.</summary>
     public async Task<bool> RenameSessionAsync(string sessionId, string newTitle, CancellationToken ct)
     {
-        if (host is not CellForgeReplRunner runner || host.SessionStore is not { } store)
+        if (host is not CellForgeReplRunner runner || host.SessionStore is null)
         {
             return false;
         }
 
-        string title = (newTitle ?? string.Empty).Trim();
-        if (title.Length == 0 || title.Length > SessionListSearchModel.MaxTitleLength)
-        {
-            runner.Overlays.SessionPicker.SetNotice($"Title must be 1–{SessionListSearchModel.MaxTitleLength} characters");
-            return false;
-        }
-
-        if (string.Equals(sessionId, host.SessionModel.Id, StringComparison.Ordinal) && host.Agent.IsRunning())
-        {
-            runner.Overlays.SessionPicker.SetNotice("Session is busy — wait for the turn to finish");
-            return false;
-        }
-
-        var loaded = await store.GetAsync(sessionId, ct).ConfigureAwait(false);
-        if (loaded.IsFailure)
-        {
-            runner.Overlays.SessionPicker.SetNotice("! " + loaded.Error);
-            await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
-            return false;
-        }
-
-        Session updated = loaded.Value with { Title = title };
-        var saved = await store.UpdateAsync(updated, ct).ConfigureAwait(false);
-        if (saved.IsFailure)
-        {
-            runner.Overlays.SessionPicker.SetNotice("! " + saved.Error);
-            await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
-            return false;
-        }
-
-        if (string.Equals(sessionId, host.SessionModel.Id, StringComparison.Ordinal))
-        {
-            host.SessionModel = updated;
-            if (host.Screen.Sidebar is { } sidebar)
-            {
-                sidebar.State = sidebar.State with { SessionTitle = title };
-            }
-
-            runner.ApplySessionTitle();
-        }
-
-        await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
-        return true;
+        runner.Overlays.SessionPicker.SyncHostContext();
+        return await runner.Overlays.SessionPicker.Controller.RenameAsync(sessionId, newTitle, ct).ConfigureAwait(false);
     }
 
     /// <summary>Deletes a non-current session after the picker confirm.</summary>
     public async Task<bool> DeleteSessionAsync(SessionPickerEntry entry, CancellationToken ct)
     {
-        if (host is not CellForgeReplRunner runner || host.SessionStore is not { } store)
+        if (host is not CellForgeReplRunner runner || host.SessionStore is null)
         {
             return false;
         }
 
-        if (entry.IsBusy || (entry.IsActive && entry.IsRunning))
-        {
-            runner.Overlays.SessionPicker.SetNotice("Session is busy — wait for the turn to finish");
-            await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
-            return false;
-        }
-
-        if (entry.IsActive || string.Equals(entry.SessionId, host.SessionModel.Id, StringComparison.Ordinal))
-        {
-            runner.Overlays.SessionPicker.SetNotice("Cannot delete the current session");
-            await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
-            return false;
-        }
-
-        var deleted = await store.DeleteAsync(entry.SessionId, ct).ConfigureAwait(false);
-        if (deleted.IsFailure)
-        {
-            runner.Overlays.SessionPicker.SetNotice("! " + deleted.Error);
-            await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
-            return false;
-        }
-
-        SessionId id = SessionId.Create(entry.SessionId);
-        if (host.Store.State.Chat.TabStrip.Contains(id))
-        {
-            _ = host.Store.Dispatch(new HarborAppMsg.CloseTab(id));
-        }
-
-        await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);
-        return true;
+        runner.Overlays.SessionPicker.SyncHostContext();
+        return await runner.Overlays.SessionPicker.Controller.DeleteAsync(entry, ct).ConfigureAwait(false);
     }
 
     /// <summary>Creates a fresh session from Ctrl+N inside the picker.</summary>
@@ -477,100 +399,15 @@ internal sealed class SessionSwitchManager(
     /// <summary>Loads the preview metadata and recent prompt on demand.</summary>
     public async Task LoadSessionPreviewAsync(SessionPickerEntry entry, CancellationToken ct)
     {
-        if (host is not CellForgeReplRunner runner || host.SessionStore is not { } store)
+        if (host is not CellForgeReplRunner runner || host.SessionStore is null)
         {
             return;
         }
 
-        var messages = await store.GetMessagesAsync(entry.SessionId, ct).ConfigureAwait(false);
-        if (messages.IsFailure)
-        {
-            return;
-        }
-
-        runner.Overlays.SessionPicker.UpdatePreview(
-            entry.SessionId,
-            messages.Value.Count,
-            LastUserPrompt(messages.Value));
+        await runner.Overlays.SessionPicker.Controller.LoadPreviewAsync(entry, ct).ConfigureAwait(false);
     }
 
-    private async Task RefreshPickerFromStoreAsync(CancellationToken ct)
-    {
-        if (host is not CellForgeReplRunner runner || host.SessionStore is not { } store)
-        {
-            return;
-        }
-
-        var listed = await store.ListAsync(ct: ct).ConfigureAwait(false);
-        if (listed.IsSuccess)
-        {
-            PublishSessions(listed.Value);
-            if (runner.Overlays.SessionPicker.Visible)
-            {
-                runner.Overlays.SessionPicker.UpdateEntries(BuildPickerEntries(listed.Value));
-            }
-        }
-        else
-        {
-            runner.Overlays.SessionPicker.SetNotice("! " + listed.Error);
-        }
-    }
-
-    private IReadOnlyList<SessionPickerEntry> BuildPickerEntries(IReadOnlyList<Session> sessions)
-    {
-        CellForgeReplRunner? runner = host as CellForgeReplRunner;
-        bool running = host.Agent.IsRunning();
-        bool awaiting = host is CellForgeReplRunner awaitingRunner && awaitingRunner.IsAwaitingApproval;
-        TabStripState strip = host.Store.State.Chat.TabStrip;
-        string activeId = host.SessionModel.Id;
-        var entries = new List<SessionPickerEntry>(sessions.Count);
-        foreach (Session session in sessions)
-        {
-            if (session.IsSubagent())
-            {
-                continue;
-            }
-
-            bool active = string.Equals(session.Id, activeId, StringComparison.Ordinal);
-            bool unread = strip.Find(SessionId.Create(session.Id))?.HasUnread == true;
-            SessionPickerStatus status = SessionRowProjection.ResolveStatus(
-                session,
-                active,
-                running,
-                awaiting,
-                unread);
-            bool pinned = runner?.Overlays.SessionPicker.IsPinned(session.Id) == true;
-            bool busy = active && running;
-            entries.Add(SessionRowProjection.CreatePickerEntry(session, active, busy, status, pinned));
-        }
-
-        return entries;
-    }
-
-    private static string LastUserPrompt(IReadOnlyList<AgentMessage> messages)
-    {
-        for (int i = messages.Count - 1; i >= 0; i--)
-        {
-            if (messages[i] is not UserMessage user || string.IsNullOrWhiteSpace(user.Content))
-            {
-                continue;
-            }
-
-            string line = user.Content
-                .Replace("\r\n", "\n", StringComparison.Ordinal)
-                .Replace('\r', '\n')
-                .Split('\n')[0]
-                .Trim();
-            if (line.Length == 0)
-            {
-                continue;
-            }
-
-            return line.Length > 160 ? line[..159] + "…" : line;
-        }
-
-        return string.Empty;
-    }
+    internal void RememberListedSessions(IReadOnlyList<Session> sessions) => _lastListedSessions = sessions;
 
     /// <summary>Refresh sidebar identity/usage for <paramref name="session" />.</summary>
     public Task RefreshSidebarAsync(Session session, IReadOnlyList<AgentMessage>? history, CancellationToken ct) =>

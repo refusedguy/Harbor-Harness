@@ -11,6 +11,7 @@ using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.UiDebug;
@@ -43,7 +44,7 @@ internal sealed class UiDebugHost : IDisposable
     private readonly SettingsController _settingsController;
     private readonly SettingsWindow _settingsWindow;
     private readonly SettingsWindowLayer _settingsWindowLayer;
-    private readonly SessionPickerOverlay _sessionPicker = new();
+    private readonly SessionPickerOverlay _sessionPicker = new(new SessionPickerUiState());
     private readonly SessionPickerOverlayLayer _sessionPickerLayer;
     private readonly ModelPickerController _modelPickerController;
     private readonly ModelPickerOverlay _modelPicker;
