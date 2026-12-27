@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 86,
     "test_attributes": 954,
-    "tree_lines": 99031,
+    "tree_lines": 99036,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -3085,7 +3085,7 @@
       "kind": "guard",
       "note": null,
       "tests": 6,
-      "file_lines": 524,
+      "file_lines": 529,
       "subject": "Zero-debt generic framework purity gate: ledger, closure disjointness, reference and InternalsVisibleTo freezes for src/Harbor.Ui.Framework*.",
       "checks": "Scans src/Harbor.Ui.Framework* for Harbor.Abstractions references and product vocabulary (expects zero debt); proves the generic library and Harbor.Ui.Framework.Tests closures stay disjoint from Harbor.Ui.App, renderers and product stacks; compares the empty ledger bidirectionally; freezes each project ProjectReference, PackageReference and InternalsVisibleTo list with reasons.",
       "defect_signal": "Harbor-specific code, a domain reference, a forbidden Tui/Avalonia/App/Hosting/Application reference, a stale IVT friend or an App/renderer closure edge lands in the generic UI library or its headless test project.",

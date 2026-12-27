@@ -4,6 +4,7 @@ using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Commands.Handlers;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -89,7 +90,7 @@ public class CommandRegistryTests
     {
         var initialState = new HarborUiState
         {
-            Ui = TerminalUiState.Empty with
+            Ui = FrameworkUiState.Empty with
             {
                 PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
                     .Add("diagnostics", TuiPanelState.Hidden)
