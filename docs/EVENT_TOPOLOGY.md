@@ -37,7 +37,8 @@ producers (await PublishAsync directly)
   ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs::RefuseHook
   CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs::CompactAndPublishAsync,PublishFailureEventAsync
   SandboxedPluginTool ........... src/Harbor.Plugins.Registration/SandboxedPluginTool.cs::BlockAsync
-  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs::RunTurnAsync,ConsumeTurnStreamAsync,PublishUpdateAsync,FinishTurnAsync,CloseUnansweredCallsAsync
+  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs::RunTurnAsync,FinishTurnAsync,CloseUnansweredCallsAsync
+  TurnStreamExecutor ............ src/Harbor.AgentRuntime/Agents/TurnStreamExecutor.cs::ConsumeTurnStreamAsync,PublishUpdateAsync
   ToolRetryPolicy ............... src/Harbor.AgentRuntime/Agents/ToolRetryPolicy.cs::ValidateArgumentsAsync,CheckPermissionAsync,ExecuteWithRetryAsync
   UpdateCoalescer ............... src/Harbor.AgentRuntime/Agents/UpdateCoalescer.cs::FlushPendingAsync
   DefaultSessionContext ......... src/Harbor.AgentRuntime/Agents/DefaultSessionContext.cs::UpdateStatsAsync
@@ -385,7 +386,7 @@ is the subscriber's business, and the live branches are:
    which is also why an interface change there would have gone unverified, CI
    does not compile it. Of the 393 sites, 362 are awaited, 26 hand the `Task`
    to a caller that awaits it (25 of them in `tests/`, and one product site,
-   `src/Harbor.AgentRuntime/Agents/TurnRunner.cs::PublishUpdateAsync`, an expression-bodied
+   `src/Harbor.AgentRuntime/Agents/TurnStreamExecutor.cs::PublishUpdateAsync`, an expression-bodied
    helper whose callers all await), and 5 are sync-waited in the benchmarks. All
    40 product sites await exactly once, so the `Task`→`ValueTask` single-await
    hazard would not have broken anything today, and would still be a hazard,
