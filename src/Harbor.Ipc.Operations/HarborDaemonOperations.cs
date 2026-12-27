@@ -135,34 +135,25 @@ public sealed partial class HarborDaemonOperations
             return Task.FromResult(Result.Failure($"{HarborClientErrors.InvalidRequest}: message is required."));
         }
 
-        Maybe<AgentState> state = _agent.State;
-        AgentState? current = state.HasValue ? state.Value : null;
-        if (current is null)
+        Result<AgentState> active = RequireActiveSession(sessionId);
+        if (active.IsFailure)
         {
-            return Task.FromResult(Result.Failure($"{HarborClientErrors.SessionNotActive}: no active run."));
+            return Task.FromResult(active.ConvertFailure());
         }
 
-        if (!string.Equals(current.SessionId, sessionId, StringComparison.Ordinal))
+        Result steered = active.Bind(current =>
         {
-            return Task.FromResult(Result.Failure(
-                $"{HarborClientErrors.SessionNotActive}: session '{sessionId}' is not the active session."));
-        }
-
-        if (!current.IsRunning)
-        {
-            return Task.FromResult(Result.Failure(
-                $"{HarborClientErrors.SessionNotActive}: session '{sessionId}' has no active run."));
-        }
-
-        var userMessage = new UserMessage(
-            Guid.NewGuid().ToString("N"),
-            sessionId,
-            DateTimeOffset.UtcNow,
-            message,
-            current.Agent.Name.Value,
-            current.Agent.Model);
-        _agent.Steer(userMessage);
-        return Task.FromResult(Result.Success());
+            var userMessage = new UserMessage(
+                Guid.NewGuid().ToString("N"),
+                sessionId,
+                DateTimeOffset.UtcNow,
+                message,
+                current.Agent.Name.Value,
+                current.Agent.Model);
+            _agent.Steer(userMessage);
+            return Result.Success();
+        });
+        return Task.FromResult(steered);
     }
 
     /// <summary>
@@ -181,32 +172,44 @@ public sealed partial class HarborDaemonOperations
             return Task.FromResult(Result.Success());
         }
 
-        if (string.IsNullOrWhiteSpace(sessionId))
+        Result<AgentState> active = RequireActiveSession(sessionId);
+        if (active.IsFailure)
         {
-            return Task.FromResult(Result.Failure($"{HarborClientErrors.InvalidRequest}: sessionId is required."));
-        }
-
-        Maybe<AgentState> state = _agent.State;
-        AgentState? current = state.HasValue ? state.Value : null;
-        if (current is null)
-        {
-            return Task.FromResult(Result.Failure($"{HarborClientErrors.SessionNotActive}: no active run."));
-        }
-
-        if (!string.Equals(current.SessionId, sessionId, StringComparison.Ordinal))
-        {
-            return Task.FromResult(Result.Failure(
-                $"{HarborClientErrors.SessionNotActive}: session '{sessionId}' is not the active session."));
-        }
-
-        if (!current.IsRunning)
-        {
-            return Task.FromResult(Result.Failure(
-                $"{HarborClientErrors.SessionNotActive}: session '{sessionId}' has no active run."));
+            return Task.FromResult(active.ConvertFailure());
         }
 
         RequestCancel();
         return Task.FromResult(Result.Success());
+    }
+
+    private Result<AgentState> RequireActiveSession(string sessionId)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId))
+        {
+            return Result.Failure<AgentState>(
+                $"{HarborClientErrors.InvalidRequest}: sessionId is required.");
+        }
+
+        Maybe<AgentState> state = _agent.State;
+        AgentState? current = state.Match<AgentState?>(static value => value, static () => null);
+        if (current is null)
+        {
+            return Result.Failure<AgentState>($"{HarborClientErrors.SessionNotActive}: no active run.");
+        }
+
+        if (!string.Equals(current.SessionId, sessionId, StringComparison.Ordinal))
+        {
+            return Result.Failure<AgentState>(
+                $"{HarborClientErrors.SessionNotActive}: session '{sessionId}' is not the active session.");
+        }
+
+        if (!current.IsRunning)
+        {
+            return Result.Failure<AgentState>(
+                $"{HarborClientErrors.SessionNotActive}: session '{sessionId}' has no active run.");
+        }
+
+        return Result.Success(current);
     }
 
     private void RequestCancel()
@@ -259,18 +262,7 @@ public sealed partial class HarborDaemonOperations
             afterId = query.Cursor[(split + 1)..];
         }
 
-        var ordered = new List<Session>(sessions.Count);
-        for (int i = 0; i < sessions.Count; i++)
-        {
-            ordered.Add(sessions[i]);
-        }
-
-        ordered.Sort(static (left, right) =>
-        {
-            int byTime = right.UpdatedAt.ToUniversalTime().Ticks.CompareTo(left.UpdatedAt.ToUniversalTime().Ticks);
-            return byTime != 0 ? byTime : string.CompareOrdinal(right.Id, left.Id);
-        });
-
+        List<Session> ordered = OrderNewestFirst(sessions);
         var filtered = new List<Session>(ordered.Count);
         for (int i = 0; i < ordered.Count; i++)
         {
@@ -306,6 +298,22 @@ public sealed partial class HarborDaemonOperations
         }
 
         return Result.Success(new SessionPage(page, hasMore, nextCursor));
+    }
+
+    private static List<Session> OrderNewestFirst(IReadOnlyList<Session> sessions)
+    {
+        var ordered = new List<Session>(sessions.Count);
+        for (int i = 0; i < sessions.Count; i++)
+        {
+            ordered.Add(sessions[i]);
+        }
+
+        ordered.Sort(static (left, right) =>
+        {
+            int byTime = right.UpdatedAt.ToUniversalTime().Ticks.CompareTo(left.UpdatedAt.ToUniversalTime().Ticks);
+            return byTime != 0 ? byTime : string.CompareOrdinal(right.Id, left.Id);
+        });
+        return ordered;
     }
 
     /// <summary>Read aggregated usage/cost stats for one session.</summary>
@@ -487,18 +495,7 @@ public sealed partial class HarborDaemonOperations
         int limit,
         CancellationToken ct)
     {
-        var ordered = new List<Session>(sessions.Count);
-        for (int i = 0; i < sessions.Count; i++)
-        {
-            ordered.Add(sessions[i]);
-        }
-
-        ordered.Sort(static (left, right) =>
-        {
-            int byTime = right.UpdatedAt.ToUniversalTime().Ticks.CompareTo(left.UpdatedAt.ToUniversalTime().Ticks);
-            return byTime != 0 ? byTime : string.CompareOrdinal(right.Id, left.Id);
-        });
-
+        List<Session> ordered = OrderNewestFirst(sessions);
         var matches = new List<Session>(Math.Min(limit, ordered.Count));
         for (int i = 0; i < ordered.Count && matches.Count < limit; i++)
         {
