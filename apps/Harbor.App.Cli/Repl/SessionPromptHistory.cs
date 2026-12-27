@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Composer;
 using Store = Harbor.Tools.Builtin.SessionPromptHistory;
 
@@ -15,7 +16,7 @@ internal sealed class SessionPromptHistory
 {
     private readonly SessionPromptHistoryController _controller;
 
-    public SessionPromptHistory(Rendering.ComposerController composer)
+    public SessionPromptHistory(ComposerController composer)
     {
         ArgumentNullException.ThrowIfNull(composer);
         _controller = new SessionPromptHistoryController(
