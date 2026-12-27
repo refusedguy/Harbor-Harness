@@ -16,8 +16,6 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Tui.CellForge.Welcome;
-using Harbor.Tui.CellForge.Raster;
-using Harbor.Tui.CellForge.Raster.Welcome;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Providers;
 // #436: same shared-name pins as Harbor.Tui.CellForge/GlobalUsings.cs — the
@@ -48,13 +46,12 @@ namespace Harbor.App.Cli.Repl;
 
 /// <summary>
 ///     Frame rendering behind the CellForge REPL (#95 slice, issue #1506):
-///     the ENG7-gated frame, the gate baseline, the status-snapshot memo,
-///     the full frame solve/paint/flush and the partial-scan damage hints.
-///     Extracted verbatim from <see cref="ReplLifecycle"/>, which keeps thin
-///     forwarders — run/loop orchestration, the sidebar spring policy, the
-///     gate-glow arming and theme work stay there. Stateless service — all
-///     mutable state stays on the runner and is reached through its internal
-///     accessors, so the split moves code without moving behavior.
+///     the ENG7-gated frame, the full frame solve/paint/flush and the
+///     partial-scan damage hints. The pure frame model and status snapshot
+///     live on <see cref="ReplFrameModel"/>; the welcome stage state and
+///     transition live on <see cref="ReplWelcomePresenter"/>. Run/loop
+///     orchestration, the sidebar spring policy, gate-glow arming and theme
+///     work stay on <see cref="ReplLifecycle"/>.
 /// </summary>
 internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 {
@@ -64,34 +61,6 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     internal const float SettingsMascotOpacity = 0.10f;
 
     private DecscusrCursorShape.Shape? _lastCursorShape;
-    private readonly WelcomeTransitionController _welcomeTransition = new();
-    private readonly WelcomeStageKittyTiles _welcomeTiles = new();
-    private long _lastWelcomeSceneBucket = long.MinValue;
-    private bool _welcomeStagePainted;
-    private int _transitionCols = -1;
-    private int _transitionRows = -1;
-    private bool WelcomeEmpty =>
-        host._timeline.Count == 0
-        && host._replStore.State.Chat.Lines.Length == 0
-        && host.Screen.Timeline.Welcome.Enabled;
-
-    private bool WelcomeActive =>
-        WelcomeEmpty && (host.Screen.Shell.SupportsShell || !host.Panels.HasActivePanel);
-
-    private bool WelcomeStageAnimating =>
-        WelcomeActive
-        && !(host.Screen.Shell.SupportsShell && host.Screen.Shell.PageActive)
-        && host._windowFocused
-        && !MotionPreference.ReducedMotion;
-
-    private bool WelcomeKittyOwnsStage =>
-        WelcomeStageAnimating
-        && host._inlineImage == InlineImageKind.KittyApc
-        && host.ScreenSession.Images.Enabled
-        && !host.Overlays.HasNonInputOverlay();
-
-    private static long WelcomeSceneBucket(long nowMs) =>
-        Math.Max(0, nowMs) / WelcomeStageKittyTiles.RefreshBucketMs;
 
     /// <summary>
     /// ENG7 (issue #278) gated frame — render on tick, not on event. A wake
@@ -114,10 +83,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         int cols = host.ScreenSession.CurrentCols;
         int rows = host.ScreenSession.CurrentRows;
 
-        bool versionChanged = host._replStore.State.Revision != host._lastFrameStoreRevision
-            || host._frameDirtySeq != host._lastFrameDirtySeq;
-        bool welcomeFrameDue = WelcomeStageAnimating
-            && (!WelcomeKittyOwnsStage || WelcomeSceneBucket(nowMs) != _lastWelcomeSceneBucket);
+        bool versionChanged = host.FrameModel.IsModelVersionChanged(
+            host._replStore.State.Revision,
+            host._frameDirtySeq);
+        bool welcomeFrameDue = host.Welcome.IsFrameDue(nowMs);
         bool force = animationClock.IsRunning
             || host.Screen.Tree.IsAnimating
             || host._timeline.HasActiveAnimation
@@ -125,14 +94,13 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             || host.Screen.Composer.IsAnimating
             || !host.Screen.Toasts.IsEmpty
             || welcomeFrameDue
-            || _welcomeTransition.IsActive
-            || cols != host._lastFrameCols
-            || rows != host._lastFrameRows;
+            || host.Welcome.TransitionActive
+            || host.FrameModel.IsGeometryChanged(cols, rows);
 
         if (!versionChanged && !force)
         {
             host._frameTicker.MarkSuppressed();
-            if (WelcomeStageAnimating && WelcomeKittyOwnsStage)
+            if (host.Welcome.KittyOwnsStage)
             {
                 // Keep the 60 Hz wake cadence without repainting an identical
                 // Kitty frame between scene refresh buckets.
@@ -151,84 +119,8 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         await RenderFrameAsync(ct).ConfigureAwait(false);
-        SnapshotFrameModel();
+        host.FrameModel.SnapshotFrameModel();
         host._frameTicker.MarkRendered(Environment.TickCount64);
-    }
-
-    /// <summary>Adopts the current model version as last-rendered (ENG7 gate baseline).</summary>
-    internal void SnapshotFrameModel()
-    {
-        host._lastFrameStoreRevision = host._replStore.State.Revision;
-        host._lastFrameDirtySeq = host._frameDirtySeq;
-        host._lastFrameCols = host.ScreenSession.CurrentCols;
-        host._lastFrameRows = host.ScreenSession.CurrentRows;
-    }
-
-    /// <summary>
-    ///     Builds the status snapshot the footer projects from
-    ///     (<see cref="StatusProjector" />), reusing <paramref name="prev" />
-    ///     when no projected input changed: the footer caches on reference
-    ///     equality, so an identical instance is what makes quiet frames free.
-    ///     Internal for the status-projection unit tests (InternalsVisibleTo).
-    /// </summary>
-    /// <param name="prev">Last projected snapshot (<c>null</c> on the first frame).</param>
-    /// <param name="storeState">Live TEA store state — chrome, usage snapshot, scroll.</param>
-    /// <param name="viewportLines">Rows the terminal can show.</param>
-    /// <param name="totalLines">Measured timeline extent for the scroll range.</param>
-    /// <remarks>
-    ///     The store's <see cref="CostSnapshot" /> is the one usage stream for the
-    ///     footer: tokens, cache read/write, cost and context all ride it, so the
-    ///     local and IPC-attach paths paint the same numbers. Scroll likewise:
-    ///     the store counts rows <em>lifted from the tail</em> (0 = live tail,
-    ///     reset on every new message) while the projector reports the position
-    ///     from the top of the range, so the offset is mapped here — the same
-    ///     <c>ScrollY = max - offset</c> convention
-    ///     <see cref="VirtualizedChatTimeline" /> uses in
-    ///     <c>ApplyStoreState</c>.
-    /// </remarks>
-    internal static UiState BuildStatusSnapshot(
-        UiState? prev,
-        UiState storeState,
-        int viewportLines,
-        int totalLines)
-    {
-        var storeChat = storeState.Chat;
-
-        // Same range the projector derives from the snapshot it is handed, so
-        // the memo key and the painted text can never disagree.
-        int maxScroll = Math.Max(0, totalLines - Math.Max(1, viewportLines));
-        int scrollOffset = Math.Clamp(maxScroll - storeState.Ui.ScrollOffset, 0, maxScroll);
-
-        if (prev is not null
-            && prev.Chat.Status == storeChat.Status
-            && prev.Chat.Model == storeChat.Model
-            && prev.Chat.Provider == storeChat.Provider
-            && prev.Chat.AgentName == storeChat.AgentName
-            && prev.Chat.Cost == storeChat.Cost
-            && prev.Ui.ScrollOffset == scrollOffset
-            && prev.Ui.ViewportLines == viewportLines
-            && prev.Ui.TotalLines == totalLines)
-        {
-            return prev;
-        }
-
-        return new UiState
-        {
-            Chat = new ChatDomainState
-            {
-                Status = storeChat.Status,
-                Model = storeChat.Model,
-                Provider = storeChat.Provider,
-                AgentName = storeChat.AgentName,
-                Cost = storeChat.Cost,
-            },
-            Ui = new TerminalUiState
-            {
-                ScrollOffset = scrollOffset,
-                ViewportLines = viewportLines,
-                TotalLines = totalLines
-            }
-        };
     }
 
     internal async ValueTask RenderFrameAsync(CancellationToken ct)
@@ -236,11 +128,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.ScreenSession.CheckAutoSize();
         int cols = host.ScreenSession.CurrentCols;
         int rows = host.ScreenSession.CurrentRows;
-        if (_welcomeTransition.IsActive && (cols != _transitionCols || rows != _transitionRows))
-        {
-            _welcomeTransition.Cancel(host.ScreenSession);
-            _welcomeTiles.Reset();
-        }
+        host.Welcome.CancelTransitionOnResize(cols, rows);
 
         host.SettingsFlow.ReloadMascotCatalogIfRequested();
         long nowMs = Environment.TickCount64;
@@ -274,9 +162,8 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Lifecycle.ApplySidebarResizePolicy(cols);
         // Welcome owns the full viewport through ChatScreenMode.Welcome; the
         // workspace chrome is hidden until the first prompt lands.
-        bool welcomeActive = WelcomeActive;
-        bool leavingWelcome = !welcomeActive
-            && (host.Screen.Shell.Mode == ChatScreenMode.Welcome || _welcomeStagePainted);
+        bool welcomeActive = host.Welcome.Active;
+        bool leavingWelcome = host.Welcome.IsLeaving(welcomeActive);
         if (welcomeActive)
         {
             host.Screen.Shell.SetMode(ChatScreenMode.Welcome);
@@ -299,28 +186,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Screen.Tree.Solve(cols, rows);
         if (leavingWelcome)
         {
-            if (host.WelcomeTransitionEnabled && _welcomeStagePainted)
-            {
-                WelcomeTransitionLayout layout = WelcomeTransitionLayout.From(
-                    host.Screen, host.Screen.Timeline.Stage.LastLayout);
-                _welcomeTransition.Begin(
-                    host.ScreenSession,
-                    layout,
-                    MotionPreference.ReducedMotion,
-                    style: host.SettingsFlow.Current.WelcomeTransition);
-                if (_welcomeTransition.IsActive)
-                {
-                    _transitionCols = cols;
-                    _transitionRows = rows;
-                }
-            }
-            else
-            {
-                _welcomeTransition.Cancel(host.ScreenSession);
-            }
-
-            _welcomeTiles.Reset();
-            _welcomeStagePainted = false;
+            host.Welcome.FinishLeavingWelcome(cols, rows);
         }
 
         if (host.Screen.Mascot is not null)
@@ -346,20 +212,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host.Screen.Status.ProjectedRetry = null;
         }
 
-        CostSnapshot storeCost = host._replStore.State.Chat.Cost;
-        int contextWindow = host._status.ContextWindow > 0
-            ? host._status.ContextWindow
-            : host.Screen.Sidebar?.State.ContextWindow ?? 0;
-        if (contextWindow > 0)
-        {
-            int tokens = (int)Math.Min(storeCost.ContextTokens, int.MaxValue);
-            if (tokens > 0
-                || host._status.ContextTokensUsed is null
-                || host._status.ContextWindow != contextWindow)
-            {
-                host._status.SetContext(tokens, contextWindow);
-            }
-        }
+        host.FrameModel.SyncStatusContext();
 
         // Spring resize (P1.6): while a layout spring is in flight the rects
         // move every frame — self-wake keeps frames flowing until it settles.
@@ -382,16 +235,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host._replStore.State, timelineWidth, host._timelineViewportH);
 
         int frameTotal = (int)Math.Min(host._timeline.TotalHeight, int.MaxValue);
-        if (frameTotal != host._lastStoreTotal
-            || host._timelineViewportH != host._lastStoreViewport)
-        {
-            host._lastStoreTotal = frameTotal;
-            host._lastStoreViewport = host._timelineViewportH;
-            foreach (AppMsg msg in host._timeline.MeasureMsgs(host._timelineViewportH))
-            {
-                _ = host._replStore.Dispatch(msg);
-            }
-        }
+        host.FrameModel.PublishTimelineGeometry(frameTotal, host._timelineViewportH);
 
         // Read-switching step 4a: chrome identity (status/model/provider/agent)
         // and the usage snapshot (tokens/cache/cost/context) come from the TEA
@@ -401,13 +245,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // skips re-projection on quiet frames. The scroll range is the settled
         // timeline geometry above.
         var storeState = host._replStore.State;
-        var prev = BuildStatusSnapshot(
-            host._lastStatusSnapshot,
+        host.Screen.Status.ProjectedState = host.FrameModel.ProjectStatusSnapshot(
             storeState,
             host._timelineViewportH,
             frameTotal);
-        host._lastStatusSnapshot = prev;
-        host.Screen.Status.ProjectedState = prev;
 
         // The frame scope owns the palette pin: everything between here and
         // the flush can throw (a widget at the layout boundary), and an
@@ -455,15 +296,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         bool welcomeOverlay = host.Overlays.HasNonInputOverlay();
-        bool welcomeStageActive = welcomeActive
-            && !(host.Screen.Shell.SupportsShell && host.Screen.Shell.PageActive);
-        if (welcomeActive && !welcomeStageActive)
-        {
-            _welcomeStagePainted = false;
-            _welcomeTiles.Reset();
-        }
+        bool welcomeStageActive = host.Welcome.ResolveStageActive(welcomeActive);
 
-        bool welcomeTransitionActive = _welcomeTransition.IsActive;
+        bool welcomeTransitionActive = host.Welcome.TransitionActive;
         bool settingsVisible = host.SettingsFlow.Window.Visible;
         host.ScreenSession.Images.SuppressCellSkip = welcomeTransitionActive;
         if (host.Screen.Mascot is { } transitionMascot)
@@ -471,7 +306,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             transitionMascot.SuppressPaint = false;
             transitionMascot.SuppressKitty = false;
             float mascotOpacity = welcomeTransitionActive
-                ? Math.Clamp((_welcomeTransition.EasedProgress - 0.2f) / 0.8f, 0f, 1f)
+                ? Math.Clamp((host.Welcome.TransitionEasedProgress - 0.2f) / 0.8f, 0f, 1f)
                 : 1f;
             transitionMascot.KittyOpacity = settingsVisible
                 ? mascotOpacity * SettingsMascotOpacity
@@ -482,7 +317,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Screen.Tree.PaintPanels(host.ScreenSession.PaintBuffer);
         if (welcomeStageActive)
         {
-            PaintWelcomeStage(cols, rows, nowMs, welcomeOverlay);
+            host.Welcome.PaintStage(cols, rows, nowMs, welcomeOverlay);
         }
 
         host.Screen.Tree.Overlays.PaintOver(host.ScreenSession.PaintBuffer);
@@ -511,7 +346,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Partial-scan damage (renderer-moat): quiet animation frames narrow
         // the diff to the rects that can actually have changed; every other
         // frame — input, events, layout animation, theme swap — full scan.
-        if (welcomeActive || _welcomeTransition.IsActive || host.SettingsFlow.Window.Visible || host.Overlays.ModelPicker.Visible)
+        if (welcomeActive || host.Welcome.TransitionActive || host.SettingsFlow.Window.Visible || host.Overlays.ModelPicker.Visible)
         {
             host.ScreenSession.DamageAll();
         }
@@ -528,48 +363,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host._wake.Writer.TryWrite(null);
         }
 
-        if (_welcomeTransition.IsActive)
+        if (host.Welcome.TransitionActive)
         {
             host._wake.Writer.TryWrite(null);
         }
-    }
-
-    private void PaintWelcomeStage(int cols, int rows, long nowMs, bool overlayUp)
-    {
-        WelcomeStagePanel stage = host.Screen.Timeline.Stage;
-        WelcomeSplashPanel legacy = host.Screen.Timeline.Welcome;
-        stage.InputCard.ModelLine = legacy.ModelLine;
-        stage.InputCard.Hints = host.SettingsFlow.Current.Hints
-            ? host.Connection.BannerText ?? WelcomeInputCard.DefaultHints
-            : string.Empty;
-        stage.ArtStyle = legacy.ArtStyle;
-        stage.SceneId = host.SettingsFlow.ResolvedWelcomeScene;
-        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
-            host.SettingsFlow.Current.WelcomeEffects,
-            MotionPreference.ReducedMotion));
-
-        bool kitty = host._inlineImage == InlineImageKind.KittyApc && host.ScreenSession.Images.Enabled;
-        bool kittyTiles = kitty && !overlayUp;
-        stage.KittyAvailable = kittyTiles;
-        Rect area = host.Screen.Shell.SupportsShell
-            ? host.Screen.Shell.ChatRect
-            : new Rect(0, 0, cols, rows);
-        if (area.Width <= 0 || area.Height <= 0)
-        {
-            return;
-        }
-
-        var frame = new WelcomeStageFrame(
-            stage.SceneId,
-            nowMs,
-            MotionPreference.ReducedMotion,
-            CellFallbackMode.Quadrant,
-            TrueColor: true,
-            Focused: host._windowFocused && !overlayUp);
-        stage.PaintStage(host.ScreenSession.PaintBuffer, area, frame, host._composer);
-        _welcomeTiles.Paint(host.ScreenSession.Images, stage, frame, area, kittyTiles);
-        _lastWelcomeSceneBucket = WelcomeSceneBucket(nowMs);
-        _welcomeStagePainted = true;
     }
 
     private Rect OverlayViewport(int cols, int rows)

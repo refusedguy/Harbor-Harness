@@ -166,6 +166,16 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Owns host-side overlay controllers, visibility wiring and overlay-stack sync.</summary>
     internal ReplOverlayHost Overlays => _overlays ??= new ReplOverlayHost(this);
 
+    private ReplFrameModel? _frameModel;
+
+    /// <summary>Owns the ENG7 gate baseline, memoized status snapshot and geometry sync.</summary>
+    internal ReplFrameModel FrameModel => _frameModel ??= new ReplFrameModel(this);
+
+    private ReplWelcomePresenter? _welcome;
+
+    /// <summary>Owns welcome stage activation, transition, tiles and painted state.</summary>
+    internal ReplWelcomePresenter Welcome => _welcome ??= new ReplWelcomePresenter(this);
+
     // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
     IAgent IReplHost.Agent => core.Agent;
 
@@ -554,9 +564,6 @@ internal sealed class CellForgeReplRunner(
 
     internal int _timelineViewportH;
 
-    /// <summary>Memoized status snapshot (projector fast-path on quiet frames).</summary>
-    internal UiState? _lastStatusSnapshot;
-
     internal void ApplySessionTitle()
     {
         TerminalActivityState state = Bridge.IsStreaming
@@ -565,8 +572,7 @@ internal sealed class CellForgeReplRunner(
                 ? TerminalActivityState.Busy
                 : TerminalActivityState.Idle;
         ReplLifecycle.SetSessionTitle(ScreenSession, sessionModel, state);
-        _lastStoreViewport = -1;
-        _lastStoreTotal = -1;
+        FrameModel.ResetTimelineGeometry();
         _frameDirtySeq++;
         _wake.Writer.TryWrite(null);
     }
@@ -626,7 +632,7 @@ internal sealed class CellForgeReplRunner(
             _ = _replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(sessionModel.Id, seed)));
             SideBarUsageSync.ApplyToSidebar(Screen.Sidebar, cost, _timeline.Count, sessionModel.Directory);
             SideBarUsageSync.ApplyToStatus(_status, cost);
-            _lastStatusSnapshot = null;
+            FrameModel.InvalidateStatusSnapshot();
             _replStore.DamageAll();
             _frameDirtySeq++;
         }
@@ -648,20 +654,11 @@ internal sealed class CellForgeReplRunner(
     /// (store revision, dirty seq) plus geometry is the frame's model
     /// version — a wake with an unchanged version renders nothing, so idle
     /// produces zero backend writes. Animation/resize force through the
-    /// version check but still pace through the ticker.
+    /// version check but still pace through the ticker. The baseline itself
+    /// lives on <see cref="ReplFrameModel"/>.
     /// </summary>
     internal readonly FrameTicker _frameTicker = new();
     internal long _frameDirtySeq;
-    internal long _lastFrameStoreRevision = -1;
-    internal long _lastFrameDirtySeq = -1;
-    internal int _lastFrameCols = -1;
-    internal int _lastFrameRows = -1;
-
-    /// <summary>Last viewport geometry pushed to the TEA store (changed-only).</summary>
-    internal int _lastStoreViewport = -1;
-
-    /// <summary>Last total-lines count pushed to the TEA store (changed-only).</summary>
-    internal int _lastStoreTotal = -1;
 
     /// <summary>Addressable subgraph damage (issue #2354). Broad/untrackable
     /// changes are marked on the store's damage ledger; precise ones name a
