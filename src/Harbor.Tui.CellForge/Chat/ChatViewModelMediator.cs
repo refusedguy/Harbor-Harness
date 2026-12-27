@@ -60,6 +60,7 @@ public sealed class ChatViewModelMediator : IChatViewModelMediator
     /// <param name="statusVm">Explicit status-bar VM, or null for the registry default.</param>
     /// <param name="chatVm">Explicit chat-history VM, or null for the registry default.</param>
     /// <param name="inputVm">Explicit input VM, or null for the registry default.</param>
+    /// <param name="store">Shared Harbor store for the composer slice, or null for a private one.</param>
     public ChatViewModelMediator(
         ViewModelRegistry viewModels,
         Func<ChatScreen?> screen,
