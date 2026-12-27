@@ -320,6 +320,9 @@ public sealed record UiDebugCell(
 /// <summary>Hardware cursor visibility and parked position for the frame.</summary>
 public readonly record struct UiDebugHardwareCursor(bool Hidden, int? X, int? Y, bool Parked);
 
+/// <summary>One Kitty inline-image placement captured from the real sink for PNG compositing.</summary>
+internal sealed record UiDebugKittyImage(int X, int Y, int Cols, int Rows, string PngBase64, int Z = 0);
+
 /// <summary>One complete headless UI snapshot (one JSONL line).</summary>
 public sealed record UiDebugSnapshot(
     long Frame,
@@ -345,7 +348,10 @@ public sealed record UiDebugSnapshot(
     UiDebugSettings? Settings = null,
     UiDebugHardwareCursor? HardwareCursor = null,
     UiDebugQuip? Quip = null,
-    UiDebugWelcome? Welcome = null);
+    UiDebugWelcome? Welcome = null)
+{
+    internal IReadOnlyList<UiDebugKittyImage>? Images { get; init; }
+}
 
 /// <summary>
 ///     Deterministic JSON writer for <see cref="UiDebugSnapshot" />. Uses
@@ -783,6 +789,26 @@ public static class UiDebugSnapshotJson
             if (welcome.FrameTimeMs is { } frameTimeMs)
                 writer.WriteNumber("frameTimeMs", frameTimeMs);
             writer.WriteEndObject();
+        }
+
+        if (snapshot.Images is { Count: > 0 } images)
+        {
+            writer.WritePropertyName("images");
+            writer.WriteStartArray();
+            for (int i = 0; i < images.Count; i++)
+            {
+                UiDebugKittyImage image = images[i];
+                writer.WriteStartObject();
+                writer.WriteNumber("x", image.X);
+                writer.WriteNumber("y", image.Y);
+                writer.WriteNumber("cols", image.Cols);
+                writer.WriteNumber("rows", image.Rows);
+                writer.WriteNumber("z", image.Z);
+                writer.WriteString("pngBase64", image.PngBase64);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
         }
 
         if (snapshot.Grid is not null)

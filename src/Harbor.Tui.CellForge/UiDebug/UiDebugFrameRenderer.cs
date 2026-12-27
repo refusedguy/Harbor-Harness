@@ -13,7 +13,8 @@ namespace Harbor.Tui.CellForge.UiDebug;
 internal sealed record UiDebugFrameCapture(
     long FrameIndex,
     UiDebugDamage Damage,
-    UiDebugRendererStats Renderer);
+    UiDebugRendererStats Renderer,
+    IReadOnlyList<UiDebugKittyImage>? Images = null);
 
 /// <summary>
 ///     Renders one headless frame through the real screen stack and captures
@@ -28,6 +29,7 @@ internal sealed class UiDebugFrameRenderer
     private readonly List<Rect> _damageRects = [];
     private readonly Rect[] _fxScratch = new Rect[VirtualizedChatTimeline.MaxFxDamage];
     private readonly SideBarProjectionCache _sidebarCache = new();
+    private readonly WelcomeStageKittyTiles _welcomeTiles = new();
     private int _lastTotal = -1;
     private int _lastViewport = -1;
     private long _frameIndex;
@@ -103,6 +105,8 @@ internal sealed class UiDebugFrameRenderer
         long bytesBefore = _host.DebugBackend.TotalBytes;
         int changedCells;
         UiDebugDamage damage;
+        IReadOnlyList<UiDebugKittyImage>? kittyImages;
+        _host.KittySink?.ResetFrame();
         using (ScreenSession.FrameScope frame = _host.Session.BeginFrameScope())
         {
             Rect viewport = _host.OverlayViewport();
@@ -150,6 +154,7 @@ internal sealed class UiDebugFrameRenderer
             screen.Tree.Overlays.PaintOver(_host.Session.PaintBuffer);
             changedCells = CountChangedCells(_host.Session.PaintBuffer, _host.Session.Back, _host.Cols, _host.Rows);
             damage = CaptureDamage(forceFullRedraw);
+            kittyImages = _host.KittySink?.Capture();
             frame.Flush();
         }
 
@@ -161,7 +166,8 @@ internal sealed class UiDebugFrameRenderer
         return new UiDebugFrameCapture(
             _frameIndex,
             damage,
-            new UiDebugRendererStats(allocBytes, frameMs, changedCells, bytesWritten, backendWrites));
+            new UiDebugRendererStats(allocBytes, frameMs, changedCells, bytesWritten, backendWrites),
+            kittyImages);
     }
 
     private void PaintWelcomeStage(bool overlayUp)
@@ -175,7 +181,8 @@ internal sealed class UiDebugFrameRenderer
         stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
             _host.SettingsController.Current.WelcomeEffects,
             _host.ReducedMotion));
-        stage.KittyAvailable = false;
+        bool kittyTiles = _host.KittyImagesEnabled && !overlayUp;
+        stage.KittyAvailable = kittyTiles;
         Rect area = _host.Screen.Shell.SupportsShell
             ? _host.Screen.Shell.ChatRect
             : new Rect(0, 0, _host.Cols, _host.Rows);
@@ -192,6 +199,7 @@ internal sealed class UiDebugFrameRenderer
             TrueColor: true,
             Focused: !overlayUp);
         stage.PaintStage(_host.Session.PaintBuffer, area, frame, _host.Composer);
+        _welcomeTiles.Paint(_host.Images, stage, frame, area, kittyTiles);
     }
 
     private void ProjectStore()
