@@ -1,3 +1,4 @@
+using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Application.Attachments;
 using Harbor.Tui.CellForge.Input;
@@ -171,7 +172,7 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
         if (clipboardSequence is not null)
         {
             await host.Backend.WriteAsync(
-                ReplLifecycle.Utf8(clipboardSequence), ct).ConfigureAwait(false);
+                Encoding.UTF8.GetBytes(clipboardSequence), ct).ConfigureAwait(false);
         }
 
         host._selection.Clear();
@@ -182,7 +183,7 @@ internal sealed class ReplAnnotateController(CellForgeReplRunner host)
     /// <summary>Writes text to the terminal clipboard via OSC 52 and confirms in a transient toast.</summary>
     internal async Task CopyToClipboardAsync(string text, CancellationToken ct)
     {
-        await host.Backend.WriteAsync(ReplLifecycle.Utf8(Osc52Clipboard.Encode(text)), ct).ConfigureAwait(false);
+        await host.Backend.WriteAsync(Encoding.UTF8.GetBytes(Osc52Clipboard.Encode(text)), ct).ConfigureAwait(false);
         host.Screen.Toasts.Show($"⧉ скопировано {text.Length} симв.", ToastKind.Success);
         host._wake.Writer.TryWrite(null);
     }

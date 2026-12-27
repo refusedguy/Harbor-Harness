@@ -12,7 +12,7 @@ namespace Harbor.App.Cli.Repl;
 
 /// <summary>
 ///     Owns the CellForge REPL's shell chrome state: sidebar/context collapse
-///     and last-mode tracking, sidebar focus/search/selection/rename/delete
+///     and last-mode tracking, the legacy sidebar spring resize policy, sidebar focus/search/selection/rename/delete
 ///     interaction state, the hint and active rail icon, shell sidebar/header
 ///     snapshots, and shell-chrome config sync onto the screen.
 /// </summary>
@@ -27,6 +27,19 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
     private string? _renameSessionId;
     private string _renameDraft = string.Empty;
     private string? _deleteArmedSessionId;
+
+    /// <summary>Width the sidebar spring policy was last applied for (P1.6
+    /// spring resize): 0 until the first frame so cold start snaps instead
+    /// of replaying the static geometry as motion.</summary>
+    private int _sidebarPolicyCols;
+    private SidebarMode _sidebarPolicyMode = SidebarMode.Auto;
+    private int _sidebarPolicyWidth = SideBarLayout.DefaultWidth;
+    private SidebarSide _sidebarPolicySide = SidebarSide.Right;
+
+    /// <summary>False until the first policy application — cold start snaps
+    /// (static solve already matches the targets), only real width changes
+    /// afterwards are animated.</summary>
+    private bool _sidebarPolicyWasApplied;
 
     internal string Hint { get; set; } = string.Empty;
 
@@ -76,7 +89,76 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
         }
         else if (!startup)
         {
-            host.Lifecycle.ApplySidebarResizePolicy(host.ScreenSession.CurrentCols);
+            ApplySidebarResizePolicy(host.ScreenSession.CurrentCols);
+        }
+    }
+
+    /// <summary>
+    /// Spring-driven sidebar resize policy (P1.6, Bubble Tea harmonica):
+    /// re-pins the 42-column sidebar with spring physics on every width
+    /// change, and on a crossing of the auto-show threshold glides the
+    /// show/hide transition over frames — min-width spring to/from 0 plus
+    /// the timeline/sidebar ratio — instead of the solver's binary collapse.
+    /// Idempotent per width: settled springs make repeat calls no-ops.
+    /// </summary>
+    internal void ApplySidebarResizePolicy(int cols)
+    {
+        if (host.Screen.Sidebar is null || host.Screen.Shell.SupportsShell)
+        {
+            return;
+        }
+
+        UiSettings current = host.SettingsFlow.Current;
+        SidebarMode mode = current.Sidebar;
+        int width = SideBarLayout.ClampWidth(current.SidebarWidth);
+        SidebarSide side = current.SidebarSide;
+        if (mode == SidebarMode.Rail || mode == SidebarMode.Top)
+        {
+            // W16 presets are owned by the shell layout in ReplShellCoordinator.Sync.
+            return;
+        }
+        if (cols == _sidebarPolicyCols && mode == _sidebarPolicyMode
+            && width == _sidebarPolicyWidth && side == _sidebarPolicySide)
+        {
+            return;
+        }
+
+        _sidebarPolicyCols = cols;
+        _sidebarPolicyMode = mode;
+        _sidebarPolicyWidth = width;
+        _sidebarPolicySide = side;
+        host.Screen.Shell.SetSidebarSide(side);
+        if (_sidebarPolicyWasApplied || mode != SidebarMode.Auto)
+        {
+            AnimateSidebarPolicy(cols, mode, width);
+        }
+
+        _sidebarPolicyWasApplied = true;
+    }
+
+    /// <summary>Drives the springs toward the policy targets for
+    /// <paramref name="cols" />. Cold start skips this unless an explicit
+    /// sidebar setting overrides the auto rule: the static solve already
+    /// produces the auto geometry (collapse below the threshold, clamp-pinned
+    /// 42 columns above), so springs would only replay it.</summary>
+    private void AnimateSidebarPolicy(int cols, SidebarMode mode, int width)
+    {
+        bool shown = mode switch
+        {
+            SidebarMode.Always => true,
+            SidebarMode.Hidden => false,
+            _ => cols >= SideBarLayout.AutoShowMinWidth,
+        };
+        if (shown)
+        {
+            host.Screen.Sidebar?.SetWidthFloor(width);
+            host.Screen.Tree.SetFixedSize(SideBarPanel.DefaultId, width, Harbor.Tui.CellForge.Rendering.SplitDir.Horizontal);
+            host.Screen.Tree.AnimateMinWidth(SideBarPanel.DefaultId, width);
+        }
+        else
+        {
+            host.Screen.Tree.SetFixedSize(SideBarPanel.DefaultId, 0, Harbor.Tui.CellForge.Rendering.SplitDir.Horizontal);
+            host.Screen.Tree.AnimateMinWidth(SideBarPanel.DefaultId, 0);
         }
     }
 

@@ -43,8 +43,7 @@ public class CostAlertCommandTests
         await Assert.That(dispatcher.CostAlerts.Threshold.AmountUsd).IsEqualTo(1.50m);
 
         var written = new List<string>();
-        ReplLifecycle.NotifyCostAlert(
-            dispatcher.CostAlerts,
+        dispatcher.CostAlerts.Notify(
             Stats(2.00m),
             written.Add);
 
@@ -53,7 +52,7 @@ public class CostAlertCommandTests
         await Assert.That(written[0]).Contains("$1.50");
 
         // One crossing, one warning: repeated identical snapshots stay quiet.
-        ReplLifecycle.NotifyCostAlert(dispatcher.CostAlerts, Stats(2.00m), written.Add);
+        dispatcher.CostAlerts.Notify(Stats(2.00m), written.Add);
         await Assert.That(written.Count).IsEqualTo(1);
     }
 
@@ -69,7 +68,7 @@ public class CostAlertCommandTests
         await Assert.That(dispatcher.CostAlerts.Threshold.IsEnabled).IsFalse();
 
         var written = new List<string>();
-        ReplLifecycle.NotifyCostAlert(dispatcher.CostAlerts, Stats(9.99m), written.Add);
+        dispatcher.CostAlerts.Notify(Stats(9.99m), written.Add);
         await Assert.That(written).IsEmpty();
     }
 

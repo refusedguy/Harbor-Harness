@@ -22,7 +22,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///         <see cref="TerminalColorPalette.Apply" /> unconditionally, while
 ///         <c>ThemeFileWatcher</c> applies <em>only when no
 ///         <c>onApplied</c> callback was supplied</em> — and the one product site
-///         that arms it, <c>ReplLifecycle.ArmThemeFile</c>, always supplies one.
+///         that arms it, <c>ReplThemeController.ArmFile</c>, always supplies one.
 ///         So the single-file arm (the documented
 ///         <c>HARBOR_THEME_FILE</c> / <c>~/.harbor/theme.json</c> path) polls,
 ///         announces "theme: live-reload → …", marks the whole screen dirty and
@@ -71,8 +71,8 @@ public class ThemeWatcherApplyParityTests
 
     /// <summary>
     ///     The measurement. One theme document, two watchers, two arms of the
-    ///     product's own <c>ArmThemeWatcher</c>, each constructed the way
-    ///     <c>ReplLifecycle</c> constructs it — with a non-null
+    ///     product's own <c>ArmWatcher</c>, each constructed the way
+    ///     <c>ReplThemeController</c> constructs it — with a non-null
     ///     <c>onApplied</c>. The ambient palette is sampled after each poll and
     ///     the two samples are compared, so this fails on a DIVERGENCE rather
     ///     than on an absolute value that either side could drift from.

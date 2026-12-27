@@ -79,4 +79,17 @@ internal sealed class CostAlertMonitor
         string spend = spentUsd.ToString("0.00", CultureInfo.InvariantCulture);
         return $"⚠ Cost alert: session spend ${spend} exceeded {threshold}.";
     }
+
+    /// <summary>
+    ///     Compares a fresh stats snapshot with the threshold and writes the
+    ///     warning into the chat timeline through <paramref name="writeLine" />.
+    /// </summary>
+    internal void Notify(SessionStatsEvent stats, Action<string> writeLine)
+    {
+        string? warning = Observe(stats.Metadata.Cost);
+        if (warning is not null)
+        {
+            writeLine(warning);
+        }
+    }
 }

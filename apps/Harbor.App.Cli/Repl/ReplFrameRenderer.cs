@@ -49,9 +49,10 @@ namespace Harbor.App.Cli.Repl;
 ///     the ENG7-gated frame, the full frame solve/paint/flush and the
 ///     partial-scan damage hints. The pure frame model and status snapshot
 ///     live on <see cref="ReplFrameModel"/>; the welcome stage state and
-///     transition live on <see cref="ReplWelcomePresenter"/>. Run/loop
-///     orchestration, the sidebar spring policy, gate-glow arming and theme
-///     work stay on <see cref="ReplLifecycle"/>.
+///     transition live on <see cref="ReplWelcomePresenter"/>. Startup theme
+///     sources live on <see cref="ReplThemeController"/> and the sidebar spring
+///     policy on <see cref="ReplShellCoordinator"/>; <see cref="ReplLifecycle"/>
+///     keeps terminal lifecycle and loop orchestration.
 /// </summary>
 internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 {
@@ -60,7 +61,19 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     // so 0.10 keeps the real sprite visually as muted as the dimmed cells.
     internal const float SettingsMascotOpacity = 0.10f;
 
+    /// <summary>Fastest frame cadence while live animation/frame debt is present (~60 fps cap).</summary>
+    private const int FastHeartbeatMs = 16;
+
+    /// <summary>Heartbeat cadence while a spinner/mascot reaction runs (12.5 Hz).</summary>
+    private const int StandardHeartbeatMs = 80;
+
     private DecscusrCursorShape.Shape? _lastCursorShape;
+
+    /// <summary>Post-render glow slots (renderer-moat T3): preallocated effect
+    /// instances + the frame's glow-region scratch — the pipeline itself lives
+    /// on the <see cref="ScreenSession"/> and is refreshed per frame.</summary>
+    internal readonly GlowEffect[] _glowEffects = new GlowEffect[VirtualizedChatTimeline.MaxFxDamage];
+    internal readonly GlowRegion[] _glowScratch = new GlowRegion[VirtualizedChatTimeline.MaxFxDamage];
 
     /// <summary>
     /// ENG7 (issue #278) gated frame — render on tick, not on event. A wake
@@ -159,7 +172,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             }
         }
 
-        host.Lifecycle.ApplySidebarResizePolicy(cols);
+        host.Shell.ApplySidebarResizePolicy(cols);
         // Welcome owns the full viewport through ChatScreenMode.Welcome; the
         // workspace chrome is hidden until the first prompt lands.
         bool welcomeActive = host.Welcome.Active;
@@ -355,7 +368,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             ApplyFrameDamageHints(cols);
         }
 
-        host.Lifecycle.ArmGateGlow();
+        ArmGateGlow();
 
         await frame.FlushAsync(ct).ConfigureAwait(false);
         if (welcomeStageActive && host._windowFocused && !MotionPreference.ReducedMotion)
@@ -368,6 +381,96 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host._wake.Writer.TryWrite(null);
         }
     }
+
+    /// <summary>
+    /// Post-render glow (renderer-moat T3): translates the timeline's gate
+    /// glow ledger into the session's effect pipeline — warning accents on
+    /// pending approval gates bloom toward a hot tone after the diff selects
+    /// them and before SGR encoding. Zero pending gates → empty pipeline →
+    /// frames byte-identical to the plain path.
+    /// </summary>
+    /// <remarks>
+    /// Internal for the slot-aging unit tests (InternalsVisibleTo) — #889. This is the
+    /// CONSUMER half of the gate glow: <c>PostFxTests</c> covers the ledger this reads
+    /// (<c>VirtualizedChatTimeline.ConsumeGlowRegions</c>) and nothing covered the method
+    /// that acts on it, so the drain below could be deleted with a fully green suite.
+    /// It could not be reached from a test otherwise: the only other path in is
+    /// <c>LoopAsync</c> → <c>RenderFrameGatedAsync</c>, which is gated by a 60 fps frame
+    /// ticker, a version-equality short-circuit and an animation clock — a wall-clock
+    /// test in the one domain that has already produced a flake (#648). This method
+    /// touches no clock, no timer and no async, so opening it is the whole cost.
+    /// </remarks>
+    internal void ArmGateGlow()
+    {
+        int count = host._timeline.ConsumeGlowRegions(_glowScratch);
+        for (int i = 0; i < count; i++)
+        {
+            (_glowEffects[i] ??= new GlowEffect()).Update(_glowScratch[i]);
+            host.ScreenSession.Effects.Set(i, _glowEffects[i]);
+        }
+
+        for (int i = count; i < VirtualizedChatTimeline.MaxFxDamage; i++)
+        {
+            host.ScreenSession.Effects.Set(i, null);
+        }
+    }
+
+    /// <summary>Heartbeat cadence while a spinner/mascot reaction runs or animation debt exists.</summary>
+    internal void ArmSpinner(Timer spinnerTimer, AnimationClock animationClock)
+    {
+        bool fxDebt = host._timeline.HasActiveAnimation
+            || host.Screen.Status.IsAnimating
+            || host.Screen.Composer.IsAnimating
+            || !host.Screen.Toasts.IsEmpty;
+        bool idleMicro = host.Screen.Status.WantsIdleMicroMotion;
+        bool mascot = host.Bridge.IsMascotAnimating;
+        bool reconnecting = host.Connection.Status.IsReconnecting;
+        bool keep = ShouldKeepHeartbeat(
+            host._status.Mode,
+            mascot || idleMicro,
+            host._windowFocused,
+            fxDebt,
+            reconnecting);
+        int intervalMs = !keep
+            ? Timeout.Infinite
+            : reconnecting
+                ? 250
+                : fxDebt || host.Bridge.IsStreaming || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting
+                    ? FastHeartbeatMs
+                    : idleMicro && !mascot
+                        ? host.Screen.Status.IdleMicroMotionDelayMs
+                        : StandardHeartbeatMs;
+        spinnerTimer.Change(keep ? intervalMs : Timeout.Infinite, Timeout.Infinite);
+
+        // ENG5: the background animation clock lives exactly as long as the
+        // frame heartbeat — no timer thread in quiet Idle. Start is idempotent.
+        if (keep)
+        {
+            animationClock.Start();
+        }
+        else
+        {
+            animationClock.Stop();
+        }
+    }
+
+    /// <summary>
+    /// Heartbeat condition (#170): the Running/Compacting spinner plus any
+    /// mascot reaction/latch still playing out in Idle — the error/success face
+    /// revives by itself once the latch expires instead of freezing mid-sequence
+    /// forever. #2218 adds the focus gate: an unfocused window never keeps a
+    /// heartbeat, regardless of mode, so animation pauses in the background.
+    /// Animation debt (entrance, smooth scroll, approval pulse, status/composer
+    /// transitions) also keeps frames flowing until it settles.
+    /// Internal for the heartbeat unit tests (InternalsVisibleTo).
+    /// </summary>
+    internal static bool ShouldKeepHeartbeat(
+        StatusBarMode mode,
+        bool mascotAnimating,
+        bool windowFocused = true,
+        bool animationDebt = false,
+        bool reconnecting = false) =>
+        windowFocused && (mode is StatusBarMode.Running or StatusBarMode.Compacting || mascotAnimating || animationDebt || reconnecting);
 
     private Rect OverlayViewport(int cols, int rows)
     {

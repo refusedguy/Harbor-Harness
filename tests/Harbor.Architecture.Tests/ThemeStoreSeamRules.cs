@@ -139,7 +139,7 @@
 //     and then the single-file case would be a degenerate map of one entry.
 //   * BLAST RADIUS OF ONE CHANGE. One load, versus N loads in one poll with
 //     per-file error isolation and a filename-prefixed error. And the ordering
-//     is contractual: `ReplLifecycle.ArmThemeDirectory`'s own XML doc records
+//     is contractual: `ReplThemeController.ArmDirectory`'s own XML doc records
 //     that the directory watcher applies every parseable `*.json` in name order
 //     and the caller leans on that, so "which theme wins" is answered by the
 //     watcher and must not be re-derived by a base class.

@@ -427,7 +427,15 @@
     <Compile Remove="Commands/IdeVerb.cs" />
     <Compile Remove="Commands/AttachOptions.cs" />
     <Compile Remove="Commands/AttachRunner.cs" />
-    <Compile Remove="Commands/AttachRemoteRuntime.cs" />
+    <Compile Remove="Commands/AttachRemoteRuntime.Paging.cs" />
+    <Compile Remove="Commands/AttachRemoteRuntime.Reconnect.cs" />
+    <Compile Remove="Commands/IpcEventBus.cs" />
+    <Compile Remove="Commands/IpcEventBusLog.cs" />
+    <Compile Remove="Commands/ReconnectingHarborClient.cs" />
+    <Compile Remove="Commands/ReconnectingHarborClientLog.cs" />
+    <Compile Remove="Commands/RemoteAgent.cs" />
+    <Compile Remove="Commands/RemoteAgentLog.cs" />
+    <Compile Remove="Commands/RemoteSessionStore.cs" />
     <Compile Remove="Commands/AttachVerb.cs" />
   </ItemGroup>
 

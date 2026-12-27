@@ -164,7 +164,7 @@ public sealed class SlashResultChannelTests
         // keeps the built-in palette on purpose — it must not take the boot
         // down — and at this point in the boot sequence there is no command
         // surface to report through.
-        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "ReplLifecycle.cs"), "initial",
+        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "ReplThemeController.cs"), "initial",
             "boot-time theme load: a malformed theme falls back to the built-in palette by design, no command surface"),
     ];
 
