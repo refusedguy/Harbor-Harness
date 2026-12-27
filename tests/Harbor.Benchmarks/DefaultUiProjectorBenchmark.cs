@@ -1,13 +1,13 @@
 using BenchmarkDotNet.Attributes;
 using System.Collections.Immutable;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.App.State;
 namespace Harbor.Benchmarks;
 
 /// <summary>
 ///     Benchmarks <see cref="DefaultUiProjector.Project" /> — the
-///     projection of <see cref="UiState" /> into <see cref="UiScreenModel" />.
+///     projection of <see cref="HarborUiState" /> into <see cref="UiScreenModel" />.
 ///     Measures the cost of building <see cref="UiRenderedLine" /> arrays,
 ///     resolving <see cref="StyledSpan" /> lists, and computing the state
 ///     revision string.
@@ -36,7 +36,7 @@ namespace Harbor.Benchmarks;
 [SimpleJob(warmupCount: 3, iterationCount: 5)]
 public class DefaultUiProjectorBenchmark
 {
-    private UiState _state = null!;
+    private HarborUiState _state = null!;
     private DefaultUiProjector _projector = null!;
 
     [Params(1, 50, 500, 5000)]
@@ -57,7 +57,7 @@ public class DefaultUiProjectorBenchmark
                 default);
         }
 
-        _state = new UiState
+        _state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -83,7 +83,7 @@ public class DefaultUiProjectorBenchmark
         };
     }
 
-    [Benchmark(Description = "Project UiState -> UiScreenModel (cold, distinct instance)", Baseline = true)]
+    [Benchmark(Description = "Project HarborUiState -> UiScreenModel (cold, distinct instance)", Baseline = true)]
     public UiScreenModel Project_UiState()
     {
         // Force cache miss: new record instance defeats ReferenceEquals hit that gave 8ns.
@@ -91,7 +91,7 @@ public class DefaultUiProjectorBenchmark
         return _projector.Project(fresh);
     }
 
-    [Benchmark(Description = "Project UiState -> UiScreenModel (cached hit, same ref)")]
+    [Benchmark(Description = "Project HarborUiState -> UiScreenModel (cached hit, same ref)")]
     public UiScreenModel Project_UiState_CachedHit()
     {
         return _projector.Project(_state);

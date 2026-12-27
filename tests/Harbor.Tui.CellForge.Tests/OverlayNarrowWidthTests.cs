@@ -2,8 +2,7 @@ using System.Text;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

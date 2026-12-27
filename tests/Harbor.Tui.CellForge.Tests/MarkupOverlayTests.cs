@@ -2,8 +2,7 @@ using System.Text;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -129,8 +128,8 @@ public class MarkupOverlayTests
         await Assert.That(largeBox.Height).IsGreaterThan(smallBox.Height);
 
         // …and the annotation corner scales with it.
-        var smallCorner = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.2, 0.2), smallBox);
-        var largeCorner = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.2, 0.2), largeBox);
+        var smallCorner = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.2, 0.2), smallBox.X, smallBox.Y, smallBox.Width, smallBox.Height);
+        var largeCorner = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.2, 0.2), largeBox.X, largeBox.Y, largeBox.Width, largeBox.Height);
         await Assert.That(largeCorner.Col).IsGreaterThan(smallCorner.Col);
         await Assert.That(largeCorner.Row).IsGreaterThan(smallCorner.Row);
 
@@ -148,21 +147,21 @@ public class MarkupOverlayTests
         };
         var overlay = Shown(state);
 
-        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Escape)) is ChatAppMsg.CloseMarkup).IsTrue();
-        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Enter)) is ChatAppMsg.MarkupPlace).IsTrue();
-        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('u'))) is ChatAppMsg.MarkupUndo).IsTrue();
-        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('r'), KeyModifiers.Ctrl)) is ChatAppMsg.MarkupRedo).IsTrue();
-        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Delete)) is ChatAppMsg.MarkupDeleteSelected).IsTrue();
-        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Tab)) is ChatAppMsg.MarkupSelectNext).IsTrue();
-        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('2'))) is ChatAppMsg.MarkupSelectTool).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Escape)) is HarborAppMsg.CloseMarkup).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Enter)) is HarborAppMsg.MarkupPlace).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('u'))) is HarborAppMsg.MarkupUndo).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('r'), KeyModifiers.Ctrl)) is HarborAppMsg.MarkupRedo).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Delete)) is HarborAppMsg.MarkupDeleteSelected).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Tab)) is HarborAppMsg.MarkupSelectNext).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('2'))) is HarborAppMsg.MarkupSelectTool).IsTrue();
 
         // Selection present: arrows nudge it; shift+arrows resize it.
-        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Right)) is ChatAppMsg.MarkupNudge).IsTrue();
-        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Right, KeyModifiers.Shift)) is ChatAppMsg.MarkupResize).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Right)) is HarborAppMsg.MarkupNudge).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Right, KeyModifiers.Shift)) is HarborAppMsg.MarkupResize).IsTrue();
 
         // No selection: arrows move the cursor instead.
         var empty = Shown(OpenState());
-        await Assert.That(empty.HandleKey(KeyEvent.Simple(KeyCode.Right)) is ChatAppMsg.MarkupMoveCursor).IsTrue();
+        await Assert.That(empty.HandleKey(KeyEvent.Simple(KeyCode.Right)) is HarborAppMsg.MarkupMoveCursor).IsTrue();
 
         // Release events are never gestures; plain typing with a shape tool is swallowed.
         var release = new KeyEvent(KeyCode.Char, new Rune('x'), KeyModifiers.None, KeyEventType.Release, false);
@@ -177,13 +176,13 @@ public class MarkupOverlayTests
         var overlay = Shown(state);
 
         var typed = overlay.HandleKey(KeyEvent.Char(new Rune('b')));
-        await Assert.That(typed is ChatAppMsg.MarkupSetPendingText set && set.Text == "ab").IsTrue();
+        await Assert.That(typed is HarborAppMsg.MarkupSetPendingText set && set.Text == "ab").IsTrue();
 
         var trimmed = overlay.HandleKey(KeyEvent.Simple(KeyCode.Backspace));
-        await Assert.That(trimmed is ChatAppMsg.MarkupSetPendingText clear && clear.Text == string.Empty).IsTrue();
+        await Assert.That(trimmed is HarborAppMsg.MarkupSetPendingText clear && clear.Text == string.Empty).IsTrue();
 
         // 'q' feeds the buffer while the text tool is armed…
-        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('q'))) is ChatAppMsg.MarkupSetPendingText).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('q'))) is HarborAppMsg.MarkupSetPendingText).IsTrue();
     }
 
     [Test]
@@ -191,7 +190,7 @@ public class MarkupOverlayTests
     {
         var overlay = Shown(OpenState());
 
-        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('q'))) is ChatAppMsg.CloseMarkup).IsTrue();
+        await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('q'))) is HarborAppMsg.CloseMarkup).IsTrue();
     }
 
     [Test]
@@ -205,16 +204,16 @@ public class MarkupOverlayTests
         int cx = image.X + (image.Width / 2);
         int cy = image.Y + (image.Height / 2);
         var press = overlay.HandleMouse(new MouseEvent(MouseEventType.Press, MouseButton.Left, cx, cy, Harbor.Tui.CellForge.Input.KeyModifiers.None), viewport);
-        await Assert.That(press is ChatAppMsg.MarkupPressAt).IsTrue();
+        await Assert.That(press is HarborAppMsg.MarkupPressAt).IsTrue();
 
         var drag = overlay.HandleMouse(new MouseEvent(MouseEventType.Drag, MouseButton.Left, cx + 4, cy + 2, Harbor.Tui.CellForge.Input.KeyModifiers.None), viewport);
-        await Assert.That(drag is ChatAppMsg.MarkupDragTo).IsTrue();
+        await Assert.That(drag is HarborAppMsg.MarkupDragTo).IsTrue();
 
         var release = overlay.HandleMouse(new MouseEvent(MouseEventType.Release, MouseButton.Left, cx + 4, cy + 2, Harbor.Tui.CellForge.Input.KeyModifiers.None), viewport);
-        await Assert.That(release is ChatAppMsg.MarkupReleaseAt).IsTrue();
+        await Assert.That(release is HarborAppMsg.MarkupReleaseAt).IsTrue();
 
         var click = overlay.HandleMouse(new MouseEvent(MouseEventType.Click, MouseButton.Left, cx, cy, Harbor.Tui.CellForge.Input.KeyModifiers.None), viewport);
-        await Assert.That(click is ChatAppMsg.MarkupSelectAt select && select.X == 0.5 && select.Y == 0.5).IsTrue();
+        await Assert.That(click is HarborAppMsg.MarkupSelectAt select && select.X == 0.5 && select.Y == 0.5).IsTrue();
     }
 
     [Test]

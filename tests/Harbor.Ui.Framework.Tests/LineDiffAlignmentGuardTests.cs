@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.ViewModels;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
@@ -9,6 +8,7 @@ using TUnit.Assertions.Extensions;
 using FrameworkDiffViewModel = Harbor.Ui.Framework.ViewModels.SideBySideDiffViewModel;
 using DesktopDiffViewModel = Harbor.Ui.Framework.ViewModels.DiffViewModel;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -196,6 +196,6 @@ public class LineDiffAlignmentGuardTests
     private static ChatLine ToolResultLine(string text) =>
         new(ChatRole.ToolResult, text, ToolCallId: "tc_1");
 
-    private static UiState ChatState(ChatLine line) =>
+    private static HarborUiState ChatState(ChatLine line) =>
         new() { Chat = ChatDomainState.Empty with { Lines = ImmutableArray.Create(line) } };
 }

@@ -1,9 +1,9 @@
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -224,12 +224,12 @@ internal sealed class ReplPanelCoordinator(
                 if (host._replStore.State.Ui.PanelStates.TryGetValue(closingId, out TuiPanelState closingState)
                     && closingState != TuiPanelState.Hidden)
                 {
-                    host._replStore.Dispatch(new AppMsg.TogglePanel(closingId));
+                    host._replStore.Dispatch(new HarborAppMsg.TogglePanel(closingId));
                 }
 
                 if (host._replStore.State.Ui.FocusedPanelId is not null)
                 {
-                    host._replStore.Dispatch(new AppMsg.FocusPanel(null));
+                    host._replStore.Dispatch(new HarborAppMsg.FocusPanel(null));
                 }
 
                 _shellPanelKeyFocus = false;
@@ -262,7 +262,7 @@ internal sealed class ReplPanelCoordinator(
         + UiSettings.ToWire(settings.PanelSide) + ":"
         + settings.PanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private void OnReplStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e) => SyncPanelDock();
+    private void OnReplStoreChanged(object? sender, UiStoreChangedEventArgs<HarborUiState> e) => SyncPanelDock();
 
     /// <summary>
     /// Re-runs panel docking when the viewport or shell layout changed; the
@@ -299,7 +299,7 @@ internal sealed class ReplPanelCoordinator(
             return;
         }
 
-        UiState state = host._replStore.State;
+        HarborUiState state = host._replStore.State;
         IPanelProvider? active = PanelArbiter.ResolveActive(_owner.Registry, state);
         if (active is not null && host.Screen.Shell.Mode != ChatScreenMode.Workspace && !host.Screen.Shell.SupportsShell)
         {
@@ -345,7 +345,7 @@ internal sealed class ReplPanelCoordinator(
         _shellPanelKeyFocus = false;
         if (host._replStore.State.Ui.FocusedPanelId is not null)
         {
-            host._replStore.Dispatch(new AppMsg.FocusPanel(null));
+            host._replStore.Dispatch(new HarborAppMsg.FocusPanel(null));
         }
 
         host._replStore.DamageAll();
@@ -371,7 +371,7 @@ internal sealed class ReplPanelCoordinator(
 
         if (host._replStore.State.Ui.FocusedPanelId != active.Id)
         {
-            host._replStore.Dispatch(new AppMsg.FocusPanel(active.Id));
+            host._replStore.Dispatch(new HarborAppMsg.FocusPanel(active.Id));
         }
 
         host.Shell.ClearSidebarFocus();
@@ -390,7 +390,7 @@ internal sealed class ReplPanelCoordinator(
         _shellPanelKeyFocus = false;
         if (host._replStore.State.Ui.FocusedPanelId is not null)
         {
-            host._replStore.Dispatch(new AppMsg.FocusPanel(null));
+            host._replStore.Dispatch(new HarborAppMsg.FocusPanel(null));
         }
 
         host.Shell.Hint = string.Empty;
@@ -469,8 +469,8 @@ internal sealed class ReplPanelCoordinator(
         if (toggle && !wasHidden)
         {
             _shellPanelKeyFocus = false;
-            host._replStore.Dispatch(new AppMsg.TogglePanel(panelId));
-            host._replStore.Dispatch(new AppMsg.FocusPanel(null));
+            host._replStore.Dispatch(new HarborAppMsg.TogglePanel(panelId));
+            host._replStore.Dispatch(new HarborAppMsg.FocusPanel(null));
             host.Shell.Hint = $"Panel closed: {provider.Title} · back to chat";
             host.Shell.ClearSidebarFocus();
         }
@@ -478,10 +478,10 @@ internal sealed class ReplPanelCoordinator(
         {
             if (wasHidden)
             {
-                host._replStore.Dispatch(new AppMsg.TogglePanel(panelId));
+                host._replStore.Dispatch(new HarborAppMsg.TogglePanel(panelId));
             }
 
-            host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
+            host._replStore.Dispatch(new HarborAppMsg.FocusPanel(panelId));
             _shellPanelKeyFocus = true;
             host.Shell.ClearSidebarFocus();
             _lastShellPanelId = panelId;
@@ -501,8 +501,8 @@ internal sealed class ReplPanelCoordinator(
             : PanelArbiter.ResolveActive(_owner.Registry, host._replStore.State);
         if (active is not null)
         {
-            host._replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
-            host._replStore.Dispatch(new AppMsg.FocusPanel(null));
+            host._replStore.Dispatch(new HarborAppMsg.TogglePanel(active.Id));
+            host._replStore.Dispatch(new HarborAppMsg.FocusPanel(null));
             _shellPanelKeyFocus = false;
             host.Shell.Hint = $"Panel closed: {active.Title} · back to chat";
             host.Shell.ClearSidebarFocus();
@@ -563,8 +563,8 @@ internal sealed class ReplPanelCoordinator(
             return false;
         }
 
-        host._replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
-        host._replStore.Dispatch(new AppMsg.FocusPanel(null));
+        host._replStore.Dispatch(new HarborAppMsg.TogglePanel(active.Id));
+        host._replStore.Dispatch(new HarborAppMsg.FocusPanel(null));
         _shellPanelKeyFocus = false;
         host.Shell.ClearSidebarFocus();
         host.Shell.Hint = $"Panel closed: {active.Title} · back to chat";
@@ -606,7 +606,7 @@ internal sealed class ReplPanelCoordinator(
 
             if (dock.Providers.Count > 0)
             {
-                host._replStore.Dispatch(new AppMsg.FocusPanel(dock.Providers[0].Id));
+                host._replStore.Dispatch(new HarborAppMsg.FocusPanel(dock.Providers[0].Id));
                 host.Shell.ClearSidebarFocus();
                 _shellPanelKeyFocus = true;
                 _lastShellPanelId = dock.Providers[0].Id;

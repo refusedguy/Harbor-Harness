@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -36,19 +36,19 @@ public class HydrateSessionAllocationGate
         }
 
         var lines = source.MoveToImmutable();
-        var state = new UiState();
-        var message = new ChatAppMsg.HydrateSession(
+        var state = new HarborUiState();
+        var message = new HarborAppMsg.HydrateSession(
             "model-x", "provider-y", "code", lines, SessionStatus.Working, ScrollOffset: 4);
 
         for (int i = 0; i < 3; i++)
-            _ = ChatAppReducer.Update(state, message);
+            _ = HarborChatReducer.Update(state, message);
 
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
 
         long before = GC.GetAllocatedBytesForCurrentThread();
-        UiState hydrated = ChatAppReducer.Update(state, message).State;
+        HarborUiState hydrated = HarborChatReducer.Update(state, message).State;
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         TestContext.Current?.Output.WriteLine(

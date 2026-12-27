@@ -268,7 +268,7 @@ public class AvaloniaFireAndForgetRules
             // not defects and must not be swept up.
             new ScanControl("Good/Helper.cs", "        TaskFireAndForget.Forget(RefreshAsync(), ex => _logger.LogError(ex, \"x\"));", null),
             new ScanControl("Good/Append.cs", "            _ = sb.Append(text);", null),
-            new ScanControl("Good/Dispatch.cs", "            _ = store.Dispatch(new AppMsg.TogglePanel(Id));", null),
+            new ScanControl("Good/Dispatch.cs", "            _ = store.Dispatch(new HarborAppMsg.TogglePanel(Id));", null),
             new ScanControl("Good/Increment.cs", "            _ = Interlocked.Increment(ref _revision);", null),
             new ScanControl("Good/Remove.cs", "            _ = state.Selected.Remove(cursor);", null),
             new ScanControl("Good/Move.cs", "            _ = buffer.MoveRight();", null),

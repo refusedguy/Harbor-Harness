@@ -1,6 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Services;
 namespace Harbor.Ui.App.Sessions;
 /// <summary>

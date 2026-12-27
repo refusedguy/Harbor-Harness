@@ -1,6 +1,5 @@
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -14,9 +13,9 @@ public class ViewportScrollIsolationTests
 {
     private const string Files = "files";
 
-    private static UiState Seeded()
+    private static HarborUiState Seeded()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         return state with
         {
             Ui = state.Ui
@@ -38,9 +37,9 @@ public class ViewportScrollIsolationTests
         var state = Seeded();
         var chatBefore = state.Ui.ScrollOf(TerminalUiState.DefaultViewport);
 
-        state = AppReducer.Update(state, new AppMsg.Viewport(8, Files)).State;
-        state = AppReducer.Update(state, new AppMsg.HistoryMeasured(40, Files)).State;
-        state = AppReducer.Update(state, new AppMsg.ScrollClamp(7, Files)).State;
+        state = HarborAppReducer.Update(state, new HarborAppMsg.Viewport(8, Files)).State;
+        state = HarborAppReducer.Update(state, new HarborAppMsg.HistoryMeasured(40, Files)).State;
+        state = HarborAppReducer.Update(state, new HarborAppMsg.ScrollClamp(7, Files)).State;
 
         // Files moved on its own handle: 12 -> 7, viewport 5 -> 8, total 20 -> 40.
         var files = state.Ui.ScrollOf(Files);
@@ -60,7 +59,7 @@ public class ViewportScrollIsolationTests
     {
         var state = Seeded();
 
-        state = AppReducer.Update(state, VirtualizedChatTimeline.ResetToTailMsg(Files)).State;
+        state = HarborAppReducer.Update(state, VirtualizedChatTimeline.ResetToTailMsg(Files)).State;
 
         await Assert.That(state.Ui.ScrollOf(Files).Offset).IsEqualTo(0);
         await Assert.That(state.Ui.ScrollOffset).IsEqualTo(60);
@@ -75,7 +74,7 @@ public class ViewportScrollIsolationTests
         await Assert.That(chatHit).IsNotEqualTo(filesHit);
 
         // Reposition chat; files' hit window must be untouched.
-        state = AppReducer.Update(state, new AppMsg.ScrollClamp(20, TerminalUiState.DefaultViewport)).State;
+        state = HarborAppReducer.Update(state, new HarborAppMsg.ScrollClamp(20, TerminalUiState.DefaultViewport)).State;
         await Assert.That(HitRange(state.Ui.ScrollOf(Files))).IsEqualTo(filesHit);
         await Assert.That(HitRange(state.Ui.ScrollOf(TerminalUiState.DefaultViewport))).IsNotEqualTo(chatHit);
     }
@@ -84,15 +83,15 @@ public class ViewportScrollIsolationTests
     public async Task MeasureMsgs_AndResetToTailMsg_CarryViewportName()
     {
         var timeline = new VirtualizedChatTimeline();
-        AppMsg[] msgs = timeline.MeasureMsgs(24, Files);
+        HarborAppMsg[] msgs = timeline.MeasureMsgs(24, Files);
 
-        await Assert.That(((AppMsg.Viewport)msgs[0]).ViewportName).IsEqualTo(Files);
-        await Assert.That(((AppMsg.HistoryMeasured)msgs[1]).ViewportName).IsEqualTo(Files);
-        await Assert.That(((AppMsg.ScrollClamp)msgs[2]).ViewportName).IsEqualTo(Files);
-        await Assert.That(((AppMsg.ScrollResetToTail)VirtualizedChatTimeline.ResetToTailMsg(Files)).ViewportName).IsEqualTo(Files);
+        await Assert.That(((HarborAppMsg.Viewport)msgs[0]).ViewportName).IsEqualTo(Files);
+        await Assert.That(((HarborAppMsg.HistoryMeasured)msgs[1]).ViewportName).IsEqualTo(Files);
+        await Assert.That(((HarborAppMsg.ScrollClamp)msgs[2]).ViewportName).IsEqualTo(Files);
+        await Assert.That(((HarborAppMsg.ScrollResetToTail)VirtualizedChatTimeline.ResetToTailMsg(Files)).ViewportName).IsEqualTo(Files);
 
         // Omitted name still means the chat handle (behavior preservation).
-        await Assert.That(((AppMsg.Viewport)timeline.MeasureMsgs(24)[0]).ViewportName)
+        await Assert.That(((HarborAppMsg.Viewport)timeline.MeasureMsgs(24)[0]).ViewportName)
             .IsEqualTo(TerminalUiState.DefaultViewport);
     }
 }

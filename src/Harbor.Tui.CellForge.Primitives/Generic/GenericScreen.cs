@@ -148,11 +148,11 @@ public sealed class GenericContentPanel : Panel
 /// <summary>
 /// Local screen mode (epic #1195, part of #1207): every non-chat screen owns
 /// its mode enum with an explicit terminal value instead of smearing modes
-/// across <c>UiState</c>, the reducer and routers. Sources: input-form
+/// across <c>HarborUiState</c>, the reducer and routers. Sources: input-form
 /// <c>AppState{Running,Cancelled,Submitted}</c> (the form result is the exit
 /// value) and demo2 <c>Mode{Running,Destroy,Quit}</c> (the overlay is a mode,
 /// not flags). New screens copy this shape with their own terminal values and
-/// never touch the global <c>UiState</c> for screen lifetime.
+/// never touch the global <c>HarborUiState</c> for screen lifetime.
 /// </summary>
 public enum GenericScreenMode
 {
@@ -169,7 +169,7 @@ public enum GenericScreenMode
 /// <summary>
 /// Assembled generic screen (epic #1195, part of #1226): a <see cref="LayoutTree"/>
 /// built from <see cref="GenericNodeSpec"/> plus <see cref="GenericSplitSpec"/>,
-/// run on the generic TEA half (<c>UiState.Ui</c>) with zero chat knowledge.
+/// run on the generic TEA half (<c>HarborUiState.Ui</c>) with zero chat knowledge.
 /// The chat screen stays alongside untouched; this is the neutral composition
 /// future dialogs, palettes and wizards build from.
 /// </summary>

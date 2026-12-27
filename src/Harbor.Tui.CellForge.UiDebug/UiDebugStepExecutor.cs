@@ -11,8 +11,7 @@ using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>
@@ -423,10 +422,10 @@ internal sealed partial class UiDebugStepExecutor
                         IsDirty: step.Dirty ?? false,
                         IsPinned: step.Pinned ?? false,
                         HasError: step.IsError ?? false);
-                    _ = _host.DispatchMessage(new ChatAppMsg.OpenTab(tab));
+                    _ = _host.DispatchMessage(new HarborAppMsg.OpenTab(tab));
                     if (!(step.Active ?? true) && previous is { } restore)
                     {
-                        _ = _host.DispatchMessage(new ChatAppMsg.ActivateTab(restore));
+                        _ = _host.DispatchMessage(new HarborAppMsg.ActivateTab(restore));
                     }
                     else if ((step.Active ?? true) && !string.Equals(_host.ActiveSessionId, id.Value, StringComparison.Ordinal))
                     {
@@ -445,7 +444,7 @@ internal sealed partial class UiDebugStepExecutor
                 Result<SessionId> sessionId = SessionId.TryCreate(rawId);
                 if (sessionId.IsSuccess)
                 {
-                    _ = _host.DispatchMessage(new ChatAppMsg.CloseTab(sessionId.Value));
+                    _ = _host.DispatchMessage(new HarborAppMsg.CloseTab(sessionId.Value));
                     return Result.Success();
                 }
 
@@ -459,7 +458,7 @@ internal sealed partial class UiDebugStepExecutor
                 Result<SessionId> sessionId = SessionId.TryCreate(rawId);
                 if (sessionId.IsSuccess)
                 {
-                    _ = _host.DispatchMessage(new ChatAppMsg.ActivateTab(sessionId.Value));
+                    _ = _host.DispatchMessage(new HarborAppMsg.ActivateTab(sessionId.Value));
                     return Result.Success();
                 }
 
@@ -478,14 +477,14 @@ internal sealed partial class UiDebugStepExecutor
                     _host.StatusVm.Phase = UiDebugStepParser.ParseAgentPhase(step.Detail);
                 }
 
-                _ = _host.Store.Dispatch(new ChatAppMsg.StatusChanged(UiDebugStepParser.NormalizeStatusName(_host.StatusVm.Mode)));
+                _ = _host.Store.Dispatch(new HarborAppMsg.StatusChanged(UiDebugStepParser.NormalizeStatusName(_host.StatusVm.Mode)));
                 return Result.Success();
             }
 
             case "status":
             {
                 string status = UiDebugStepParser.NormalizeStatusName(step.Text ?? step.Kind ?? step.Name ?? "idle");
-                _ = _host.Store.Dispatch(new ChatAppMsg.StatusChanged(status));
+                _ = _host.Store.Dispatch(new HarborAppMsg.StatusChanged(status));
                 if (_host.StatusVm.Phase is AgentPhase.Succeeded or AgentPhase.Errored or AgentPhase.Thinking or AgentPhase.ToolCall)
                 {
                     _host.StatusVm.Phase = AgentPhase.Auto;
@@ -965,7 +964,7 @@ internal sealed partial class UiDebugStepExecutor
 
         if (!_host.Bridge.LastAcceptedEventWasChild)
         {
-            _ = _host.Store.Dispatch(new ChatAppMsg.Agent(evt));
+            _ = _host.Store.Dispatch(new HarborAppMsg.Agent(evt));
         }
     }
 

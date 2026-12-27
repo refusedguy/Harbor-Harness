@@ -19,9 +19,9 @@ using Harbor.Ipc.Protocol;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

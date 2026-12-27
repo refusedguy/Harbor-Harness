@@ -12,8 +12,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.Providers.OpenAiCompatible;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.LoadTests;
 
 /// <summary>
@@ -194,13 +193,13 @@ public sealed class LoadSignals
         });
     }
 
-    public IDisposable SubscribeUiStore(IEventBus bus, UiStore<UiState, AppMsg, TuiEffect> store)
+    public IDisposable SubscribeUiStore(IEventBus bus, HarborUiStore store)
     {
         return bus.Subscribe((AgentEvent evt, CancellationToken _) =>
         {
             try
             {
-                store.Dispatch(new ChatAppMsg.Agent(evt));
+                store.Dispatch(new HarborAppMsg.Agent(evt));
             }
             catch (Exception ex)
             {

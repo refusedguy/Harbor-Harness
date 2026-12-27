@@ -26,7 +26,7 @@ namespace Harbor.Plugins.Runtime.Tests.Compilation;
 ///         <c>typeof(...).Assembly</c> pins. Those pins are sound for the assemblies the
 ///         project references at COMPILE time — the JIT loaded them to resolve the token, so
 ///         a pin cannot miss — and unsound for a transitive runtime dependency, which is
-///         what <c>Harbor.Ui.Framework.State</c> (owner of <c>Harbor.Ui.Framework.Panels</c>,
+///         what <c>Harbor.Ui.App</c> (owner of <c>Harbor.Ui.App.Panels</c>,
 ///         the one live TUI plugin seam after #564) is.
 ///     </para>
 ///     <para>
@@ -56,7 +56,7 @@ public sealed class PluginReferenceContractTests
     ///     surface under test, so every test asserts the extraction found it first — a fence
     ///     that lost the marker would otherwise leave an empty source that compiles trivially.
     /// </summary>
-    private const string PanelMarker = "using Harbor.Ui.Framework.Panels;";
+    private const string PanelMarker = "using Harbor.Ui.App.Panels;";
 
     /// <summary>
     ///     Mirrors the global usings <c>RoslynPluginCompiler</c> injects. Written out here
@@ -117,7 +117,7 @@ public sealed class PluginReferenceContractTests
     /// <remarks>
     ///     Before the fix this fails with <c>CS0234: The type or namespace name 'Panels' does
     ///     not exist in the namespace 'Harbor.Ui.Framework'</c>, because
-    ///     <c>Harbor.Ui.Framework.State</c> was absent from the declared surface and had to be
+    ///     <c>Harbor.Ui.App</c> was absent from the declared surface and had to be
     ///     inherited from whatever the host happened to have loaded.
     /// </remarks>
     [Test]
@@ -138,7 +138,7 @@ public sealed class PluginReferenceContractTests
             .Because(
                 "docs/PLUGIN_DEVELOPMENT.md publishes this panel plugin, and a reader who copies "
                 + "it must not hit CS0234 because the host had not loaded "
-                + "Harbor.Ui.Framework.State. Diagnostics: "
+                + "Harbor.Ui.App. Diagnostics: "
                 + string.Join(" | ", errors.Select(d => d.Id + " " + d.GetMessage())));
     }
 

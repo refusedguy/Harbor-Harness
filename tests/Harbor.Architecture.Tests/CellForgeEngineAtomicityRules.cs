@@ -513,7 +513,7 @@ public sealed class CellForgeEngineAtomicityRules
             new ScanControl("Imports/Comment.cs", "// IFocusTarget moved to Harbor.Ui.Framework.Rendering.Input.", null),
             new ScanControl(
                 "Imports/Doc.cs",
-                "/// <see cref=\"Harbor.Ui.Framework.State.AppMsg\" /> is a message.",
+                "/// <see cref=\"Harbor.Ui.App.State.HarborAppMsg\" /> is a message.",
                 null),
             new ScanControl("Imports/String.cs", "var ns = \"using Harbor.Ui.Framework.State;\";", null),
             // The engine's own namespace, a mere prefix-sharer, #436's edge, the

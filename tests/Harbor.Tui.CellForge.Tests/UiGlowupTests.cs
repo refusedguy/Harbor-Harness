@@ -10,9 +10,9 @@ using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using RgbColor = Harbor.Ui.Framework.Projection.RgbColor;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -248,7 +248,7 @@ public class UiGlowupTests
     [Test]
     public async Task StatusProjector_FormatsWholeSecondElapsed_AndContextPercent()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -391,7 +391,7 @@ public class UiGlowupTests
     [Test]
     public async Task SideBar_Project_PopulatesAgentMessagesFilesAndTrace()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

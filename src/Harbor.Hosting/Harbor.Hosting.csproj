@@ -64,6 +64,7 @@
          extraction of the permission subdomain; + Harbor.Onboarding, #1614 one-way
          leaf over the configuration family) + desktop config types
            (composition root: references Harbor.Application + Harbor.Registries directly) -->
+    <ProjectReference Include="..\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
     <ProjectReference Include="..\Harbor.Abstractions.Contracts\Harbor.Abstractions.Contracts.csproj"/>
     <ProjectReference Include="..\Harbor.Diagnostics.Abstractions\Harbor.Diagnostics.Abstractions.csproj"/>

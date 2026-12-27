@@ -3,11 +3,12 @@ using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.Tests;
 
 /// <summary>
@@ -26,7 +27,7 @@ public class StorePlumbingTests
         // out of the transcript tail — projecting them would recompose the
         // whole transcript O(history) per delta. Only the synced prefix shows.
         var projector = new DefaultUiProjector();
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -47,7 +48,7 @@ public class StorePlumbingTests
     public async Task Project_PendingOnlyDelta_NotProjectedBeforeFlush()
     {
         var projector = new DefaultUiProjector();
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -68,7 +69,7 @@ public class StorePlumbingTests
     {
         var projector = new DefaultUiProjector();
         var line = new ChatLine(ChatRole.User, "hi", TimestampUtc: FixedTs);
-        UiState Build() => new()
+        HarborUiState Build() => new()
         {
             Chat = ChatDomainState.Empty with
             {
@@ -92,10 +93,10 @@ public class StorePlumbingTests
     [Test]
     public async Task ToolExecutionLines_AndCards_JoinOnSingleToolCallId()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         using var args = JsonDocument.Parse("{\"path\":\"f.txt\"}");
-        store.Dispatch(new ChatAppMsg.Agent(new ToolExecutionStartEvent("tc_1", "read", args.RootElement)));
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.ToolExecutionEnd("tc_1", ToolResult.Success("contents"))));
+        store.Dispatch(new HarborAppMsg.Agent(new ToolExecutionStartEvent("tc_1", "read", args.RootElement)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.ToolExecutionEnd("tc_1", ToolResult.Success("contents"))));
 
         var lines = ToolCallKey.FindLines(store.State, "tc_1");
         await Assert.That(lines.Count).IsEqualTo(2);
@@ -116,9 +117,9 @@ public class StorePlumbingTests
     [Test]
     public async Task SetLine_PreservesToolCallIdJoinKey()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         using var args = JsonDocument.Parse("{}");
-        store.Dispatch(new ChatAppMsg.Agent(new ToolExecutionStartEvent("tc_9", "bash", args.RootElement)));
+        store.Dispatch(new HarborAppMsg.Agent(new ToolExecutionStartEvent("tc_9", "bash", args.RootElement)));
 
         var edited = store.State.SetLine(0, ChatRole.Tool, "edited text");
 

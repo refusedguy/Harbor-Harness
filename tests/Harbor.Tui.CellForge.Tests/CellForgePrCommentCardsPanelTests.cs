@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Panels;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -14,7 +14,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class CellForgePrCommentCardsPanelTests
 {
-    private static PanelContext Ctx(UiState state, int width = 80, int height = 24, PanelServices? services = null) =>
+    private static PanelContext Ctx(HarborUiState state, int width = 80, int height = 24, PanelServices? services = null) =>
         new(state, width, height, services);
 
     private static PrCommentCard Card(string author, string file, int line, string body, params string[] code) =>
@@ -38,7 +38,7 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task EmptyState_HonestPlaceholder_NotSilence()
     {
-        string text = WidgetFixtures.Joined(new CellForgePrCommentCardsPanel().Build(Ctx(new UiState())));
+        string text = WidgetFixtures.Joined(new CellForgePrCommentCardsPanel().Build(Ctx(new HarborUiState())));
         await Assert.That(text).Contains("PR Comments (0)");
         await Assert.That(text).Contains("No PR comments loaded.");
     }
@@ -76,8 +76,8 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task OnKey_JK_And_Enter_RideStoreRoutes()
     {
-        var store = ChatAppReducer.CreateStore();
-        _ = store.Dispatch(new AppMsg.SetPrComments(
+        var store = HarborAppReducer.CreateStore();
+        _ = store.Dispatch(new HarborAppMsg.SetPrComments(
             "pr-comment-cards",
             ImmutableArray.Create(
                 Card("alice", "src/A.cs", 12, "first", "public void Foo()"),
@@ -93,7 +93,7 @@ public class CellForgePrCommentCardsPanelTests
 
         // Enter routes through the same Submit hand-off the file tree uses; the
         // host reads the focused card's file:line and opens it with `read`.
-        _ = store.Dispatch(new AppMsg.InputText("/read src/A.cs"));
+        _ = store.Dispatch(new HarborAppMsg.InputText("/read src/A.cs"));
         var enterCtx = Ctx(store.State, services: new PanelServices { Store = store });
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), enterCtx)).IsTrue();
         await Assert.That(store.State.Ui.Input.IsEmpty).IsTrue()
@@ -104,18 +104,18 @@ public class CellForgePrCommentCardsPanelTests
     public async Task OnKey_UnknownKey_NotConsumed()
     {
         var panel = new CellForgePrCommentCardsPanel();
-        await Assert.That(panel.OnKey(UiKey.ForChar('z'), Ctx(new UiState()))).IsFalse();
+        await Assert.That(panel.OnKey(UiKey.ForChar('z'), Ctx(new HarborUiState()))).IsFalse();
     }
 
     [Test]
     public async Task SetPrComments_StoresSnapshot_ReducerIsPure()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var cards = ImmutableArray.Create(Card("alice", "src/A.cs", 12, "body", "public void Foo()"));
-        _ = store.Dispatch(new AppMsg.SetPrComments("pr-comment-cards", cards));
+        _ = store.Dispatch(new HarborAppMsg.SetPrComments("pr-comment-cards", cards));
         var stored = store.State.Ui.PrCommentsFor("pr-comment-cards");
         await Assert.That(stored.Length).IsEqualTo(1);
         await Assert.That(stored[0].Author).IsEqualTo("alice");
-        await Assert.That(new UiState().Ui.PrCommentsFor("anything").Length).IsEqualTo(0);
+        await Assert.That(new HarborUiState().Ui.PrCommentsFor("anything").Length).IsEqualTo(0);
     }
 }

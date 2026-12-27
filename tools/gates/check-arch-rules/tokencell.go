@@ -81,19 +81,19 @@ type tokenHome struct {
 
 var tokenHomes = []tokenHome{
 	{
-		RelativePath:    "src/Harbor.Ui.Framework.State/State/StatusBarText.cs",
+		RelativePath:    "src/Harbor.Ui.App/State/StatusBarText.cs",
 		Marker:          `(tokens / 1000.0).ToString("F1", CultureInfo.InvariantCulture)}K`,
 		ExpectedMatches: 1,
 		Reason:          "CONVENTION 'F1 + K/M' (the K branch), magnitude A; ADR-010 §6 leaves the precision open.",
 	},
 	{
-		RelativePath:    "src/Harbor.Ui.Framework.State/State/StatusBarText.cs",
+		RelativePath:    "src/Harbor.Ui.App/State/StatusBarText.cs",
 		Marker:          `return $"{(tokens / 1_000_000.0).ToString("F1", CultureInfo.InvariantCulture)}M";`,
 		ExpectedMatches: 1,
 		Reason:          "The M branch of the same writer; ADR-010 §6 leaves the K/M precision choice open.",
 	},
 	{
-		RelativePath:    "src/Harbor.Ui.Framework.State/State/StatusBarText.cs",
+		RelativePath:    "src/Harbor.Ui.App/State/StatusBarText.cs",
 		Marker:          `? TokensToCompact(tokensIn) + "↑ " + TokensToCompact(tokensOut) + "↓"`,
 		ExpectedMatches: 1,
 		Reason:          "The cell shape itself, magnitude A; changing the arrows starts here.",
@@ -293,7 +293,7 @@ func tokenCsRule() archscan.ScanRule {
 		},
 		MinHits: 500,
 		MustContain: []string{
-			"src/Harbor.Ui.Framework.State/State/StatusBarText.cs",
+			"src/Harbor.Ui.App/State/StatusBarText.cs",
 			"src/Harbor.Abstractions.Contracts/Models/TokenCell.cs",
 			"src/Harbor.Tui.CellForge/Widgets/StatusViewModel.cs",
 			"src/Harbor.Ui.App/Projection/PanelRows.cs",

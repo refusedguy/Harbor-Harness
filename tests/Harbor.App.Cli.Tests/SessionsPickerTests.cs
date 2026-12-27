@@ -8,12 +8,12 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 public class SessionsPickerTests
@@ -209,7 +209,7 @@ public class SessionsPickerTests
             rows: 34,
             shell: ShellChromeConfig.Default);
         rig.TestAgent!.SetRunning(true);
-        rig.Runner._replStore.Dispatch(new ChatAppMsg.AgentStarted());
+        rig.Runner._replStore.Dispatch(new HarborAppMsg.AgentStarted());
         await rig.Runner.Sessions.TryOpenSessionPickerAsync(CancellationToken.None);
 
         SessionPickerEntry entry = rig.Runner.Overlays.SessionPicker.Overlay.State.Entries.Single(e => e.SessionId == current.Id);
@@ -306,9 +306,9 @@ public class SessionsPickerTests
             rows: 34,
             shell: ShellChromeConfig.Default);
         rig.Runner.Overlays.SessionPicker.TogglePin(current.Id);
-        rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(other.Id), other.Title)));
-        rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(current.Id), current.Title)));
-        rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkTabUnread(SessionId.Create(other.Id)));
+        rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create(other.Id), other.Title)));
+        rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create(current.Id), current.Title)));
+        rig.Runner._replStore.Dispatch(new HarborAppMsg.MarkTabUnread(SessionId.Create(other.Id)));
         await rig.Runner.Sessions.SyncSessionsToStoreAsync(CancellationToken.None);
         rig.Runner.Shell.Sync(108, 34);
 
@@ -329,7 +329,7 @@ public class SessionsPickerTests
         await Assert.That(art).Contains("•");
 
         rig.TestAgent!.SetRunning(true);
-        rig.Runner._replStore.Dispatch(new ChatAppMsg.AgentStarted());
+        rig.Runner._replStore.Dispatch(new HarborAppMsg.AgentStarted());
         rig.Runner.Shell.Sync(108, 34);
         ShellSessionRow runningRow = rig.Screen.ShellSidebar.ShellState.SessionRows.Single(r => r.Id == current.Id);
         await Assert.That(runningRow.StatusKind).IsEqualTo(SessionPickerStatus.Running);

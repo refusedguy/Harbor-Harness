@@ -1,9 +1,9 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Hosting;
 
 // Issue #175 (OCP — string switch instead of Strategy): TUI backend
@@ -45,7 +45,7 @@ internal sealed class PlainTuiRendererFactory : ITuiRendererFactory
     public IReadOnlyList<string> Aliases => [];
 
     public ITuiRenderer Create(IServiceProvider sp) =>
-        new PlainTuiRenderer(store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>());
+        new PlainTuiRenderer(store: sp.GetRequiredService<HarborUiStore>());
 }
 
 /// <summary>
@@ -63,7 +63,7 @@ internal sealed class AnsiTuiRendererFactory : ITuiRendererFactory
         // the pipeline restores them across renderer swaps.
         new Harbor.Tui.AnsiPlain.AnsiTuiRenderer(
             sp.GetRequiredService<ILogger<Harbor.Tui.AnsiPlain.AnsiTuiRenderer>>(),
-            store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>());
+            store: sp.GetRequiredService<HarborUiStore>());
 }
 
 /// <summary>Canonical fullscreen cell-diff renderer (<c>cellforge</c>, legacy alias <c>consoleex</c>).</summary>
@@ -90,11 +90,11 @@ internal sealed class CellForgeTuiRendererFactory : ITuiRendererFactory
         // the pipeline restores them across renderer swaps.
         return new Harbor.Tui.CellForge.CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<Harbor.Tui.CellForge.CellForgeTuiRenderer>>(),
-            store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>(),
+            store: sp.GetRequiredService<HarborUiStore>(),
             // #470: one composition-time projection of the container into the
             // typed bag the panels read. The per-frame PanelContext carries this
             // value, never the IServiceProvider.
-            panelServices: Harbor.Ui.Framework.Panels.PanelServices.FromContainer(sp),
+            panelServices: Harbor.Ui.App.Panels.PanelServices.FromContainer(sp),
             // The projection owns the event → status mapping; the renderer
             // only paints what it returns. DescribeStatus() follows the active
             // run from "running" to "done"/"failed" and returns null before the

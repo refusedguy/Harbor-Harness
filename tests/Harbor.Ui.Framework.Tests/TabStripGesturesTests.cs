@@ -1,9 +1,10 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -31,41 +32,41 @@ public class TabStripGesturesTests
         return panels is null ? tab : tab with { PanelIds = panels.ToImmutableArray() };
     }
 
-    private static UiState Open(UiState state, SessionTab tab) =>
-        ChatAppReducer.Update(state, new ChatAppMsg.OpenTab(tab)).State;
+    private static HarborUiState Open(HarborUiState state, SessionTab tab) =>
+        HarborChatReducer.Update(state, new HarborAppMsg.OpenTab(tab)).State;
 
-    private static UiState WithTabs(params SessionTab[] tabs)
+    private static HarborUiState WithTabs(params SessionTab[] tabs)
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         foreach (var tab in tabs)
             state = Open(state, tab);
         return state;
     }
 
-    private static UiState WithActiveTab(string sessionId, params SessionTab[] tabs)
+    private static HarborUiState WithActiveTab(string sessionId, params SessionTab[] tabs)
     {
         var state = WithTabs(tabs);
-        return ChatAppReducer.Update(state, new ChatAppMsg.ActivateTab(Id(sessionId))).State;
+        return HarborChatReducer.Update(state, new HarborAppMsg.ActivateTab(Id(sessionId))).State;
     }
 
-    private static string Ids(UiState state) =>
+    private static string Ids(HarborUiState state) =>
         string.Join(",", state.Chat.TabStrip.Tabs.Select(t => t.SessionId.Value));
 
-    private static string ActiveId(UiState state) => state.Chat.TabStrip.ActiveTabId?.Value ?? "<none>";
+    private static string ActiveId(HarborUiState state) => state.Chat.TabStrip.ActiveTabId?.Value ?? "<none>";
 
     private static UiKey AltLeft => new(UiKeyCode.Left, KeyModifierSet.Alt);
 
     private static UiKey AltRight => new(UiKeyCode.Right, KeyModifierSet.Alt);
 
-    private static TuiEffect Press(UiStore<UiState, AppMsg, TuiEffect> store, UiKey key) =>
-        store.Dispatch(new AppMsg.KeyInput(Map.Resolve(key, store.State), key));
+    private static HarborEffect Press(HarborUiStore store, UiKey key) =>
+        store.Dispatch(new HarborAppMsg.KeyInput(Map.Resolve(key, store.State), key));
 
-    private static UiStore<UiState, AppMsg, TuiEffect> StoreWithActive(string active, params SessionTab[] tabs)
+    private static HarborUiStore StoreWithActive(string active, params SessionTab[] tabs)
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         foreach (var tab in tabs)
-            _ = store.Dispatch(new ChatAppMsg.OpenTab(tab));
-        _ = store.Dispatch(new ChatAppMsg.ActivateTab(Id(active)));
+            _ = store.Dispatch(new HarborAppMsg.OpenTab(tab));
+        _ = store.Dispatch(new HarborAppMsg.ActivateTab(Id(active)));
         return store;
     }
 
@@ -80,7 +81,7 @@ public class TabStripGesturesTests
 
         await Assert.That(Ids(store.State)).IsEqualTo("s1,s0,s2");
         await Assert.That(ActiveId(store.State)).IsEqualTo("s1");
-        await Assert.That(effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -92,7 +93,7 @@ public class TabStripGesturesTests
 
         await Assert.That(Ids(store.State)).IsEqualTo("s0,s2,s1");
         await Assert.That(ActiveId(store.State)).IsEqualTo("s1");
-        await Assert.That(effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -107,9 +108,9 @@ public class TabStripGesturesTests
         var rightEffect = Press(right, AltRight);
 
         await Assert.That(left.State).IsSameReferenceAs(beforeLeft);
-        await Assert.That(leftEffect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(leftEffect).IsTypeOf<HarborEffect.None>();
         await Assert.That(right.State).IsSameReferenceAs(beforeRight);
-        await Assert.That(rightEffect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(rightEffect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -122,7 +123,7 @@ public class TabStripGesturesTests
         var effect = Press(store, AltLeft);
 
         await Assert.That(store.State).IsSameReferenceAs(before);
-        await Assert.That(effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -143,11 +144,11 @@ public class TabStripGesturesTests
     {
         var state = WithActiveTab("s3", Tab("s1", pinned: true), Tab("s2"), Tab("s3"));
 
-        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseOtherTabs(Id("s3")));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseOtherTabs(Id("s3")));
 
         await Assert.That(Ids(result.State)).IsEqualTo("s1,s3");
         await Assert.That(ActiveId(result.State)).IsEqualTo("s3");
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -155,11 +156,11 @@ public class TabStripGesturesTests
     {
         var state = WithActiveTab("s2", Tab("s1"), Tab("s2", pinned: true));
 
-        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseOtherTabs(Id("s1")));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseOtherTabs(Id("s1")));
 
         await Assert.That(Ids(result.State)).IsEqualTo("s1,s2");
         await Assert.That(ActiveId(result.State)).IsEqualTo("s1");
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.ActivateSession>();
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.ActivateSession>();
     }
 
     [Test]
@@ -167,10 +168,10 @@ public class TabStripGesturesTests
     {
         var state = WithActiveTab("s1", Tab("s1"), Tab("s2", pinned: true));
 
-        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseOtherTabs(Id("s1")));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseOtherTabs(Id("s1")));
 
         await Assert.That(result.State).IsSameReferenceAs(state);
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -178,11 +179,11 @@ public class TabStripGesturesTests
     {
         var state = WithActiveTab("s2", Tab("s1"), Tab("s2"), Tab("s3", pinned: true), Tab("s4"));
 
-        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseTabsToRight(Id("s2")));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseTabsToRight(Id("s2")));
 
         await Assert.That(Ids(result.State)).IsEqualTo("s1,s2,s3");
         await Assert.That(ActiveId(result.State)).IsEqualTo("s2");
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
@@ -191,7 +192,7 @@ public class TabStripGesturesTests
         // Pin guards bulk gestures only — an explicit close is intent.
         var state = WithTabs(Tab("s1", pinned: true), Tab("s2"));
 
-        var result = ChatAppReducer.Update(state, new ChatAppMsg.CloseTab(Id("s1")));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.CloseTab(Id("s1")));
 
         await Assert.That(Ids(result.State)).IsEqualTo("s2");
     }
@@ -204,9 +205,9 @@ public class TabStripGesturesTests
         var state = WithActiveTab("s2", Tab("s1"), Tab("s2", pinned: true), Tab("s3", dirty: true));
         var snapshot = TabStripSnapshot.FromStrip(state.Chat.TabStrip);
 
-        var result = ChatAppReducer.Update(
-            new UiState(),
-            new ChatAppMsg.HydrateTabStrip(snapshot, state.Chat.TabStrip.Tabs));
+        var result = HarborChatReducer.Update(
+            new HarborUiState(),
+            new HarborAppMsg.HydrateTabStrip(snapshot, state.Chat.TabStrip.Tabs));
 
         await Assert.That(Ids(result.State)).IsEqualTo("s1,s2,s3");
         await Assert.That(ActiveId(result.State)).IsEqualTo("s2");
@@ -221,9 +222,9 @@ public class TabStripGesturesTests
         var known = WithTabs(Tab("s1"), Tab("s2"));
         var snapshot = new TabStripSnapshot(["s1", "ghost", "s2"], "s2");
 
-        var result = ChatAppReducer.Update(
-            new UiState(),
-            new ChatAppMsg.HydrateTabStrip(snapshot, known.Chat.TabStrip.Tabs));
+        var result = HarborChatReducer.Update(
+            new HarborUiState(),
+            new HarborAppMsg.HydrateTabStrip(snapshot, known.Chat.TabStrip.Tabs));
 
         await Assert.That(Ids(result.State)).IsEqualTo("s1,s2");
         await Assert.That(ActiveId(result.State)).IsEqualTo("s2");
@@ -234,16 +235,16 @@ public class TabStripGesturesTests
     [Test]
     public async Task HydrateTabStrip_DegenerateState_FallsBackToEmpty_WithoutCrashing()
     {
-        var empty = ChatAppReducer.Update(
-            new UiState(),
-            new ChatAppMsg.HydrateTabStrip(new TabStripSnapshot([], null), []));
+        var empty = HarborChatReducer.Update(
+            new HarborUiState(),
+            new HarborAppMsg.HydrateTabStrip(new TabStripSnapshot([], null), []));
 
         await Assert.That(empty.State.Chat.TabStrip.Tabs.Length).IsEqualTo(0);
         await Assert.That(empty.State.Chat.TabStrip.ActiveTabId).IsNull();
 
-        var ghosts = ChatAppReducer.Update(
-            new UiState(),
-            new ChatAppMsg.HydrateTabStrip(new TabStripSnapshot(["ghost"], "ghost"), []));
+        var ghosts = HarborChatReducer.Update(
+            new HarborUiState(),
+            new HarborAppMsg.HydrateTabStrip(new TabStripSnapshot(["ghost"], "ghost"), []));
 
         await Assert.That(ghosts.State.Chat.TabStrip.Tabs.Length).IsEqualTo(0);
         await Assert.That(ghosts.State.Chat.TabStrip.ActiveTabId).IsNull();
@@ -256,9 +257,9 @@ public class TabStripGesturesTests
         var known = WithTabs(Tab("s1"), Tab("s2"));
         var snapshot = new TabStripSnapshot(["s2", "s1"], "ghost");
 
-        var result = ChatAppReducer.Update(
-            new UiState(),
-            new ChatAppMsg.HydrateTabStrip(snapshot, known.Chat.TabStrip.Tabs));
+        var result = HarborChatReducer.Update(
+            new HarborUiState(),
+            new HarborAppMsg.HydrateTabStrip(snapshot, known.Chat.TabStrip.Tabs));
 
         await Assert.That(Ids(result.State)).IsEqualTo("s2,s1");
         await Assert.That(ActiveId(result.State)).IsEqualTo("s2");

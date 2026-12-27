@@ -173,7 +173,7 @@ using Harbor.Ui.App.Sessions;
 using System.Runtime.CompilerServices;
 using Harbor.Abstractions.Tools;
 using Harbor.Ipc;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.DependencyInjection;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;

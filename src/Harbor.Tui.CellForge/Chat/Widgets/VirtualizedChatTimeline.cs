@@ -10,9 +10,9 @@ using EngineCells = Harbor.Tui.CellForge.Rendering;
 // so this file names the engine side through a dedicated alias.
 using EngineInput = Harbor.Tui.CellForge.Input;
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>

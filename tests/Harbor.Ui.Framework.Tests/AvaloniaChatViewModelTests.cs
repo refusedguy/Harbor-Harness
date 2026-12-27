@@ -1,12 +1,12 @@
 using System.Collections.Immutable;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.ViewModels;
 using Harbor.TestKit;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -25,13 +25,13 @@ public sealed class TrackingOrderViewModel : CountingStoreSubscriberStub
 {
     public List<string> CallOrder { get; } = new();
 
-    protected override void OnStoreChanged(UiState state)
+    protected override void OnStoreChanged(HarborUiState state)
     {
         CallOrder.Add("OnStoreChanged");
         base.OnStoreChanged(state);
     }
 
-    protected override void OnAfterSelectorsApplied(UiState state)
+    protected override void OnAfterSelectorsApplied(HarborUiState state)
     {
         CallOrder.Add("OnAfterSelectorsApplied");
         base.OnAfterSelectorsApplied(state);
@@ -47,13 +47,13 @@ public sealed class SelectorTrackingViewModel : CountingStoreSubscriberStub
     public bool SelectorApplied { get; private set; }
     public bool AfterHookCalled { get; private set; }
 
-    protected override void OnStoreChanged(UiState state)
+    protected override void OnStoreChanged(HarborUiState state)
     {
         ApplySelectors(state);
         base.OnStoreChanged(state);
     }
 
-    protected override void OnAfterSelectorsApplied(UiState state)
+    protected override void OnAfterSelectorsApplied(HarborUiState state)
     {
         AfterHookCalled = true;
         base.OnAfterSelectorsApplied(state);
@@ -76,7 +76,7 @@ public class AvaloniaChatViewModelHookTests
     public async Task OnAfterSelectorsApplied_IsCalled_WhenStateChanges()
     {
         var vm = new CountingStoreSubscriberStub();
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -93,7 +93,7 @@ public class AvaloniaChatViewModelHookTests
     public async Task OnAfterSelectorsApplied_ReceivesCorrectState()
     {
         var vm = new CountingStoreSubscriberStub();
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -119,7 +119,7 @@ public class AvaloniaChatViewModelHookTests
     public async Task OnAfterSelectorsApplied_CalledAfterOnStoreChanged()
     {
         var vm = new TrackingOrderViewModel();
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -137,21 +137,21 @@ public class AvaloniaChatViewModelHookTests
     {
         var vm = new CountingStoreSubscriberStub();
 
-        vm.SimulateStateChange(new UiState
+        vm.SimulateStateChange(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
                 Status = "idle"
             }
         });
-        vm.SimulateStateChange(new UiState
+        vm.SimulateStateChange(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
                 Status = "running"
             }
         });
-        vm.SimulateStateChange(new UiState
+        vm.SimulateStateChange(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -170,7 +170,7 @@ public class AvaloniaChatViewModelHookTests
         var vm = new SelectorTrackingViewModel();
         vm.RegisterStatusSelector();
 
-        vm.SimulateStateChange(new UiState
+        vm.SimulateStateChange(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

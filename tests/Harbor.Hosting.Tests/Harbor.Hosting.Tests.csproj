@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
+    <ProjectReference Include="..\..\src\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
     <ProjectReference Include="../../src/Harbor.Hosting/Harbor.Hosting.csproj"/>
     <!-- ADR-088 I2: AddHarborIpc registers the shared HarborDaemonOperations. -->
     <ProjectReference Include="../../src/Harbor.Ipc.Operations/Harbor.Ipc.Operations.csproj"/>

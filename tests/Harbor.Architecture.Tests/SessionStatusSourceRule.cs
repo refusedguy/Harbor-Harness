@@ -10,7 +10,7 @@
 // presentation layer was answering the same question a second time:
 //
 //   src/Harbor.Ui.App/Projection/ChatStreamingPresenter.cs
-//     public SessionStatus DeriveStatus(UiState state)
+//     public SessionStatus DeriveStatus(HarborUiState state)
 //     {
 //         if (state.Chat.IsAgentRunning) return SessionStatus.Working;
 //         if (string.Equals(state.Chat.Status, "error", ...)) return SessionStatus.Error;
@@ -149,7 +149,7 @@ internal static partial class SessionStatusSourceProbe
     ///     scanned, not trusted — see rule A.
     /// </summary>
     internal const string DecisionFile =
-        "src/Harbor.Ui.Framework.State/Agent/AgentReducer.cs";
+        "src/Harbor.Ui.App/State/AgentReducer.cs";
 
     /// <summary>
     ///     Every lifecycle outcome the decision site must be able to say. A run
@@ -642,7 +642,7 @@ public sealed class SessionStatusSourceRule
     {
         // The #687 shape, character for character.
         string heuristic = """
-            public SessionStatus DeriveStatus(UiState state)
+            public SessionStatus DeriveStatus(HarborUiState state)
             {
                 if (state.Chat.IsAgentRunning) return SessionStatus.Working;
                 if (state.Chat.Lines.Length > 0 && state.Chat.Lines[^1].Role == ChatRole.Assistant)
@@ -653,7 +653,7 @@ public sealed class SessionStatusSourceRule
 
         // The fix: the status the reducer decided, read straight out of state.
         string pureRead = """
-            public SessionStatus DeriveStatus(UiState state) => state.Chat.SessionStatus;
+            public SessionStatus DeriveStatus(HarborUiState state) => state.Chat.SessionStatus;
             """;
 
         // A renderer that PAINTS the transcript. Reading roles is its entire job,
@@ -681,7 +681,7 @@ public sealed class SessionStatusSourceRule
         // The heuristic again, but with the role read spelled through a local, so
         // the control also pins that the walk reaches past the first `return`.
         string lateRead = """
-            public SessionStatus DeriveStatus(UiState state)
+            public SessionStatus DeriveStatus(HarborUiState state)
             {
                 if (state.Chat.IsAgentRunning) return SessionStatus.Working;
                 var last = state.Chat.Lines.Length > 0 ? state.Chat.Lines[^1] : null;

@@ -2,11 +2,11 @@ using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.ViewModels;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.ViewModels;
 
 /// <summary>
@@ -27,7 +27,7 @@ namespace Harbor.Ui.App.ViewModels;
 ///         <c>Harbor.Ui.App.ViewModels</c> — do not redeclare it here.
 ///     </para>
 /// </remarks>
-public abstract partial class ChatViewModelBase : StoreSubscriberViewModel<UiState>
+public abstract partial class ChatViewModelBase : StoreSubscriberViewModel<HarborUiState>
 {
     /// <summary>User input text bound to the chat input box.</summary>
     [ObservableProperty]
@@ -88,7 +88,7 @@ public abstract partial class ChatViewModelBase : StoreSubscriberViewModel<UiSta
     /// <summary>Construct a <see cref="ChatViewModelBase" />.</summary>
     /// <param name="dispatcher">UI-thread marshaller / store binder.</param>
     /// <param name="logger">Logger.</param>
-    protected ChatViewModelBase(IDispatcherAdapter dispatcher, ILogger logger)
+    protected ChatViewModelBase(IDispatcherAdapter<HarborUiState> dispatcher, ILogger logger)
         : base(dispatcher, logger)
     {
         Select(state => state.Chat.IsStreaming, v => IsStreaming = v);
@@ -175,14 +175,14 @@ public abstract partial class ChatViewModelBase : StoreSubscriberViewModel<UiSta
             Lines.Add(new ChatLineViewModel(line.Role, line.Text));
     }
 
-    private void SyncToolCalls(UiState state) => ToolCallProjection.Reconcile(state, ToolCalls);
+    private void SyncToolCalls(HarborUiState state) => ToolCallProjection.Reconcile(state, ToolCalls);
 
     /// <summary>
     ///     Apply declared selectors against the new state snapshot and sync
     ///     the observable chat-line / tool-call collections.
     /// </summary>
-    /// <param name="state">The new <see cref="UiState" /> snapshot.</param>
-    protected override void OnStoreChanged(UiState state)
+    /// <param name="state">The new <see cref="HarborUiState" /> snapshot.</param>
+    protected override void OnStoreChanged(HarborUiState state)
     {
         ApplySelectors(state);
         SyncLines(state.Chat.Lines);

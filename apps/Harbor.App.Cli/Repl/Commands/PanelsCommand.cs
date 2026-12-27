@@ -1,8 +1,7 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>
@@ -86,12 +85,12 @@ internal sealed class PanelsCommand : IReplCommand
             || state == TuiPanelState.Hidden;
         if (wasHidden && host.Store.State.Ui.PanelStates.ContainsKey(selected.Id))
         {
-            host.Store.Dispatch(new AppMsg.TogglePanel(selected.Id));
+            host.Store.Dispatch(new HarborAppMsg.TogglePanel(selected.Id));
         }
 
         if (host.Store.State.Ui.PanelStates.ContainsKey(selected.Id))
         {
-            host.Store.Dispatch(new AppMsg.FocusPanel(selected.Id));
+            host.Store.Dispatch(new HarborAppMsg.FocusPanel(selected.Id));
             if (host is CellForgeReplRunner runner)
             {
                 _ = runner.Panels.TryFocusShellPanel();

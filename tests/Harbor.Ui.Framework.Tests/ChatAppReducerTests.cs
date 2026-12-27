@@ -3,22 +3,23 @@ using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
 ///     Acceptance tests for the HARBOR half of the TEA split (#33/T4, #364):
-///     <see cref="ChatAppReducer" /> and its <see cref="IReducerPlugin{TState, TMsg, TEffect}" />
+///     <see cref="HarborChatReducer" /> and its <see cref="IReducerPlugin{TState, TMsg, TEffect}" />
 ///     hook. Complements <see cref="AppReducerGenericTests" /> (which stays
 ///     domain-free) — together they pin both halves of the split.
 /// </summary>
 public class ChatAppReducerTests
 {
-    private static UiState Running =>
+    private static HarborUiState Running =>
         new() { Chat = ChatDomainState.Empty with { IsAgentRunning = true, Status = "running" } };
 
     // ── extension plumbing ─────────────────────────────────────────────────
@@ -26,19 +27,19 @@ public class ChatAppReducerTests
     [Test]
     public async Task Plugin_ClaimsChatArms_AndDeclinesGenericOnes()
     {
-        var claimed = ChatAppReducerPlugin.Instance.Reduce(new UiState(), new ChatAppMsg.AgentStarted());
+        var claimed = HarborChatReducerPlugin.Instance.Reduce(new HarborUiState(), new HarborAppMsg.AgentStarted());
         await Assert.That(claimed).IsNotNull();
         await Assert.That(claimed!.Value.State.Chat.IsAgentRunning).IsTrue();
 
-        var declined = ChatAppReducerPlugin.Instance.Reduce(new UiState(), new AppMsg.Viewport(10));
+        var declined = HarborChatReducerPlugin.Instance.Reduce(new HarborUiState(), new HarborAppMsg.Viewport(10));
         await Assert.That(declined).IsNull();
     }
 
     [Test]
     public async Task Plugin_ReportsBusyOnlyWhileAgentRuns()
     {
-        await Assert.That(ChatAppReducerPlugin.Instance.IsBusy(new UiState())).IsFalse();
-        await Assert.That(ChatAppReducerPlugin.Instance.IsBusy(Running)).IsTrue();
+        await Assert.That(HarborChatReducerPlugin.Instance.IsBusy(new HarborUiState())).IsFalse();
+        await Assert.That(HarborChatReducerPlugin.Instance.IsBusy(Running)).IsTrue();
     }
 
     [Test]
@@ -46,17 +47,17 @@ public class ChatAppReducerTests
     {
         var running = Running;
 
-        var tail = ChatAppReducerPlugin.Instance.After(running, new AppMsg.ScrollResetToTail());
+        var tail = HarborChatReducerPlugin.Instance.After(running, new HarborAppMsg.ScrollResetToTail());
         await Assert.That(tail.Chat.WasRunning).IsTrue();
 
-        var other = ChatAppReducerPlugin.Instance.After(running, new AppMsg.Viewport(10));
+        var other = HarborChatReducerPlugin.Instance.After(running, new HarborAppMsg.Viewport(10));
         await Assert.That(other).IsSameReferenceAs(running);
     }
 
     [Test]
     public async Task ComposedUpdate_AppliesGenericArms_WithoutChatPlugin()
     {
-        var result = AppReducer.Update(new UiState(), new AppMsg.Viewport(12));
+        var result = HarborAppReducer.Update(new HarborUiState(), new HarborAppMsg.Viewport(12));
         await Assert.That(result.State.Ui.ViewportLines).IsEqualTo(12);
         // No extension ⇒ the generic reducer alone never touches the chat part.
         await Assert.That(result.State.Chat).IsEqualTo(ChatDomainState.Empty);
@@ -67,63 +68,63 @@ public class ChatAppReducerTests
     [Test]
     public async Task KeyInput_WhileRunning_EditingIsSuppressed()
     {
-        var result = ChatAppReducer.Update(Running,
-            new AppMsg.KeyInput(ChatAction.Char, UiKey.ForChar('x')));
+        var result = HarborChatReducer.Update(Running,
+            new HarborAppMsg.KeyInput(ChatAction.Char, UiKey.ForChar('x')));
         await Assert.That(result.State.Ui.Input.Text).IsEmpty();
     }
 
     [Test]
     public async Task KeyInput_WhileRunning_SubmitIsSuppressed()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with { Input = new InputModel("hi", [], -1) },
             Chat = ChatDomainState.Empty with { IsAgentRunning = true, Status = "running" }
         };
-        var result = ChatAppReducer.Update(state,
-            new AppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
+        var result = HarborChatReducer.Update(state,
+            new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
         await Assert.That(result.State.Ui.Input.Text).IsEqualTo("hi");
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.None>();
     }
 
     [Test]
     public async Task KeyInput_WhileRunning_QuitBecomesAbort()
     {
-        var result = ChatAppReducer.Update(Running,
-            new AppMsg.KeyInput(ChatAction.Quit, new UiKey(UiKeyCode.Escape)));
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.AbortAgent>();
+        var result = HarborChatReducer.Update(Running,
+            new HarborAppMsg.KeyInput(ChatAction.Quit, new UiKey(UiKeyCode.Escape)));
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.AbortAgent>();
     }
 
     [Test]
     public async Task KeyInput_WhileIdle_QuitEmitsQuitApp()
     {
-        var result = ChatAppReducer.Update(new UiState(),
-            new AppMsg.KeyInput(ChatAction.Quit, new UiKey(UiKeyCode.Escape)));
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.QuitApp>();
+        var result = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.KeyInput(ChatAction.Quit, new UiKey(UiKeyCode.Escape)));
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.QuitApp>();
     }
 
     [Test]
     public async Task KeyInput_Submit_SlashCommandEmitsRunSlash()
     {
-        var state = new UiState { Ui = TerminalUiState.Empty with { Input = new InputModel("/models", [], -1) } };
-        var result = ChatAppReducer.Update(state,
-            new AppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.RunSlash>();
+        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("/models", [], -1) } };
+        var result = HarborChatReducer.Update(state,
+            new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.RunSlash>();
     }
 
     [Test]
     public async Task KeyInput_Submit_ExitWordEmitsQuitApp()
     {
-        var state = new UiState { Ui = TerminalUiState.Empty with { Input = new InputModel("quit", [], -1) } };
-        var result = ChatAppReducer.Update(state,
-            new AppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.QuitApp>();
+        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel("quit", [], -1) } };
+        var result = HarborChatReducer.Update(state,
+            new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.QuitApp>();
     }
 
     [Test]
     public async Task KeyInput_Clear_KeepsSessionChromeAndDropsTranscript()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -133,11 +134,11 @@ public class ChatAppReducerTests
                 Status = "running"
             }
         };
-        state = ChatAppReducer.Update(state, new ChatAppMsg.AppendLine(ChatRole.User, "hi")).State;
-        state = ChatAppReducer.Update(state, new AppMsg.Viewport(20)).State;
-        state = ChatAppReducer.Update(state, new AppMsg.HistoryMeasured(1)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.AppendLine(ChatRole.User, "hi")).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Viewport(20)).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.HistoryMeasured(1)).State;
 
-        var cleared = ChatAppReducer.Update(state, new AppMsg.KeyInput(ChatAction.Clear, new UiKey(UiKeyCode.None)));
+        var cleared = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(ChatAction.Clear, new UiKey(UiKeyCode.None)));
 
         await Assert.That(cleared.State.Chat.Lines).IsEmpty();
         await Assert.That(cleared.State.Chat.Model).IsEqualTo("m");
@@ -151,14 +152,14 @@ public class ChatAppReducerTests
     [Test]
     public async Task AgentStart_PinsScrollToTail_AndReplaysEmptyTranscript()
     {
-        var state = new UiState { Ui = TerminalUiState.Empty with { ScrollOffset = 40 } };
+        var state = new HarborUiState { Ui = TerminalUiState.Empty with { ScrollOffset = 40 } };
         var history = new AgentMessage[]
         {
             TestMessages.User("hi", id: "u1", sessionId: "s", model: "m"),
         };
 
-        var result = ChatAppReducer.Update(state,
-            new ChatAppMsg.Agent(TestEvents.AgentStart("s", history)));
+        var result = HarborChatReducer.Update(state,
+            new HarborAppMsg.Agent(TestEvents.AgentStart("s", history)));
 
         await Assert.That(result.State.Ui.ScrollOffset).IsEqualTo(0);
         await Assert.That(result.State.Chat.Lines.Length).IsEqualTo(1);
@@ -169,15 +170,15 @@ public class ChatAppReducerTests
     public async Task MessageStream_FoldsDeltasIntoTranscriptOnMessageEnd()
     {
         var partial = AssistantMessage.Empty("s", "m");
-        var state = ChatAppReducer.Update(new UiState(),
-            new ChatAppMsg.Agent(TestEvents.MessageStart(partial))).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(
+        var state = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.MessageStart(partial))).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(
             TestEvents.TextDeltaUpdate("m", "hello", partial))).State;
 
         await Assert.That(state.Chat.IsStreaming).IsTrue();
         await Assert.That(state.Chat.Active.TextBuffer).IsEqualTo("hello");
 
-        var ended = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
+        var ended = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.MessageEnd(partial)));
         await Assert.That(ended.State.Chat.IsStreaming).IsFalse();
         await Assert.That(ended.State.Chat.Lines[^1].Role).IsEqualTo(ChatRole.Assistant);
         await Assert.That(ended.State.Chat.Lines[^1].Text).IsEqualTo("hello");
@@ -187,9 +188,9 @@ public class ChatAppReducerTests
     public async Task ToolExecution_AppendsToolAndResultLines()
     {
         using var args = JsonDocument.Parse("{\"path\":\"a.cs\"}");
-        var state = ChatAppReducer.Update(new UiState(), new ChatAppMsg.Agent(
+        var state = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.Agent(
             ToolExecutionStartEvent.Create("tc1", "read", args.RootElement))).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(
             TestEvents.ToolExecutionEnd(result: new ToolResult("ok", false)))).State;
 
         await Assert.That(state.Chat.Lines[0].Role).IsEqualTo(ChatRole.Tool);
@@ -200,8 +201,8 @@ public class ChatAppReducerTests
     [Test]
     public async Task Compaction_Started_SetsCompactingStatus()
     {
-        var result = ChatAppReducer.Update(new UiState(),
-            new ChatAppMsg.Agent(TestEvents.CompactionStarted("s")));
+        var result = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.CompactionStarted("s")));
         await Assert.That(result.State.Chat.Status).IsEqualTo("compacting");
     }
 
@@ -227,12 +228,12 @@ public class ChatAppReducerTests
     [Test]
     public async Task Compaction_Failed_LeavesCompacting_WarnsAboutTruncation()
     {
-        var started = ChatAppReducer.Update(new UiState(),
-            new ChatAppMsg.Agent(TestEvents.CompactionStarted("s"))).State;
+        var started = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.CompactionStarted("s"))).State;
         await Assert.That(started.Chat.Status).IsEqualTo("compacting");
 
-        var failed = ChatAppReducer.Update(started,
-            new ChatAppMsg.Agent(TestEvents.CompactionFailed("s", "summarizer timed out"))).State;
+        var failed = HarborChatReducer.Update(started,
+            new HarborAppMsg.Agent(TestEvents.CompactionFailed("s", "summarizer timed out"))).State;
 
         await Assert.That(failed.Chat.Status).IsEqualTo("running")
             .Because("the turn continues on truncated history — it is not a failed run, and "
@@ -259,11 +260,11 @@ public class ChatAppReducerTests
     [Test]
     public async Task Compaction_Failed_DoesNotTouchSessionStatus()
     {
-        var started = ChatAppReducer.Update(new UiState(),
-            new ChatAppMsg.Agent(TestEvents.CompactionStarted("s"))).State;
+        var started = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.CompactionStarted("s"))).State;
 
-        var failed = ChatAppReducer.Update(started,
-            new ChatAppMsg.Agent(TestEvents.CompactionFailed("s", "summarizer timed out"))).State;
+        var failed = HarborChatReducer.Update(started,
+            new HarborAppMsg.Agent(TestEvents.CompactionFailed("s", "summarizer timed out"))).State;
 
         await Assert.That(failed.Chat.SessionStatus).IsEqualTo(started.Chat.SessionStatus);
     }
@@ -300,9 +301,9 @@ public class ChatAppReducerTests
     public async Task StepFinish_MovesNoCost()
     {
         var partial = AssistantMessage.Empty("s", "m");
-        var state = ChatAppReducer.Update(new UiState(),
-            new ChatAppMsg.Agent(TestEvents.MessageStart(partial))).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(usage: new Usage(61_600, 196), partial: partial))).State;
+        var state = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.MessageStart(partial))).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.StepFinishUpdate(usage: new Usage(61_600, 196), partial: partial))).State;
 
         await Assert.That(state.Chat.Cost.CostUsd).IsEqualTo(0m);
         await Assert.That(state.Chat.Cost.TokensIn).IsEqualTo(0);
@@ -345,31 +346,31 @@ public class ChatAppReducerTests
     ///     #653: a state that never mentioned a cost renders exactly as it did
     ///     before the flag existed. <c>CostSnapshot</c> is a struct, so
     ///     <c>default</c> is what <c>ChatDomainState.Empty</c>, a fresh
-    ///     <c>UiState</c> and half the test suite carry; had the flag been
+    ///     <c>HarborUiState</c> and half the test suite carry; had the flag been
     ///     "priced", every one of those screens would have read "price unknown".
     /// </summary>
     [Test]
     public async Task AnUnsetCostSnapshot_ReadsAsPriced()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
 
         await Assert.That(state.Chat.Cost.IsCostUnpriced).IsFalse();
         await Assert.That(StatusBarText.CostCell(state.Chat.Cost.CostUsd, state.Chat.Cost.IsCostUnpriced))
             .IsNull();
     }
 
-    private static UiState Stats(string sessionId, SessionMetadata metadata) =>
-        Stats(new UiState(), sessionId, metadata);
+    private static HarborUiState Stats(string sessionId, SessionMetadata metadata) =>
+        Stats(new HarborUiState(), sessionId, metadata);
 
-    private static UiState Stats(UiState state, string sessionId, SessionMetadata metadata) =>
-        ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.SessionStats(sessionId, metadata))).State;
+    private static HarborUiState Stats(HarborUiState state, string sessionId, SessionMetadata metadata) =>
+        HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.SessionStats(sessionId, metadata))).State;
 
     [Test]
     public async Task AgentEnd_AfterError_KeepsErrorStatus()
     {
-        var state = ChatAppReducer.Update(Running,
-            new ChatAppMsg.Agent(TestEvents.AgentError())).State;
-        var ended = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.AgentEnd()));
+        var state = HarborChatReducer.Update(Running,
+            new HarborAppMsg.Agent(TestEvents.AgentError())).State;
+        var ended = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.AgentEnd()));
         await Assert.That(ended.State.Chat.Status).IsEqualTo("error");
         await Assert.That(ended.State.Chat.IsAgentRunning).IsFalse();
     }
@@ -379,7 +380,7 @@ public class ChatAppReducerTests
     [Test]
     public async Task HydrateSession_ReplacesTranscriptAndChromeInOneTransition()
     {
-        var result = ChatAppReducer.Update(new UiState(), new ChatAppMsg.HydrateSession(
+        var result = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.HydrateSession(
             "m", "p", "code",
             ImmutableArray.Create(
                 new ChatLine(ChatRole.User, "u"),
@@ -393,7 +394,7 @@ public class ChatAppReducerTests
     [Test]
     public async Task SyncSessions_WritesSessionListIntoTheChatPart()
     {
-        var result = ChatAppReducer.Update(new UiState(), new ChatAppMsg.SyncSessions(
+        var result = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.SyncSessions(
             ImmutableArray<SessionInfo>.Empty, null));
         await Assert.That(result.State.Chat.Sessions).IsEmpty();
         await Assert.That(result.State.Chat.ActiveSessionId).IsNull();
@@ -402,7 +403,7 @@ public class ChatAppReducerTests
     [Test]
     public async Task StatusChanged_WritesOnlyTheStatus()
     {
-        var result = ChatAppReducer.Update(Running, new ChatAppMsg.StatusChanged("idle"));
+        var result = HarborChatReducer.Update(Running, new HarborAppMsg.StatusChanged("idle"));
         await Assert.That(result.State.Chat.Status).IsEqualTo("idle");
         await Assert.That(result.State.Chat.IsAgentRunning).IsTrue();
     }

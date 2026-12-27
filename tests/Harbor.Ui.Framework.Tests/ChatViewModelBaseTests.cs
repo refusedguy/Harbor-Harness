@@ -1,5 +1,4 @@
 using Harbor.Ui.App.ViewModels;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,6 +6,7 @@ using System.Collections.Immutable;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -27,7 +27,7 @@ public class ChatViewModelBaseTests
         var dispatcher = new TestDispatcherAdapter();
         var vm = new CountingChatViewModelStub(dispatcher, NullLogger.Instance);
 
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -57,7 +57,7 @@ public class ChatViewModelBaseTests
         var dispatcher = new TestDispatcherAdapter();
         var vm = new CountingChatViewModelStub(dispatcher, NullLogger.Instance);
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -68,7 +68,7 @@ public class ChatViewModelBaseTests
         await Assert.That(vm.IsAgentRunning).IsFalse();
         await Assert.That(vm.StatusMessage).IsEqualTo("Idle");
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -89,14 +89,14 @@ public class ChatViewModelBaseTests
         int applyCount = 0;
         vm.RegisterSelector(s => s.Chat.IsStreaming, v => applyCount++);
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
                 IsStreaming = true
             }
         });
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -121,21 +121,21 @@ public class ChatViewModelBaseTests
             lastValue = v;
         });
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
                 IsStreaming = false
             }
         });
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
                 IsStreaming = true
             }
         });
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -153,7 +153,7 @@ public class ChatViewModelBaseTests
         var dispatcher = new TestDispatcherAdapter();
         var vm = new CountingChatViewModelStub(dispatcher, NullLogger.Instance);
 
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -181,7 +181,7 @@ public class ChatViewModelBaseTests
         var dispatcher = new TestDispatcherAdapter();
         var vm = new CountingChatViewModelStub(dispatcher, NullLogger.Instance);
 
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -201,7 +201,7 @@ public class ChatViewModelBaseTests
         var dispatcher = new TestDispatcherAdapter();
         var vm = new CountingChatViewModelStub(dispatcher, NullLogger.Instance);
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -212,7 +212,7 @@ public class ChatViewModelBaseTests
         await Assert.That(vm.IsThinking).IsTrue();
         await Assert.That(vm.StatusMessage).IsEqualTo("Agent is running…");
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -223,7 +223,7 @@ public class ChatViewModelBaseTests
         await Assert.That(vm.IsThinking).IsFalse();
         await Assert.That(vm.StatusMessage).IsEqualTo("Streaming response…");
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -241,7 +241,7 @@ public class ChatViewModelBaseTests
         var dispatcher = new TestDispatcherAdapter();
         var vm = new CountingChatViewModelStub(dispatcher, NullLogger.Instance);
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -250,7 +250,7 @@ public class ChatViewModelBaseTests
         });
         await Assert.That(vm.StreamingBuffer).IsEqualTo("buffer");
 
-        vm.ApplySelectors(new UiState
+        vm.ApplySelectors(new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

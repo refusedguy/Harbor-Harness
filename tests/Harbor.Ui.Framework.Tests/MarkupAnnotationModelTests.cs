@@ -1,8 +1,8 @@
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -170,14 +170,14 @@ public class MarkupAnnotationModelTests
         var small = new Rect(0, 0, 80, 24);
         var large = new Rect(0, 0, 160, 48);
 
-        var origin = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0, 0), small);
-        var far = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(1, 1), small);
+        var origin = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0, 0), small.X, small.Y, small.Width, small.Height);
+        var far = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(1, 1), small.X, small.Y, small.Width, small.Height);
         await Assert.That(origin).IsEqualTo((0, 0));
         await Assert.That(far).IsEqualTo((79, 23));
 
         // Same model, doubled terminal: the projection scales, the model does not move.
-        var centerSmall = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.5, 0.5), small);
-        var centerLarge = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.5, 0.5), large);
+        var centerSmall = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.5, 0.5), small.X, small.Y, small.Width, small.Height);
+        var centerLarge = MarkupAnnotationModel.ProjectToCells(NormalizedPoint.Create(0.5, 0.5), large.X, large.Y, large.Width, large.Height);
         await Assert.That(centerSmall).IsEqualTo((40, 12));
         await Assert.That(centerLarge).IsEqualTo((80, 24));
     }

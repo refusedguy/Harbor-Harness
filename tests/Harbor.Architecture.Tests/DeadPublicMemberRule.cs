@@ -1179,6 +1179,20 @@ public sealed class DeadPublicMemberRule
             + "surface for platform shells outside this tree.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
         new(
+            "Harbor.Ui.App.Panels.PanelRegistryView",
+            "GetVisible",
+            "Moved with PanelRegistryView from the non-contract Harbor.Ui.Framework.State tree to "
+            + "Harbor.Ui.App.Panels in ADR-088 F5b; the renderer-agnostic query helper stays as the "
+            + "public panel-registry surface for hosts outside src/, apps/ and tests/.",
+            "ADR-088 F5b"),
+        new(
+            "Harbor.Ui.App.Panels.PanelRegistryView",
+            "GetVisibleByPlacement",
+            "Moved with PanelRegistryView from the non-contract Harbor.Ui.Framework.State tree to "
+            + "Harbor.Ui.App.Panels in ADR-088 F5b; the renderer-agnostic query helper stays as the "
+            + "public panel-registry surface for hosts outside src/, apps/ and tests/.",
+            "ADR-088 F5b"),
+        new(
             "Harbor.Ui.App.ViewModels.ChatLineViewModel",
             "TimestampText",
             "The pre-formatted relative timestamp is bound only by the evicted Avalonia views. The "

@@ -28,9 +28,8 @@ using Harbor.Hosting.Themes;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 // #436: both the engine grid namespace and the Rendering vocabulary are
@@ -48,6 +47,7 @@ using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -152,11 +152,11 @@ internal sealed class CellForgeReplRunner(
     /// <summary>TEA accumulator (epic C): every agent event is dual-written here
     /// alongside the bridge. Nothing paints from it yet (status does in step 3) —
     /// it only accumulates Lines/Cost/Status so projection has real state later.</summary>
-    internal readonly UiStore<UiState, AppMsg, TuiEffect> _replStore = CreateReplStore();
+    internal readonly HarborUiStore _replStore = CreateReplStore();
 
-    private static UiStore<UiState, AppMsg, TuiEffect> CreateReplStore()
+    private static HarborUiStore CreateReplStore()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         store.DamageAll(); // cold start paints the whole screen (old flag defaulted true)
         return store;
     }
@@ -236,7 +236,7 @@ internal sealed class CellForgeReplRunner(
     }
 
     ChatScreenBridge IReplHost.Bridge => screens.Bridge;
-    UiStore<UiState, AppMsg, TuiEffect> IReplHost.Store => _replStore;
+    HarborUiStore IReplHost.Store => _replStore;
     UpdateService IUpdateHost.Update => Update;
     CommandPaletteView IReplHost.Palette => _palette;
     StatusViewModel IReplHost.Status => _status;
@@ -309,7 +309,7 @@ internal sealed class CellForgeReplRunner(
     IRendererPipeline? IReplHost.RendererPipeline => optional.RendererPipeline;
     Harbor.Hosting.PluginReloadService? IReplHost.PluginReload => optional.PluginReload;
     IProviderHealthCheck? IReplHost.HealthCheck => optional.HealthCheck;
-    Harbor.Ui.Framework.Panels.IPanelRegistry? IReplHost.PanelRegistry => Panels.Registry;
+    Harbor.Ui.App.Panels.IPanelRegistry? IReplHost.PanelRegistry => Panels.Registry;
     IGitQuery? IReplHost.Git => optional.GitQuery;
 
     /// <summary>Images staged by <c>/attach</c> for the next user turn (#386).</summary>
@@ -688,7 +688,7 @@ internal sealed class CellForgeReplRunner(
                 Bridge.ResetMessageTracking();
                 Bridge.ReplayHistory(messages);
                 var lines = SessionSwitchManager.ToChatLines(messages);
-                _ = _replStore.Dispatch(new ChatAppMsg.HydrateSession(
+                _ = _replStore.Dispatch(new HarborAppMsg.HydrateSession(
                     sessionModel.Model,
                     sessionModel.ProviderId,
                     sessionModel.Agent,
@@ -698,7 +698,7 @@ internal sealed class CellForgeReplRunner(
 
             SessionMetadata seed = SideBarUsageSync.SeedMetadata(sessionModel, messages);
             CostSnapshot cost = SideBarUsageSync.CostFromMetadata(seed);
-            _ = _replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(sessionModel.Id, seed)));
+            _ = _replStore.Dispatch(new HarborAppMsg.Agent(new SessionStatsEvent(sessionModel.Id, seed)));
             SideBarUsageSync.ApplyToSidebar(Screen.Sidebar, cost, _timeline.Count, sessionModel.Directory);
             SideBarUsageSync.ApplyToStatus(_status, cost);
             FrameModel.InvalidateStatusSnapshot();

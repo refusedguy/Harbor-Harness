@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
@@ -11,8 +11,8 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     renderer (CF-E-001 preparation). Mirrors
 ///     <c>SpectreTuiRenderer.Panels + SeedPanelRegistryIntoState</c>: the
 ///     registry holds <see cref="IPanelProvider" /> instances only, all
-///     visibility / focus / size state lives in <see cref="UiState" /> and is
-///     seeded via <see cref="AppMsg.SeedPanels" />.
+///     visibility / focus / size state lives in <see cref="HarborUiState" /> and is
+///     seeded via <see cref="HarborAppMsg.SeedPanels" />.
 /// </summary>
 /// <remarks>
 ///     <see cref="CreateDefault" /> registers the cell-native builtins in
@@ -89,8 +89,8 @@ public sealed class CellForgePanelRegistry
     public void Register(IPanelProvider panel) => _ = Registry.Register(panel);
 
     /// <summary>
-    ///     Seed registered panel ids + states + sizes into <see cref="UiState" />
-    ///     via <see cref="AppMsg.SeedPanels" />. Preserves already-known state
+    ///     Seed registered panel ids + states + sizes into <see cref="HarborUiState" />
+    ///     via <see cref="HarborAppMsg.SeedPanels" />. Preserves already-known state
     ///     for re-registered ids (same rule as SpectreTui seeding); unknown ids
     ///     start <see cref="TuiPanelState.Hidden" /> with the provider's
     ///     <c>DefaultSize</c>. Returns the reducer effect for the host to run.
@@ -101,7 +101,7 @@ public sealed class CellForgePanelRegistry
     ///     seeded registry snapshot so hotkeys and reducers treat them as
     ///     absent; <see langword="null" /> seeds every registered provider.
     /// </param>
-    public TuiEffect EnsureSeeded(UiStore<UiState, AppMsg, TuiEffect> store, IReadOnlySet<string>? enabledIds = null)
+    public HarborEffect EnsureSeeded(HarborUiStore store, IReadOnlySet<string>? enabledIds = null)
     {
         Ensure.NotNull(store);
         var all = Registry.All;
@@ -126,7 +126,7 @@ public sealed class CellForgePanelRegistry
                 : p.DefaultSize);
         }
 
-        return store.Dispatch(new AppMsg.SeedPanels(
+        return store.Dispatch(new HarborAppMsg.SeedPanels(
             idsBuilder.ToImmutable(),
             statesBuilder.ToImmutable(),
             sizesBuilder.ToImmutable()));
@@ -140,13 +140,13 @@ public sealed class CellForgePanelRegistry
 /// first, then the first pinned panel, then the first visible panel — ties
 /// break in registration order (same order as Alt+1..9 hotkeys and
 /// <c>CycleFocus</c>). Everything secondary stays mounted in
-/// <see cref="UiState"/> for the future modal layer; the dock simply does not
+/// <see cref="HarborUiState"/> for the future modal layer; the dock simply does not
 /// paint it. Pure: reads only the provider list + snapshot, never mutates.
 /// </summary>
 public static class PanelArbiter
 {
     /// <summary>Resolve the single active panel from a registry + snapshot.</summary>
-    public static IPanelProvider? ResolveActive(PanelRegistry registry, UiState state)
+    public static IPanelProvider? ResolveActive(PanelRegistry registry, HarborUiState state)
     {
         Ensure.NotNull(registry);
         Ensure.NotNull(state);
@@ -157,7 +157,7 @@ public static class PanelArbiter
     /// Resolve the single active panel from an ordered provider list + snapshot.
     /// Order is significant: pinned/visible fallbacks pick the first match.
     /// </summary>
-    public static IPanelProvider? ResolveActive(IReadOnlyList<IPanelProvider> providers, UiState state)
+    public static IPanelProvider? ResolveActive(IReadOnlyList<IPanelProvider> providers, HarborUiState state)
     {
         Ensure.NotNull(providers);
         Ensure.NotNull(state);

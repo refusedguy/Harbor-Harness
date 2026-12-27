@@ -1,8 +1,7 @@
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -15,7 +14,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class SkillFreshnessStatusPillTests
 {
-    private static UiState MockState(string status = "idle") => new()
+    private static HarborUiState MockState(string status = "idle") => new()
     {
         Chat = ChatDomainState.Empty with
         {
@@ -81,7 +80,7 @@ public class SkillFreshnessStatusPillTests
     public async Task Build_StaleSkills_SitsAfterRetryBeforeScroll()
     {
         var ws = new StatusSeg[StatusProjectorPanel.MaxSegments];
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {

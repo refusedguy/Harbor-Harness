@@ -4,10 +4,10 @@ using Harbor.Abstractions.Models;
 using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -52,8 +52,8 @@ public class ProjectionCoverageTests
     private static void BindChrome(Harness harness, string model, string provider, string agent)
     {
         var field = typeof(CellForgeTuiRenderer).GetField("_store", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var store = (UiStore<UiState, AppMsg, TuiEffect>)field.GetValue(harness.Renderer)!;
-        store.Dispatch(new ChatAppMsg.ConfigureRuntime(model, provider, agent));
+        var store = (HarborUiStore)field.GetValue(harness.Renderer)!;
+        store.Dispatch(new HarborAppMsg.ConfigureRuntime(model, provider, agent));
         // #466: the store notification only parks the projection; the frame tick
         // applies it. Mirrors what RenderAsync does between dispatch and paint.
         _ = harness.Renderer.PumpProjection();
@@ -196,11 +196,11 @@ public class ProjectionCoverageTests
             await harness.Renderer.RenderAsync(evt);
         }
 
-        var expected = ChatAppReducer.CreateStore();
-        expected.Dispatch(new ChatAppMsg.ConfigureRuntime("m-9", "prov-9", "code"));
+        var expected = HarborAppReducer.CreateStore();
+        expected.Dispatch(new HarborAppMsg.ConfigureRuntime("m-9", "prov-9", "code"));
         foreach (var evt in stream)
         {
-            expected.Dispatch(new ChatAppMsg.Agent(evt));
+            expected.Dispatch(new HarborAppMsg.Agent(evt));
         }
 
         var want = expected.State;

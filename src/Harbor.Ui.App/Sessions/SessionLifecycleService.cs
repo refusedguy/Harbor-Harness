@@ -4,8 +4,8 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Session lifecycle orchestration: create/open/branch/delete/rename plus
@@ -136,7 +136,7 @@ public sealed class SessionLifecycleService : ISessionLifecycle
         var session = _router.ActiveContext.Session with { ProviderId = providerId, Model = modelId };
         _router.ActiveContext.Session = session;
         _agent.Initialize(session, agentDef);
-        _router.ActiveContext.Store.Dispatch(new ChatAppMsg.ConfigureRuntime(agentDef.Model, agentDef.ProviderId, agentDef.Name.Value));
+        _router.ActiveContext.Store.Dispatch(new HarborAppMsg.ConfigureRuntime(agentDef.Model, agentDef.ProviderId, agentDef.Name.Value));
         _logger.LogInformation("Rebound session {Id} to provider={Provider} model={Model}",
             session.Id, providerId, modelId);
     }
@@ -213,7 +213,7 @@ public sealed class SessionLifecycleService : ISessionLifecycle
             // ask the factory now, which is the single answer.
             var agentDef = _factory.ResolveAgentForSession(session.Agent);
             _agent.Initialize(session, agentDef);
-            // #89: hydrate-then-swap — same single-AppMsg atomic replay as
+            // #89: hydrate-then-swap — same single-HarborAppMsg atomic replay as
             // SessionSwitcher.OpenAsync (see comment there).
             var messages = await _sessionStore.GetMessagesAsync(session.Id).ConfigureAwait(false);
             var lines = ImmutableArray.CreateBuilder<ChatLine>();
@@ -230,7 +230,7 @@ public sealed class SessionLifecycleService : ISessionLifecycle
 
             // session.Status travels with the hydration — the core's own answer
             // for this session, not one re-derived from the replayed lines (#687).
-            ctx.Store.Dispatch(new ChatAppMsg.HydrateSession(
+            ctx.Store.Dispatch(new HarborAppMsg.HydrateSession(
                 session.Model, session.ProviderId, session.Agent, lines.ToImmutable(), session.Status));
         }
 

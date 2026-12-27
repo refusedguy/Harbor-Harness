@@ -6,7 +6,7 @@
 // docs/PATTERNS.md states the direction explicitly: an `AgentEvent` enters the
 // UI through exactly one of two declared seams —
 //
-//   (A) ChatAppMsg.Agent → ChatAppReducer → UiStore  (the STORE seam — the
+//   (A) HarborAppMsg.Agent → HarborChatReducer → UiStore  (the STORE seam — the
 //       convention; `Harbor.Ui.Framework.State` is the model implementation), or
 //   (B) an `IAgentEventHandler` registered through
 //       BaseTuiRenderer.RegisterHandler                (the HANDLER seam — for
@@ -25,7 +25,7 @@
 // reasons, all of which have bitten this repo before:
 //
 //   * a renderer may reach the seam one hop away (TerminalGuiRenderer calls
-//     `_bridge?.Push(@event)`; the `new ChatAppMsg.Agent(...)` lives in
+//     `_bridge?.Push(@event)`; the `new HarborAppMsg.Agent(...)` lives in
 //     TerminalGuiTeaBridge), and a per-file grep cannot see that hop without
 //     becoming a project-wide grep that then passes anything the project
 //     happens to contain;
@@ -100,7 +100,7 @@ namespace Harbor.Architecture.Tests;
 ///     One of the type's OWN method bodies calls
 ///     <c>BaseTuiRenderer.RegisterHandler</c>.
 /// </param>
-/// <param name="NewStoresChatAppMsgAgent">The type news up a <c>ChatAppMsg.Agent</c>.</param>
+/// <param name="NewStoresChatAppMsgAgent">The type news up a <c>HarborAppMsg.Agent</c>.</param>
 /// <param name="BridgeFieldTypes">
 ///     Full CLR names of the type's own field types. A renderer that pushes
 ///     events through a sibling bridge (<c>TerminalGuiRenderer</c> →
@@ -152,7 +152,7 @@ internal static class RendererSeamProbe
     internal const string BaseRendererTypeName = "Harbor.Terminal.Abstractions.BaseTuiRenderer";
 
     /// <summary>Full CLR name of the store-seam message the convention names.</summary>
-    internal const string ChatAppMsgAgentTypeName = "Harbor.Ui.Framework.State.ChatAppMsg/Agent";
+    internal const string ChatAppMsgAgentTypeName = "Harbor.Ui.App.State.HarborAppMsg/Agent";
 
     /// <summary>Name of the handler-registration method on the base class.</summary>
     internal const string RegisterHandlerMethodName = "RegisterHandler";
@@ -389,7 +389,7 @@ internal static class RendererSeamProbe
 /// <summary>
 ///     Guard for docs/PATTERNS.md §"Observer → the event seam": every concrete
 ///     <see cref="BaseTuiRenderer" /> must reach the UI through
-///     <c>ChatAppMsg.Agent</c> (the store) or through a registered
+///     <c>HarborAppMsg.Agent</c> (the store) or through a registered
 ///     <c>IAgentEventHandler</c>. A hand-written per-renderer
 ///     <c>switch (AgentEvent)</c> is the third mechanism and is now red on
 ///     arrival.
@@ -417,7 +417,7 @@ public sealed class RendererEventSeamRule
     /// <summary>
     ///     Every concrete <see cref="BaseTuiRenderer" /> in the repository —
     ///     across <c>src/</c>, <c>apps/</c> and <c>contrib/</c> — must feed the
-    ///     UI through the store seam (<c>new ChatAppMsg.Agent(...)</c>) or the
+    ///     UI through the store seam (<c>new HarborAppMsg.Agent(...)</c>) or the
     ///     handler seam (<c>RegisterHandler(...)</c>), directly, through a
     ///     sibling bridge in the same module, or by inheriting a base that does.
     /// </summary>
@@ -445,7 +445,7 @@ public sealed class RendererEventSeamRule
             failures.Add(
                 $"{violation.Assembly}: {violation.TypeName} routes AgentEvents through neither "
                 + $"declared seam ({violation.Why}). docs/PATTERNS.md §'Observer → the event seam': "
-                + "an AgentEvent enters the UI through ChatAppMsg.Agent → ChatAppReducer, or through "
+                + "an AgentEvent enters the UI through HarborAppMsg.Agent → HarborChatReducer, or through "
                 + "a registered IAgentEventHandler. A per-renderer `switch (AgentEvent)` is a THIRD "
                 + "mechanism and is how #575 happened. Dispatch to the store, or register a handler.");
         }
@@ -836,7 +836,7 @@ public sealed class RendererEventSeamRule
             }
 
             string why =
-                $"no call to RegisterHandler, no `new ChatAppMsg.Agent(`, "
+                $"no call to RegisterHandler, no `new HarborAppMsg.Agent(`, "
                 + $"no bridge field that takes one ({string.Join(", ", facts.BridgeFieldTypes)}), "
                 + $"and base '{facts.BaseTypeName ?? "<none>"}' takes no seam either";
 

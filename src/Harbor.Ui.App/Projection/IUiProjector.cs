@@ -1,9 +1,9 @@
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Projection;
 
 public interface IUiProjector
 {
-    UiScreenModel Project(UiState state, long revision = 0);
+    UiScreenModel Project(HarborUiState state, long revision = 0);
 }

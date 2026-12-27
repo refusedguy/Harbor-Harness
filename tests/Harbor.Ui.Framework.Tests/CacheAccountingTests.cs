@@ -1,10 +1,10 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using Harbor.Ui.App.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -13,15 +13,15 @@ namespace Harbor.Ui.Framework.Tests;
 /// </summary>
 public class CacheAccountingTests
 {
-    private static UiState Stats(SessionMetadata metadata) =>
-        ChatAppReducer.Update(
-            new UiState(),
-            new ChatAppMsg.Agent(TestEvents.SessionStats("s1", metadata))).State;
+    private static HarborUiState Stats(SessionMetadata metadata) =>
+        HarborChatReducer.Update(
+            new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.SessionStats("s1", metadata))).State;
 
     [Test]
     public async Task SessionStats_CopiesCacheTokensAndComputesHitRate()
     {
-        UiState state = Stats(new SessionMetadata(
+        HarborUiState state = Stats(new SessionMetadata(
             Cost: 0.01m,
             TokensInput: 400,
             TokensOutput: 100,
@@ -41,12 +41,12 @@ public class CacheAccountingTests
     public async Task StepFinish_ContextTokensIncludeCacheReadAndWrite()
     {
         var partial = AssistantMessage.Empty("s", "m");
-        UiState state = ChatAppReducer.Update(
-            new UiState(),
-            new ChatAppMsg.Agent(TestEvents.MessageStart(partial))).State;
-        state = ChatAppReducer.Update(
+        HarborUiState state = HarborChatReducer.Update(
+            new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.MessageStart(partial))).State;
+        state = HarborChatReducer.Update(
             state,
-            new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(
+            new HarborAppMsg.Agent(TestEvents.StepFinishUpdate(
                 usage: new Usage(400, 100, CacheReadTokens: 600, CacheWriteTokens: 100),
                 partial: partial))).State;
 
@@ -59,7 +59,7 @@ public class CacheAccountingTests
     public async Task TokenUsageViewModel_ExposesCacheTokensAndHitRate()
     {
         var vm = new TokenUsageViewModel(NullLogger<TokenUsageViewModel>.Instance);
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

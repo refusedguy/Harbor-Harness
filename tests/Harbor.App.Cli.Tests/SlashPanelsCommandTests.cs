@@ -14,8 +14,7 @@ using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using System.Collections.Immutable;
 using TUnit.Assertions;
 using Harbor.Registries.Agents;
@@ -26,6 +25,7 @@ using Harbor.Storage.Memory;
 using Harbor.Tui.CellForge.Panels;
 using FakeSessionStoreBase = Harbor.TestKit.Generated.FakeSessionStore; // #1769: generated double
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -42,12 +42,12 @@ public class SlashPanelsCommandTests
     {
         private readonly ChatTimelinePanel _timelinePanel = new("fake.timeline", minWidth: 1, minHeight: 1);
 
-        public FakeHost(Session session, ISessionStore store, AuthStore auth, UiState? initialState = null)
+        public FakeHost(Session session, ISessionStore store, AuthStore auth, HarborUiState? initialState = null)
         {
             SessionModel = session;
             SessionStore = store;
             AuthStore = auth;
-            Store = ChatAppReducer.CreateStore(initialState);
+            Store = HarborAppReducer.CreateStore(initialState);
             Bridge = new ChatScreenBridge(new InMemoryEventBus(), _timelinePanel, Status, autoSubscribe: false);
         }
 
@@ -56,7 +56,7 @@ public class SlashPanelsCommandTests
         public IAgent Agent => null!;
         public Session SessionModel { get; set; }
         public ChatScreenBridge Bridge { get; }
-        public UiStore<UiState, AppMsg, TuiEffect> Store { get; }
+        public HarborUiStore Store { get; }
         public CommandPaletteView Palette { get; } = new();
         public StatusViewModel Status { get; } = new();
         public ChatScreen Screen => null!;
@@ -72,7 +72,7 @@ public class SlashPanelsCommandTests
         public Harbor.Hosting.PluginReloadService? PluginReload => null;
         public IProviderHealthCheck? HealthCheck => null;
         public IGitQuery? Git { get; set; }
-        public Harbor.Ui.Framework.Panels.IPanelRegistry? PanelRegistry { get; set; }
+        public Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry { get; set; }
         public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
         public void WakeUp() { }
         public void OpenSlashPalette() { }
@@ -141,7 +141,7 @@ public class SlashPanelsCommandTests
         return registry;
     }
 
-    private static UiState SeededPanelsState() => new()
+    private static HarborUiState SeededPanelsState() => new()
     {
         Ui = TerminalUiState.Empty with
         {

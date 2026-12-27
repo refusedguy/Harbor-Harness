@@ -14,18 +14,17 @@
     Harbor.Ui.Framework directly and do NOT reference this project.
 
     Dependency policy (Clean Architecture — Domain/Presentation abstraction):
-      ✅ Harbor.Ui.Framework            (TEA + Panels — the generic UI framework.
-                                        NOTE: no Ui.Framework type is used directly
+      ✅ Harbor.Ui.App                 (Harbor UI application layer + Panels.
+                                        NOTE: no Harbor.Ui.App type is used directly
                                         in this project's own sources — IL emits no
-                                        Ui.Framework AssemblyRef (see
+                                        Ui.App AssemblyRef (see
                                         TuiAbstractions_ReferencesOnlyAbstractions).
                                         The edge is load-bearing for transitive flow:
                                         downstream Harbor.Plugins.Abstractions / Host
-                                        consume Harbor.Ui.Framework.Panels — namespace
-                                        owned by the Harbor.Ui.Framework.State
-                                        assembly — via this project, and declare no
-                                        direct Ui.Framework reference of their own.
-                                        Do NOT delete without adding those directs.)
+                                        consume Harbor.Ui.App.Panels via this project,
+                                        and declare no direct Ui.App reference of
+                                        their own. Do NOT delete without adding those
+                                        directs.)
       ✅ Harbor.Abstractions            (Domain — AgentEvent, KeyPress)
       ✅ Harbor.Extensions              (Domain leaf — Ensure.NotNull guard helpers, #1553)
       ✅ CommunityToolkit.Mvvm          (ObservableObject for builtin view models)
@@ -53,7 +52,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Harbor.Ui.Framework\Harbor.Ui.Framework.csproj"/>
+    <ProjectReference Include="..\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
     <!-- #1553 partial: Ensure.NotNull guard helper (Domain leaf). -->
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
@@ -71,7 +70,7 @@
     #1100: the allocation gate for BuildToolResultPreview lives in
     Harbor.Tui.Tests, which already references this project. Grant it access
     to the internal helper so the gate measures the exact production method
-    (the same pattern Harbor.Ui.Framework.State uses for Harbor.Tui.Tests).
+    (the same pattern Harbor.Ui.App uses for Harbor.Tui.Tests).
   -->
   <ItemGroup>
     <InternalsVisibleTo Include="Harbor.Tui.Tests"/>

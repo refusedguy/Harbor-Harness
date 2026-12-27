@@ -7,8 +7,7 @@ using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Streaming;
 
 /// <summary>
@@ -411,7 +410,7 @@ public sealed class ChatScreenBridge : IDisposable
     /// the diff view-model commands directly. See
     /// <see cref="ApprovalGateRouter.Store"/>.
     /// </summary>
-    public UiStore<UiState, AppMsg, TuiEffect>? Store
+    public HarborUiStore? Store
     {
         get => _gates.Store;
         set => _gates.Store = value;

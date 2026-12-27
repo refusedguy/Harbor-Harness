@@ -5,10 +5,10 @@ using Harbor.App.Cli.Repl;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -112,14 +112,14 @@ public class ReplTabCoordinatorTests
         Open(rig, new SessionTab(SessionId.Create(b.Id), "Beta"));
         Activate(rig, a.Id);
 
-        rig.Runner.Tabs.Dispatch(new ChatAppMsg.PinTab(SessionId.Create(b.Id), true));
+        rig.Runner.Tabs.Dispatch(new HarborAppMsg.PinTab(SessionId.Create(b.Id), true));
 
         TabStripState strip = rig.Runner._replStore.State.Chat.TabStrip;
         await Assert.That(strip.Tabs.Select(t => t.SessionId.Value).ToArray()).IsEquivalentTo(new[] { a.Id, b.Id });
         await Assert.That(strip.Tabs[1].IsPinned).IsTrue();
         await Assert.That(strip.ActiveTabId!.Value).IsEqualTo(a.Id);
 
-        rig.Runner.Tabs.Dispatch(new ChatAppMsg.ActivateTab(SessionId.Create(b.Id)));
+        rig.Runner.Tabs.Dispatch(new HarborAppMsg.ActivateTab(SessionId.Create(b.Id)));
 
         strip = rig.Runner._replStore.State.Chat.TabStrip;
         await Assert.That(strip.ActiveTabId!.Value).IsEqualTo(b.Id);
@@ -138,9 +138,9 @@ public class ReplTabCoordinatorTests
             .Add("log", TuiPanelState.Visible)
             .Add("shared", TuiPanelState.Visible);
         var sizes = ImmutableDictionary<string, int>.Empty;
-        _ = rig.Runner._replStore.Dispatch(new AppMsg.SeedPanels(panelIds, panels, sizes));
-        _ = rig.Runner._replStore.Dispatch(new AppMsg.FocusPanel("tree"));
-        _ = rig.Runner._replStore.Dispatch(new AppMsg.SeedPanels(panelIds, panels, sizes));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.SeedPanels(panelIds, panels, sizes));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.FocusPanel("tree"));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.SeedPanels(panelIds, panels, sizes));
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("tree");
         Open(rig, new SessionTab(SessionId.Create("tab-a"), "Alpha")
         {
@@ -152,9 +152,9 @@ public class ReplTabCoordinatorTests
         });
         Activate(rig, "tab-a");
 
-        rig.Runner.Tabs.Dispatch(new ChatAppMsg.CloseTab(SessionId.Create("tab-a")));
+        rig.Runner.Tabs.Dispatch(new HarborAppMsg.CloseTab(SessionId.Create("tab-a")));
 
-        UiState state = rig.Runner._replStore.State;
+        HarborUiState state = rig.Runner._replStore.State;
         await Assert.That(state.Chat.TabStrip.Tabs.Select(t => t.SessionId.Value).ToArray()).IsEquivalentTo(new[] { "tab-b" });
         await Assert.That(state.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("tab-b");
         await Assert.That(state.Ui.PanelStates["tree"]).IsEqualTo(TuiPanelState.Hidden);
@@ -166,8 +166,8 @@ public class ReplTabCoordinatorTests
     }
 
     private static void Open(ReplTestRig rig, SessionTab tab) =>
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(tab));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(tab));
 
     private static void Activate(ReplTestRig rig, string sessionId) =>
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.ActivateTab(SessionId.Create(sessionId)));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.ActivateTab(SessionId.Create(sessionId)));
 }

@@ -14,7 +14,7 @@ Generic platform service contracts and controllers for the Harbor UI Framework �
 | `Palettes/PaletteSelectController.cs` | `PaletteSelectController` — pure select-list math (clamp/wrap, reveal window). |
 | `Palettes/PanelFuzzy.cs` | `PanelFuzzy` — shared fuzzy scorer for panel models. |
 | `Services/IDialogService.cs` | `IDialogService` — `ConfirmAsync`, `PromptAsync`, `AlertAsync`. |
-| `Services/IDispatcherAdapter.cs` | `IDispatcherAdapter` — platform dispatcher (`Post`, `Invoke`, `Bind`/`Unbind` store). |
+| `Services/IDispatcherAdapter.cs` | `IDispatcherAdapter<TState>` — platform dispatcher (`Post`, `Invoke`, generic `Bind`/`Unbind` store) over `IStateSource<TState>`. |
 | `Services/IFilePicker.cs` | `IFilePicker` — `PickFilesAsync`, `PickSaveFileAsync`, `PickFolderAsync`. |
 | `Services/IOverlayStack.cs` | `IOverlayStack` — `Push`, `PopTop`, `Current`, `Stack`. |
 | `Services/IThemeService.cs` | `IThemeService` — theme apply/toggle/dark/light/HDS variants. |
@@ -38,7 +38,7 @@ Generic platform service contracts and controllers for the Harbor UI Framework �
 | Project | Purpose |
 |---------|---------|
 | `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>` bound by `IDispatcherAdapter` |
-| `Harbor.Ui.Framework.ViewModels` | `IStateSource<UiState>` inherited by `IDispatcherAdapter` |
+| `Harbor.Ui.Framework.ViewModels` | `IStateSource<TState>` inherited by `IDispatcherAdapter<TState>` |
 
 ## Tests
 
@@ -52,5 +52,5 @@ dotnet build src/Harbor.Ui.Framework.Services/Harbor.Ui.Framework.Services.cspro
 
 ## Known limitations
 
-- `IDispatcherAdapter.Bind`/`Unbind` take the closed Harbor store `UiStore<UiState, AppMsg, TuiEffect>` and inherit `IStateSource<UiState>`; the surviving `UiState` name moves with the Harbor UI contracts in ADR-088 F5b.
+- `IDispatcherAdapter<TState>.Bind`/`Unbind` are generic over the store's message and effect types and inherit `IStateSource<TState>`; Harbor binds `IDispatcherAdapter<HarborUiState>`.
 - Harbor file-tree, git, session-status and palette implementation types live in `Harbor.Ui.App` after ADR-088 F2.

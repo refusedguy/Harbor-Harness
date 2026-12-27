@@ -49,10 +49,9 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -183,7 +182,7 @@ public sealed class PromptPipelineObservationTests
         public IAgent Agent { get; } = agent;
         public Session SessionModel { get; set; } = null!;
         public ChatScreenBridge Bridge => null!;
-        public UiStore<UiState, AppMsg, TuiEffect> Store => null!;
+        public HarborUiStore Store => null!;
         public CommandPaletteView Palette => null!;
         public StatusViewModel Status { get; } = new();
         public ChatScreen Screen => null!;

@@ -3,12 +3,12 @@ using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.ViewModels;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -50,19 +50,19 @@ public class ToolCallStructureReachesUiTests
             "✎");
 
     /// <summary>Drives a state through the real reducer for the given agent events.</summary>
-    private static UiState Reduce(params AgentEvent[] events)
+    private static HarborUiState Reduce(params AgentEvent[] events)
     {
-        UiState state = new();
+        HarborUiState state = new();
         foreach (AgentEvent evt in events)
         {
-            state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(evt)).State;
+            state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(evt)).State;
         }
 
         return state;
     }
 
     /// <summary>Runs a state through the desktop chat view-model's projection.</summary>
-    private static CountingChatViewModelStub Project(UiState state)
+    private static CountingChatViewModelStub Project(HarborUiState state)
     {
         var vm = new CountingChatViewModelStub(new TestDispatcherAdapter(), NullLogger.Instance);
         vm.TriggerStoreChanged(state);
@@ -119,7 +119,7 @@ public class ToolCallStructureReachesUiTests
     [Test]
     public async Task ResultPayload_ReachesTheToolCard()
     {
-        UiState state = Reduce(
+        HarborUiState state = Reduce(
             EditStarted(),
             TestEvents.ToolExecutionEnd(EditCallId, ToolResult.Success("edited 1 line")));
 
@@ -137,7 +137,7 @@ public class ToolCallStructureReachesUiTests
     [Test]
     public async Task FailedCall_ReachesTheToolCardAsError()
     {
-        UiState state = Reduce(
+        HarborUiState state = Reduce(
             EditStarted(),
             TestEvents.ToolExecutionEnd(EditCallId, ToolResult.Error("no such file"), true));
 
@@ -159,7 +159,7 @@ public class ToolCallStructureReachesUiTests
     [Test]
     public async Task DisplayLine_IsStillPublished_AlongsideTheStructure()
     {
-        UiState state = Reduce(EditStarted());
+        HarborUiState state = Reduce(EditStarted());
 
         await Assert.That(state.Chat.Lines.Length).IsEqualTo(1);
         await Assert.That(state.Chat.Lines[0].Role).IsEqualTo(ChatRole.Tool);
@@ -182,7 +182,7 @@ public class ToolCallStructureReachesUiTests
     {
         // A transcript line with the tool-call id, but no structured call behind
         // it — the shape a hand-built or legacy-replayed state has.
-        UiState state = new()
+        HarborUiState state = new()
         {
             Chat = ChatDomainState.Empty with
             {
@@ -207,7 +207,7 @@ public class ToolCallStructureReachesUiTests
     [Test]
     public async Task StartAndResult_AreOneCard()
     {
-        UiState state = Reduce(
+        HarborUiState state = Reduce(
             new ToolExecutionStartEvent(EditCallId, "edit", JsonDocument.Parse(EditArgs).RootElement.Clone()),
             EditStarted(),
             TestEvents.ToolExecutionEnd(EditCallId, ToolResult.Success("ok")));
@@ -223,7 +223,7 @@ public class ToolCallStructureReachesUiTests
     [Test]
     public async Task OrphanResult_DoesNotProduceACard()
     {
-        UiState state = Reduce(
+        HarborUiState state = Reduce(
             TestEvents.ToolExecutionEnd("tc_never_started", ToolResult.Success("ok")));
 
         await Assert.That(state.Chat.ToolCalls).IsEmpty()
@@ -265,7 +265,7 @@ public class ToolCallStructureReachesUiTests
     [Test]
     public async Task NamedButNotExecuting_ShowsAPlaceholderCard()
     {
-        UiState state = Reduce(
+        HarborUiState state = Reduce(
             TestEvents.ToolCallStartUpdate("tc_named", "edit", AssistantMessage.Empty("s1", "test-model")));
 
         Harbor.Ui.App.ViewModels.ToolCallViewModel card = Project(state).ToolCalls[0];
@@ -290,7 +290,7 @@ public class ToolCallStructureReachesUiTests
     [Test]
     public async Task ExecutionUpgradesTheNamedPlaceholder()
     {
-        UiState state = Reduce(
+        HarborUiState state = Reduce(
             TestEvents.ToolCallStartUpdate(EditCallId, "edit", AssistantMessage.Empty("s1", "test-model")),
             EditStarted());
 

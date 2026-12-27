@@ -6,10 +6,10 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 // #436: GlowRegion is engine-typed; the accent/rect convert exactly below.
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Mascot;
 
 public sealed class MascotPanel : Panel
@@ -195,7 +195,7 @@ public sealed class MascotPanel : Panel
     public bool IsBoopActive => _boopTicks > 0 || (NowMs >= 0 && NowMs < _boopUntilMs);
 
     /// <summary>Projected snapshot shared with the status bar when present.</summary>
-    internal UiState? ProjectedState { get; set; }
+    internal HarborUiState? ProjectedState { get; set; }
 
     private Func<StatusBarMode>? _modeProvider;
 

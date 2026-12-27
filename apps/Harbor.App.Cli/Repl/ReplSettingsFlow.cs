@@ -13,9 +13,8 @@ using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -325,7 +324,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
                 sessionModel = sessionModel with { ProviderId = edit.Provider, Model = edit.Model };
                 host.SessionModel = sessionModel;
                 host.Agent.Initialize(sessionModel, agentDefinition.WithModel(edit.Model, edit.Provider));
-                _ = host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
+                _ = host._replStore.Dispatch(new HarborAppMsg.ConfigureRuntime(
                     sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
             }
         }
@@ -334,7 +333,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
             sessionModel = sessionModel with { Agent = edit.Agent };
             host.SessionModel = sessionModel;
             host.Agent.Initialize(sessionModel, agentDefinition);
-            _ = host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
+            _ = host._replStore.Dispatch(new HarborAppMsg.ConfigureRuntime(
                 sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
             if (host.Screen.Sidebar is { } sidebar)
             {

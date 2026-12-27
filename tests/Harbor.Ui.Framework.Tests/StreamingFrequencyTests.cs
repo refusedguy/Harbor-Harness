@@ -1,9 +1,9 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -17,10 +17,10 @@ public class StreamingFrequencyTests
 {
     private static (int Projects, int Fast, int Tail, int History) Drive(int deltaCount)
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
 
         int projects = 0;
         int fast = 0;
@@ -33,7 +33,7 @@ public class StreamingFrequencyTests
 
         for (int i = 0; i < deltaCount; i++)
         {
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.TextDeltaUpdate("m", chunk, partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.TextDeltaUpdate("m", chunk, partial)));
             var state = store.State;
             var screen = projector.Project(state);
             projects++;
@@ -58,7 +58,7 @@ public class StreamingFrequencyTests
             prevScreen = screen;
         }
 
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageEnd(partial)));
         var endScreen = projector.Project(store.State, store.Revision);
         projects++;
         if (ReferenceEquals(endScreen, prevScreen))

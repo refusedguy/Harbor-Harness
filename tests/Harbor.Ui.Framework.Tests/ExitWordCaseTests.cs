@@ -1,7 +1,8 @@
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -46,12 +47,12 @@ public class ExitWordCaseTests
     [Arguments(":Q")]
     public async Task Submit_AnyCaseOfAnExitWord_EmitsQuitApp(string typed)
     {
-        var state = new UiState { Ui = TerminalUiState.Empty with { Input = new InputModel(typed, [], -1) } };
+        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Input = new InputModel(typed, [], -1) } };
 
-        var result = ChatAppReducer.Update(state,
-            new AppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
+        var result = HarborChatReducer.Update(state,
+            new HarborAppMsg.KeyInput(ChatAction.Submit, new UiKey(UiKeyCode.Enter)));
 
-        await Assert.That(result.Effect).IsTypeOf<TuiEffect.QuitApp>()
+        await Assert.That(result.Effect).IsTypeOf<HarborEffect.QuitApp>()
             .Because(
                 $"'{typed}' differs from a declared exit word only in case, and exit words are " +
                 "matched case-insensitively. The line REPL agrees — see " +

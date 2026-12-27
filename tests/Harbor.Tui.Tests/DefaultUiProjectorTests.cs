@@ -1,10 +1,11 @@
 using System.Collections.Immutable;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.Tests;
 
 public class DefaultUiProjectorTests
@@ -14,7 +15,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_BootState_HeaderHasEmptyModelProvider()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var screen = _projector.Project(state);
 
         await Assert.That(screen.Header.Model).IsEqualTo(string.Empty);
@@ -27,7 +28,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_BootState_TranscriptIsEmpty()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var screen = _projector.Project(state);
 
         await Assert.That(screen.Transcript.Blocks).IsEmpty();
@@ -37,7 +38,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_FocusModeInput_FocusIsInput()
     {
-        var state = new UiState { Ui = TerminalUiState.Empty with { Focus = FocusMode.Input } };
+        var state = new HarborUiState { Ui = TerminalUiState.Empty with { Focus = FocusMode.Input } };
         var screen = _projector.Project(state);
 
         await Assert.That(screen.Focus).IsEqualTo(FocusMode.Input);
@@ -46,7 +47,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_FocusModePanel_FocusIsPanel()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -62,7 +63,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_StreamingState_HasStreamingBlock()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -79,7 +80,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_ToolCallAndResult_BothInBlocks()
     {
-        var state = new UiState()
+        var state = new HarborUiState()
             .AddLine(ChatRole.Tool, "→ read  /tmp/file.txt")
             .AddLine(ChatRole.ToolResult, "✓ file contents here");
         var screen = _projector.Project(state);
@@ -91,7 +92,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_EmptyTranscript_HasEmptyBlocks()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var screen = _projector.Project(state);
 
         await Assert.That(screen.Transcript.Blocks).IsEmpty();
@@ -100,7 +101,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_StatusBar_HasProviderModelSegment()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -120,7 +121,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_InputEnabled_WhenAgentNotRunning()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var screen = _projector.Project(state);
 
         await Assert.That(screen.Input.IsEnabled).IsTrue();
@@ -129,7 +130,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_InputDisabled_WhenAgentRunning()
     {
-        var state = new UiState { Chat = ChatDomainState.Empty with { IsAgentRunning = true } };
+        var state = new HarborUiState { Chat = ChatDomainState.Empty with { IsAgentRunning = true } };
         var screen = _projector.Project(state);
 
         await Assert.That(screen.Input.IsEnabled).IsFalse();
@@ -138,7 +139,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_StateRevision_IsNonEmpty()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var screen = _projector.Project(state);
 
         await Assert.That(screen.StateRevision.ToString()).IsNotEmpty();
@@ -147,7 +148,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_StateRevision_TracksStreamingTextAndThinkLengths()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -169,7 +170,7 @@ public class DefaultUiProjectorTests
     [Test]
     public async Task Project_UserMessage_HasRoleUserSpan()
     {
-        var state = new UiState().AddLine(ChatRole.User, "hello world");
+        var state = new HarborUiState().AddLine(ChatRole.User, "hello world");
         var screen = _projector.Project(state);
 
         var msgBlock = screen.Transcript.Blocks.OfType<UiMessageBlock>().First();

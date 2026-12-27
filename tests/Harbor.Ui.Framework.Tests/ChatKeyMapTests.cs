@@ -1,9 +1,10 @@
 using System.Collections.Immutable;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -104,13 +105,13 @@ public class ChatKeyMapTests
         var quit = Map.Resolve(escape);
         await Assert.That(quit).IsEqualTo(ChatAction.Quit);
 
-        var idle = ChatAppReducer.Update(new UiState(), new AppMsg.KeyInput(quit, escape));
-        await Assert.That(idle.Effect).IsTypeOf<TuiEffect.QuitApp>();
+        var idle = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.KeyInput(quit, escape));
+        await Assert.That(idle.Effect).IsTypeOf<HarborEffect.QuitApp>();
 
-        var busy = ChatAppReducer.Update(
-            new UiState { Chat = new ChatDomainState { IsAgentRunning = true } },
-            new AppMsg.KeyInput(quit, escape));
-        await Assert.That(busy.Effect).IsTypeOf<TuiEffect.AbortAgent>();
+        var busy = HarborChatReducer.Update(
+            new HarborUiState { Chat = new ChatDomainState { IsAgentRunning = true } },
+            new HarborAppMsg.KeyInput(quit, escape));
+        await Assert.That(busy.Effect).IsTypeOf<HarborEffect.AbortAgent>();
     }
 
     [Test]
@@ -173,7 +174,7 @@ public class ChatKeyMapTests
     [Test]
     public async Task WhichKey_TogglesRegisteredWhichKeyPanel()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -183,17 +184,17 @@ public class ChatKeyMapTests
         };
         var key = UiKey.ForChar('k', KeyModifierSet.Ctrl | KeyModifierSet.Alt);
         var action = Map.Resolve(key);
-        var result = ChatAppReducer.Update(state, new AppMsg.KeyInput(action, key));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, key));
         await Assert.That(result.State.Ui.PanelStates["whichkey"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
     public async Task WhichKey_WithoutRegisteredPanel_IsNoop()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var key = UiKey.ForChar('k', KeyModifierSet.Ctrl | KeyModifierSet.Alt);
         var action = Map.Resolve(key);
-        var result = ChatAppReducer.Update(state, new AppMsg.KeyInput(action, key));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, key));
         await Assert.That(result.State.Ui.PanelStates.ContainsKey("whichkey")).IsFalse();
     }
 
@@ -239,7 +240,7 @@ public class ChatKeyMapTests
     [Test]
     public async Task JumpPalette_TogglesRegisteredJumpPanel()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Ui = TerminalUiState.Empty with
             {
@@ -248,16 +249,16 @@ public class ChatKeyMapTests
             }
         };
         var action = Map.Resolve(UiKey.ForChar('j', KeyModifierSet.Ctrl));
-        var result = ChatAppReducer.Update(state, new AppMsg.KeyInput(action, UiKey.ForChar('j', KeyModifierSet.Ctrl)));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, UiKey.ForChar('j', KeyModifierSet.Ctrl)));
         await Assert.That(result.State.Ui.PanelStates["jump"]).IsEqualTo(TuiPanelState.Visible);
     }
 
     [Test]
     public async Task JumpPalette_WithoutRegisteredPanel_IsNoop()
     {
-        var state = new UiState();
+        var state = new HarborUiState();
         var action = Map.Resolve(new UiKey(UiKeyCode.Char, KeyModifierSet.None, '\n'));
-        var result = ChatAppReducer.Update(state, new AppMsg.KeyInput(action, new UiKey(UiKeyCode.Char, KeyModifierSet.None, '\n')));
+        var result = HarborChatReducer.Update(state, new HarborAppMsg.KeyInput(action, new UiKey(UiKeyCode.Char, KeyModifierSet.None, '\n')));
         await Assert.That(result.State.Ui.PanelStates.ContainsKey("jump")).IsFalse();
     }
 
@@ -312,7 +313,7 @@ public class ChatKeyMapTests
         // intact: one tab (or none) is not a strip to cycle.
         await Assert.That(Map.Resolve(new UiKey(UiKeyCode.Tab, KeyModifierSet.Ctrl), WithTabs(1)))
             .IsEqualTo(ChatAction.CyclePanelFocus);
-        await Assert.That(Map.Resolve(new UiKey(UiKeyCode.Tab, KeyModifierSet.Ctrl), new UiState()))
+        await Assert.That(Map.Resolve(new UiKey(UiKeyCode.Tab, KeyModifierSet.Ctrl), new HarborUiState()))
             .IsEqualTo(ChatAction.CyclePanelFocus);
     }
 
@@ -339,12 +340,12 @@ public class ChatKeyMapTests
             .IsEqualTo(ChatAction.None);
     }
 
-    private static UiState WithTabs(int count)
+    private static HarborUiState WithTabs(int count)
     {
         var tabs = Enumerable.Range(0, count)
             .Select(i => new SessionTab(Harbor.Abstractions.Models.Identifiers.SessionId.Create($"s{i}"), $"t{i}"))
             .ToImmutableArray();
-        return new UiState
+        return new HarborUiState
         {
             Chat = new ChatDomainState
             {

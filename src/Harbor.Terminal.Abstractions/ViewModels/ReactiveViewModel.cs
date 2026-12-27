@@ -63,7 +63,7 @@ public sealed class ReactiveAttribute : Attribute
 /// <summary>
 ///     Base class for CellForge VMs with Textual-style reactive conventions
 ///     (steal/textual T2, issue #1184). NOT a TEA paradigm swap:
-///     <c>UiState</c> + <c>ChatAppReducer</c> stay canonical; this only
+///     <c>HarborUiState</c> + <c>HarborChatReducer</c> stay canonical; this only
 ///     structures per-VM field plumbing:
 ///     <list type="bullet">
 ///         <item>layout-vs-repaint + coerce: <c>[Reactive]</c> options drive

@@ -5,9 +5,9 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 internal sealed record UiDebugFrameCapture(
@@ -95,7 +95,7 @@ internal sealed class UiDebugFrameRenderer
         {
             _lastTotal = frameTotal;
             _lastViewport = timelineHeight;
-            foreach (AppMsg message in screen.Timeline.Timeline.MeasureMsgs(timelineHeight))
+            foreach (HarborAppMsg message in screen.Timeline.Timeline.MeasureMsgs(timelineHeight))
             {
                 _ = _host.Store.Dispatch(message);
             }
@@ -209,7 +209,7 @@ internal sealed class UiDebugFrameRenderer
 
     private void ProjectStore()
     {
-        UiState state = _host.Store.State;
+        HarborUiState state = _host.Store.State;
         ChatScreen screen = _host.Screen;
         screen.Status.ProjectedState = state;
         if (screen.Sidebar is { } sidebar)

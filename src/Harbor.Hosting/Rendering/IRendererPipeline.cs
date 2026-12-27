@@ -12,7 +12,7 @@ using Harbor.Abstractions.Tui;
 /// <remarks>
 ///     The agent loop keeps publishing into the same sinks; the pipeline
 ///     atomically republishes the current renderer, restores the
-///     <c>UiState</c> snapshot into the new backend, and disposes the old one
+///     <c>HarborUiState</c> snapshot into the new backend, and disposes the old one
 ///     exactly once — using the same CAS discipline as <c>UiStore</c>
 ///     (§PERF-007 pattern), never a lock around agent-facing paths.
 /// </remarks>

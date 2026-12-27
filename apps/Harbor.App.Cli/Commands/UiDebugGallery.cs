@@ -4,9 +4,8 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Commands;
 
 /// <summary>One entry in the built-in headless UI debug gallery.</summary>
@@ -2019,7 +2018,7 @@ internal static class UiDebugGallery
     {
         var items = new List<UiDebugPaletteItem>();
         CellForgePanelRegistry registry = CellForgePanelRegistry.CreateDefault();
-        foreach (PanelRow row in PanelRowCatalog.Rows(registry.Registry, new UiState(), UiSettings.Default))
+        foreach (PanelRow row in PanelRowCatalog.Rows(registry.Registry, new HarborUiState(), UiSettings.Default))
         {
             items.Add(new UiDebugPaletteItem(
                 row.Title,

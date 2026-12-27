@@ -1,5 +1,4 @@
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -11,7 +10,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// rows, then a single <c>"… diff truncated"</c> overflow row, so an unbounded
 /// foreign <c>DiffText</c> can no longer blow the card's line budget.
 /// <para>
-///     The budget and the marker text are read from <c>Harbor.Ui.Framework.State.DiffPreview</c>,
+///     The budget and the marker text are read from <c>Harbor.Ui.App.State.DiffPreview</c>,
 ///     which builds the very block this class renders and is the one producer of it. They used to
 ///     come from a second <c>Harbor.Tui.CellForge.Rendering.DiffPreview</c> — a third copy of the
 ///     same index-alignment walk, in this assembly, with no product caller and identical values

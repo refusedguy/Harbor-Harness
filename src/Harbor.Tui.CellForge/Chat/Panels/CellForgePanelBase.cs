@@ -1,6 +1,6 @@
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 // Cell-native builtin panels for the CellForge renderer (CF-E-002, TOP-1 #27).
@@ -10,7 +10,7 @@ namespace Harbor.Tui.CellForge.Panels;
 // plain text rows the renderer-agnostic IPanelProvider contract promises, and
 // CellForgePanelAdapter paints the styles through the sidebar language.
 // Purity: every Render reads only ctx.State (+ the typed PanelServices bag) and
-// returns fresh rows. OnKey never mutates UiState; transitions go through
+// returns fresh rows. OnKey never mutates HarborUiState; transitions go through
 // ctx.Deps.Store.
 
 /// <summary>

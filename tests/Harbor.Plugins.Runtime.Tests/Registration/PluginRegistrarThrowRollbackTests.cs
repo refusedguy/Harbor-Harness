@@ -8,7 +8,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Plugins.Abstractions;
 using Harbor.Plugins.Registration;
 using Harbor.Plugins.Runtime.Tests.TestSupport;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
 
 namespace Harbor.Plugins.Runtime.Tests.Registration;

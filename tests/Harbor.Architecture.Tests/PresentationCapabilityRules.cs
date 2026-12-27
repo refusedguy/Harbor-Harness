@@ -753,7 +753,7 @@ public sealed class PresentationCapabilityRules
         //
         // #667 RESOLVED: the two CellForgeFileTreePanel rows are GONE too, not
         // re-baselined and not narrowed. The panel walked the working directory
-        // from `Build`; it now reads `UiState.Ui.FileTrees` and asks the
+        // from `Build`; it now reads `HarborUiState.Ui.FileTrees` and asks the
         // `IFileTreeLoader` seam for a listing, with the walk itself behind the
         // Domain `IDirectoryLister` port and implemented in
         // `SystemDirectoryLister` (Harbor.Application). Both deletions were
@@ -921,7 +921,7 @@ public sealed class PresentationCapabilityRules
         // #667: CellForgeFileTreePanel listed the working directory from
         // `Build` — i.e. from inside a painted frame. Three layers were missing
         // at once, and all three had to land for the type to lose the
-        // capability: the listing now lives in `UiState.Ui.FileTrees`, the walk
+        // capability: the listing now lives in `HarborUiState.Ui.FileTrees`, the walk
         // lives behind the Domain `IDirectoryLister` port, and
         // `FileTreeLoader` owns the CancellationTokenSource that can actually
         // stop one. See docs/ARCHITECTURE_LAYERS.md §3.

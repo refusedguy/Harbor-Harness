@@ -11,8 +11,7 @@ using Harbor.Registries.Agents;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Fresh session: create, rebind agent, reset timeline/selection/composer.</summary>
@@ -103,8 +102,8 @@ internal sealed class NewSessionCommand : IReplCommand
         host.Composer.ClearQueued();
         host.Bridge.SetQueuedCount(0);
         host.Attachments?.Clear();
-        _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
-        _ = host.Store.Dispatch(new ChatAppMsg.HydrateSession(
+        _ = host.Store.Dispatch(new HarborAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
+        _ = host.Store.Dispatch(new HarborAppMsg.HydrateSession(
             newSession.Value.Model,
             newSession.Value.ProviderId,
             newSession.Value.Agent,
@@ -152,7 +151,7 @@ internal sealed class NewSessionCommand : IReplCommand
         }
 
         await host.SyncSessionsToStoreAsync(ct).ConfigureAwait(false);
-        _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
+        _ = host.Store.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(
                 SessionId.Create(newSession.Value.Id),
                 SessionTabLabel.Format(newSession.Value.Id, newSession.Value.Directory),

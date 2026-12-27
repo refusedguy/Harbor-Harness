@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.Services;
 /// <summary>
 ///     Projects the <see cref="SessionStatus" /> the reducer already decided in
-///     <see cref="UiState.Chat" /> onto the per-session status events the sidebar
+///     <see cref="HarborUiState.Chat" /> onto the per-session status events the sidebar
 ///     consumes. There is no status authority here: <see cref="Bind" /> attaches
 ///     this singleton to the active session's <see cref="UiStore" />, and every
 ///     transition is read straight out of the snapshot the store publishes.
@@ -30,7 +31,7 @@ public sealed class SessionStatusTracker
     private readonly ConcurrentDictionary<string, int> _messageCounts = new();
 
     /// <summary>The store whose state this projection follows.</summary>
-    private UiStore<UiState, AppMsg, TuiEffect>? _boundStore;
+    private HarborUiStore? _boundStore;
 
     /// <summary>The session the bound store belongs to.</summary>
     private string? _boundSessionId;
@@ -61,7 +62,7 @@ public sealed class SessionStatusTracker
     /// </summary>
     /// <param name="store">The session's store.</param>
     /// <param name="sessionId">The id of the session that owns the store.</param>
-    public void Bind(UiStore<UiState, AppMsg, TuiEffect> store, string sessionId)
+    public void Bind(HarborUiStore store, string sessionId)
     {
         ArgumentNullException.ThrowIfNull(store);
         if (ReferenceEquals(_boundStore, store)
@@ -83,7 +84,7 @@ public sealed class SessionStatusTracker
     }
 
     /// <summary>Read the status the reducer decided out of each published snapshot.</summary>
-    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e)
+    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<HarborUiState> e)
     {
         if (e.IsStale(_lastRevision)) return;
         PublishFrom(e.State, e.Revision);
@@ -91,10 +92,10 @@ public sealed class SessionStatusTracker
 
     /// <summary>
     ///     Fan one snapshot out to both live views. The status is read from
-    ///     <c>UiState.Chat.SessionStatus</c> — the value the reducer decided —
+    ///     <c>HarborUiState.Chat.SessionStatus</c> — the value the reducer decided —
     ///     never recomputed from the transcript here.
     /// </summary>
-    private void PublishFrom(UiState state, long revision)
+    private void PublishFrom(HarborUiState state, long revision)
     {
         string? sessionId = _boundSessionId;
         if (sessionId is null) return;

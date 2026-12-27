@@ -55,10 +55,11 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -70,14 +71,14 @@ public class SessionStatusSingleSourceTests
     private static readonly ChatStreamingPresenter Presenter = new();
 
     /// <summary>Drive a run that streamed one assistant message and ended it.</summary>
-    private static UiState StreamedAssistantMessage(UiState? from = null)
+    private static HarborUiState StreamedAssistantMessage(HarborUiState? from = null)
     {
-        UiState state = from ?? ChatAppReducer.Update(new UiState(), new ChatAppMsg.AgentStarted()).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(
+        HarborUiState state = from ?? HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.AgentStarted()).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(
             TestEvents.MessageStart(AssistantMessage.Empty("s", "m")))).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(
             TestEvents.TextDeltaUpdate("m", "the answer", AssistantMessage.Empty("s", "m")))).State;
-        return ChatAppReducer.Update(state, new ChatAppMsg.Agent(
+        return HarborChatReducer.Update(state, new HarborAppMsg.Agent(
             TestEvents.MessageEnd(AssistantMessage.Empty("s", "m")))).State;
     }
 
@@ -91,11 +92,11 @@ public class SessionStatusSingleSourceTests
         // looked at the tail, saw ToolResult, and said Idle — so a session that
         // had genuinely completed never turned green.
         var state = StreamedAssistantMessage();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.AppendLine(
+        state = HarborChatReducer.Update(state, new HarborAppMsg.AppendLine(
             ChatRole.Tool, "→ read")).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.AppendLine(
+        state = HarborChatReducer.Update(state, new HarborAppMsg.AppendLine(
             ChatRole.ToolResult, "✓ file contents", "tc1")).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.AgentEnd())).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.AgentEnd())).State;
 
         await Assert.That(state.Chat.Lines[^1].Role).IsEqualTo(ChatRole.ToolResult)
             .Because("this test is about a transcript whose tail is NOT an assistant line. The old "
@@ -114,8 +115,8 @@ public class SessionStatusSingleSourceTests
         // transcript's last line is the assistant's half-answer. The heuristic
         // read that as a completed turn and painted the session dot green.
         var state = StreamedAssistantMessage();
-        state = ChatAppReducer.Update(state,
-            new ChatAppMsg.Agent(TestEvents.AgentEnd(cancelled: true))).State;
+        state = HarborChatReducer.Update(state,
+            new HarborAppMsg.Agent(TestEvents.AgentEnd(cancelled: true))).State;
 
         await Assert.That(state.Chat.Lines[^1].Role).IsEqualTo(ChatRole.Assistant)
             .Because("this test is about a transcript whose tail IS an assistant line — the exact "
@@ -152,7 +153,7 @@ public class SessionStatusSingleSourceTests
         // at contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs::RenderFrameTick
         // ("the last writer standing on the tracker's value") gets a check behind it. This test keeps the pure read.
         var state = StreamedAssistantMessage();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.AgentEnd())).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.AgentEnd())).State;
 
         var decided = state with
         {
@@ -179,9 +180,9 @@ public class SessionStatusSingleSourceTests
     public async Task CoreReportedFailure_IsError()
     {
         var state = StreamedAssistantMessage();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(
             TestEvents.AgentError("provider exploded"))).State;
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.AgentEnd())).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.AgentEnd())).State;
 
         await Assert.That(state.Chat.SessionStatus).IsEqualTo(SessionStatus.Error);
     }
@@ -189,12 +190,12 @@ public class SessionStatusSingleSourceTests
     [Test]
     public async Task HostReportedFailure_IsError_WithNoAgentErrorEventOnTheBus()
     {
-        // TuiEffectHost's Result-failure branch dispatches AgentEnded("error", …)
+        // HarborEffectHost's Result-failure branch dispatches AgentEnded("error", …)
         // when the agent RETURNS a failure rather than throwing. Nothing on the
         // event bus said so; the host's message is the only statement there is.
         var state = StreamedAssistantMessage();
-        state = ChatAppReducer.Update(state,
-            new ChatAppMsg.AgentEnded("error", "agent returned a failure")).State;
+        state = HarborChatReducer.Update(state,
+            new HarborAppMsg.AgentEnded("error", "agent returned a failure")).State;
 
         await Assert.That(state.Chat.SessionStatus).IsEqualTo(SessionStatus.Error);
     }
@@ -203,14 +204,14 @@ public class SessionStatusSingleSourceTests
     public async Task CleanRun_IsDone_AndTheHostClosingItOutDoesNotUndoIt()
     {
         var state = StreamedAssistantMessage();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.AgentEnd())).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.AgentEnd())).State;
         await Assert.That(state.Chat.SessionStatus).IsEqualTo(SessionStatus.Done);
 
-        // TuiEffectHost.PromptAsync dispatches AgentEnded() from its finally
+        // HarborEffectHost.PromptAsync dispatches AgentEnded() from its finally
         // block on the SUCCESS path, after the core already published the
         // terminal. Reading the host's message as a second verdict downgraded
         // Done to Idle one message later, so the dot never settled.
-        var closedOut = ChatAppReducer.Update(state, new ChatAppMsg.AgentEnded()).State;
+        var closedOut = HarborChatReducer.Update(state, new HarborAppMsg.AgentEnded()).State;
         await Assert.That(closedOut.Chat.SessionStatus).IsEqualTo(SessionStatus.Done)
             .Because("the host closes a run out, it does not re-judge it");
     }
@@ -222,25 +223,25 @@ public class SessionStatusSingleSourceTests
         // Nothing is running and nothing succeeded, so Idle is the honest
         // reading; staying Working is the "hangs in thinking forever" failure
         // the host's finally block exists to prevent.
-        var running = ChatAppReducer.Update(new UiState(), new ChatAppMsg.AgentStarted()).State;
+        var running = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.AgentStarted()).State;
         await Assert.That(running.Chat.SessionStatus).IsEqualTo(SessionStatus.Working);
 
-        var closedOut = ChatAppReducer.Update(running, new ChatAppMsg.AgentEnded()).State;
+        var closedOut = HarborChatReducer.Update(running, new HarborAppMsg.AgentEnded()).State;
         await Assert.That(closedOut.Chat.SessionStatus).IsEqualTo(SessionStatus.Idle);
     }
 
     [Test]
     public async Task NewRun_IsWorking_FromEveryEntryPoint()
     {
-        var viaHost = ChatAppReducer.Update(new UiState(), new ChatAppMsg.AgentStarted()).State;
+        var viaHost = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.AgentStarted()).State;
         await Assert.That(viaHost.Chat.SessionStatus).IsEqualTo(SessionStatus.Working);
 
-        var viaCore = ChatAppReducer.Update(new UiState(),
-            new ChatAppMsg.Agent(TestEvents.AgentStart("s"))).State;
+        var viaCore = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.Agent(TestEvents.AgentStart("s"))).State;
         await Assert.That(viaCore.Chat.SessionStatus).IsEqualTo(SessionStatus.Working);
 
-        var viaMessage = ChatAppReducer.Update(viaCore,
-            new ChatAppMsg.Agent(TestEvents.MessageStart(AssistantMessage.Empty("s", "m")))).State;
+        var viaMessage = HarborChatReducer.Update(viaCore,
+            new HarborAppMsg.Agent(TestEvents.MessageStart(AssistantMessage.Empty("s", "m")))).State;
         await Assert.That(viaMessage.Chat.SessionStatus).IsEqualTo(SessionStatus.Working);
     }
 
@@ -250,9 +251,9 @@ public class SessionStatusSingleSourceTests
         // "compacting" is a status-bar state, not a session state: the run is
         // still going. The old code read Status == "error" first and so never
         // reached the tail check — it was right by accident, not by design.
-        var state = ChatAppReducer.Update(new UiState(), new ChatAppMsg.AgentStarted()).State;
-        state = ChatAppReducer.Update(state,
-            new ChatAppMsg.Agent(TestEvents.CompactionStarted("s"))).State;
+        var state = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.AgentStarted()).State;
+        state = HarborChatReducer.Update(state,
+            new HarborAppMsg.Agent(TestEvents.CompactionStarted("s"))).State;
 
         await Assert.That(state.Chat.Status).IsEqualTo("compacting");
         await Assert.That(state.Chat.SessionStatus).IsEqualTo(SessionStatus.Working);
@@ -267,7 +268,7 @@ public class SessionStatusSingleSourceTests
         // it. Re-deriving from the replayed lines is the same defect on the
         // switch path: the tail of a replayed transcript is not what the core
         // recorded about the run.
-        var result = ChatAppReducer.Update(new UiState(), new ChatAppMsg.HydrateSession(
+        var result = HarborChatReducer.Update(new HarborUiState(), new HarborAppMsg.HydrateSession(
             "m", "p", "code",
             ImmutableArray.Create(
                 new ChatLine(ChatRole.User, "u"),
@@ -282,8 +283,8 @@ public class SessionStatusSingleSourceTests
     {
         // The defaulted parameter keeps existing dispatch sites compiling, and
         // the default is the honest one (nothing known) rather than a guess.
-        var result = ChatAppReducer.Update(new UiState(),
-            new ChatAppMsg.HydrateSession("m", "p", "code", []));
+        var result = HarborChatReducer.Update(new HarborUiState(),
+            new HarborAppMsg.HydrateSession("m", "p", "code", []));
 
         await Assert.That(result.State.Chat.SessionStatus).IsEqualTo(SessionStatus.Idle);
     }
@@ -295,10 +296,10 @@ public class SessionStatusSingleSourceTests
         // there was no value to lose: the status was a function of the
         // transcript, so clearing the transcript was how you changed it.
         var state = StreamedAssistantMessage();
-        state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.AgentEnd())).State;
+        state = HarborChatReducer.Update(state, new HarborAppMsg.Agent(TestEvents.AgentEnd())).State;
 
-        var cleared = ChatAppReducer.Update(state,
-            new AppMsg.KeyInput(ChatAction.Clear, new UiKey(UiKeyCode.None))).State;
+        var cleared = HarborChatReducer.Update(state,
+            new HarborAppMsg.KeyInput(ChatAction.Clear, new UiKey(UiKeyCode.None))).State;
 
         await Assert.That(cleared.Chat.Lines.Length).IsEqualTo(0);
         await Assert.That(cleared.Chat.SessionStatus).IsEqualTo(SessionStatus.Done);
@@ -327,7 +328,7 @@ public class SessionStatusSingleSourceTests
 
         foreach (SessionStatus status in expected)
         {
-            var state = new UiState
+            var state = new HarborUiState
             {
                 Chat = ChatDomainState.Empty with
                 {

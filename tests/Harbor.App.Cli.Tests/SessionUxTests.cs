@@ -12,10 +12,10 @@ using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using MouseButton = Harbor.Tui.CellForge.Input.MouseButton;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -38,9 +38,9 @@ public class SessionUxTests
         _ = await store.AppendMessageAsync(b.Id, TestMessages.User("BETA-HISTORY", sessionId: b.Id));
 
         using var rig = ReplTestRig.Create(sessionStore: store, session: a);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(a.Id), "Alpha")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(b.Id), "Beta")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkTabUnread(SessionId.Create(a.Id), IsError: true));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create(a.Id), "Alpha")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create(b.Id), "Beta")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.MarkTabUnread(SessionId.Create(a.Id), IsError: true));
         await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.Find(SessionId.Create(a.Id))!.HasUnread).IsTrue();
 
         await rig.Runner.Sessions.SwitchToSessionAsync(b.Id, CancellationToken.None);
@@ -108,7 +108,7 @@ public class SessionUxTests
 
         using var rig = ReplTestRig.Create(sessionStore: store, session: old);
         await rig.Runner.Sessions.SyncSessionsToStoreAsync(CancellationToken.None);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(old.Id), old.Title)));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create(old.Id), old.Title)));
         Measure(rig, viewport: 5, total: 100);
         for (int i = 0; i < 3; i++)
         {
@@ -157,10 +157,10 @@ public class SessionUxTests
             },
             () => paletteOpened++);
 
-        runner.Run(new TuiEffect.ActivateSession(SessionId.Create("tab-session")));
+        runner.Run(new HarborEffect.ActivateSession(SessionId.Create("tab-session")));
         await switched.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        runner.Run(new TuiEffect.RequestOpenSession());
-        runner.Run(new TuiEffect.None());
+        runner.Run(new HarborEffect.RequestOpenSession());
+        runner.Run(new HarborEffect.None());
 
         await Assert.That(activated).IsEqualTo("tab-session");
         await Assert.That(paletteOpened).IsEqualTo(1);
@@ -187,7 +187,7 @@ public class SessionUxTests
     {
         using var rig = ReplTestRig.Create();
         rig.TestAgent!.SetRunning(true);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.AgentStarted());
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.AgentStarted());
 
         await rig.Runner.Input.HandleKeyAsync(CtrlC(KeyEventType.Press), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(CtrlC(KeyEventType.Repeat), CancellationToken.None);
@@ -204,11 +204,11 @@ public class SessionUxTests
     {
         using var rig = ReplTestRig.Create();
         rig.TestAgent!.SetRunning(true);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.AgentStarted());
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.AgentStarted());
         await rig.Runner.Input.HandleKeyAsync(CtrlC(KeyEventType.Press), CancellationToken.None);
 
         rig.TestAgent.SetRunning(false);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(new AgentEndEvent([], Cancelled: true)));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Agent(new AgentEndEvent([], Cancelled: true)));
         await rig.Runner.Input.HandleKeyAsync(CtrlC(KeyEventType.Press), CancellationToken.None);
 
         await Assert.That(rig.Runner._quitRequested).IsFalse();
@@ -237,8 +237,8 @@ public class SessionUxTests
 
     private static void Measure(ReplTestRig rig, int viewport, int total)
     {
-        _ = rig.Runner._replStore.Dispatch(new AppMsg.Viewport(viewport));
-        _ = rig.Runner._replStore.Dispatch(new AppMsg.HistoryMeasured(total));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.Viewport(viewport));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.HistoryMeasured(total));
     }
 
     private static List<string> SystemLines(ReplTestRig rig, string needle)

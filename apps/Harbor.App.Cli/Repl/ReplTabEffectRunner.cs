@@ -1,16 +1,16 @@
 using Harbor.Abstractions.Tools;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     Narrow <see cref="IEffectRunner{TuiEffect}" /> for the CellForge REPL's tab-strip
-///     effects (#389): <see cref="TuiEffect.ActivateSession" /> and
-///     <see cref="TuiEffect.RequestOpenSession" />.
+///     Narrow <see cref="IEffectRunner{HarborEffect}" /> for the CellForge REPL's tab-strip
+///     effects (#389): <see cref="HarborEffect.ActivateSession" /> and
+///     <see cref="HarborEffect.RequestOpenSession" />.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The REPL deliberately does not use <see cref="TuiEffectHost" />:
+///         The REPL deliberately does not use <see cref="HarborEffectHost" />:
 ///         submit, abort and quit are executed as host gestures (composer buffer,
 ///         <c>HandleAbortGesture</c>, the Ctrl+C×2 chord) because dispatching them
 ///         from a store effect as well would fire each gesture twice. The
@@ -26,25 +26,25 @@ namespace Harbor.App.Cli.Repl;
 internal sealed class ReplTabEffectRunner(
     Func<string, Task> switchToSession,
     Action openSessionPalette,
-    Action<Exception>? onError = null) : IEffectRunner<TuiEffect>
+    Action<Exception>? onError = null) : IEffectRunner<HarborEffect>
 {
     /// <summary>
-    ///     Runs the tab effects. <see cref="TuiEffect.ActivateSession" /> goes
+    ///     Runs the tab effects. <see cref="HarborEffect.ActivateSession" /> goes
     ///     through the existing session-switch coordinator, whose guard (agent
     ///     busy / already there) announces and returns — so a rejected switch
     ///     leaves the tab focused and the transcript untouched rather than
     ///     half-applied, and the next session-list sync repairs the strip.
     /// </summary>
-    public void Run(TuiEffect effect)
+    public void Run(HarborEffect effect)
     {
         switch (effect)
         {
-            case TuiEffect.ActivateSession activate:
+            case HarborEffect.ActivateSession activate:
                 TaskFireAndForget.Forget(
                     switchToSession(activate.SessionId.Value),
                     onError);
                 break;
-            case TuiEffect.RequestOpenSession:
+            case HarborEffect.RequestOpenSession:
                 // The REPL's "open / switch a session" surface is the sessions
                 // palette, so Ctrl+T lands the user where /sessions would.
                 openSessionPalette();

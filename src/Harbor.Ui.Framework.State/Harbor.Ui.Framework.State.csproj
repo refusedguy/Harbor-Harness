@@ -5,26 +5,21 @@
     <!-- Non-packable: intermediate module, ships to NuGet via the Harbor.Ui.Framework meta-package. (#429) -->
     <IsPackable>false</IsPackable>
     <PackageId>Harbor.Ui.Framework.State</PackageId>
-    <Description>Harbor UI Framework — TEA state machine + panel system (UiStore, UiState, UiReducer, UiMsg, TuiEffect).</Description>
+    <Description>Harbor UI Framework — generic TEA store and state primitives (UiStore, IUiReducer, IEffectRunner, FrameworkUiState).</Description>
     <NoWarn>$(NoWarn);MA0046</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
-    <ProjectReference Include="..\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
     <!-- #33 T1: KeyEventAdapter consumes the BCL-only UiKeyDto vocabulary
          (Rendering.Input) — the reversed edge (State→Rendering) replaces the
          old Rendering→State one; Presentation→Presentation is rule-conforming. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.Rendering\Harbor.Ui.Framework.Rendering.csproj"/>
     <!-- ADR-088 F5a: UiStore implements the generic IStateSource<TState> seam. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.ViewModels\Harbor.Ui.Framework.ViewModels.csproj"/>
-    <!-- #1553 batch 3: Ensure.NotNull/NotBlank guard helpers. -->
-    <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
-    <PackageReference Include="CommunityToolkit.Mvvm"/>
     <PackageReference Include="CSharpFunctionalExtensions"/>
   </ItemGroup>
 

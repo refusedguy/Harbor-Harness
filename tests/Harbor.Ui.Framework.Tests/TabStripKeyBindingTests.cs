@@ -1,10 +1,11 @@
 using Harbor.Ui.App.Sessions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -24,24 +25,24 @@ public class TabStripKeyBindingTests
 
     /// <summary>
     ///     Store with <paramref name="count" /> open tabs and focus on the first.
-    ///     <see cref="ChatAppMsg.OpenTab" /> focuses whatever it opens, so the
+    ///     <see cref="HarborAppMsg.OpenTab" /> focuses whatever it opens, so the
     ///     activation has to be explicit — otherwise "focus" would silently mean
     ///     "last opened" and every direction assertion below would be ambiguous.
     /// </summary>
-    private static UiStore<UiState, AppMsg, TuiEffect> StoreWithTabs(int count)
+    private static HarborUiStore StoreWithTabs(int count)
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         for (int i = 0; i < count; i++)
-            _ = store.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid($"s{i}"), $"session {i}")));
+            _ = store.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(Sid($"s{i}"), $"session {i}")));
 
         if (count > 0)
-            _ = store.Dispatch(new ChatAppMsg.ActivateTab(Sid("s0")));
+            _ = store.Dispatch(new HarborAppMsg.ActivateTab(Sid("s0")));
 
         return store;
     }
 
-    private static TuiEffect Press(UiStore<UiState, AppMsg, TuiEffect> store, UiKey key) =>
-        store.Dispatch(new AppMsg.KeyInput(Map.Resolve(key, store.State), key));
+    private static HarborEffect Press(HarborUiStore store, UiKey key) =>
+        store.Dispatch(new HarborAppMsg.KeyInput(Map.Resolve(key, store.State), key));
 
     private static UiKey CtrlTab => new(UiKeyCode.Tab, KeyModifierSet.Ctrl);
 
@@ -58,8 +59,8 @@ public class TabStripKeyBindingTests
         var effect = Press(store, CtrlTab);
 
         await Assert.That(store.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("s1");
-        await Assert.That(effect).IsTypeOf<TuiEffect.ActivateSession>();
-        await Assert.That(((TuiEffect.ActivateSession)effect).SessionId.Value).IsEqualTo("s1");
+        await Assert.That(effect).IsTypeOf<HarborEffect.ActivateSession>();
+        await Assert.That(((HarborEffect.ActivateSession)effect).SessionId.Value).IsEqualTo("s1");
     }
 
     [Test]
@@ -96,7 +97,7 @@ public class TabStripKeyBindingTests
 
         await Assert.That(store.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("s0");
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(1);
-        await Assert.That(effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.None>();
     }
 
     // ── close: the binding must never quit the app ─────────────────────────
@@ -108,7 +109,7 @@ public class TabStripKeyBindingTests
         var effect = Press(store, Ctrl('w'));
 
         // The distinction the whole binding exists for: a tab, not the app.
-        await Assert.That(effect is TuiEffect.QuitApp).IsFalse();
+        await Assert.That(effect is HarborEffect.QuitApp).IsFalse();
         await Assert.That(store.State.Ui.ShouldQuit).IsFalse();
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(1);
     }
@@ -119,7 +120,7 @@ public class TabStripKeyBindingTests
         var store = StoreWithTabs(1);
         var effect = Press(store, Ctrl('w'));
 
-        await Assert.That(effect is TuiEffect.QuitApp).IsFalse();
+        await Assert.That(effect is HarborEffect.QuitApp).IsFalse();
         await Assert.That(store.State.Ui.ShouldQuit).IsFalse();
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(0);
     }
@@ -127,10 +128,10 @@ public class TabStripKeyBindingTests
     [Test]
     public async Task CtrlW_WithNoTabs_IsInert()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var effect = Press(store, Ctrl('w'));
 
-        await Assert.That(effect).IsTypeOf<TuiEffect.None>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.None>();
         await Assert.That(store.State.Ui.ShouldQuit).IsFalse();
     }
 
@@ -139,8 +140,8 @@ public class TabStripKeyBindingTests
     {
         // The escape hatch must survive the new Ctrl+W binding.
         var store = StoreWithTabs(3);
-        var quit = store.Dispatch(new AppMsg.KeyInput(ChatAction.Quit, UiKey.Unknown));
-        await Assert.That(quit).IsTypeOf<TuiEffect.QuitApp>();
+        var quit = store.Dispatch(new HarborAppMsg.KeyInput(ChatAction.Quit, UiKey.Unknown));
+        await Assert.That(quit).IsTypeOf<HarborEffect.QuitApp>();
     }
 
     // ── open / switch ──────────────────────────────────────────────────────
@@ -151,7 +152,7 @@ public class TabStripKeyBindingTests
         var store = StoreWithTabs(2);
         var effect = Press(store, Ctrl('t'));
 
-        await Assert.That(effect).IsTypeOf<TuiEffect.RequestOpenSession>();
+        await Assert.That(effect).IsTypeOf<HarborEffect.RequestOpenSession>();
         // A pure request: the reducer must not guess which session the user
         // meant, so the tab strip is untouched.
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(2);
@@ -173,27 +174,27 @@ public class TabStripKeyBindingTests
 
         // The strip itself lives in the host store — tabs are workspace chrome,
         // not transcript. Transcripts live in the router's per-session stores.
-        var host = ChatAppReducer.CreateStore();
-        _ = host.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid(a.Session.Id), "alpha")));
-        _ = host.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid(b.Session.Id), "beta")));
+        var host = HarborAppReducer.CreateStore();
+        _ = host.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(Sid(a.Session.Id), "alpha")));
+        _ = host.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(Sid(b.Session.Id), "beta")));
 
-        _ = host.Dispatch(new ChatAppMsg.ActivateTab(Sid(a.Session.Id)));
+        _ = host.Dispatch(new HarborAppMsg.ActivateTab(Sid(a.Session.Id)));
         router.ActiveContext = a;
-        _ = a.Store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "for alpha only"));
+        _ = a.Store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "for alpha only"));
 
         // The tab-switch path: the reducer resolves the target and asks; it never
         // moves messages itself.
-        var effect = host.Dispatch(new ChatAppMsg.ActivateTab(Sid(b.Session.Id)));
-        await Assert.That(effect).IsTypeOf<TuiEffect.ActivateSession>();
-        await Assert.That(((TuiEffect.ActivateSession)effect).SessionId.Value).IsEqualTo("s1");
+        var effect = host.Dispatch(new HarborAppMsg.ActivateTab(Sid(b.Session.Id)));
+        await Assert.That(effect).IsTypeOf<HarborEffect.ActivateSession>();
+        await Assert.That(((HarborEffect.ActivateSession)effect).SessionId.Value).IsEqualTo("s1");
 
         // The host performs the switch by rebinding the active context.
         router.ActiveContext = b;
-        _ = b.Store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "for beta only"));
+        _ = b.Store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "for beta only"));
 
         // A late event for the tab we just left must still land in ITS store.
         _ = router.GetContext("s0")!.Store
-            .Dispatch(new ChatAppMsg.AppendLine(ChatRole.Assistant, "late alpha event"));
+            .Dispatch(new HarborAppMsg.AppendLine(ChatRole.Assistant, "late alpha event"));
 
         await Assert.That(Text(a)).Contains("for alpha only");
         await Assert.That(Text(a)).Contains("late alpha event");
@@ -214,7 +215,7 @@ public class TabStripKeyBindingTests
         var b = router.GetOrCreateContext(MakeSession("s1", "beta"));
 
         _ = router.GetContext("s0")!.Store
-            .Dispatch(new ChatAppMsg.AppendLine(ChatRole.Assistant, "late event for alpha"));
+            .Dispatch(new HarborAppMsg.AppendLine(ChatRole.Assistant, "late event for alpha"));
         router.ActiveContext = b;
 
         await Assert.That(Text(a)).Contains("late event for alpha");
@@ -226,7 +227,7 @@ public class TabStripKeyBindingTests
     {
         var store = StoreWithTabs(3);
         _ = Press(store, CtrlTab); // focus s1
-        _ = store.Dispatch(new ChatAppMsg.CloseTab(Sid("s1")));
+        _ = store.Dispatch(new HarborAppMsg.CloseTab(Sid("s1")));
 
         await Assert.That(store.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("s2");
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(2);
@@ -236,11 +237,11 @@ public class TabStripKeyBindingTests
     public async Task TabStrip_SurvivesClearScreen()
     {
         // Workspace chrome, not transcript: clearing the feed must not close the
-        // user's tabs (#388). Asserted through AppMsg.Reset, which is the arm
+        // user's tabs (#388). Asserted through HarborAppMsg.Reset, which is the arm
         // that documents itself as the clear-screen path and that the Avalonia
         // host's Ctrl+L actually dispatches.
         var store = StoreWithTabs(2);
-        _ = store.Dispatch(new AppMsg.Reset());
+        _ = store.Dispatch(new HarborAppMsg.Reset());
 
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(2);
         await Assert.That(store.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("s0");
@@ -250,11 +251,11 @@ public class TabStripKeyBindingTests
     public async Task TabStrip_SurvivesTheClearKeyPathToo()
     {
         // The other clear-screen route: Ctrl+L through the key action, which
-        // lands on UiState.ClearTranscript. Both routes must keep the strip —
+        // lands on HarborUiState.ClearTranscript. Both routes must keep the strip —
         // they are separate arms and only agreeing by accident is not a
         // guarantee.
         var store = StoreWithTabs(2);
-        _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.Clear, UiKey.ForChar('l', KeyModifierSet.Ctrl)));
+        _ = store.Dispatch(new HarborAppMsg.KeyInput(ChatAction.Clear, UiKey.ForChar('l', KeyModifierSet.Ctrl)));
 
         await Assert.That(store.State.Chat.TabStrip.Tabs.Length).IsEqualTo(2);
         await Assert.That(store.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo("s0");

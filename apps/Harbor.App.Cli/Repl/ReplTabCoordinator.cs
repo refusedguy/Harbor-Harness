@@ -6,9 +6,9 @@ using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using UIR = Harbor.Ui.Framework.Rendering;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -45,10 +45,10 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
     }
 
     /// <summary>Dispatch a tab/session message and run any session-switch effect it emits.</summary>
-    internal void Dispatch(AppMsg msg)
+    internal void Dispatch(HarborAppMsg msg)
     {
         int tabsBefore = host._replStore.State.Chat.TabStrip.Tabs.Length;
-        TuiEffect effect = host._replStore.Dispatch(msg);
+        HarborEffect effect = host._replStore.Dispatch(msg);
         RunEffect(effect);
         HandleTabStripAfterMutation(tabsBefore);
         host._wake.Writer.TryWrite(null);
@@ -102,16 +102,16 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
     {
         // Ignore OpenTab's ActivateSession effect: this session is already
         // bound, so switching would only announce a no-op.
-        _ = host._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = host._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(
                 SessionId.Create(host.SessionModel.Id),
                 SessionTabLabel.Format(host.SessionModel.Id, host.SessionModel.Directory),
                 WorkingDirectory: host.SessionModel.Directory)));
     }
 
-    internal void RunEffect(TuiEffect effect)
+    internal void RunEffect(HarborEffect effect)
     {
-        if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
+        if (effect is HarborEffect.ActivateSession or HarborEffect.RequestOpenSession)
         {
             _effects.Run(effect);
         }
@@ -122,7 +122,7 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
     {
         if (host._replStore.State.Chat.TabStrip.ActiveTabId is { } active)
         {
-            Dispatch(new ChatAppMsg.CloseTab(active));
+            Dispatch(new HarborAppMsg.CloseTab(active));
         }
     }
 
@@ -131,7 +131,7 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
     {
         if (host._replStore.State.Chat.TabStrip.ActiveTabId is { } active)
         {
-            Dispatch(new ChatAppMsg.CloseOtherTabs(active));
+            Dispatch(new HarborAppMsg.CloseOtherTabs(active));
         }
     }
 
@@ -229,13 +229,13 @@ internal sealed class ReplTabCoordinator(CellForgeReplRunner host, ISessionStore
         switch (action)
         {
             case TabContextAction.Close:
-                Dispatch(new ChatAppMsg.CloseTab(SessionId.Create(sessionId)));
+                Dispatch(new HarborAppMsg.CloseTab(SessionId.Create(sessionId)));
                 break;
             case TabContextAction.CloseOthers:
-                Dispatch(new ChatAppMsg.CloseOtherTabs(SessionId.Create(sessionId)));
+                Dispatch(new HarborAppMsg.CloseOtherTabs(SessionId.Create(sessionId)));
                 break;
             case TabContextAction.CloseAll:
-                Dispatch(new ChatAppMsg.CloseAllTabs());
+                Dispatch(new HarborAppMsg.CloseAllTabs());
                 break;
         }
 

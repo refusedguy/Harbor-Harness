@@ -7,7 +7,6 @@ using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Widgets;
 using Microsoft.Extensions.Logging;
 // #436: same shared-name pins as Harbor.Tui.CellForge/GlobalUsings.cs — the
@@ -29,6 +28,8 @@ using UiKeyMods = Harbor.Ui.Framework.Rendering.Input.UiKeyMods;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 using EngineInput = Harbor.Tui.CellForge.Input;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -257,7 +258,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // Store mirror (epic C): the TEA input box tracks the same
                 // draft the composer paints (cf. CellForgeTuiRenderer sync).
                 _ = host._composer.Buffer.InsertText(sanitized.Text);
-                _ = host._replStore.Dispatch(new AppMsg.InputText(host._composer.Buffer.SnapshotText()));
+                _ = host._replStore.Dispatch(new HarborAppMsg.InputText(host._composer.Buffer.SnapshotText()));
                 break;
             }
 
@@ -313,7 +314,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     ///     win only while a multi-tab strip is open; Alt+Shift+Left/Right stays
     ///     on the keymap's tab reorder.
     /// </summary>
-    internal static AppMsg? MapTabShortcut(KeyEvent key, TabStripState strip)
+    internal static HarborAppMsg? MapTabShortcut(KeyEvent key, TabStripState strip)
     {
         if (strip.Tabs.Length < 2
             || key.EventType != KeyEventType.Press
@@ -325,17 +326,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         int codepoint = key.Character.Value;
         if (key.Key == KeyCode.Char && codepoint >= '1' && codepoint <= '9')
         {
-            return new ChatAppMsg.ActivateTabSlot(codepoint - '0');
+            return new HarborAppMsg.ActivateTabSlot(codepoint - '0');
         }
 
         if (key.Key == KeyCode.Left)
         {
-            return new ChatAppMsg.CyclePreviousTab();
+            return new HarborAppMsg.CyclePreviousTab();
         }
 
         if (key.Key == KeyCode.Right)
         {
-            return new ChatAppMsg.CycleNextTab();
+            return new HarborAppMsg.CycleNextTab();
         }
 
         return null;
@@ -520,7 +521,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // The markup overlay (issue #400) sits one step further out: it opens
         // FROM the viewer (which hides underneath) and carries the same
         // barrier contract — consumed gestures dispatch store messages
-        // (the session lives in UiState, transitions in the reducer),
+        // (the session lives in HarborUiState, transitions in the reducer),
         // everything else is swallowed. Its Ctrl+S / Ctrl+Enter host effects
         // are now markup-context bindings dispatched above (#3617), so the
         // reducer stays pure; ReplAnnotateController owns the key capture.
@@ -758,7 +759,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // composer opens the viewer on the newest image row. Routed before the
         // tool-card expand gesture so an image that is the newer of the two
         // wins — a screenshot is the thing you asked to look at. The viewer
-        // owns no scroll/selection/UiState, so closing it hands the feed back
+        // owns no scroll/selection/HarborUiState, so closing it hands the feed back
         // exactly as it was: nothing to restore, nothing to leak.
         if (host._composer.Buffer.AsSpan().IsEmpty
             && host.Bridge.TryOpenImageViewer(key) is { } imageBlock)
@@ -772,7 +773,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // Leader chords (ctrl+x …): armed router consumes the leader press and
         // the chord; resolved sync actions run here, slash chords and quick-
         // switch digits hand off to the frame loop for async execution.
-        // Msg-bound chords (scroll anchors) additionally dual-write their AppMsg
+        // Msg-bound chords (scroll anchors) additionally dual-write their HarborAppMsg
         // into the TEA store — same dual-write as agent events in LoopAsync.
         if (host._leader.HandleKey(key, Environment.TickCount64))
         {
@@ -825,7 +826,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (MapTabShortcut(key, host._replStore.State.Chat.TabStrip) is { } tabShortcutMsg)
         {
-            TuiEffect tabShortcutEffect = host._replStore.Dispatch(tabShortcutMsg);
+            HarborEffect tabShortcutEffect = host._replStore.Dispatch(tabShortcutMsg);
             host.Tabs.RunEffect(tabShortcutEffect);
             host._wake.Writer.TryWrite(null);
             return;
@@ -928,7 +929,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 if (resolved != ChatAction.Abort || host._composer.Buffer.IsEmpty)
                 {
                     int tabsBefore = host._replStore.State.Chat.TabStrip.Tabs.Length;
-                    var effect = host._replStore.Dispatch(new AppMsg.KeyInput(resolved, uiKey));
+                    var effect = host._replStore.Dispatch(new HarborAppMsg.KeyInput(resolved, uiKey));
                     if (host.Screen.Shell.SupportsShell && host.Panels.ShellPanelFocused)
                     {
                         host.Panels.SyncFocusedPanelHint();
@@ -938,7 +939,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     // actions are effect-driven, because the reducer resolves the
                     // target session and the host performs the switch. Dropping the
                     // effect here would make Ctrl+Tab and Ctrl+W look like no-ops.
-                    if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
+                    if (effect is HarborEffect.ActivateSession or HarborEffect.RequestOpenSession)
                         host.Tabs.RunEffect(effect);
                     if (resolved == ChatAction.CloseTab)
                         host.Tabs.HandleTabStripAfterMutation(tabsBefore);
@@ -1029,9 +1030,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // the Quit fold in KeyActionRegistry. Dispatching Quit (not the resolved
         // Abort, which always aborts even when idle) is what keeps the busy/idle
         // decision in the reducer instead of a host IsRunning check.
-        var effect = host._replStore.Dispatch(new AppMsg.KeyInput(ChatAction.Quit, uiKey));
+        var effect = host._replStore.Dispatch(new HarborAppMsg.KeyInput(ChatAction.Quit, uiKey));
 
-        if (effect is TuiEffect.AbortAgent)
+        if (effect is HarborEffect.AbortAgent)
         {
             // #49 PR1: single cancellation ingress — the coordinator orders this
             // against any in-flight approval decision and unblocks its waiter.

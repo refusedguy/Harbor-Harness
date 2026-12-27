@@ -1,5 +1,4 @@
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -15,7 +14,7 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
     private long _lastDirtySeq = -1;
     private int _lastCols = -1;
     private int _lastRows = -1;
-    private UiState? _lastStatusSnapshot;
+    private HarborUiState? _lastStatusSnapshot;
     private int _lastStoreViewport = -1;
     private int _lastStoreTotal = -1;
 
@@ -68,9 +67,9 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
     ///     <see cref="Harbor.Tui.CellForge.Widgets.VirtualizedChatTimeline" /> uses in
     ///     <c>ApplyStoreState</c>.
     /// </remarks>
-    internal static UiState BuildStatusSnapshot(
-        UiState? prev,
-        UiState storeState,
+    internal static HarborUiState BuildStatusSnapshot(
+        HarborUiState? prev,
+        HarborUiState storeState,
         int viewportLines,
         int totalLines)
     {
@@ -94,7 +93,7 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
             return prev;
         }
 
-        return new UiState
+        return new HarborUiState
         {
             Chat = new ChatDomainState
             {
@@ -114,9 +113,9 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
     }
 
     /// <summary>Projects and memoizes the status snapshot for the current store state.</summary>
-    internal UiState ProjectStatusSnapshot(UiState storeState, int viewportLines, int totalLines)
+    internal HarborUiState ProjectStatusSnapshot(HarborUiState storeState, int viewportLines, int totalLines)
     {
-        UiState snapshot = BuildStatusSnapshot(_lastStatusSnapshot, storeState, viewportLines, totalLines);
+        HarborUiState snapshot = BuildStatusSnapshot(_lastStatusSnapshot, storeState, viewportLines, totalLines);
         _lastStatusSnapshot = snapshot;
         return snapshot;
     }
@@ -151,7 +150,7 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
         {
             _lastStoreTotal = frameTotal;
             _lastStoreViewport = viewportLines;
-            foreach (AppMsg msg in host._timeline.MeasureMsgs(viewportLines))
+            foreach (HarborAppMsg msg in host._timeline.MeasureMsgs(viewportLines))
             {
                 _ = host._replStore.Dispatch(msg);
             }

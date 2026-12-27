@@ -1,7 +1,7 @@
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
@@ -47,7 +47,7 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
         };
         foreach (HelpKeymap.Entry hotkey in HelpKeymap.Rows)
         {
-            lines.Add(new PanelLine($"  {hotkey.Key,-12} {hotkey.Description}", PanelLineKind.Value));
+            lines.Add(new PanelLine($"  {hotkey.Gesture,-12} {hotkey.Description}", PanelLineKind.Value));
         }
 
         lines.Add(PanelView.Blank());
@@ -138,7 +138,7 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
 
             if (ctx.Deps.Store is { } store)
             {
-                _ = store.Dispatch(new AppMsg.TogglePanel(Id));
+                _ = store.Dispatch(new HarborAppMsg.TogglePanel(Id));
             }
 
             return true;
@@ -163,13 +163,13 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
             {
                 if (action.Kind == HelpActionKind.Panel)
                 {
-                    _ = store.Dispatch(new AppMsg.FocusPanel(action.Value));
+                    _ = store.Dispatch(new HarborAppMsg.FocusPanel(action.Value));
                 }
                 else
                 {
                     string existing = ctx.State.Ui.Input.Text;
                     string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
-                    _ = store.Dispatch(new AppMsg.InputText(existing + separator + action.Value + " "));
+                    _ = store.Dispatch(new HarborAppMsg.InputText(existing + separator + action.Value + " "));
                 }
             }
 

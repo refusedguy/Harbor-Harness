@@ -5,8 +5,7 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Diagnostics;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.Logging;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -15,6 +14,7 @@ using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -145,7 +145,7 @@ public class PanelInteractionTests
     {
         public List<(string PanelId, string Directory)> Requests { get; } = [];
 
-        public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store) =>
+        public void Request(string panelId, string directory, HarborUiStore? store) =>
             Requests.Add((panelId, directory));
 
         public void CancelPanelLoad(string panelId)

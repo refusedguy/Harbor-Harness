@@ -8,9 +8,10 @@
 
 using System.Globalization;
 using System.Text;
-using Harbor.Ui.Framework.State;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>Which layout a <see cref="SequenceNav"/> renders for the same state.</summary>

@@ -41,10 +41,10 @@
 using System.Collections.Concurrent;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -61,17 +61,17 @@ public class ProjectorThreadSafetyTests
     ///     Build a spread of distinct, non-empty states so the callers do not
     ///     all hit the same-screen fast path on the same instance.
     /// </summary>
-    private static UiState[] BuildStates(int count)
+    private static HarborUiState[] BuildStates(int count)
     {
-        var store = ChatAppReducer.CreateStore();
-        var states = new List<UiState>(count);
+        var store = HarborAppReducer.CreateStore();
+        var states = new List<HarborUiState>(count);
 
         for (int i = 0; i < count; i++)
         {
-            store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"user-{i}"));
-            store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.Assistant, $"assistant-{i}"));
-            store.Dispatch(new AppMsg.InputText($"draft-{i}"));
-            store.Dispatch(new AppMsg.Viewport(20 + i));
+            store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, $"user-{i}"));
+            store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.Assistant, $"assistant-{i}"));
+            store.Dispatch(new HarborAppMsg.InputText($"draft-{i}"));
+            store.Dispatch(new HarborAppMsg.Viewport(20 + i));
             states.Add(store.State);
         }
 
@@ -120,7 +120,7 @@ public class ProjectorThreadSafetyTests
     public async Task SharedProjector_ConcurrentCallers_NeverObserveAPartialScreen()
     {
         var projector = new DefaultUiProjector();
-        UiState[] states = BuildStates(8);
+        HarborUiState[] states = BuildStates(8);
 
         var failures = new ConcurrentBag<string>();
         var tasks = new Task[Threads];
@@ -132,7 +132,7 @@ public class ProjectorThreadSafetyTests
             {
                 for (int i = 0; i < IterationsPerThread; i++)
                 {
-                    UiState state = states[(thread + i) % states.Length];
+                    HarborUiState state = states[(thread + i) % states.Length];
                     try
                     {
                         AssertFullyPopulated(projector.Project(state));
@@ -162,7 +162,7 @@ public class ProjectorThreadSafetyTests
     public async Task SharedProjector_SameStateFastPath_NeverReturnsAnUnpopulatedScreen()
     {
         var projector = new DefaultUiProjector();
-        UiState state = BuildStates(1)[0];
+        HarborUiState state = BuildStates(1)[0];
 
         // Publish the cache first, so every racing caller reads an existing
         // object rather than racing the very first publication.
@@ -213,7 +213,7 @@ public class ProjectorThreadSafetyTests
         const int Rounds = 500;
 
         var projector = new DefaultUiProjector();
-        UiState[] states = BuildStates(4);
+        HarborUiState[] states = BuildStates(4);
         var failures = new ConcurrentBag<string>();
 
         for (int round = 0; round < Rounds; round++)

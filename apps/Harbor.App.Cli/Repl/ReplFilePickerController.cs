@@ -1,8 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.App.Cli.Commands;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -67,7 +66,7 @@ internal sealed class ReplFilePickerController(CellForgeReplRunner host)
         int start = Math.Clamp(_replaceStart, 0, length);
         int count = Math.Clamp(_replaceLength, 0, length - start);
         _ = host._composer.ReplaceBufferRange(start, count, "@" + item.Path + " ");
-        _ = host._replStore.Dispatch(new AppMsg.InputText(host._composer.Buffer.SnapshotText()));
+        _ = host._replStore.Dispatch(new HarborAppMsg.InputText(host._composer.Buffer.SnapshotText()));
         _replaceStart = -1;
         _replaceLength = 0;
         host._replStore.DamageAll();

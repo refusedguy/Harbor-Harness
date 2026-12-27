@@ -1,5 +1,5 @@
 namespace Harbor.Ui.App.Sessions;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 /// <summary>
 ///     Facade that owns the active session and delegates creation, switching,
 ///     git-tracking, and status-tracking to dedicated services. Composite of

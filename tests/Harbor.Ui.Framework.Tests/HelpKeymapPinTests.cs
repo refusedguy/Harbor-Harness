@@ -1,8 +1,9 @@
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -53,7 +54,7 @@ public class HelpKeymapPinTests
         // Matched by substring so display phrasing ("q / Esc",
         // "Alt+1..9") can evolve without breaking the pin — but a deleted row
         // fails here until the table is updated deliberately.
-        string[] rows = [.. HelpKeymap.Rows.Select(r => r.Key)];
+        string[] rows = [.. HelpKeymap.Rows.Select(r => r.Gesture)];
         await Assert.That(Contains(rows, "Esc")).IsTrue(); // Quit (+ "q / Esc" row)
         await Assert.That(Contains(rows, "Ctrl+C")).IsTrue(); // Abort
         await Assert.That(Contains(rows, "Ctrl+L")).IsTrue(); // Clear

@@ -1,7 +1,8 @@
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 // Pure state/keyboard contract: no palette, no buffer, nothing to serialize.

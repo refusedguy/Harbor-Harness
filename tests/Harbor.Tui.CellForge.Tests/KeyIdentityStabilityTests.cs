@@ -2,9 +2,8 @@ using Harbor.TestKit;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -25,7 +24,7 @@ public class KeyIdentityStabilityTests
 {
     // ── Screen key ──────────────────────────────────────────────────────────
 
-    private sealed class FrameProjector(string screenId) : IProjector<UiState>
+    private sealed class FrameProjector(string screenId) : IProjector<HarborUiState>
     {
         private string _screenId = screenId;
 
@@ -35,7 +34,7 @@ public class KeyIdentityStabilityTests
 
         public void ChangeId(string id) => _screenId = id;
 
-        public void Project(UiState state)
+        public void Project(HarborUiState state)
         {
             ArgumentNullException.ThrowIfNull(state);
             Calls++;
@@ -52,7 +51,7 @@ public class KeyIdentityStabilityTests
         string key = projector.ScreenId;
         for (int frame = 0; frame < 5; frame++)
         {
-            var state = new UiState
+            var state = new HarborUiState
             {
                 Chat = ChatDomainState.Empty with { IsAgentRunning = frame % 2 == 0 }
             };
@@ -72,7 +71,7 @@ public class KeyIdentityStabilityTests
         var registry = new ScreenProjectorRegistry();
         var projector = new FrameProjector("chat");
         registry.Register(projector);
-        await Assert.That(registry.Project("chat", new UiState())).IsTrue();
+        await Assert.That(registry.Project("chat", new HarborUiState())).IsTrue();
 
         // Deliberate remap: the projector's own key changes out of band.
         projector.ChangeId("settings");
@@ -80,10 +79,10 @@ public class KeyIdentityStabilityTests
 
         // The change silently detaches routing under the new key until someone
         // registers again, which is exactly why it must be intentional.
-        await Assert.That(registry.Project(projector.ScreenId, new UiState())).IsFalse();
+        await Assert.That(registry.Project(projector.ScreenId, new HarborUiState())).IsFalse();
         registry.Register(projector);
         await Assert.That(registry.Count).IsEqualTo(2);
-        await Assert.That(registry.Project("settings", new UiState())).IsTrue();
+        await Assert.That(registry.Project("settings", new HarborUiState())).IsTrue();
     }
 
     // ── Panel key ───────────────────────────────────────────────────────────
@@ -113,7 +112,7 @@ public class KeyIdentityStabilityTests
 
         for (int frame = 0; frame < 4; frame++)
         {
-            var state = new UiState
+            var state = new HarborUiState
             {
                 Chat = ChatDomainState.Empty with { IsAgentRunning = frame % 2 == 0 }
             };

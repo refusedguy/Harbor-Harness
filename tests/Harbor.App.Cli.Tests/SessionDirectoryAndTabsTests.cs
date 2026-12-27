@@ -12,13 +12,13 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using EngineInput = Harbor.Tui.CellForge.Input;
 using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -115,10 +115,10 @@ public class SessionDirectoryAndTabsTests
     public async Task CloseOtherTabsCommand_KeepsActiveTab_AndPaletteResolvesIt()
     {
         using var rig = ReplTestRig.Create();
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("a"), "Alpha")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("b"), "Beta")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("c"), "Gamma")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.ActivateTab(SessionId.Create("b")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("a"), "Alpha")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("b"), "Beta")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("c"), "Gamma")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.ActivateTab(SessionId.Create("b")));
 
         var catalog = ReplCommandCatalog.CreateDefault();
         await Assert.That(catalog.TryResolve("close-other-tabs", out _)).IsTrue();
@@ -138,8 +138,8 @@ public class SessionDirectoryAndTabsTests
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Tabs.WireScreenActions();
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-a"), "Alpha")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-b"), "Beta")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-a"), "Alpha")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-b"), "Beta")));
 
         var tabs = rig.Screen.Tabs!;
         rig.Screen.SyncTabStrip(rig.Runner._replStore.State.Chat.TabStrip, ReplTestRig.Rows);
@@ -384,8 +384,8 @@ public class SessionDirectoryAndTabsTests
     public async Task GhosttySafeTabShortcuts_AltArrowsAndDigitsSwitchTabs()
     {
         using var rig = ReplTestRig.Create();
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-a"), "Alpha")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-b"), "Beta")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-a"), "Alpha")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-b"), "Beta")));
 
         await rig.Runner.Input.HandleKeyAsync(
             new RenderKeyEvent(KeyCode.Left, default, RenderKeyModifiers.Alt, RenderKeyEventType.Press, false),
@@ -410,8 +410,8 @@ public class SessionDirectoryAndTabsTests
         Session created = (await store.CreateAsync(Directory.GetCurrentDirectory(), "code", "test", "test-model")).Value;
         using var rig = ReplTestRig.Create(sessionStore: store, session: created);
         rig.Runner.Commands.BindLeaderKeys();
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-a"), "Alpha")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-b"), "Beta")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-a"), "Alpha")));
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(new SessionTab(SessionId.Create("tab-b"), "Beta")));
 
         await rig.Runner.Input.HandleKeyAsync(CtrlX(), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Char('w'), CancellationToken.None);

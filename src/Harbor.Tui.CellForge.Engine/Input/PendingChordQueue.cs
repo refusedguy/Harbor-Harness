@@ -5,7 +5,7 @@
 //
 // GPUI's dispatch_key returns `pending` plus `bindings` to replay. This is the
 // engine half of that `pending`: LeaderKeyRouter no longer keeps its own arm
-// timestamp or staged AppMsg, so there is exactly one timing implementation.
+// timestamp or staged HarborAppMsg, so there is exactly one timing implementation.
 
 namespace Harbor.Tui.CellForge.Input;
 

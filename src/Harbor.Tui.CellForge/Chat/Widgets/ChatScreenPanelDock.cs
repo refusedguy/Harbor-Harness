@@ -1,8 +1,8 @@
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -15,7 +15,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// the composer. <see cref="TuiPanelPlacement.Center"/> providers are the
 /// exception (#381): they live on the modal overlay plane, painted by their own
 /// <c>IOverlayLayer</c>, and never take a dock slot. Secondary visible panels
-/// stay mounted in <see cref="UiState"/> and are never painted here.
+/// stay mounted in <see cref="HarborUiState"/> and are never painted here.
 /// <see cref="StatusPanel"/> / <see cref="ComposerPanel"/> keep their ids,
 /// rects and paint path — the active leaf only splits the timeline band.
 /// Prefer <see cref="AttachPanels"/> (it reserves solver space so the panel
@@ -76,7 +76,7 @@ public static class ChatScreenPanelDock
     public static void AttachPanels(
         ChatScreen screen,
         PanelRegistry registry,
-        UiState state,
+        HarborUiState state,
         PanelServices? services,
         int viewportWidth,
         int viewportHeight)
@@ -126,7 +126,7 @@ public static class ChatScreenPanelDock
         }
 
         // UX1: exactly one panel owns the slot — everything secondary goes
-        // modal (stays mounted in UiState, never painted by the dock).
+        // modal (stays mounted in HarborUiState, never painted by the dock).
         var active = PanelArbiter.ResolveActive(view.Providers, state);
         if (active is null || active.DefaultPlacement == TuiPanelPlacement.Center)
         {
@@ -180,7 +180,7 @@ public static class ChatScreenPanelDock
         ChatScreen screen,
         PanelRegistryView view,
         IPanelProvider active,
-        UiState state,
+        HarborUiState state,
         PanelServices? services,
         int viewportWidth,
         int viewportHeight)
@@ -208,7 +208,7 @@ public static class ChatScreenPanelDock
         ChatScreen screen,
         PanelRegistryView view,
         IPanelProvider active,
-        UiState state,
+        HarborUiState state,
         PanelServices? services,
         int viewportWidth,
         int viewportHeight)
@@ -262,7 +262,7 @@ public static class ChatScreenPanelDock
         ChatScreen screen,
         PanelRegistryView view,
         IPanelProvider active,
-        UiState state,
+        HarborUiState state,
         PanelServices? services,
         int viewportWidth,
         int viewportHeight)
@@ -290,7 +290,7 @@ public static class ChatScreenPanelDock
         IPanelProvider active,
         TuiPanelPlacement placement,
         string leafId,
-        UiState state,
+        HarborUiState state,
         PanelServices? services,
         int viewportWidth,
         int viewportHeight)
@@ -317,11 +317,11 @@ public static class ChatScreenPanelDock
     /// <see cref="PanelArbiter"/> winner keeps its rows: a leaf hosting the
     /// winner shows just it, every other attached leaf is emptied (it paints
     /// nothing until the host reclaims the space via <see cref="AttachPanels"/>).
-    /// Call once per frame (or on every <see cref="UiState"/> change) so rows
+    /// Call once per frame (or on every <see cref="HarborUiState"/> change) so rows
     /// track the latest snapshot; call <see cref="AttachPanels"/> when the
     /// visible set or sizes change.
     /// </summary>
-    public static void UpdatePanels(ChatScreen screen, PanelRegistry registry, UiState state, PanelServices? services = null)
+    public static void UpdatePanels(ChatScreen screen, PanelRegistry registry, HarborUiState state, PanelServices? services = null)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(screen);
         Harbor.Abstractions.Extensions.Ensure.NotNull(registry);
@@ -380,7 +380,7 @@ public static class ChatScreenPanelDock
     /// </remarks>
     public static bool RoutePanelKey(
         PanelRegistry registry,
-        UiState state,
+        HarborUiState state,
         UiKey key,
         PanelServices? services,
         int width = 80,
@@ -466,7 +466,7 @@ public static class ChatScreenPanelDock
         ScreenBuffer buffer,
         Rect timelineRect,
         PanelRegistry registry,
-        UiState state,
+        HarborUiState state,
         PanelServices? services)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(buffer);

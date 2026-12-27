@@ -10,10 +10,10 @@ using Harbor.TestKit;
 using Harbor.Tui.AnsiPlain;
 using Harbor.Terminal.Abstractions;
 using Harbor.Terminal.Abstractions.Renderers;
-using Harbor.Ui.Framework.State;
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.DependencyInjection;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Hosting.Tests;
 
 /// <summary>
@@ -224,9 +224,9 @@ public class RegistrationCompositionTests
 
             // Singleton identity: the store the pipeline restores from is the
             // same instance the container hands out.
-            UiStore<UiState, AppMsg, TuiEffect> shared = sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>();
+            HarborUiStore shared = sp.GetRequiredService<HarborUiStore>();
             await Assert.That(shared).IsNotNull();
-            await Assert.That(shared).IsSameReferenceAs(sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>());
+            await Assert.That(shared).IsSameReferenceAs(sp.GetRequiredService<HarborUiStore>());
 
             IRendererPipeline pipeline = sp.GetRequiredService<IRendererPipeline>();
             await Assert.That(pipeline.CurrentBackendId).IsEqualTo("plain");
@@ -271,9 +271,9 @@ public class RegistrationCompositionTests
 
             // Singleton identity: the store the pipeline restores from is the
             // same instance the container hands out.
-            UiStore<UiState, AppMsg, TuiEffect> shared = sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>();
+            HarborUiStore shared = sp.GetRequiredService<HarborUiStore>();
             await Assert.That(shared).IsNotNull();
-            await Assert.That(shared).IsSameReferenceAs(sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>());
+            await Assert.That(shared).IsSameReferenceAs(sp.GetRequiredService<HarborUiStore>());
 
             IRendererPipeline pipeline = sp.GetRequiredService<IRendererPipeline>();
             await Assert.That(pipeline.CurrentBackendId).IsEqualTo("cellforge");
@@ -383,8 +383,8 @@ public class RegistrationCompositionTests
         // RendererPipeline always received null and snapshot-restore across
         // renderer swaps was silently dead. Both must resolve from the same
         // composed container.
-        await Assert.That(sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>()).IsNotNull();
-        await Assert.That(sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>()).IsSameReferenceAs(sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>());
+        await Assert.That(sp.GetRequiredService<HarborUiStore>()).IsNotNull();
+        await Assert.That(sp.GetRequiredService<HarborUiStore>()).IsSameReferenceAs(sp.GetRequiredService<HarborUiStore>());
         await Assert.That(sp.GetRequiredService<IRendererPipeline>()).IsNotNull();
     }
 }

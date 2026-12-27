@@ -6,8 +6,7 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -604,7 +603,7 @@ internal sealed class ReplShellCoordinator(CellForgeReplRunner host)
                 ActiveIcon = "sessions";
                 if (hit.Id.Length > 0)
                 {
-                    host.Tabs.Dispatch(new ChatAppMsg.CloseTab(SessionId.Create(hit.Id)));
+                    host.Tabs.Dispatch(new HarborAppMsg.CloseTab(SessionId.Create(hit.Id)));
                 }
 
                 return true;

@@ -203,7 +203,7 @@
     "src/Harbor.Tui.CellForge.UiDebug/UiDebugStepExecutor.cs": 2,
     "src/Harbor.Ui.App/Sessions/SessionFactory.cs": 3,
     "src/Harbor.Ui.App/Sessions/SessionLifecycleService.cs": 9,
-    "src/Harbor.Ui.Framework.State/State/TuiEffectHost.cs": 1
+    "src/Harbor.Ui.App/State/HarborEffectHost.cs": 1
   },
   "survivors": 182,
   "total_guards": 710

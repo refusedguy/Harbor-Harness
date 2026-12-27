@@ -20,9 +20,9 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -38,7 +38,7 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_ColdProject_PopulatesEveryModel()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
 
         UiScreenModel screen = projector.Project(store.State, store.Revision);
@@ -58,9 +58,9 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_SameStateTwice_ReusesScreen()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
-        UiState state = store.State;
+        HarborUiState state = store.State;
 
         UiScreenModel first = projector.Project(state);
         UiScreenModel second = projector.Project(state);
@@ -77,14 +77,14 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_StreamingDelta_ReusesChrome()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
         var partial = AssistantMessage.Empty("s", "m");
 
-        store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
+        store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
         UiScreenModel first = projector.Project(store.State, store.Revision);
 
-        store.Dispatch(new ChatAppMsg.Agent(
+        store.Dispatch(new HarborAppMsg.Agent(
             TestEvents.TextDeltaUpdate("m", new string('x', 32), partial)));
         UiScreenModel second = projector.Project(store.State, store.Revision);
 
@@ -102,11 +102,11 @@ public class ProjectionCacheInvariantTests
     [Test]
     public async Task Assert_ViewportChange_ReusesTranscript()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
 
         UiScreenModel first = projector.Project(store.State, store.Revision);
-        store.Dispatch(new AppMsg.Viewport(40));
+        store.Dispatch(new HarborAppMsg.Viewport(40));
         UiScreenModel second = projector.Project(store.State, store.Revision);
 
         await Assert.That(second).IsNotNull();

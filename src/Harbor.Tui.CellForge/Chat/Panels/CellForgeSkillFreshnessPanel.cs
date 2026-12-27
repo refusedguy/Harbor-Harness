@@ -1,8 +1,8 @@
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 // ── skill-freshness (Right/40, pure) ─────────────────────────────────────────

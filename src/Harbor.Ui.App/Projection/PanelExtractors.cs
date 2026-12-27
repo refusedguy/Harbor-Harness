@@ -4,16 +4,16 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Projection;
 
 /// <summary>
 ///     Pure transcript extractors backing the builtin panels
 ///     (todo-list, diff-preview, diagnostics). Reads only from
-///     <see cref="UiState" /> so every renderer (Spectre, CellForge, …) shares
+///     <see cref="HarborUiState" /> so every renderer (Spectre, CellForge, …) shares
 ///     one implementation. No filesystem, no Spectre, no DI — only
 ///     <c>Harbor.Ui.Framework.State</c>.
 /// </summary>
@@ -122,15 +122,15 @@ public static class PanelExtractors
         return items;
     }
 
-    /// <summary>Overload reading from <see cref="UiState.Chat.Lines" />.</summary>
-    public static IReadOnlyList<TodoItem> ExtractTodos(UiState state)
+    /// <summary>Overload reading from <see cref="HarborUiState.Chat.Lines" />.</summary>
+    public static IReadOnlyList<TodoItem> ExtractTodos(HarborUiState state)
     {
         Ensure.NotNull(state);
         return ExtractTodos(state.Chat.Lines);
     }
 
-    /// <summary>Windowed overload reading a slice of <see cref="UiState.Chat.Lines" />.</summary>
-    public static IReadOnlyList<TodoItem> ExtractTodos(UiState state, int startIndex, int count)
+    /// <summary>Windowed overload reading a slice of <see cref="HarborUiState.Chat.Lines" />.</summary>
+    public static IReadOnlyList<TodoItem> ExtractTodos(HarborUiState state, int startIndex, int count)
     {
         Ensure.NotNull(state);
         return ExtractTodos(state.Chat.Lines, startIndex, count);
@@ -218,15 +218,15 @@ public static class PanelExtractors
     ///     diff panel draws what the tool declared instead of consulting a table of
     ///     its own.
     /// </summary>
-    public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(UiState state, int maxCount = 8)
+    public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(HarborUiState state, int maxCount = 8)
     {
         Ensure.NotNull(state);
         return ExtractRecentChanges(state, 0, state.Chat.Lines.Length, maxCount);
     }
 
-    /// <summary>Windowed overload reading a slice of <see cref="UiState.Chat.Lines" />.</summary>
+    /// <summary>Windowed overload reading a slice of <see cref="HarborUiState.Chat.Lines" />.</summary>
     public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(
-        UiState state, int startIndex, int count, int maxCount = 8)
+        HarborUiState state, int startIndex, int count, int maxCount = 8)
     {
         Ensure.NotNull(state);
         IReadOnlyList<PanelFileChange> changes =
@@ -259,7 +259,7 @@ public static class PanelExtractors
 
     /// <summary>
     ///     The diagnostics panel's rows, read straight out of
-    ///     <see cref="UiState.Chat.Diagnostics" /> — the snapshot the headless core
+    ///     <see cref="HarborUiState.Chat.Diagnostics" /> — the snapshot the headless core
     ///     composed and the host pushed. Order is the core's.
     /// </summary>
     /// <remarks>
@@ -282,7 +282,7 @@ public static class PanelExtractors
     ///         is which.
     ///     </para>
     /// </remarks>
-    public static IReadOnlyList<PanelDiagnostic> CollectDiagnostics(UiState state)
+    public static IReadOnlyList<PanelDiagnostic> CollectDiagnostics(HarborUiState state)
     {
         Ensure.NotNull(state);
 

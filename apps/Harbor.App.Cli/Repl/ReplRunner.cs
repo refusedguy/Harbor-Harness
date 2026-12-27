@@ -400,7 +400,7 @@ internal sealed class ReplRunner
                 _tokens,
                 _pluginReload,
                 _healthCheck,
-                _rendererHost.GetService<Harbor.Ui.Framework.Panels.IPanelRegistry>(),
+                _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelRegistry>(),
                 // #674: the headless core owns diagnostic classification; the REPL is
                 // only the pipe that carries its snapshot to the store. Null in a host
                 // that registers no aggregator, which leaves the panel honestly empty.
@@ -417,9 +417,9 @@ internal sealed class ReplRunner
                 // would have missed that turn's changes.
                 TurnChanges = _rendererHost.GetService<TurnChangeOracle>(),
                 UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
-                FileTrees = _rendererHost.GetService<Harbor.Ui.Framework.Panels.IFileTreeLoader>(),
+                FileTrees = _rendererHost.GetService<Harbor.Ui.App.Panels.IFileTreeLoader>(),
                 Diagnostics = _rendererHost.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
-                PanelSessions = _rendererHost.GetService<Harbor.Ui.Framework.Panels.IPanelSessionGateway>(),
+                PanelSessions = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
             },
             screens,
             sessionResult.Value,
@@ -615,7 +615,7 @@ internal sealed class ReplRunner
             // reading, not the pattern's: SlashCommandCatalog resolves `/EXIT` with
             // OrdinalIgnoreCase and autocomplete offers `/exit` for the prefix `EXI`, so
             // rejecting the word the completion just offered was the inconsistency.
-            if (Harbor.Ui.Framework.State.ChatCommands.ExitWords.Contains(trimmed))
+            if (Harbor.Ui.App.State.ChatCommands.ExitWords.Contains(trimmed))
             {
                 ReplRunnerLog.LineReplUserRequestedExit(_logger);
                 break;

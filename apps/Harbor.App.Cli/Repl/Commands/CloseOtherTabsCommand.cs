@@ -1,7 +1,6 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Tools;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Close every open tab except the active one.</summary>
@@ -25,9 +24,9 @@ internal sealed class CloseOtherTabsCommand : IReplCommand
             host.WakeUp();
             return;
         }
-        TuiEffect effect = host.Store.Dispatch(new ChatAppMsg.CloseOtherTabs(active));
+        HarborEffect effect = host.Store.Dispatch(new HarborAppMsg.CloseOtherTabs(active));
         int closed = before - host.Store.State.Chat.TabStrip.Tabs.Length;
-        if (effect is TuiEffect.ActivateSession activate)
+        if (effect is HarborEffect.ActivateSession activate)
         {
             await host.SwitchToSessionAsync(activate.SessionId.Value, ct).ConfigureAwait(false);
         }

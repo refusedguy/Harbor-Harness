@@ -3,9 +3,8 @@ using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -38,7 +37,7 @@ public class ShellLayoutContractTests
         return screen;
     }
 
-    private static UiState DiagnosticsState() => new()
+    private static HarborUiState DiagnosticsState() => new()
     {
         Ui = TerminalUiState.Empty with
         {
@@ -51,7 +50,7 @@ public class ShellLayoutContractTests
     private static void OpenDiagnostics(ChatScreen screen, int cols, int rows)
     {
         var registry = CellForgePanelRegistry.CreateDefault();
-        UiState state = DiagnosticsState();
+        HarborUiState state = DiagnosticsState();
         ChatScreenPanelDock.AttachPanels(screen, registry.Registry, state, null, cols, rows);
         ChatScreenPanelDock.UpdatePanels(screen, registry.Registry, state, null);
         screen.Tree.Solve(cols, rows);
@@ -60,7 +59,7 @@ public class ShellLayoutContractTests
     private static void ClosePanels(ChatScreen screen, int cols, int rows)
     {
         var registry = CellForgePanelRegistry.CreateDefault();
-        var state = new UiState();
+        var state = new HarborUiState();
         ChatScreenPanelDock.AttachPanels(screen, registry.Registry, state, null, cols, rows);
         ChatScreenPanelDock.UpdatePanels(screen, registry.Registry, state, null);
         screen.Tree.Solve(cols, rows);

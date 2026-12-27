@@ -4,10 +4,11 @@ using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Diagnostics;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -220,7 +221,7 @@ public class ReplPanelCoordinatorTests
 
     private sealed class StubFileTreeLoader : IFileTreeLoader
     {
-        public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store)
+        public void Request(string panelId, string directory, HarborUiStore? store)
         {
         }
 

@@ -1,8 +1,7 @@
 using Harbor.Tui.CellForge.Generic;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>Assembled chat screen: timeline above, composer below, status footer.</summary>

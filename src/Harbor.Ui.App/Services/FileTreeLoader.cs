@@ -2,11 +2,12 @@ using System.Collections.Immutable;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Tools;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.Services;
 
 /// <summary>
@@ -142,7 +143,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     /// <param name="panelId">The panel id that wants the listing.</param>
     /// <param name="directory">The resolved directory to list. Must not be the empty "means CWD" marker.</param>
     /// <param name="store">The store to publish the result into. Null disables the request (degraded hosts).</param>
-    public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store) =>
+    public void Request(string panelId, string directory, HarborUiStore? store) =>
         StartRequest(panelId, directory, store);
 
     /// <inheritdoc />
@@ -154,7 +155,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     ///     enough that burying it in the interface implementation would make the
     ///     part that must be right — the lock boundaries — hard to see.
     /// </summary>
-    private void StartRequest(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store)
+    private void StartRequest(string panelId, string directory, HarborUiStore? store)
     {
         if (string.IsNullOrEmpty(panelId) || string.IsNullOrEmpty(directory) || store is null)
         {
@@ -217,7 +218,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
         // Publish "loading" BEFORE the walk so the next frame has something honest
         // to draw, and so a frame that arrives before the walk finishes does not
         // issue a second request for the same directory.
-        store.Dispatch(new AppMsg.SetFileTreePending(panelId, directory));
+        store.Dispatch(new HarborAppMsg.SetFileTreePending(panelId, directory));
 
         TaskFireAndForget.Forget(
             LoadAsync(panelId, directory, started, store),
@@ -279,7 +280,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
     }
 
     /// <summary>The walk itself. Never touches the render thread's stack.</summary>
-    private async Task LoadAsync(string panelId, string directory, InFlight flight, UiStore<UiState, AppMsg, TuiEffect> store)
+    private async Task LoadAsync(string panelId, string directory, InFlight flight, HarborUiStore store)
     {
         try
         {
@@ -293,7 +294,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
 
             if (result.IsSuccess)
             {
-                store.Dispatch(new AppMsg.SetFileTreeLoaded(
+                store.Dispatch(new HarborAppMsg.SetFileTreeLoaded(
                     panelId,
                     directory,
                     result.Value.Entries,
@@ -302,7 +303,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
                 return;
             }
 
-            store.Dispatch(new AppMsg.SetFileTreeFailed(panelId, directory, result.Error));
+            store.Dispatch(new HarborAppMsg.SetFileTreeFailed(panelId, directory, result.Error));
         }
         catch (OperationCanceledException ex)
         {
@@ -323,7 +324,7 @@ public sealed class FileTreeLoader : IFileTreeLoader, IDisposable
             _logger.LogError(ex, "File-tree load threw for {Dir}", directory);
             if (Publish(panelId, flight))
             {
-                store.Dispatch(new AppMsg.SetFileTreeFailed(panelId, directory, ex.Message));
+                store.Dispatch(new HarborAppMsg.SetFileTreeFailed(panelId, directory, ex.Message));
             }
         }
         finally

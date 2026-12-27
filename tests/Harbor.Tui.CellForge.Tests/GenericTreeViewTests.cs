@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using System.Text;
 using Harbor.Tui.CellForge.Generic.Widgets;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 // Painting reads the global TerminalColorPalette — serialized with other paint tests.

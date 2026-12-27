@@ -30,6 +30,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
     <ProjectReference Include="..\..\apps\Harbor.App.Cli\Harbor.App.Cli.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Ui.App\Harbor.Ui.App.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.UiDebug\Harbor.Tui.CellForge.UiDebug.csproj"/>

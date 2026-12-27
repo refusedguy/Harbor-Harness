@@ -6,9 +6,9 @@ using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Commands;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -28,7 +28,7 @@ public class WelcomeSessionTests
 
         using var rig = ReplTestRig.Create(sessionStore: store, session: createdOld);
         rig.Bridge.AppendSystemLine("old transcript line");
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create(createdOld.Id), "Old")));
 
         await new NewSessionCommand().ExecuteAsync(
@@ -64,7 +64,7 @@ public class WelcomeSessionTests
             old.Id, TestMessages.User("OLD-CLEAR-MARKER", sessionId: old.Id));
 
         using var rig = ReplTestRig.Create(sessionStore: store, session: old);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create(old.Id), old.Title)));
 
         await clear.ExecuteAsync(new ReplCommandContext(rig.Runner, "clear"), CancellationToken.None);

@@ -1,16 +1,15 @@
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Projection;
 
 /// <summary>
-///     The status bar's <b>cells</b>, projected from <see cref="UiState" />
+///     The status bar's <b>cells</b>, projected from <see cref="HarborUiState" />
 ///     exactly once per snapshot — issue #488.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         Two renderers paint the status bar from the same
-///         <see cref="UiState" />: <see cref="StatusProjector" /> (the
+///         <see cref="HarborUiState" />: <see cref="StatusProjector" /> (the
 ///         <c>UiStatusBarModel</c> consumed by Avalonia / Termina /
 ///         TerminalGui / SpectreTui) and <c>StatusProjectorPanel</c> (the
 ///         CellForge <c>StatusSeg</c> footer row). They used to disagree: the
@@ -51,7 +50,7 @@ public readonly record struct StatusBarFacts(
 {
     /// <summary>Projects the status-bar cells from a UI snapshot.</summary>
     /// <param name="state">Projected UI snapshot (source of truth).</param>
-    public static StatusBarFacts Of(UiState state)
+    public static StatusBarFacts Of(HarborUiState state)
     {
         var cost = state.Chat.Cost;
 

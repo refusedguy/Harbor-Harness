@@ -1,9 +1,10 @@
 using System.Collections.Concurrent;
 using Harbor.Abstractions.Models;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -25,7 +26,7 @@ public class StoreThreadSafetyTests
     [Test]
     public async Task ConcurrentDispatch_AllTransitionsAppliedExactlyOnce()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var revisions = new ConcurrentBag<long>();
 
         store.Changed += (_, e) => revisions.Add(e.Revision);
@@ -37,7 +38,7 @@ public class StoreThreadSafetyTests
             tasks[w] = Task.Run(() =>
             {
                 for (int i = 0; i < PerWriter; i++)
-                    store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"w{writer}-l{i}"));
+                    store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, $"w{writer}-l{i}"));
             });
         }
 
@@ -54,10 +55,10 @@ public class StoreThreadSafetyTests
     [Test]
     public async Task ConcurrentDispatch_StaleNotificationsDroppableViaIsStale()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         var gate = new object();
         long lastApplied = 0;
-        UiState? current = null;
+        HarborUiState? current = null;
 
         // Frame-loop style consumer: consume e.State, drop stale revisions.
         store.Changed += (_, e) =>
@@ -78,7 +79,7 @@ public class StoreThreadSafetyTests
             tasks[w] = Task.Run(() =>
             {
                 for (int i = 0; i < PerWriter; i++)
-                    store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"w{writer}-l{i}"));
+                    store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, $"w{writer}-l{i}"));
             });
         }
 
@@ -86,7 +87,7 @@ public class StoreThreadSafetyTests
 
         // The consumer never rewound: it settled on the terminal revision.
         long applied;
-        UiState? settled;
+        HarborUiState? settled;
         lock (gate)
         {
             applied = lastApplied;
@@ -104,13 +105,13 @@ public class StoreThreadSafetyTests
     [Test]
     public async Task FailingSubscriber_DoesNotStarveOthers()
     {
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         int delivered = 0;
 
         store.Changed += (_, _) => throw new InvalidOperationException("renderer blew up");
         store.Changed += (_, _) => Interlocked.Increment(ref delivered);
 
-        store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "hello"));
+        store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, "hello"));
 
         await Assert.That(delivered).IsEqualTo(1);
         await Assert.That(store.Revision).IsEqualTo(1);
@@ -124,11 +125,11 @@ public class StoreThreadSafetyTests
         // dispatchers nor tear the delivery set (the stable subscriber observes
         // every dispatch exactly once). Bounded wait: a real deadlock must fail
         // the test, not hang the CI job.
-        var store = ChatAppReducer.CreateStore();
+        var store = HarborAppReducer.CreateStore();
         int deliveredA = 0;
         int deliveredB = 0;
-        EventHandler<UiStoreChangedEventArgs<UiState>> handlerA = (_, _) => Interlocked.Increment(ref deliveredA);
-        EventHandler<UiStoreChangedEventArgs<UiState>> handlerB = (_, _) => Interlocked.Increment(ref deliveredB);
+        EventHandler<UiStoreChangedEventArgs<HarborUiState>> handlerA = (_, _) => Interlocked.Increment(ref deliveredA);
+        EventHandler<UiStoreChangedEventArgs<HarborUiState>> handlerB = (_, _) => Interlocked.Increment(ref deliveredB);
         store.Changed += handlerA;
 
         var dispatchers = new Task[Writers];
@@ -138,7 +139,7 @@ public class StoreThreadSafetyTests
             dispatchers[w] = Task.Run(() =>
             {
                 for (int i = 0; i < PerWriter; i++)
-                    store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"w{writer}-l{i}"));
+                    store.Dispatch(new HarborAppMsg.AppendLine(ChatRole.User, $"w{writer}-l{i}"));
             });
         }
 

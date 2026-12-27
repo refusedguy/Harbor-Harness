@@ -212,7 +212,7 @@ public sealed class CostUnpricedBitRules
             + "gates the cost line, so an unpriced session draws no money row. The sidebar "
             + "is a declared convention-B home in #682 (the allocation-free span twin of "
             + "StatusViewModel's \"0.####\"), which is why it has no access to the "
-            + "UiState bit at all.",
+            + "HarborUiState bit at all.",
             HomeKind.RendersMoney),
         // #1835 removed the last NoSurface home: the abstract base
         // `TokenUsageViewModelBase` (an abstract class with no derived class in
@@ -349,7 +349,7 @@ public sealed class CostUnpricedBitRules
         [
             .. Homes.Select(static h => h.RelativePath),
             "src/Harbor.Abstractions.Contracts/Models/UsdCell.cs",
-            "src/Harbor.Ui.Framework.State/State/StatusBarText.cs",
+            "src/Harbor.Ui.App/State/StatusBarText.cs",
         ],
         CustomParse = ParseUnpricedCs,
     };

@@ -56,7 +56,7 @@ public readonly struct VirtualItemPaintContext
 /// items there are, how to measure one, and how to render one. Keeping those
 /// three behind this interface lets the same virtualization serve a file list,
 /// a log view, a diagnostics list or a table without a domain type in
-/// <c>UiState</c> and without teaching the layout engine about any of them.
+/// <c>HarborUiState</c> and without teaching the layout engine about any of them.
 ///
 /// All members are index-based and synchronous: the delegate is a view over
 /// already-projected data, so no async or allocation is introduced on the

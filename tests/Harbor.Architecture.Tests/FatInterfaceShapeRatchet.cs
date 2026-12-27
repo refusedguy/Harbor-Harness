@@ -1146,7 +1146,7 @@ public sealed class FatInterfaceShapeRatchet
 
         await Assert.That(IsWriteOnly(WithRead, "_tokenTracker")).IsFalse()
             .Because("a field that is read is not dead state. Without this half the axis would fire on "
-                   + "TuiEffectHost's _coordinator and InProcessHarborClient's _coordinator, which are both "
+                   + "HarborEffectHost's _coordinator and InProcessHarborClient's _coordinator, which are both "
                    + "genuinely read, and a guard that cries wolf is a guard that gets deleted");
     }
 

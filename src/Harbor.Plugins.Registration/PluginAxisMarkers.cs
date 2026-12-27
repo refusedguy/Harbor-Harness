@@ -39,7 +39,7 @@
 using Harbor.Abstractions.Plugins;
 using Harbor.Plugins.Abstractions;
 using Harbor.Terminal.Abstractions.Plugins;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 
 namespace Harbor.Plugins.Registration;
 

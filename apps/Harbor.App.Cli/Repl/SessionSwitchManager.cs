@@ -10,9 +10,9 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.Registries.Agents;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -161,7 +161,7 @@ internal sealed class SessionSwitchManager(
             {
                 host.Bridge.PrependHistory(page.Messages);
                 var lines = ToChatLines(page.Messages);
-                _ = host.Store.Dispatch(new ChatAppMsg.PrependLines(lines));
+                _ = host.Store.Dispatch(new HarborAppMsg.PrependLines(lines));
             }
 
             lock (_historyPagingLock)
@@ -217,8 +217,8 @@ internal sealed class SessionSwitchManager(
         string previousSessionId = host.SessionModel.Id;
         RememberScroll(previousSessionId, host.Store.State.Ui.ScrollOffset);
         host.Selection.Clear();
-        _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
-        _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(loaded.Id)));
+        _ = host.Store.Dispatch(new HarborAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
+        _ = host.Store.Dispatch(new HarborAppMsg.MarkTabRead(SessionId.Create(loaded.Id)));
 
         target.ApplySession(loaded, definition);
         _quickSwitch.Push(loaded.Id);
@@ -232,7 +232,7 @@ internal sealed class SessionSwitchManager(
         // Issue #389 — a session switch is what opens a tab. Idempotent by
         // construction, since OpenTab activates an already-open session instead
         // of appending a duplicate, so this is safe on every switch.
-        _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
+        _ = host.Store.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(
                 SessionId.Create(loaded.Id),
                 SessionTabLabel.Format(loaded.Id, loaded.Directory),
@@ -289,7 +289,7 @@ internal sealed class SessionSwitchManager(
     private void PublishSessions(IReadOnlyList<Session> sessions)
     {
         _lastListedSessions = sessions;
-        _ = host.Store.Dispatch(new ChatAppMsg.SyncSessions(
+        _ = host.Store.Dispatch(new HarborAppMsg.SyncSessions(
             sessions
                 .Select(s => new SessionInfo(SessionId.Create(s.Id), s.Title, s.CreatedAt, s.UpdatedAt, "active", s.IsSubagent()))
                 .ToImmutableArray(),
@@ -329,7 +329,7 @@ internal sealed class SessionSwitchManager(
         // back to.
         if (!string.Equals(host.SessionModel.Id, AttachRunner.PlaceholderSessionId, StringComparison.Ordinal))
         {
-            _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
+            _ = host.Store.Dispatch(new HarborAppMsg.OpenTab(
                 new SessionTab(
                     SessionId.Create(host.SessionModel.Id),
                     SessionTabLabel.Format(host.SessionModel.Id, host.SessionModel.Directory),
@@ -476,7 +476,7 @@ internal sealed class SessionSwitchManager(
         SessionId id = SessionId.Create(entry.SessionId);
         if (host.Store.State.Chat.TabStrip.Contains(id))
         {
-            _ = host.Store.Dispatch(new ChatAppMsg.CloseTab(id));
+            _ = host.Store.Dispatch(new HarborAppMsg.CloseTab(id));
         }
 
         await RefreshPickerFromStoreAsync(ct).ConfigureAwait(false);

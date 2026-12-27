@@ -2,8 +2,7 @@ using System.Buffers;
 using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>

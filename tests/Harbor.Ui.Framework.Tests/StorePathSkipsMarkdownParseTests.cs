@@ -3,9 +3,9 @@ using Harbor.Abstractions.Models;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Rendering.Markdown;
 using Harbor.Ui.Framework.Rendering.PerformanceContracts;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -59,19 +59,19 @@ public class StorePathSkipsMarkdownParseTests
         long parses;
         try
         {
-            var store = ChatAppReducer.CreateStore();
+            var store = HarborAppReducer.CreateStore();
             var projector = new DefaultUiProjector();
             var partial = AssistantMessage.Empty("s", "m");
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageStart(partial)));
 
             var chunk = new string('x', 24);
             for (int i = 0; i < DeltaCount; i++)
             {
-                store.Dispatch(new ChatAppMsg.Agent(TestEvents.TextDeltaUpdate("m", chunk, partial)));
+                store.Dispatch(new HarborAppMsg.Agent(TestEvents.TextDeltaUpdate("m", chunk, partial)));
                 _ = projector.Project(store.State, store.Revision);
             }
 
-            store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
+            store.Dispatch(new HarborAppMsg.Agent(TestEvents.MessageEnd(partial)));
             _ = projector.Project(store.State, store.Revision);
 
             parses = UiStageCounters.MarkdownParses;

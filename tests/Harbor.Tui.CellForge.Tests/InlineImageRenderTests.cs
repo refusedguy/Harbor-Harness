@@ -416,7 +416,7 @@ public class InlineImageRenderTests
     /// on close" acceptance point, asserted the only honest way: the viewer is
     /// driven through a full open → zoom → close round trip against a real,
     /// scrolled feed, and the feed is byte-for-byte where it was. It holds
-    /// because the viewer owns no scroll, no selection and no UiState field at
+    /// because the viewer owns no scroll, no selection and no HarborUiState field at
     /// all — this test is the standing guard on that claim.
     /// </summary>
     [Test]

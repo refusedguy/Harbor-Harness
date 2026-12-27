@@ -1,7 +1,7 @@
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>Visual role of one panel row, painted in the sidebar's muted/accent language.</summary>
@@ -248,7 +248,7 @@ internal static class PanelKeys
 }
 
 /// <summary>
-///     Per-panel cursor backed by <c>UiState.Ui.PanelCursors</c>, with the same
+///     Per-panel cursor backed by <c>HarborUiState.Ui.PanelCursors</c>, with the same
 ///     null-store fallback the earlier panels used so degraded hosts/tests still
 ///     move visibly without a store.
 /// </summary>
@@ -283,7 +283,7 @@ internal sealed class PanelCursorState(string id)
 
         if (ctx.Deps.Store is { } store)
         {
-            _ = store.Dispatch(new AppMsg.SetPanelCursor(id, next));
+            _ = store.Dispatch(new HarborAppMsg.SetPanelCursor(id, next));
         }
     }
 }

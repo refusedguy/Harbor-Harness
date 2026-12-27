@@ -1,5 +1,4 @@
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 public class QuickSwitchSlotsTests

@@ -2,9 +2,9 @@ using System.Collections.Immutable;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
@@ -111,7 +111,7 @@ public class PanelExtractorsTests
             ToolResult("✓ @@ -1 +1 @@\n-old\n+new", "t1"),
         };
 
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -342,7 +342,7 @@ public class PanelExtractorsTests
     [Test]
     public async Task CollectDiagnostics_IgnoresTranscriptTextEntirely()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -373,7 +373,7 @@ public class PanelExtractorsTests
     [Test]
     public async Task CollectDiagnostics_ProjectsTheCoreSnapshotVerbatim()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -412,7 +412,7 @@ public class PanelExtractorsTests
     [Test]
     public async Task CollectDiagnostics_FormatsLocationOnlyWhenThereIsOne()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -438,7 +438,7 @@ public class PanelExtractorsTests
     [Test]
     public async Task CollectDiagnostics_DrawsAdvisoriesAsWarnings()
     {
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -462,9 +462,9 @@ public class PanelExtractorsTests
     [Test]
     public async Task CollectDiagnostics_EmptySnapshotAndEmptyStateYieldNoRows()
     {
-        await Assert.That(PanelExtractors.CollectDiagnostics(new UiState())).IsEmpty();
+        await Assert.That(PanelExtractors.CollectDiagnostics(new HarborUiState())).IsEmpty();
 
-        var emptyButPresent = new UiState
+        var emptyButPresent = new HarborUiState
         {
             Chat = ChatDomainState.Empty with { Diagnostics = [] },
         };
@@ -489,7 +489,7 @@ public class PanelExtractorsTests
             Tool("→ edit  {\"path\":\"a.cs\"}", "t2"),
             ToolResult("✓ done", "t2"),
         };
-        var state = new UiState
+        var state = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {

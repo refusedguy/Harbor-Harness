@@ -193,7 +193,7 @@ set is pinned by `tests/Harbor.Architecture.Tests`.
 - **Not a renderer.** There is no `ITuiRenderer`, no console output and no
   platform interop here. Painting is the backend's job.
 - **No `State`/projection edge, by design.** Consumers wanting the widget
-  *state* models need `Harbor.Ui.Framework.State`, and projection types live in
+  Harbor state models need `Harbor.Ui.App.State`, and projection types live in
   `Harbor.Ui.App` after ADR-088 F3; this project carries only the drawing primitives.
 - **`InternalsVisibleTo` is a real coupling.** The zero-alloc paths are consumed
   from CellForge via internals, so a rename inside this assembly is not

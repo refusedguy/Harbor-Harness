@@ -338,6 +338,7 @@
 
   <!-- ── Always-referenced core ───────────────────────────────────────────── -->
   <ItemGroup>
+    <ProjectReference Include="..\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
     <!-- #1553: the CLI's argument guards call the shared Ensure helper, which
          lives in the Harbor.Extensions leaf under the namespace

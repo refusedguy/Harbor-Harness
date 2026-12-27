@@ -562,7 +562,7 @@ public sealed class DefaultInterfaceMemberRule
             DimDirection.Conservative,
             "Returns false: the key falls through to the next view. Conservative (#579 row 5) — but "
             + "the hook has ZERO callers, since key handling moved to the reducer "
-            + "(AppMsg.KeyInput via KeyEventAdapter.ToKeyInput), so it is also dead.",
+            + "(HarborAppMsg.KeyInput via KeyEventAdapter.ToKeyInput), so it is also dead.",
             ""),
         new(
             "Harbor.Terminal.Abstractions.Views.ITuiView",
@@ -587,7 +587,7 @@ public sealed class DefaultInterfaceMemberRule
             "After",
             DimDirection.Conservative,
             "Identity fold: returning state unchanged is the documented contract, and the one arm "
-            + "that needs to override it does (#388 AppMsg.Reset).",
+            + "that needs to override it does (#388 HarborAppMsg.Reset).",
             ""),
         new(
             "Harbor.Ui.Framework.Rendering.Widgets.ICollapsibleChatBlock",

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Projection;
 
 public sealed record UiRenderedLine(

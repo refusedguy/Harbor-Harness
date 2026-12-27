@@ -14,10 +14,11 @@ using Harbor.Plugins.Host;
 using Harbor.Plugins.Registration;
 using Harbor.Terminal.Abstractions;
 using Harbor.Terminal.Abstractions.Plugins;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Plugins.Host.Tests;
 
 /// <summary>

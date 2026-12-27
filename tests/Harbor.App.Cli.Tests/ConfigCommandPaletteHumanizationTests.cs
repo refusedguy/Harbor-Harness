@@ -9,15 +9,15 @@ using Harbor.Hosting.Rendering;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Harbor.Ui.Framework.State;
 using System.Linq;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -39,7 +39,7 @@ public class ConfigCommandPaletteHumanizationTests
         public IAgent Agent => null!;
         public Session SessionModel { get => null!; set { } }
         public ChatScreenBridge Bridge => null!;
-        public UiStore<UiState, AppMsg, TuiEffect> Store => null!;
+        public HarborUiStore Store => null!;
         public CommandPaletteView Palette { get; } = new();
         public StatusViewModel Status => null!;
         public ChatScreen Screen => null!;

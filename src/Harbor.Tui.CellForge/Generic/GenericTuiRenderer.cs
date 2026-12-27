@@ -1,19 +1,20 @@
-using Harbor.Ui.Framework.State;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Generic;
 
 /// <summary>
 /// Neutral host for a <see cref="GenericScreen"/> (epic #1195, part of #1226):
 /// solves plus paints the screen and folds input through <see cref="UiStore"/>
-/// with the generic TEA half only (<c>UiState.Ui</c> plus <see cref="AppMsg"/>).
+/// with the generic TEA half only (<c>HarborUiState.Ui</c> plus <see cref="HarborAppMsg"/>).
 /// Holds zero chat knowledge — no transcript, no costs, no agents, no chat
 /// view-models — so arbitrary TUI surfaces compose on the CellForge solver
 /// without thinking about chats. The chat renderer stays alongside untouched.
 /// </summary>
 public sealed class GenericTuiRenderer : IDisposable
 {
-    private readonly UiStore<UiState, AppMsg, TuiEffect> _store;
+    private readonly HarborUiStore _store;
     private readonly EngineCells.PrepaintContext _prepaint = new();
     private EngineCells.ScreenBuffer? _nodeBuffer;
     private TerminalUiState _ui;
@@ -22,9 +23,9 @@ public sealed class GenericTuiRenderer : IDisposable
     /// <summary>Creates a renderer over <paramref name="store"/> plus <paramref name="screen"/>.</summary>
     /// <param name="store">Shared TEA store (a private one when null).</param>
     /// <param name="screen">Screen to solve plus paint (an empty one when null).</param>
-    public GenericTuiRenderer(UiStore<UiState, AppMsg, TuiEffect>? store = null, GenericScreen? screen = null)
+    public GenericTuiRenderer(HarborUiStore? store = null, GenericScreen? screen = null)
     {
-        _store = store ?? ChatAppReducer.CreateStore();
+        _store = store ?? HarborAppReducer.CreateStore();
         Screen = screen ?? GenericScreen.Build([new GenericNodeSpec { Id = "generic.root", Title = "generic" }]);
         Projectors = new ScreenProjectorRegistry();
         Projectors.Register(new GenericScreenProjector(() => Screen));
@@ -63,7 +64,7 @@ public sealed class GenericTuiRenderer : IDisposable
     public TerminalUiState UiSnapshot => _ui;
 
     /// <summary>Underlying store (the single source of truth).</summary>
-    public UiStore<UiState, AppMsg, TuiEffect> Store => _store;
+    public HarborUiStore Store => _store;
 
     /// <summary>True after a generic quit message folds.</summary>
     public bool ShouldQuit => _ui.ShouldQuit;
@@ -71,7 +72,7 @@ public sealed class GenericTuiRenderer : IDisposable
     /// <summary>Panel owning keyboard focus, or null when the base surface does.</summary>
     public string? FocusedPanelId => _ui.FocusedPanelId;
 
-    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e)
+    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<HarborUiState> e)
     {
         _ui = e.State.Ui;
     }
@@ -81,30 +82,30 @@ public sealed class GenericTuiRenderer : IDisposable
     /// Renderers call this and run the returned effect — they never mutate
     /// state directly.
     /// </summary>
-    public TuiEffect Dispatch(AppMsg msg)
+    public HarborEffect Dispatch(HarborAppMsg msg)
     {
         ArgumentNullException.ThrowIfNull(msg);
         return _store.Dispatch(msg);
     }
 
-    /// <summary>Asks the app to quit (folds <see cref="AppMsg.Quit"/>).</summary>
-    public TuiEffect Quit() => Dispatch(new AppMsg.Quit());
+    /// <summary>Asks the app to quit (folds <see cref="HarborAppMsg.Quit"/>).</summary>
+    public HarborEffect Quit() => Dispatch(new HarborAppMsg.Quit());
 
     /// <summary>Focuses a panel, or the base surface when <paramref name="id"/> is null.</summary>
-    public TuiEffect FocusPanel(string? id) => Dispatch(new AppMsg.FocusPanel(id));
+    public HarborEffect FocusPanel(string? id) => Dispatch(new HarborAppMsg.FocusPanel(id));
 
     /// <summary>Cycles keyboard focus to the next visible panel.</summary>
-    public TuiEffect CycleFocus() => Dispatch(new AppMsg.CyclePanelFocus());
+    public HarborEffect CycleFocus() => Dispatch(new HarborAppMsg.CyclePanelFocus());
 
     /// <summary>Toggles a panel between hidden plus visible.</summary>
-    public TuiEffect TogglePanel(string id) => Dispatch(new AppMsg.TogglePanel(id));
+    public HarborEffect TogglePanel(string id) => Dispatch(new HarborAppMsg.TogglePanel(id));
 
     /// <summary>Seeds the registered panel ids plus states plus sizes (host startup).</summary>
-    public TuiEffect SeedPanels(
+    public HarborEffect SeedPanels(
         System.Collections.Immutable.ImmutableArray<string> ids,
-        System.Collections.Immutable.ImmutableDictionary<string, Harbor.Ui.Framework.Panels.TuiPanelState> states,
+        System.Collections.Immutable.ImmutableDictionary<string, Harbor.Ui.App.Panels.TuiPanelState> states,
         System.Collections.Immutable.ImmutableDictionary<string, int> sizes) =>
-        Dispatch(new AppMsg.SeedPanels(ids, states, sizes));
+        Dispatch(new HarborAppMsg.SeedPanels(ids, states, sizes));
 
     /// <summary>
     /// Solves the screen at <paramref name="cols"/>×<paramref name="rows"/>

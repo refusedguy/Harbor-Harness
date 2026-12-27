@@ -117,9 +117,9 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Architecture.Tests;
 
 /// <summary>
@@ -183,7 +183,7 @@ public sealed class SessionAgentResolutionTests
         var switcher = NewSwitcher(agent, PlanThenCode());
         Session session = SessionNamed("explore");
 
-        await Assert.That(await switcher.OpenAsync(session, ChatAppReducer.CreateStore())).IsTrue()
+        await Assert.That(await switcher.OpenAsync(session, HarborAppReducer.CreateStore())).IsTrue()
             .Because("A session against a removed agent must still open — refusing is a different bug, not a fix.");
 
         await Assert.That(agent.Bound).IsNotNull();
@@ -216,7 +216,7 @@ public sealed class SessionAgentResolutionTests
         string? message = null;
         try
         {
-            await switcher.OpenAsync(SessionNamed("code"), ChatAppReducer.CreateStore());
+            await switcher.OpenAsync(SessionNamed("code"), HarborAppReducer.CreateStore());
         }
         catch (InvalidOperationException ex)
         {
@@ -242,7 +242,7 @@ public sealed class SessionAgentResolutionTests
         var agent = new RecordingAgent();
         var switcher = NewSwitcher(agent, PlanThenCode());
 
-        await Assert.That(await switcher.OpenAsync(SessionNamed("plan"), ChatAppReducer.CreateStore())).IsTrue();
+        await Assert.That(await switcher.OpenAsync(SessionNamed("plan"), HarborAppReducer.CreateStore())).IsTrue();
 
         await Assert.That(agent.Bound!.Name.Value).IsEqualTo("plan")
             .Because(

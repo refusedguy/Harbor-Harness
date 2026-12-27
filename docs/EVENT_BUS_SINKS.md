@@ -109,7 +109,7 @@ The Avalonia desktop UI-state router moved with the desktop app to
 `EventBusAppStoreDispatcher` used to sit in this table as "the UI state
 projection — the state the user reads". It was not: no composition root
 constructed it, `AppStore` was not on the TUI read path, and the live UI
-projection goes renderer → `UiStore` → `ChatAppReducer`. #664 corrected the row
+projection goes renderer → `HarborUiStore` → `HarborChatReducer`. #664 corrected the row
 here and in
 [`docs/EVENT_TOPOLOGY.md`](./EVENT_TOPOLOGY.md) §2 while leaving the code.
 Then #594 deleted the branch, so the row is now absent because the subscriber

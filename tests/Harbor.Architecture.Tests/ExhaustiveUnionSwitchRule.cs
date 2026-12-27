@@ -647,9 +647,9 @@ public sealed class ExhaustiveUnionSwitchRule
 
         // #578 rule 1, the reducers. The Store + reducer half of the
         // convention: every arm named, no default inventing an answer.
-        [new("src/Harbor.Ui.Framework.State/Agent/AgentReducer.cs", "AgentEvent")] =
+        [new("src/Harbor.Ui.App/State/AgentReducer.cs", "AgentEvent")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/578",
-        [new("src/Harbor.Ui.Framework.State/Agent/AgentReducer.cs", "LlmEvent")] =
+        [new("src/Harbor.Ui.App/State/AgentReducer.cs", "LlmEvent")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/578",
 
         // #556 — `ChatRole -> (label, markdown?)` written four times, all four
@@ -661,7 +661,7 @@ public sealed class ExhaustiveUnionSwitchRule
         // vocabulary in each — still owned by #556.
         [new("src/Harbor.Ui.App/ViewModels/ChatLineViewModel.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
-        [new("src/Harbor.Ui.Framework.State/ToolCallKey.cs", "ChatRole")] =
+        [new("src/Harbor.Ui.App/State/ToolCallKey.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
         [new("src/Harbor.Ui.App/ViewModels/ChatViewModelBase.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",

@@ -1,18 +1,18 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
-///     #91 (cancel/reset protocol) regression tests for <see cref="TuiEffectHost" />:
+///     #91 (cancel/reset protocol) regression tests for <see cref="HarborEffectHost" />:
 ///     a single terminal <c>AgentEnded</c> per run (the failure path used to
 ///     publish <c>AgentEnded("error")</c> AND fall into the finally's
 ///     <c>AgentEnded()</c>), and per-run store capture (a
-///     <see cref="TuiEffectHost.RebindStore" /> landing mid-flight must not
+///     <see cref="HarborEffectHost.RebindStore" /> landing mid-flight must not
 ///     redirect the in-flight run's terminal dispatches into the new store).
 /// </summary>
 public class TuiEffectHostCancelProtocolTests
@@ -36,15 +36,15 @@ public class TuiEffectHostCancelProtocolTests
     [Test]
     public async Task PromptAsync_Failure_PublishesExactlyOneTerminalEnd()
     {
-        var store = ChatAppReducer.CreateStore();
-        var host = new TuiEffectHost(
+        var store = HarborAppReducer.CreateStore();
+        var host = new HarborEffectHost(
             new GatedRunner(Task.FromResult(Result.Failure("boom"))),
             store);
 
         var dispatches = 0;
         store.Changed += (_, _) => Interlocked.Increment(ref dispatches);
 
-        host.Run(new TuiEffect.PromptAgent("explode"));
+        host.Run(new HarborEffect.PromptAgent("explode"));
 
         await AsyncWaits.WaitForAsync(
             () => !store.State.Chat.IsAgentRunning && store.State.Chat.Status == "error",
@@ -64,11 +64,11 @@ public class TuiEffectHostCancelProtocolTests
     public async Task PromptAsync_RebindMidRun_TerminalLandsInCapturedStore()
     {
         var gate = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var storeA = ChatAppReducer.CreateStore();
-        var storeB = ChatAppReducer.CreateStore();
-        var host = new TuiEffectHost(new GatedRunner(gate.Task), storeA);
+        var storeA = HarborAppReducer.CreateStore();
+        var storeB = HarborAppReducer.CreateStore();
+        var host = new HarborEffectHost(new GatedRunner(gate.Task), storeA);
 
-        host.Run(new TuiEffect.PromptAgent("long run"));
+        host.Run(new HarborEffect.PromptAgent("long run"));
         await AsyncWaits.WaitForAsync(() => storeA.State.Chat.IsAgentRunning, "run to start in store A", pollInterval: TimeSpan.FromMilliseconds(10));
 
         // Session switch mid-flight: the run must still terminate in A.

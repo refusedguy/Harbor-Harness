@@ -1,9 +1,9 @@
+using Harbor.Ui.App.State;
 namespace Harbor.Hosting.Rendering;
 
 using System.Collections.Concurrent;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Tui;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Microsoft.Extensions.Logging;
 
@@ -34,7 +34,7 @@ public sealed class RendererPipeline : IRendererPipeline
     /// (<c>AvailableBackends</c>, swap lookup) — same discipline as
     /// <c>LspClient._pending</c> (#1402).</summary>
     private readonly ConcurrentDictionary<string, Func<ITuiRenderer>> _factories = new(StringComparer.OrdinalIgnoreCase);
-    private readonly UiStore<UiState, AppMsg, TuiEffect>? _store;
+    private readonly HarborUiStore? _store;
     private readonly ILogger _logger;
 
     private volatile Slot? _current;
@@ -43,7 +43,7 @@ public sealed class RendererPipeline : IRendererPipeline
     public RendererPipeline(
         ITuiRenderer initialRenderer,
         string initialBackendId,
-        UiStore<UiState, AppMsg, TuiEffect>? store,
+        HarborUiStore? store,
         ILogger<RendererPipeline> logger)
     {
         _current = new Slot(initialRenderer, initialBackendId);
@@ -168,7 +168,7 @@ public sealed class RendererPipeline : IRendererPipeline
     /// </summary>
     private async Task RestoreStateIntoAsync(ITuiRenderer renderer, CancellationToken ct)
     {
-        UiState? snapshot = _store?.State;
+        HarborUiState? snapshot = _store?.State;
         if (snapshot is null || snapshot.Chat.Lines.IsEmpty)
         {
             return;

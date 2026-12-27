@@ -3,9 +3,9 @@ using Harbor.Abstractions.Providers;
 using Harbor.Hosting.Rendering;
 using Harbor.Terminal.Abstractions;
 using Harbor.TestKit;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.DependencyInjection;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Hosting.Tests;
 
 /// <summary>
@@ -38,7 +38,7 @@ public class TuiGraphServerModeTests
                     using var sp = Compose();
 
                     await Assert.That(sp.GetService<ITuiRenderer>()).IsNull();
-                    await Assert.That(sp.GetService<UiStore<UiState, AppMsg, TuiEffect>>()).IsNull();
+                    await Assert.That(sp.GetService<HarborUiStore>()).IsNull();
                     await Assert.That(sp.GetService<IRendererPipeline>()).IsNull();
                     await Assert.That(sp.GetService<IGitQuery>()).IsNull();
                     await Assert.That(sp.GetService<IProviderRegistry>()).IsNotNull();
@@ -59,7 +59,7 @@ public class TuiGraphServerModeTests
                     using var sp = Compose();
 
                     await Assert.That(sp.GetService<ITuiRenderer>()).IsNotNull();
-                    await Assert.That(sp.GetService<UiStore<UiState, AppMsg, TuiEffect>>()).IsNotNull();
+                    await Assert.That(sp.GetService<HarborUiStore>()).IsNotNull();
                     await Assert.That(sp.GetService<IRendererPipeline>()).IsNotNull();
                     await Assert.That(sp.GetService<IGitQuery>()).IsNotNull();
                 });

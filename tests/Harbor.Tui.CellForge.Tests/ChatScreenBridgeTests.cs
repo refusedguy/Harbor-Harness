@@ -6,9 +6,9 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
-using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 public class ChatScreenBridgeTests
@@ -713,7 +713,7 @@ public class ChatScreenBridgeTests
 
         var composer = new ComposerController();
         var screen = ChatScreen.Build(composer, status, includeSidebar: false);
-        screen.Status.ProjectedState = new UiState
+        screen.Status.ProjectedState = new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -824,11 +824,11 @@ public class ChatScreenBridgeTests
     // ─────────────────────────────────────────────────────────────────────
     // #840 — the compaction lifecycle LINE. Distinct from #839's cell guard.
     //
-    // #773/#839 asserted the status CELL on two projections (ChatAppReducer,
+    // #773/#839 asserted the status CELL on two projections (HarborChatReducer,
     // StatusBarViewModel). This asserts the TIMELINE, which is a different
     // object fed from a different place: `ProjectScreen` hands the store's
-    // UiState to `Status.ProjectedState` and the sidebar only, so the
-    // ChatRole.System line #839 added to `UiState.Chat.Lines` never reaches
+    // HarborUiState to `Status.ProjectedState` and the sidebar only, so the
+    // ChatRole.System line #839 added to `HarborUiState.Chat.Lines` never reaches
     // `_panel.Timeline`. The bridge owns its own compaction output
     // ("compacting history…" / "history compacted") and owned none for the
     // failure — so on the canonical renderer the truncation was invisible even
@@ -859,7 +859,7 @@ public class ChatScreenBridgeTests
         await Assert.That(tl.BlockAt(1).Kind).IsEqualTo("system");
         await Assert.That(tl.BlockAt(1).RawText())
             .IsEqualTo("compaction failed: summarizer timed out — continuing on truncated history")
-            .Because("this is #839's ChatAppReducer.OnCompactionFailed sentence, asserted as "
+            .Because("this is #839's HarborChatReducer.OnCompactionFailed sentence, asserted as "
                    + "a literal: the same degradation, said the same way on every "
                    + "surface, is the whole point of the fix. CompactionBehavior names "
                    + "the fallback irreversible and then lets the run continue — nothing "

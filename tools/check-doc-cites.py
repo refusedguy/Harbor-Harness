@@ -2666,7 +2666,7 @@ def check_plugin_guide_usings(
 
     The `Harbor.` prefix is the whole rule. A fenced `using System.Text.Json;`
     is a claim about the BCL and is none of this script's business; a fenced
-    `using Harbor.Ui.Framework.Panels;` is a claim about THIS repository, and
+    `using Harbor.Ui.App.Panels;` is a claim about THIS repository, and
     the repository is the thing being scanned. Prefixing on the root rather
     than on a type name is what keeps ADR-011's 34-foreign-of-62 problem out
     of it: there is no BCL namespace called `Harbor.*`.
@@ -2704,7 +2704,7 @@ def check_plugin_guide_usings(
                 f"plugin. A reader who copies this line gets CS0246. Either the "
                 f"namespace was renamed — the TUI contracts moved from "
                 f"`Harbor.Tui.Abstractions` to `Harbor.Terminal.Abstractions`, "
-                f"and the panel contracts to `Harbor.Ui.Framework.Panels` — or "
+                f"and the panel contracts to `Harbor.Ui.App.Panels` — or "
                 f"the fence is quoting a type that was never in the tree",
                 line_no,
             )
@@ -4214,7 +4214,7 @@ def self_test() -> int:
     # which is itself worth asserting (the last case below).
     #
     # The tree declares BOTH Harbor namespaces the fixtures use. That is the
-    # point of the green case: `Harbor.Ui.Framework.Panels` is only "correct"
+    # point of the green case: `Harbor.Ui.App.Panels` is only "correct"
     # relative to a tree that declares it, and the first draft of this fixture
     # spelled the guide correctly while the fixture tree had neither namespace
     # — so the rule reported it, correctly, and the case failed. A rule that had
@@ -4224,8 +4224,8 @@ def self_test() -> int:
             "namespace Harbor.Abstractions.Plugins;\n"
             "public interface IPlugin { }\n"
         ),
-        "src/Panels/Contracts.cs": (
-            "namespace Harbor.Ui.Framework.Panels;\n"
+        "src/Harbor.Ui.App/Panels/Contracts.cs": (
+            "namespace Harbor.Ui.App.Panels;\n"
             "public interface IPanelRegistry { }\n"
         ),
     }
@@ -4238,7 +4238,7 @@ def self_test() -> int:
     guide_fixed = (
         "# G\n\n```csharp\n"
         "using Harbor.Abstractions.Plugins;\n"
-        "using Harbor.Ui.Framework.Panels;\n"
+        "using Harbor.Ui.App.Panels;\n"
         "```\n"
     )
     base_list_broken = (

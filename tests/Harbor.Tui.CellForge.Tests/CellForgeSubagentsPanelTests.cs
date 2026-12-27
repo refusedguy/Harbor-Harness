@@ -6,14 +6,15 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Ui.App.Navigation;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -129,7 +130,7 @@ public class CellForgeSubagentsPanelTests
         Guid.NewGuid().ToString("N"), sessionId, Now, parts,
         StopReason.Stop, new Usage(0, 0), "m");
 
-    private static PanelContext Ctx(UiState state, PanelServices? services = null) =>
+    private static PanelContext Ctx(HarborUiState state, PanelServices? services = null) =>
         new(state, 120, 40, services);
 
     private static string Joined(object? widget) => widget switch
@@ -139,10 +140,10 @@ public class CellForgeSubagentsPanelTests
         _ => widget.ToString() ?? string.Empty,
     };
 
-    private static UiStore<UiState, AppMsg, TuiEffect> SeededSubagentsStore()
+    private static HarborUiStore SeededSubagentsStore()
     {
-        var store = ChatAppReducer.CreateStore();
-        _ = store.Dispatch(new AppMsg.SeedPanels(
+        var store = HarborAppReducer.CreateStore();
+        _ = store.Dispatch(new HarborAppMsg.SeedPanels(
             ImmutableArray.Create(OverlayIds.Subagents),
             ImmutableDictionary<string, TuiPanelState>.Empty.Add(OverlayIds.Subagents, TuiPanelState.Visible),
             ImmutableDictionary<string, int>.Empty.Add(OverlayIds.Subagents, 48)));

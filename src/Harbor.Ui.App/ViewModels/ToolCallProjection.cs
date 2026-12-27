@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.ViewModels;
 
 /// <summary>
@@ -30,7 +29,7 @@ public static class ToolCallProjection
     /// </summary>
     /// <param name="state">The state snapshot to project.</param>
     /// <param name="target">The observable card collection, updated in place.</param>
-    public static void Reconcile(UiState state, ObservableCollection<ToolCallViewModel> target)
+    public static void Reconcile(HarborUiState state, ObservableCollection<ToolCallViewModel> target)
     {
         ImmutableArray<ToolCallSnapshot> calls = state.Chat.ToolCalls;
 

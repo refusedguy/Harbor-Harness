@@ -52,4 +52,4 @@ global using Harbor.Tools.Builtin;
 global using Harbor.Tools.Mcp;
 global using Harbor.Tui.AnsiPlain;
 global using Harbor.Terminal.Abstractions;
-global using Harbor.Ui.Framework.Panels;
+global using Harbor.Ui.App.Panels;

@@ -2,15 +2,14 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge;
 
 /// <summary>
 ///     Single-slot memo for <see cref="SideBarProjection.ProjectFromStore"/>
 ///     (issue #466).
 ///     <para>
-///         The projection walks <c>UiState.Chat.Sessions</c> to find the active
+///         The projection walks <c>HarborUiState.Chat.Sessions</c> to find the active
 ///         session and then copies the whole list into a fresh array. Both are
 ///         pure functions of the sidebar inputs, and a text delta changes none
 ///         of them — yet the projection ran on every notification, so a
@@ -78,7 +77,7 @@ public sealed class SideBarProjectionCache
     ///     The cached projection when <paramref name="state" /> carries the same
     ///     sidebar inputs, otherwise <c>false</c>.
     /// </summary>
-    public bool TryGet(UiState state, out SideBarState projected)
+    public bool TryGet(HarborUiState state, out SideBarState projected)
     {
         if (_has
             && _sessions.Equals(state.Chat.Sessions)
@@ -99,7 +98,7 @@ public sealed class SideBarProjectionCache
     }
 
     /// <summary>Memoize <paramref name="projected" /> for <paramref name="state" />.</summary>
-    public void Store(UiState state, SideBarState projected)
+    public void Store(HarborUiState state, SideBarState projected)
     {
         _has = true;
         _sessions = state.Chat.Sessions;

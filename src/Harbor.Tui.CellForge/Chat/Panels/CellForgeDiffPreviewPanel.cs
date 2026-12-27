@@ -1,15 +1,15 @@
 using Harbor.Tui.CellForge.Rendering;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
 ///     Cell-native diff-preview panel: recent <c>edit</c> / <c>write</c> /
 ///     <c>read</c> / <c>patch</c> tool calls paired with their results via
-///     <see cref="PanelExtractors.ExtractRecentChanges(UiState, int)"/>.
+///     <see cref="PanelExtractors.ExtractRecentChanges(HarborUiState, int)"/>.
 ///     The list is selectable; Enter opens the selected change as a scrollable
 ///     full-diff detail view and Esc returns to the list.
 /// </summary>

@@ -36,7 +36,7 @@ Harbor.slnx                          (.sln не существует; есть �
 │   ├── Harbor.Providers.Anthropic|OpenAI|Ollama|OpenAiCompatible|Shared/
 │   ├── Harbor.Plugins.{Abstractions..Runtime,Host}/  (8 проектов plugin pipeline)
 │   ├── Harbor.Ipc.{Abstractions,Client,Server,InProcess,Operations}/
-│   ├── Harbor.Terminal.Abstractions/ (контракты TUI: ITuiRenderer, UiState, AppReducer, ViewRegistry, IPanels, …)
+│   ├── Harbor.Terminal.Abstractions/ (контракты TUI: ITuiRenderer, ITuiPlugin, ViewRegistry, …)
 │   ├── Harbor.Tui.{AnsiPlain,CellForge(+.Engine),CellForge.Syntax,CellForge.Prompts,CellForge.Primitives}/
 │   ├── Harbor.Tools.Builtin/        (25 builtin tools в Tools/)
 │   └── … (Telemetry.*, Logging, Extensions, Hosting, CodeGen и др.)
@@ -369,13 +369,13 @@ Harbor следует строгим принципам OOP/SOLID/GoF/FP/ROP/per
 
 | Принцип | Где применять | Эталонные реализации |
 |---|---|---|
-| **S**RP | Все классы | `AppReducer`, `MessageConverter`, `PermissionRuleset` |
+| **S**RP | Все классы | `HarborAppReducer`, `HarborChatReducer`, `MessageConverter`, `PermissionRuleset` |
 | **O**CP | Все switch-dispatch | Strategy-паттерн (`ITool`, `ILlmClient`) |
 | **L**SP | Все interface-impls | `JsonlSessionStore`, `MemorySessionStore`, `SqliteSessionStore` — взаимозаменяемы |
 | **I**SP | Все интерфейсы | `ITool` (8 методов, все нужны) |
 | **D**IP | Все ссылки на модули | Только `Harbor.Abstractions` в зависимостях |
-| **FP** — immutability | Доменные модели | `record Session`, `record AgentMessage`, `record UiState` |
-| **FP** — pure functions | Reducers | `ChatAppReducer.Reduce`, `Pricing.CalculateCost` |
+| **FP** — immutability | Доменные модели | `record Session`, `record AgentMessage`, `record HarborUiState` |
+| **FP** — pure functions | Reducers | `HarborChatReducer.Reduce`, `Pricing.CalculateCost` |
 | **ROP** | Все public APIs что могут ошибиться | `Result<Session>`, `Result<ITool>`, `Result<ProviderId>` |
 | **Perf** — pools | Hot paths | `ArrayPool<byte>`, `StringBuilderPool`, `StringPool.Shared` |
 | **Perf** — frozen | Read-only collections | `FrozenDictionary` после `Freeze()` |
@@ -828,7 +828,7 @@ public void OnMessageEnd(MessageEndEvent e)
 }
 
 // ✅ TEA — single pure reducer
-public static UiState Reduce(UiState state, AgentEvent e) => e switch
+public static HarborUiState Reduce(HarborUiState state, AgentEvent e) => e switch
 {
     MessageEndEvent me => state
         .AddLine(ChatRole.Assistant, me.Message.GetText())
@@ -836,10 +836,10 @@ public static UiState Reduce(UiState state, AgentEvent e) => e switch
     AgentEndEvent => state with { Status = "idle", IsAgentRunning = false },
     _ => state
 };
-// Views just read UiState, no scattered mutations.
+// Views just read HarborUiState, no scattered mutations.
 ```
 
-**Tradeoff**: more allocations (every event creates a new `UiState` via `with`).
+**Tradeoff**: more allocations (every event creates a new `HarborUiState` via `with`).
 Mitigated by `record` value equality + structural sharing.
 
 ---

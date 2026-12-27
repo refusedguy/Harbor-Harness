@@ -3,13 +3,13 @@ using Harbor.Abstractions.Lsp;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.Tui.CellForge;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.Panels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Hosting.Tests;
 
 /// <summary>
@@ -54,7 +54,7 @@ public class PanelServicesCompositionTests
     {
         using var sp = ComposeDefault();
 
-        await Assert.That(sp.GetService<UiStore<UiState, AppMsg, TuiEffect>>()).IsNotNull();
+        await Assert.That(sp.GetService<HarborUiStore>()).IsNotNull();
         await Assert.That(sp.GetService<IPanelRegistry>()).IsNotNull();
         await Assert.That(sp.GetService<ISessionStore>()).IsNotNull();
 
@@ -106,7 +106,7 @@ public class PanelServicesCompositionTests
 
         using var renderer = new CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<CellForgeTuiRenderer>>(),
-            store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>(),
+            store: sp.GetRequiredService<HarborUiStore>(),
             panelServices: PanelServices.FromContainer(sp));
 
         await Assert.That(renderer.PanelDeps).IsNotNull();
@@ -124,7 +124,7 @@ public class PanelServicesCompositionTests
     public async Task CellForgeBackend_DerivesTheBagFromItsOwnInjectedDependencies()
     {
         using var sp = ComposeDefault();
-        var store = sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>();
+        var store = sp.GetRequiredService<HarborUiStore>();
 
         using var renderer = new CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<CellForgeTuiRenderer>>(), store: store);

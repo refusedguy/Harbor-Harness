@@ -1,7 +1,6 @@
 using Harbor.Abstractions.Extensions;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>Opens or focuses the diagnostics panel (Ctrl+P palette action).</summary>
@@ -38,10 +37,10 @@ internal sealed class DiagnosticsCommand : IReplCommand
             || state == TuiPanelState.Hidden;
         if (wasHidden)
         {
-            host.Store.Dispatch(new AppMsg.TogglePanel("diagnostics"));
+            host.Store.Dispatch(new HarborAppMsg.TogglePanel("diagnostics"));
         }
 
-        host.Store.Dispatch(new AppMsg.FocusPanel("diagnostics"));
+        host.Store.Dispatch(new HarborAppMsg.FocusPanel("diagnostics"));
         host.Palette.Model.Hide();
         host.WakeUp();
         return Task.CompletedTask;

@@ -9,7 +9,7 @@ using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Ui.App.Projection;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.App.State;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Rendering;

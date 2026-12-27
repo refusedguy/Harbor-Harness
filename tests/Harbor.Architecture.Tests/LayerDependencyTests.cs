@@ -12,7 +12,6 @@ using Harbor.Storage.Memory;
 using Harbor.Storage.Sqlite;
 using Harbor.Tools.Builtin;
 using Harbor.Tui.AnsiPlain;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Terminal.Abstractions.Renderers;
 // AgentLoop — now lives in Harbor.Application.dll, kept in Harbor.Application.Agents namespace for backward compat
@@ -20,6 +19,7 @@ using Harbor.Terminal.Abstractions.Renderers;
 // Alternative TUI renderers (Spectre/Fullscreen/SpectreTui/TerminalGui/Termina/RazorConsole)
 // moved to contrib/tui in sprint 2 — outside the main solution's layer scope.
 
+using Harbor.Ui.Framework.State;
 namespace Harbor.Architecture.Tests;
 /// <summary>
 ///     Layer-dependency tests — mechanically enforce the layering invariants
@@ -138,7 +138,7 @@ public class LayerDependencyTests
     [Test]
     public async Task UiFrameworkState_ReferencesOnlyAbstractionsFamily()
     {
-        var asm = typeof(UiStore<UiState, AppMsg, TuiEffect>).Assembly;
+        var asm = typeof(FrameworkUiState).Assembly;
         string[] forbidden = NonDomainHarborAssemblies
             .Where(n => n != "Harbor.Abstractions")
             .Append("Harbor.Terminal.Abstractions")

@@ -2,8 +2,7 @@ using System.Text;
 using Harbor.Tui.CellForge.Onboarding;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -141,7 +140,7 @@ public sealed class OverlayModalBarrierTests
 
         var markup = new MarkupOverlay();
         markup.Sync(MarkupOverlayState.Open("/tmp/a.png", "a.png", 10, 10, 0));
-        await Assert.That(markup.HandleKey(Esc()) is ChatAppMsg.CloseMarkup).IsTrue();
+        await Assert.That(markup.HandleKey(Esc()) is HarborAppMsg.CloseMarkup).IsTrue();
 
         var whichKey = new WhichKeyHelpOverlay();
         whichKey.Show();

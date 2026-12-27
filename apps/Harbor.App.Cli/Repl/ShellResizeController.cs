@@ -1,7 +1,7 @@
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Rect = Harbor.Ui.Framework.Rendering.Rect;
 
 namespace Harbor.App.Cli.Repl;

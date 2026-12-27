@@ -5,10 +5,11 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
-using Harbor.Ui.Framework.State;
 using TUnit.Core;
 using Harbor.TestKit;
 
+using Harbor.Ui.App.State;
+using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 // [UX5] #265 — subagent one-line card with live suffix (unanimous competitor

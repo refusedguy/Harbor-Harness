@@ -22,6 +22,8 @@ implementations.
 | `Forking/` | `ISessionForker` and `SessionForked` - narrow port over the core session fork operation. |
 | `Navigation/` | `IWorkspaceCommands` and `OverlayIds` - Harbor workspace command and overlay identifier contracts. |
 | `Strings/` | `UiStrings`, `UiStringsCatalog` and their neutral/Russian resources - the product string catalogue and DI singleton. |
+| `State/` | `HarborUiState`, `TerminalUiState`, `ChatDomainState`, `HarborAppMsg` (+ chat arms), `HarborAppReducer`, `HarborChatReducer`, `HarborEffect`, `HarborEffectHost`, `HarborUiStore`, `ChatKeyMap`, `InputModel`, `StatusBarText`, `ShellStatus`, `AgentReducer`, `SessionReducer`, `TabStripReducer`, `MarkupReducer`, `DiffPreview`, and the session/tool/file-tree/PR state records moved from `Harbor.Ui.Framework.State` in ADR-088 F5b. |
+| `Panels/` | `IPanelRegistry`, `PanelRegistry`, `IPanelProvider`, `TuiPanel`, `TuiPanelPlacement`, `TuiPanelState`, `PanelContext`, `PanelServices`, `ITuiPanelPlugin`, `IFileTreeLoader`, `IPanelSessionGateway` and `HelpKeymap` moved from `Harbor.Ui.Framework.State` in ADR-088 F5b. |
 | `Services/` | `UiStringsRegistration.AddUiStrings`, `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker` - Harbor file-tree loading, git status projection, session status projection and string registration. |
 | `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` plus the plugin, provider, session-list, session-sidebar, session-tree and worktree-jump palette models. |
 | `Projection/` | `IUiProjector`, `DefaultUiProjector`, `IUiViewport`, `UiScreenModel` record hierarchy, `UiRenderedLine`, `StyledSpan`, `StatusProjector`, `StatusBarFacts`, `StatusSegmentOrdering`, `ChatStreamingPresenter`, `PanelRows`, `PanelExtractors`, `PanelDescriptorRegistry`, `SubagentsModel`, `SetupChecklistModel`, `SkillFreshnessModel` and their supporting records - the Harbor-specific projection layer moved from `Harbor.Ui.Framework.Projection` by ADR-088 F3. |
@@ -50,9 +52,11 @@ implementations.
 - `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker`
   own Harbor file-tree demand loading, git status mapping, session git info and
   session status projection.
-- `IUiProjector.Project(UiState, long revision = 0)` / `DefaultUiProjector`, `IUiViewport`,
+- `HarborUiState` (`Ui` + `Chat`), `HarborAppMsg`, `HarborEffect`, `HarborUiStore` and `HarborAppReducer`/`HarborChatReducer` own Harbor's concrete TEA state, reducers and effects; `HarborEffectHost` executes effects over `HarborUiStore`.
+- `PanelRegistry`, `IPanelProvider`, `PanelContext`, `PanelServices` and `ITuiPanelPlugin` own the Harbor panel contracts.
+- `IUiProjector.Project(HarborUiState, long revision = 0)` / `DefaultUiProjector`, `IUiViewport`,
   `UiScreenModel` and the `Harbor.Ui.App.Projection` records own the
-  renderer-agnostic projection of `UiState` into screen, status, panel and
+  renderer-agnostic projection of `HarborUiState` into screen, status, panel and
   streaming-presentation models.
 - `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`,
   `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`,
@@ -92,8 +96,8 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Harbor.Extensions` | Shared guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
 | `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
-| `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>`, Harbor state records and panel contracts |
-| `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>`/`IStateSource<TState>` base used by the Harbor view-models; `IDispatcherAdapter` inherits the source seam |
+| `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>`, reducer/effect contracts and `FrameworkUiState` |
+| `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>`/`IStateSource<TState>` base used by the Harbor view-models; `IDispatcherAdapter<TState>` inherits the source seam |
 | `Harbor.Ui.Framework.Rendering` | `LineDiff` and `UnifiedDiffParser` used by `DiffViewModelBase` |
 
 | Package | Why |
@@ -114,8 +118,11 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
 - `SlashCommandCatalog` remains the single command registry until the ADR-088
   S1 metadata registry unifies help and palette surfaces.
 - Harbor view-model types moved here in ADR-088 F4; the remaining generic
-  `Harbor.Ui.Framework.ViewModels` base and the temporary pre-generic
-  `Harbor.Ui.Framework.State` shapes stay there until F5a rewrites the store.
+  `Harbor.Ui.Framework.ViewModels` base and the generic TEA engine in
+  `Harbor.Ui.Framework.State` stay there.
+- Harbor state, reducers, effects and panel contracts moved here in ADR-088 F5b;
+  F5d will fold `TerminalUiState` workspace fields into `FrameworkUiState` and a
+  Harbor workspace slice, and F6 moves `QuestionFormState` here.
 - The projection layer moved here in ADR-088 F3; the separate
   `Harbor.Ui.Framework.Projection` project is gone and `RgbColor` keeps its
   historical `Harbor.Ui.Framework.Projection` namespace inside `Harbor.DesignSystem`.

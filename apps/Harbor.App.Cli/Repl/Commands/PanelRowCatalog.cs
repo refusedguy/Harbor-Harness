@@ -1,8 +1,7 @@
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Repl.Commands;
 
 /// <summary>One panel row derived from the live registry, settings, and UI state.</summary>
@@ -26,7 +25,7 @@ internal static class PanelRowCatalog
 {
     public static IReadOnlyList<PanelRow> Rows(
         IPanelRegistry? registry,
-        UiState state,
+        HarborUiState state,
         UiSettings? settings = null)
     {
         if (registry is null)

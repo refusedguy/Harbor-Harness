@@ -1,8 +1,7 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Panels;
-using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -16,7 +15,7 @@ public class PanelAdapterLineSplitTests
     private static IReadOnlyList<string> Rows(object? widget) =>
         CellForgePanelAdapter.RenderToRows(
             new TestPanelProvider("lines", "Lines", widget),
-            new PanelContext(new UiState(), 80, 24));
+            new PanelContext(new HarborUiState(), 80, 24));
 
     // Count plus a delimited join pins row order, empty rows and trailing rows.
     private static string Shape(object? widget)

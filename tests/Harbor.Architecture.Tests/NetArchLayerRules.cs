@@ -25,7 +25,6 @@ using Harbor.Storage.Memory;
 using Harbor.Storage.Sqlite;
 using Harbor.Tools.Builtin;
 using Harbor.Tui.AnsiPlain;
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
 using Harbor.Terminal.Abstractions.Renderers;
 using NetArchTest.Rules;
@@ -34,6 +33,7 @@ using NetArchTest.Rules;
 // Alternative TUI renderers moved to contrib/tui in sprint 2 — outside main layer scope.
 using TestResult = NetArchTest.Rules.TestResult;
 
+using Harbor.Ui.Framework.State;
 namespace Harbor.Architecture.Tests;
 /// <summary>
 ///     NetArchTest-based layer dependency rules — mirrors
@@ -179,7 +179,7 @@ public sealed class NetArchLayerRules
     [Test]
     public async Task NetArch_UiFrameworkState_DoesNotDependOn_Application_Or_Infrastructure()
     {
-        var types = Types.InAssembly(typeof(UiStore<UiState, AppMsg, TuiEffect>).Assembly);
+        var types = Types.InAssembly(typeof(FrameworkUiState).Assembly);
         var result = types
             .Should()
             .NotHaveDependencyOn("Harbor.Plugins.Runtime")
@@ -507,7 +507,7 @@ public sealed class NetArchLayerRules
         var assemblies = new[]
         {
             typeof(Session).Assembly,
-            typeof(UiStore<UiState, AppMsg, TuiEffect>).Assembly,
+            typeof(FrameworkUiState).Assembly,
             typeof(AgentLoop).Assembly, // Harbor.Application.dll
             typeof(InMemoryMcpRegistry).Assembly, // Harbor.Registries.dll
             typeof(PluginHost).Assembly,

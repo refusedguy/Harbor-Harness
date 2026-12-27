@@ -5,12 +5,12 @@ using Harbor.Abstractions.Models;
 using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.TestKit;
 using Harbor.Ui.Framework.Services;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using TUnit.Core;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

@@ -189,7 +189,7 @@ internal static class CliInfrastructure
         services.GetService<ITokenTracker>(),
         services.GetService<Harbor.Hosting.PluginReloadService>(),
         services.GetService<IProviderHealthCheck>(),
-        services.GetService<Harbor.Ui.Framework.Panels.IPanelRegistry>(),
+        services.GetService<Harbor.Ui.App.Panels.IPanelRegistry>(),
         services.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>(),
         services.GetService<Harbor.Abstractions.Git.IGitQuery>())
     {

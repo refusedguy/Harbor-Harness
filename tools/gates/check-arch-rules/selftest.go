@@ -319,7 +319,7 @@ func selfTestRun(tableRules []compiledTableRule) int {
 		matched && id == "TOKEN-CELL-HAND-SPELLED-IN-XAML",
 		fmt.Sprintf("matched=%v id=%s", matched, id))
 	homeLine := `        if (tokens < 1_000_000) return $"{(tokens / 1000.0).ToString("F1", CultureInfo.InvariantCulture)}K";`
-	homeHits := tokenParseCode("src/Harbor.Ui.Framework.State/State/StatusBarText.cs", homeLine+"\n")
+	homeHits := tokenParseCode("src/Harbor.Ui.App/State/StatusBarText.cs", homeLine+"\n")
 	otherHits := tokenParseCode("src/Synthetic/Other.cs", homeLine+"\n")
 	check("token-cell line-precise home excuses its line in its file only",
 		len(homeHits) == 0 && len(otherHits) == 1,

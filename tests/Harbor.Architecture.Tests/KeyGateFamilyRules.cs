@@ -225,11 +225,11 @@ using System.Text.RegularExpressions;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Architecture.Tests;
 
 /// <summary>Which of the three families a key-gate site belongs to.</summary>
@@ -320,7 +320,7 @@ public class KeyGateFamilyRules
         // list: ChatKeyMap.Resolve turns an unmatched printable rune into
         // ChatAction.Char, i.e. it is the place the tree decides "this is
         // text". It is a buffer site by the same test as the composer.
-        new("ChatKeyMap", KeyGateFamily.Buffer, "src/Harbor.Ui.Framework.State/State/ChatKeyMap.cs"),
+        new("ChatKeyMap", KeyGateFamily.Buffer, "src/Harbor.Ui.App/State/ChatKeyMap.cs"),
 
         // ---- COMMAND: no buffer; runes navigate or vote ------------------------
         new("QuestionFormView(option rows)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Widgets/QuestionFormView.cs"),
@@ -412,12 +412,12 @@ public class KeyGateFamilyRules
         // nature: empty, it admits nothing — so Command, not Buffer.
         new("BindingsMap(scope)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Engine/Input/BindingsMap.cs"),
 
-        // TabStripReducer.ActivateSlotFromKey (#1173, moved from ChatAppReducer
+        // TabStripReducer.ActivateSlotFromKey (#1173, moved from HarborChatReducer
         // by the #95 tab-strip extract — the forwarder left behind takes the
         // key but no longer judges the rune): the Ctrl+digit quick-slot path
         // judges the pressed rune (1-9 focus the Nth tab). No buffer anywhere
         // on this path — the rune navigates — so Command.
-        new("TabStripReducer(slot digit)", KeyGateFamily.Command, "src/Harbor.Ui.Framework.State/Tabs/TabStripReducer.cs"),
+        new("TabStripReducer(slot digit)", KeyGateFamily.Command, "src/Harbor.Ui.App/State/TabStripReducer.cs"),
 
         // ReplInputLoop's two palette chords (#857 added ctrl+j beside the
         // existing ctrl+p). Neither holds a text buffer and both require an
@@ -788,8 +788,8 @@ public class KeyGateFamilyRules
     [Test]
     public async Task The_Formerly_Ungated_Panels_Choose_The_Buffer_Gate()
     {
-        var store = ChatAppReducer.CreateStore();
-        _ = store.Dispatch(new AppMsg.FocusPanel("help"));
+        var store = HarborAppReducer.CreateStore();
+        _ = store.Dispatch(new HarborAppMsg.FocusPanel("help"));
         var ctx = new PanelContext(store.State, 80, 24, new PanelServices { Store = store });
 
         await Assert.That(new CellForgeHelpPanel().OnKey(UiKey.ForChar('?'), ctx)).IsTrue()
@@ -1104,7 +1104,7 @@ public class KeyGateFamilyRules
     {
         "src/Harbor.Ui.Framework.Rendering/Input/KeyEvent.cs",
         "src/Harbor.Ui.Framework.Rendering/Input/KeyEventMapper.cs",
-        "src/Harbor.Ui.Framework.State/State/KeyEventAdapter.cs",
+        "src/Harbor.Ui.App/State/KeyEventAdapter.cs",
         "src/Harbor.Ui.Framework.State/State/UiKey.cs",
         "src/Harbor.Tui.CellForge.Engine/Input/KeyEvent.cs",
         "src/Harbor.Tui.CellForge.Engine/Input/KeyCode.cs",

@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using System.IO;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
@@ -146,7 +146,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
                 if (current.Entry.IsDirectory)
                 {
                     bool wasExpanded = ctx.State.Ui.IsFileTreeNodeExpanded(Id, current.Entry.FullPath);
-                    _ = store.Dispatch(new AppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
+                    _ = store.Dispatch(new HarborAppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
                     if (!wasExpanded
                         && current.Entry.ChildEntries.IsEmpty
                         && ctx.Deps.FileTrees is not null)
@@ -154,14 +154,14 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
                         // The loader walks expanded directories on demand; drop
                         // the settled snapshot so the next frame reloads with
                         // the new expansion set and fills this node's children.
-                        _ = store.Dispatch(new AppMsg.InvalidateFileTree(Id));
+                        _ = store.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
                     }
                 }
                 else
                 {
                     string existing = ctx.State.Ui.Input.Text;
                     string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
-                    _ = store.Dispatch(new AppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
+                    _ = store.Dispatch(new HarborAppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
                 }
             }
 
@@ -178,7 +178,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
             string currentDir = ctx.State.Ui.ResolvePanelDirectory(Id);
             if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent && ctx.Deps.Store is { } store)
             {
-                _ = store.Dispatch(new AppMsg.SetPanelDirectory(Id, parent));
+                _ = store.Dispatch(new HarborAppMsg.SetPanelDirectory(Id, parent));
             }
 
             return true;
@@ -188,7 +188,7 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
         {
             if (ctx.Deps.Store is { } store)
             {
-                _ = store.Dispatch(new AppMsg.InvalidateFileTree(Id));
+                _ = store.Dispatch(new HarborAppMsg.InvalidateFileTree(Id));
             }
 
             _cursor.Write(ctx, 0);

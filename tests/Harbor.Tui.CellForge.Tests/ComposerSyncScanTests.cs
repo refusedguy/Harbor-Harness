@@ -2,9 +2,9 @@ using System.Collections.Immutable;
 using Harbor.Terminal.Abstractions.ViewModels;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -277,7 +277,7 @@ public class ComposerSyncScanTests
         new ChatHistoryViewModel(),
         new InputViewModel());
 
-    private static UiState State(string draft) => new()
+    private static HarborUiState State(string draft) => new()
     {
         Ui = TerminalUiState.Empty with { Input = TextModel(draft) }
     };

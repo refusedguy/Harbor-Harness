@@ -1,5 +1,5 @@
-using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Platform-agnostic contract for binding the active chat view-model
@@ -17,5 +17,5 @@ public interface IChatViewBinder
     ///     <c>ObservableCollection</c>s bound to the view.
     /// </summary>
     /// <param name="store">The new session's UiStore.</param>
-    public void Rebind(UiStore<UiState, AppMsg, TuiEffect> store);
+    public void Rebind(HarborUiStore store);
 }

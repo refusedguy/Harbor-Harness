@@ -2,8 +2,7 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -44,8 +43,8 @@ internal static class WidgetFixtures
         return panel;
     }
 
-    internal static UiState StateWithLines(params ChatLine[] lines) =>
-        new UiState
+    internal static HarborUiState StateWithLines(params ChatLine[] lines) =>
+        new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -53,8 +52,8 @@ internal static class WidgetFixtures
             },
         };
 
-    internal static UiState StateWithDiagnostics(params DiagnosticIssue[] issues) =>
-        new UiState
+    internal static HarborUiState StateWithDiagnostics(params DiagnosticIssue[] issues) =>
+        new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -62,8 +61,8 @@ internal static class WidgetFixtures
             },
         };
 
-    internal static UiState StateWithSessions(params SessionInfo[] sessions) =>
-        new UiState
+    internal static HarborUiState StateWithSessions(params SessionInfo[] sessions) =>
+        new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -71,7 +70,7 @@ internal static class WidgetFixtures
             },
         };
 
-    internal static UiState StateWithSessions(ImmutableArray<SessionInfo> sessions, SessionId? active) =>
+    internal static HarborUiState StateWithSessions(ImmutableArray<SessionInfo> sessions, SessionId? active) =>
         new()
         {
             Chat = ChatDomainState.Empty with
@@ -81,8 +80,8 @@ internal static class WidgetFixtures
             },
         };
 
-    internal static UiState StateWithActive(string activeSessionId) =>
-        new UiState
+    internal static HarborUiState StateWithActive(string activeSessionId) =>
+        new HarborUiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -90,7 +89,7 @@ internal static class WidgetFixtures
             },
         };
 
-    internal static UiState StateWithPrComments(params PrCommentCard[] cards) =>
+    internal static HarborUiState StateWithPrComments(params PrCommentCard[] cards) =>
         new()
         {
             Ui = TerminalUiState.Empty with

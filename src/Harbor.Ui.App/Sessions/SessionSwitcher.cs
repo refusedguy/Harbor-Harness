@@ -2,8 +2,8 @@ using System.Collections.Immutable;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
-using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Handles session-switching logic: bind the agent + replay persisted
@@ -65,7 +65,7 @@ public sealed class SessionSwitcher
     ///     the switcher just populates it.
     /// </param>
     /// <returns>True on success, false on failure.</returns>
-    public async Task<bool> OpenAsync(Session session, UiStore<UiState, AppMsg, TuiEffect> targetStore)
+    public async Task<bool> OpenAsync(Session session, HarborUiStore targetStore)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(targetStore);
 
@@ -85,7 +85,7 @@ public sealed class SessionSwitcher
         _agent.Initialize(session, agentDef);
 
         // #89: hydrate-then-swap — build the replayed lines off to the side
-        // and swap them in with a SINGLE AppMsg (one reducer transition, one
+        // and swap them in with a SINGLE HarborAppMsg (one reducer transition, one
         // store CAS) instead of Reset + BindSession + N×AppendLine, whose N+2
         // separate transitions let a background agent event interleave
         // mid-replay and corrupt the transcript order.
@@ -109,7 +109,7 @@ public sealed class SessionSwitcher
         // The status travels with the hydration: it is the core's own answer
         // for this session, and re-deriving one from the replayed lines is the
         // #687 defect on the switch path.
-        targetStore.Dispatch(new ChatAppMsg.HydrateSession(
+        targetStore.Dispatch(new HarborAppMsg.HydrateSession(
             session.Model, session.ProviderId, session.Agent, lines.ToImmutable(), session.Status));
 
         _logger.LogInformation("Opened session {Id}, dir={Dir}, replayed {Count} messages",

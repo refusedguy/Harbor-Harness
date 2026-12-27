@@ -40,7 +40,7 @@ internal sealed record CellForgeOptionalServices(
     ITokenTracker? Tokens,
     Harbor.Hosting.PluginReloadService? PluginReload,
     IProviderHealthCheck? HealthCheck,
-    Harbor.Ui.Framework.Panels.IPanelRegistry? PanelRegistry,
+    Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry,
     Harbor.Application.Diagnostics.DiagnosticsAggregator? DiagnosticsAggregator,
     // #857: the worktree column of the /jump palette. Null in test doubles and
     // in a host that registered no query — the command then lists sessions
@@ -62,11 +62,11 @@ internal sealed record CellForgeOptionalServices(
     public Harbor.App.Cli.Update.UpdateService? UpdateService { get; init; }
 
     /// <summary>Directory lister behind the file-tree panel; null shows the honest unavailable state.</summary>
-    public Harbor.Ui.Framework.Panels.IFileTreeLoader? FileTrees { get; init; }
+    public Harbor.Ui.App.Panels.IFileTreeLoader? FileTrees { get; init; }
 
     /// <summary>Shared ILogger ring buffer behind the logs panel; null shows the honest unavailable state.</summary>
     public Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? Diagnostics { get; init; }
 
     /// <summary>Live session projection for panel rows / open action; null lets the runner adapt its switch manager.</summary>
-    public Harbor.Ui.Framework.Panels.IPanelSessionGateway? PanelSessions { get; init; }
+    public Harbor.Ui.App.Panels.IPanelSessionGateway? PanelSessions { get; init; }
 }

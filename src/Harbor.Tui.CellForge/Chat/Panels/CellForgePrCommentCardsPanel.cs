@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
 using System.Text;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
@@ -28,7 +28,7 @@ namespace Harbor.Tui.CellForge.Panels;
 ///         tokenizer is the single place that decides what a code line is.
 ///     </para>
 ///     <para>
-///         Cursor lives in <c>UiState.Ui.PanelCursors</c> (TEA, #360); the
+///         Cursor lives in <c>HarborUiState.Ui.PanelCursors</c> (TEA, #360); the
 ///         provider-local fallback covers only the null-store degraded path.
 ///         Expansion is view-local instance state, like
 ///         <c>AssistantMarkdownBlock.IsExpanded</c>, and render-thread only.
@@ -93,7 +93,7 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
             // the focused card's file:line from state and opens it with `read`.
             if (cards.Length > 0 && ctx.Deps.Store is { } store)
             {
-                _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.Submit, UiKey.ForChar('\r')));
+                _ = store.Dispatch(new HarborAppMsg.KeyInput(ChatAction.Submit, UiKey.ForChar('\r')));
             }
 
             return true;
@@ -153,7 +153,7 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
     {
         if (ctx.Deps.Store is { } store)
         {
-            _ = store.Dispatch(new AppMsg.SetPanelCursor("pr-comment-cards", next));
+            _ = store.Dispatch(new HarborAppMsg.SetPanelCursor("pr-comment-cards", next));
         }
     }
 

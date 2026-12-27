@@ -6,9 +6,9 @@ using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -30,7 +30,7 @@ public class LastTabCloseTests
 
         using var rig = ReplTestRig.Create(sessionStore: store, session: old);
         rig.Bridge.AppendSystemLine("old tab transcript");
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create(old.Id), old.Title)));
 
         rig.Runner.Tabs.CloseFocusedTab();
@@ -60,7 +60,7 @@ public class LastTabCloseTests
         Session old = (await store.CreateAsync("/tmp", "code", "test", "test-model")).Value;
 
         using var rig = ReplTestRig.Create(sessionStore: store, session: old);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create(old.Id), old.Title)));
         rig.TestAgent!.SetRunning(true);
 
@@ -78,7 +78,7 @@ public class LastTabCloseTests
         Session old = (await store.CreateAsync("/tmp", "code", "test", "test-model")).Value;
 
         using var rig = ReplTestRig.Create(sessionStore: store, session: old);
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create(old.Id), old.Title)));
 
         var ctrlW = new KeyEvent(

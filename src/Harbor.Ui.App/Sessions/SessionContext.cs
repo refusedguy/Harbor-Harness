@@ -1,7 +1,6 @@
 using Harbor.Abstractions.Models;
 using Harbor.Ui.App.ViewModels;
-using Harbor.Ui.Framework.State;
-
+using Harbor.Ui.App.State;
 namespace Harbor.Ui.App.Sessions;
 /// <summary>
 ///     Per-session context — holds the session's UiStore (chat state),
@@ -16,13 +15,13 @@ public sealed class SessionContext
     public SessionContext(Session session)
     {
         Session = session;
-        Store = ChatAppReducer.CreateStore();
+        Store = HarborAppReducer.CreateStore();
     }
     /// <summary>The session record.</summary>
     public Session Session { get; set; }
 
     /// <summary>Per-session UiStore — chat state for THIS session only.</summary>
-    public UiStore<UiState, AppMsg, TuiEffect> Store { get; }
+    public HarborUiStore Store { get; }
 
     /// <summary>Current status — idle/working/done/error.</summary>
     public SessionStatus Status { get; set; } = SessionStatus.Idle;

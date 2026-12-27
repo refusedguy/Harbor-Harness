@@ -2,13 +2,13 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
 using EngineInput = Harbor.Tui.CellForge.Input;
 
+using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -63,7 +63,7 @@ public sealed class ShellMouseInteractionTests
         _ = rig.Runner.SettingsFlow.Controller.Update(UiSettings.Default.WithShellPreset("top"));
         foreach (string id in ids)
         {
-            _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+            _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
                 new SessionTab(SessionId.Create(id), "Tab " + id)));
         }
 
@@ -381,9 +381,9 @@ public sealed class ShellMouseInteractionTests
     {
         using var rig = ReplTestRig.Create();
         rig.Runner.Tabs.WireScreenActions();
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create("tab-a"), "Alpha")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(
+        _ = rig.Runner._replStore.Dispatch(new HarborAppMsg.OpenTab(
             new SessionTab(SessionId.Create("tab-b"), "Beta")));
 
         var tabs = rig.Screen.Tabs!;

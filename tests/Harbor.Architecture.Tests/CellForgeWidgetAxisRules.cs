@@ -460,8 +460,8 @@ internal static partial class CellForgeSeamProbe
     ///         outside CellForge — but every one is a different thing.
     ///         <c>new LlmTextBlock(</c> and <c>new MdBlock(</c> are message and
     ///         markdown content; <c>new UiMessageBlock(</c> is a projection record;
-    ///         <c>new AppMsg.TogglePanel(</c> is a nested record, and the
-    ///         <c>TogglePanel</c> suffix is the tail of <c>AppMsg</c>'s nested
+    ///         <c>new HarborAppMsg.TogglePanel(</c> is a nested record, and the
+    ///         <c>TogglePanel</c> suffix is the tail of <c>HarborAppMsg</c>'s nested
     ///         type, not a widget; <c>ShowPlaceholderOverlay</c> is a private
     ///         nested class in the desktop locators. None of them is a terminal
     ///         widget, and a rule that reported 21 findings on day one would be
@@ -871,7 +871,7 @@ public sealed class CellForgeWidgetAxisRules
                 + "`new Harbor.Tui.<other>…(BorderPanel|Panel|Widget|Block|Overlay)(`, the shape a foreign "
                 + "widget takes. The Harbor.Tui qualifier is what keeps this from firing on the 21 "
                 + "same-suffix constructions elsewhere in the product (LlmTextBlock, MdBlock, UiMessageBlock, "
-                + "AppMsg.TogglePanel, ShowPlaceholderOverlay) — none of which is a terminal widget. "
+                + "HarborAppMsg.TogglePanel, ShowPlaceholderOverlay) — none of which is a terminal widget. "
                 + "Offenders: " + (offenders.Count == 0 ? "(none)" : string.Join(", ", offenders)));
 
         await Assert.That(CellForgeSeamProbe.WidgetSuffixAlternation)

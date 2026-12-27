@@ -11,10 +11,12 @@
 //      gone, and generic Rendering no longer declares those types or references
 //      Harbor.Abstractions.Contracts.
 //   2. PRIMITIVES STAY PLAIN — the moved widget sources receive projected
-//      view data and callbacks; they do not read the store, projection, IPC,
-//      hosting, storage or provider assemblies directly.
+//      view data and callbacks (including the plain QuestionFormState
+//      snapshot that ADR-088 F5b moved to Harbor.Ui.App.State); they do not
+//      read store/reducer types, projection, IPC, hosting, storage or provider
+//      assemblies directly.
 //   3. STORE ADAPTER / SCREEN-MODEL SEAM — CellForge already owns the store
-//      adapter seam (IProjector<UiState>, ChatScreenProjector,
+//      adapter seam (IProjector<HarborUiState>, ChatScreenProjector,
 //      GenericScreenProjector) and the screen-model viewport adapter
 //      (CellForgeViewport : IUiViewport); generic Rendering owns none of it.
 //
@@ -54,9 +56,11 @@ internal static class CellForgeWidgetLayerProbe
 
     private static readonly Regex StoreOrDomainReference = new(
         @"\b(?:"
-        + @"Harbor\.Ui\.App(?:\.[A-Za-z_]\w*)*|Harbor\.Ipc(?:\.[A-Za-z_]\w*)*|"
+        + @"Harbor\.Ui\.App(?!\.State\b)(?:\.[A-Za-z_]\w*)*|Harbor\.Ipc(?:\.[A-Za-z_]\w*)*|"
         + @"Harbor\.Application|Harbor\.Hosting|Harbor\.Storage(?:\.[A-Za-z_]\w*)*|"
         + @"Harbor\.Providers(?:\.[A-Za-z_]\w*)*|Harbor\.Tools(?:\.[A-Za-z_]\w*)*|"
+        + @"HarborUiStore|HarborUiState|HarborAppMsg|HarborAppReducer|HarborChatReducer\w*|HarborEffect\w*|"
+        + @"ChatDomainState|TerminalUiState|FileTreeSnapshot|PrCommentCard|"
         + @"IHarborClient|IFrameSource|UiStore|UiState"
         + @")\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -102,8 +106,8 @@ internal static class CellForgeWidgetLayerProbe
     {
         string code = SourceScan.StripComments(rawSource);
         return Regex.IsMatch(code, @"\binterface\s+IProjector\s*<\s*in\s+TState\s*>", RegexOptions.CultureInvariant)
-            || Regex.IsMatch(code, @"\bclass\s+ChatScreenProjector\s*:\s*IProjector\s*<\s*UiState\s*>", RegexOptions.CultureInvariant)
-            || Regex.IsMatch(code, @"\bclass\s+GenericScreenProjector\s*:\s*IProjector\s*<\s*UiState\s*>", RegexOptions.CultureInvariant)
+            || Regex.IsMatch(code, @"\bclass\s+ChatScreenProjector\s*:\s*IProjector\s*<\s*HarborUiState\s*>", RegexOptions.CultureInvariant)
+            || Regex.IsMatch(code, @"\bclass\s+GenericScreenProjector\s*:\s*IProjector\s*<\s*HarborUiState\s*>", RegexOptions.CultureInvariant)
             || Regex.IsMatch(code, @"\bclass\s+CellForgeViewport\s*:\s*IUiViewport\b", RegexOptions.CultureInvariant);
     }
 }
@@ -229,12 +233,12 @@ public sealed class CellForgeWidgetLayerRules
                 File.ReadAllText(Path.Combine(
                     RepoPaths.RepoRoot!,
                     "src/Harbor.Tui.CellForge/Chat/Projection/ScreenProjectors.cs"))))
-            .IsTrue().Because("CellForge must own the store adapter seam IProjector<UiState>");
+            .IsTrue().Because("CellForge must own the store adapter seam IProjector<HarborUiState>");
         await Assert.That(CellForgeWidgetLayerProbe.DeclaresStoreAdapterSeam(
                 File.ReadAllText(Path.Combine(
                     RepoPaths.RepoRoot!,
                     "src/Harbor.Tui.CellForge/Generic/GenericScreenProjector.cs"))))
-            .IsTrue().Because("GenericScreenProjector must implement IProjector<UiState>");
+            .IsTrue().Because("GenericScreenProjector must implement IProjector<HarborUiState>");
         await Assert.That(CellForgeWidgetLayerProbe.DeclaresStoreAdapterSeam(
                 File.ReadAllText(Path.Combine(
                     RepoPaths.RepoRoot!,
@@ -243,7 +247,7 @@ public sealed class CellForgeWidgetLayerRules
 
         await Assert.That(rendering.Any(s => CellForgeWidgetLayerProbe.DeclaresStoreAdapterSeam(s.Source))).IsFalse()
             .Because("generic Rendering is a leaf and must not own a store adapter or screen-model viewport");
-        await Assert.That(cellForgeCode.Contains("IProjector<UiState>", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(cellForgeCode.Contains("IProjector<HarborUiState>", StringComparison.Ordinal)).IsTrue();
     }
 
     [Test]
@@ -266,6 +270,12 @@ public sealed class CellForgeWidgetLayerRules
         await Assert.That(CellForgeWidgetLayerProbe.ReferencesStoreOrDomain(
                 "using Harbor.Ui.Framework.State;\npublic sealed class Widget { public string Text { get; init; } = \"UiState\"; }"))
             .IsFalse().Because("plain data, immutable snapshots, strings and comments are allowed in the primitive layer");
+        await Assert.That(CellForgeWidgetLayerProbe.ReferencesStoreOrDomain(
+                "using Harbor.Ui.App.State;\npublic sealed class Widget { public QuestionFormState? Snapshot { get; init; } }"))
+            .IsFalse().Because("the plain QuestionFormState data models moved to Harbor.Ui.App.State are widget view data");
+        await Assert.That(CellForgeWidgetLayerProbe.ReferencesStoreOrDomain(
+                "using Harbor.Ui.App.State;\nvar store = new HarborUiStore(...);"))
+            .IsTrue().Because("a widget reading the Harbor store types violates the primitive boundary");
 
         // Seam detector: fires on the real adapter shape, quiet on a plain data record.
         await Assert.That(CellForgeWidgetLayerProbe.DeclaresStoreAdapterSeam(
