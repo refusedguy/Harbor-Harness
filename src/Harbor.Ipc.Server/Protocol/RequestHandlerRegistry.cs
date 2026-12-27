@@ -146,12 +146,12 @@ public sealed class RequestHandlerRegistry
         IApprovalCoordinator? coordinator = null,
         HarborDaemonOperations? operations = null)
     {
-        operations ??= new HarborDaemonOperations(
+        operations ??= HarborDaemonOperations.CreateMinimal(
             agent,
             agents,
             sessions,
             providers,
-            coordinator: coordinator);
+            coordinator);
 
         RequestHandlerEntry[] entries =
         [

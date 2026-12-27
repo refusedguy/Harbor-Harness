@@ -101,12 +101,12 @@ public sealed class InProcessHarborClient : IHarborClient
         _eventBus = eventBus;
         _logger = logger;
         _coordinator = coordinator;
-        _operations = operations ?? new HarborDaemonOperations(
+        _operations = operations ?? HarborDaemonOperations.CreateMinimal(
             agent,
             agents,
             sessionStore,
             providers,
-            coordinator: coordinator);
+            coordinator);
 
         _eventBusSubscription = _eventBus.Subscribe(OnEventBusEventAsync);
     }

@@ -1,5 +1,13 @@
 namespace Harbor.Ipc.Protocol;
 
+internal static class OperationResponses
+{
+    internal static HarborResponse From<T>(HarborRequest request, Result<T> result, Func<T, byte[]> serialize)
+        => result.IsSuccess
+            ? new OkResponse { RequestId = request.RequestId, Payload = serialize(result.Value) }
+            : new ErrorResponse { RequestId = request.RequestId, Message = result.Error };
+}
+
 // ── Run ──────────────────────────────────────────────────────────────────────
 
 /// <summary>Handles <see cref="BindSessionRequest" />: take the lease, bind the session, return the descriptor.</summary>
@@ -25,21 +33,28 @@ internal sealed class BindSessionRequestHandler(
         Result<SessionBinding> result = await operations
             .BindSessionAsync(request.SessionId, request.AgentName, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            binding => new OkResponse
+        return result.IsSuccess
+            ? new OkResponse
             {
                 RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(binding, ct),
-            },
-            error =>
-            {
-                if (!string.IsNullOrEmpty(context.ClientId) && previousOwner is null)
-                {
-                    leases.Release(request.SessionId, context.ClientId!);
-                }
+                Payload = WireCodec.SerializeDomain(result.Value, ct),
+            }
+            : BindFailure(request, context, previousOwner, leases, result.Error);
+    }
 
-                return new ErrorResponse { RequestId = request.RequestId, Message = error };
-            });
+    private static HarborResponse BindFailure(
+        BindSessionRequest request,
+        RequestContext context,
+        string? previousOwner,
+        SessionLeaseRegistry leases,
+        string error)
+    {
+        if (!string.IsNullOrEmpty(context.ClientId) && previousOwner is null)
+        {
+            leases.Release(request.SessionId, context.ClientId!);
+        }
+
+        return new ErrorResponse { RequestId = request.RequestId, Message = error };
     }
 }
 
@@ -53,9 +68,9 @@ internal sealed class SteerAgentRequestHandler(HarborDaemonOperations operations
         CancellationToken ct)
     {
         Result result = await operations.SteerAsync(request.SessionId, request.Message, ct).ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            () => new OkResponse { RequestId = request.RequestId },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return result.IsSuccess
+            ? new OkResponse { RequestId = request.RequestId }
+            : new ErrorResponse { RequestId = request.RequestId, Message = result.Error };
     }
 }
 
@@ -72,13 +87,7 @@ internal sealed class ListSessionsPageRequestHandler(HarborDaemonOperations oper
     {
         var query = new SessionListQuery(request.Limit, request.Cursor, request.ProjectId);
         Result<SessionPage> result = await operations.ListSessionsPageAsync(query, ct).ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            page => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = SessionPageCodec.Serialize(page, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, page => SessionPageCodec.Serialize(page, ct));
     }
 }
 
@@ -94,13 +103,7 @@ internal sealed class GetSessionStatsRequestHandler(HarborDaemonOperations opera
         Result<SessionStatsInfo> result = await operations
             .GetSessionStatsAsync(request.SessionId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            stats => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = SessionStatsCodec.Serialize(stats, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, stats => SessionStatsCodec.Serialize(stats, ct));
     }
 }
 
@@ -116,13 +119,7 @@ internal sealed class GetSessionTreeRequestHandler(HarborDaemonOperations operat
         Result<SessionTreeResult> result = await operations
             .GetSessionTreeAsync(request.SessionId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            tree => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = SessionTreeCodec.Serialize(tree, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, tree => SessionTreeCodec.Serialize(tree, ct));
     }
 }
 
@@ -138,13 +135,7 @@ internal sealed class ForkSessionRequestHandler(HarborDaemonOperations operation
         Result<Session> result = await operations
             .ForkSessionAsync(request.SessionId, request.MessageId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            session => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(session, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, session => WireCodec.SerializeDomain(session, ct));
     }
 }
 
@@ -160,13 +151,7 @@ internal sealed class RewindSessionRequestHandler(HarborDaemonOperations operati
         Result<int> result = await operations
             .RewindSessionAsync(request.SessionId, request.MessageId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            removed => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(removed, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, removed => WireCodec.SerializeDomain(removed, ct));
     }
 }
 
@@ -182,13 +167,7 @@ internal sealed class RetitleSessionRequestHandler(HarborDaemonOperations operat
         Result<Session> result = await operations
             .RetitleSessionAsync(request.SessionId, request.Title, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            session => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(session, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, session => WireCodec.SerializeDomain(session, ct));
     }
 }
 
@@ -204,13 +183,7 @@ internal sealed class SearchSessionsRequestHandler(HarborDaemonOperations operat
         Result<IReadOnlyList<Session>> result = await operations
             .SearchSessionsAsync(request.Query, request.Limit, request.ProjectId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            sessions => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(sessions, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, sessions => WireCodec.SerializeDomain(sessions, ct));
     }
 }
 
@@ -226,13 +199,8 @@ internal sealed class GetTranscriptRequestHandler(HarborDaemonOperations operati
         Result<SessionTranscriptResult> result = await operations
             .GetTranscriptAsync(request.SessionId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            transcript => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = SessionTranscriptCodec.Serialize(transcript, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(
+            request, result, transcript => SessionTranscriptCodec.Serialize(transcript, ct));
     }
 }
 
@@ -248,13 +216,7 @@ internal sealed class GetSettingsRequestHandler(HarborDaemonOperations operation
         CancellationToken ct)
     {
         Result<HarborSettings> result = await operations.GetSettingsAsync(ct).ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            settings => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(settings, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, settings => WireCodec.SerializeDomain(settings, ct));
     }
 }
 
@@ -277,13 +239,7 @@ internal sealed class UpdateSettingsRequestHandler(HarborDaemonOperations operat
             request.EnabledSkills,
             request.PermissionsJson);
         Result<HarborSettings> result = await operations.UpdateSettingsAsync(patch, ct).ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            settings => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(settings, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, settings => WireCodec.SerializeDomain(settings, ct));
     }
 }
 
@@ -297,13 +253,7 @@ internal sealed class GetAuthStatusRequestHandler(HarborDaemonOperations operati
         CancellationToken ct)
     {
         Result<AuthStatusSnapshot> result = await operations.GetAuthStatusAsync(ct).ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            snapshot => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = AuthStatusCodec.Serialize(snapshot, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, snapshot => AuthStatusCodec.Serialize(snapshot, ct));
     }
 }
 
@@ -319,13 +269,7 @@ internal sealed class SetProviderApiKeyRequestHandler(HarborDaemonOperations ope
         Result<ProviderAuthStatusInfo> result = await operations
             .SetProviderApiKeyAsync(request.ProviderId, request.ApiKey, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            status => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(status, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, status => WireCodec.SerializeDomain(status, ct));
     }
 }
 
@@ -341,13 +285,7 @@ internal sealed class ClearProviderApiKeyRequestHandler(HarborDaemonOperations o
         Result<ProviderAuthStatusInfo> result = await operations
             .ClearProviderApiKeyAsync(request.ProviderId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            status => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(status, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, status => WireCodec.SerializeDomain(status, ct));
     }
 }
 
@@ -363,13 +301,7 @@ internal sealed class TestProviderRequestHandler(HarborDaemonOperations operatio
         Result<ProviderTestResult> result = await operations
             .TestProviderAsync(request.ProviderId, ct)
             .ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            test => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(test, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, test => WireCodec.SerializeDomain(test, ct));
     }
 }
 
@@ -392,12 +324,6 @@ internal sealed class GetPanelDataRequestHandler(HarborDaemonOperations operatio
             request.Limit,
             request.ArgsJson);
         Result<PanelDataResult> result = await operations.QueryPanelDataAsync(query, ct).ConfigureAwait(false);
-        return result.Match<HarborResponse>(
-            data => new OkResponse
-            {
-                RequestId = request.RequestId,
-                Payload = WireCodec.SerializeDomain(data, ct),
-            },
-            error => new ErrorResponse { RequestId = request.RequestId, Message = error });
+        return OperationResponses.From(request, result, data => WireCodec.SerializeDomain(data, ct));
     }
 }

@@ -84,6 +84,18 @@ public sealed partial class HarborDaemonOperations
         _logPanel = logPanel;
     }
 
+    /// <summary>
+    ///     Construct the shared operations over core daemon services only, for
+    ///     minimal hosts that do not reference the optional daemon integrations.
+    /// </summary>
+    public static HarborDaemonOperations CreateMinimal(
+        IAgent agent,
+        IAgentRegistry agents,
+        ISessionStore sessions,
+        IProviderRegistry providers,
+        IApprovalCoordinator? coordinator = null) =>
+        new(agent, agents, sessions, providers, coordinator: coordinator);
+
     // ── Run ──────────────────────────────────────────────────────────────
 
     /// <summary>Bind the agent loop to a session and return its binding descriptor.</summary>
