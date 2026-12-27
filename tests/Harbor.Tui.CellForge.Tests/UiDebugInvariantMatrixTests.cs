@@ -470,6 +470,10 @@ public sealed class UiDebugInvariantMatrixTests
         await Assert.That(paged.Settings!.FocusOnControls).IsTrue();
         await Assert.That(paged.Settings.PageIndex).IsEqualTo(1);
         Step(session, new UiDebugStep("key", Key: "escape"));
+        UiDebugSnapshot back = Frame(session);
+        await Assert.That(back.Settings!.Open).IsTrue();
+        await Assert.That(back.Settings.FocusOnControls).IsFalse();
+        Step(session, new UiDebugStep("key", Key: "escape"));
         UiDebugSnapshot closed = Frame(session);
         await Assert.That(closed.Settings!.Open).IsFalse();
         await Assert.That(Flatten(closed.Tree).Any(n => n.Path == "/overlay/settings")).IsFalse();

@@ -474,15 +474,19 @@ public class CellForgeBuiltinPanelsTests
         var registry = new PanelRegistry();
         _ = registry.Register(new TestPanelProvider("help", "Help", "stub"));
         _ = registry.Register(new TestPanelProvider("todo-list", "Todo List", "stub"));
-        var store = new UiStore();
-        store.Dispatch(new AppMsg.SeedPanels(
-            ImmutableArray.Create("help", "todo-list"),
-            ImmutableDictionary<string, TuiPanelState>.Empty
-                .Add("help", TuiPanelState.Focused)
-                .Add("todo-list", TuiPanelState.Visible),
-            ImmutableDictionary<string, int>.Empty
-                .Add("help", 48)
-                .Add("todo-list", 40)));
+        var store = new UiStore(new UiState
+        {
+            Ui = TerminalUiState.Empty with
+            {
+                PanelStates = ImmutableDictionary<string, TuiPanelState>.Empty
+                    .Add("help", TuiPanelState.Focused)
+                    .Add("todo-list", TuiPanelState.Visible),
+                PanelSizes = ImmutableDictionary<string, int>.Empty
+                    .Add("help", 48)
+                    .Add("todo-list", 40),
+                FocusedPanelId = "help",
+            },
+        });
         var services = new PanelServices { Store = store, PanelRegistry = registry };
         string text = WidgetFixtures.Joined(new CellForgeHelpPanel().Build(Ctx(store.State, width: 80, services: services)));
         string[] rows = text.Split('\n');

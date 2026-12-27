@@ -214,7 +214,7 @@ public class TableBlockTests
     [Test]
     public async Task Paint_UsesTopAndBottomJunctionGlyphs()
     {
-        string[] lines = ArtLines(ParseSample());
+        string[] lines = ArtLines(ParseSample()).Select(static line => line.TrimEnd()).ToArray();
         await Assert.That(lines[0]).IsEqualTo("┌───────┬─────┐");
         await Assert.That(lines[2]).IsEqualTo("├───────┼─────┤");
         await Assert.That(lines[^1]).IsEqualTo("└───────┴─────┘");

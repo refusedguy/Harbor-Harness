@@ -133,6 +133,7 @@ public sealed class UiDebugSnapshotTests
             Cols: 100,
             Rows: 30,
             IncludeSidebar: false,
+            Grid: true,
             Steps:
             [
                 new UiDebugStep("copy", Text: "hello"),
@@ -160,6 +161,7 @@ public sealed class UiDebugSnapshotTests
             Cols: 120,
             Rows: 32,
             IncludeSidebar: false,
+            Grid: true,
             Steps:
             [
                 new UiDebugStep("toast", Text: "settings saved", Kind: "success"),
@@ -178,6 +180,7 @@ public sealed class UiDebugSnapshotTests
             Cols: 120,
             Rows: 32,
             IncludeSidebar: false,
+            Grid: true,
             Steps:
             [
                 new UiDebugStep(
@@ -209,6 +212,7 @@ public sealed class UiDebugSnapshotTests
             Cols: 100,
             Rows: 30,
             IncludeSidebar: false,
+            Grid: true,
             Steps:
             [
                 new UiDebugStep("openDialog", Title: "Confirm", Message: "Delete the selected session?"),
@@ -231,6 +235,7 @@ public sealed class UiDebugSnapshotTests
             Cols: 110,
             Rows: 34,
             IncludeSidebar: false,
+            Grid: true,
             Steps:
             [
                 new UiDebugStep("openDialog", Title: "Pick target", Message: "Choose a branch", Options: ["main", "feature/ui", "release"]),
