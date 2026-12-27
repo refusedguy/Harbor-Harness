@@ -166,7 +166,8 @@ form that cannot be misread. There are two cases, and they are **not** variants
 of one situation:
 
 - **Case A — the pixels were supposed to move.** You changed something that
-  decides what the recorder draws: a renderer under `src/Harbor.Tui.**`, the
+  decides what the recorder draws: a renderer under `src/Harbor.Tui.**`, UI
+  framework or app code under `src/Harbor.Ui*/**`, the
   terminal abstractions, the `harbor demo` command, a tape, the scrubber, the
   toolchain pins, or the frame pacer. The new GIF is **required**, and a red
   drift gate is the **correct signal** — it is the gate telling you the artifact
@@ -312,6 +313,7 @@ Judging the pixels is the drift gate's job, on the merge.
 |---|---|
 | Branches | `dev`, `master` |
 | `src/Harbor.Tui.**` | renderer changes |
+| `src/Harbor.Ui*/**` | generic UI library and future Harbor UI app changes that move rendered pixels |
 | `src/Harbor.Terminal.Abstractions/**` | view/VM contract changes |
 | `apps/Harbor.App.Cli/**` | the `harbor demo` command |
 | `demo/**` | tapes, the scrubber, the installer, the toolchain pins |
