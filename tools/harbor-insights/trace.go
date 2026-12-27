@@ -106,18 +106,20 @@ type TraceMilestones struct {
 }
 
 type TraceCIMetrics struct {
-	RedCycles      int     `json:"redCycles"`
-	WatchCycles    int     `json:"watchCycles"`
-	Reruns         int     `json:"reruns"`
-	RebaseCount    int     `json:"rebaseCount"`
-	ForcePushCount int     `json:"forcePushCount"`
-	ConflictCount  int     `json:"conflictCount"`
-	PushCount      int     `json:"pushCount"`
-	RawLogCalls    int     `json:"rawLogCalls"`
-	TrimmedCICalls int     `json:"trimmedCiCalls"`
-	MCPToolCalls   int     `json:"mcpToolCalls"`
-	MCPCIToolCalls int     `json:"mcpCiToolCalls"`
-	FailedRunIDs   []int64 `json:"failedRunIds,omitempty"`
+	RedCycles              int     `json:"redCycles"`
+	WatchCycles            int     `json:"watchCycles"`
+	Reruns                 int     `json:"reruns"`
+	RebaseCount            int     `json:"rebaseCount"`
+	ForcePushCount         int     `json:"forcePushCount"`
+	ConflictCount          int     `json:"conflictCount"`
+	PushCount              int     `json:"pushCount"`
+	RawLogCalls            int     `json:"rawLogCalls"`
+	TrimmedCICalls         int     `json:"trimmedCiCalls"`
+	MCPToolCalls           int     `json:"mcpToolCalls"`
+	MCPCIToolCalls         int     `json:"mcpCiToolCalls"`
+	CLIObservabilityCalls  int     `json:"cliObservabilityCalls"`
+	ObservabilityToolCalls int     `json:"observabilityToolCalls"`
+	FailedRunIDs           []int64 `json:"failedRunIds,omitempty"`
 }
 
 type TracePREvent struct {
@@ -293,60 +295,61 @@ type traceSynthetic struct {
 }
 
 type traceEventInternal struct {
-	order           int
-	atMs            int64
-	endMs           int64
-	durationMs      int64
-	waitMs          int64
-	name            string
-	status          string
-	metaStatus      string
-	hasExit         bool
-	exitCode        int
-	async           bool
-	truncated       bool
-	inputSummary    string
-	outputText      string
-	outputChars     int
-	outputPreview   string
-	command         string
-	isShell         bool
-	shellID         string
-	phase           string
-	isFileEdit      bool
-	isEditPhase     bool
-	isPythonEdit    bool
-	isWatch         bool
-	isReadSearch    bool
-	isCICommand     bool
-	isCIPhase       bool
-	isReviewCommand bool
-	isTestCommand   bool
-	categories      []string
-	repeatKey       string
-	fileRefs        []string
-	suspected       bool
-	failureReason   string
-	failureSummary  string
-	ciRedEvidence   bool
-	failedRunID     int64
-	prEventKinds    []string
-	prNumber        int
-	cleanup         bool
-	commitCommand   bool
-	rebaseStart     bool
-	rebaseConflict  bool
-	forcePush       bool
-	push            bool
-	rerun           bool
-	rawLog          bool
-	trimmedCI       bool
-	mcpTool         bool
-	mcpCITool       bool
-	ghPRCreate      bool
-	ghPRMerge       bool
-	adminMerge      bool
-	gitCommit       bool
+	order            int
+	atMs             int64
+	endMs            int64
+	durationMs       int64
+	waitMs           int64
+	name             string
+	status           string
+	metaStatus       string
+	hasExit          bool
+	exitCode         int
+	async            bool
+	truncated        bool
+	inputSummary     string
+	outputText       string
+	outputChars      int
+	outputPreview    string
+	command          string
+	isShell          bool
+	shellID          string
+	phase            string
+	isFileEdit       bool
+	isEditPhase      bool
+	isPythonEdit     bool
+	isWatch          bool
+	isReadSearch     bool
+	isCICommand      bool
+	isCIPhase        bool
+	isReviewCommand  bool
+	isTestCommand    bool
+	categories       []string
+	repeatKey        string
+	fileRefs         []string
+	suspected        bool
+	failureReason    string
+	failureSummary   string
+	ciRedEvidence    bool
+	failedRunID      int64
+	prEventKinds     []string
+	prNumber         int
+	cleanup          bool
+	commitCommand    bool
+	rebaseStart      bool
+	rebaseConflict   bool
+	forcePush        bool
+	push             bool
+	rerun            bool
+	rawLog           bool
+	trimmedCI        bool
+	mcpTool          bool
+	mcpCITool        bool
+	cliObservability bool
+	ghPRCreate       bool
+	ghPRMerge        bool
+	adminMerge       bool
+	gitCommit        bool
 }
 
 var (
@@ -369,6 +372,7 @@ var (
 	traceCIFailureCmdRE = regexp.MustCompile(`(?i)(\bgh\s+run\s+view\b|\bgh\s+pr\s+checks\b|\bharbor_ci_failures\b|\bharbor_ci_cycle\b|\bharbor_prs\b)`)
 	traceRawLogRE       = regexp.MustCompile(`(?i)(\bgh\s+run\s+view\b[^\n;|&]*--log(?:-failed)?\b|\bgh\s+api\b[^\n;|&]*(?:/logs\b|/actions/jobs/[^/\s]+/logs))`)
 	traceTrimmedCIRE    = regexp.MustCompile(`(?i)(\bharbor_ci_failures\b|\bharbor_ci_cycle\b|\bharbor_prs\b|\bharbor-insights\s+(?:ci-failures|ci-runs|prs)\b)`)
+	traceAgentMapGoRE   = regexp.MustCompile(`(?i)\bgo\b[^\n;|&]*\brun\b[^\n;|&]*tools/agent-map|\bgo\b[^\n;|&]*tools/agent-map\b[^\n;|&]*\brun\b`)
 	traceGitRunRE       = regexp.MustCompile(`(?i)\bgit\b(?:\s+-C\s+\S+)?\s+([a-z-]+)`)
 	tracePRNumberRE     = regexp.MustCompile(`(?i)\bgh\s+pr\s+[a-z]+\s+(\d+)\b`)
 	tracePRURLRE        = regexp.MustCompile(`pull/(\d+)`)
@@ -1158,6 +1162,16 @@ func hasTraceFlag(seg string, flags ...string) bool {
 	return false
 }
 
+func isTraceCLIObservabilitySegment(seg, base string) bool {
+	switch base {
+	case "harbor-insights", "agent-map":
+		return true
+	case "go":
+		return traceAgentMapGoRE.MatchString(seg)
+	}
+	return false
+}
+
 func detectTraceCommandSignals(ev *traceEventInternal) {
 	if !ev.isShell {
 		return
@@ -1167,6 +1181,9 @@ func detectTraceCommandSignals(ev *traceEventInternal) {
 		_, base := traceSegmentExecBase(seg)
 		if base == "" {
 			continue
+		}
+		if isTraceCLIObservabilitySegment(seg, base) {
+			ev.cliObservability = true
 		}
 		segLower := strings.ToLower(seg)
 		switch base {
@@ -1787,6 +1804,9 @@ func subagentTrace(ctx context.Context, db string, opts TraceOptions) (SubagentT
 			if ev.mcpCITool {
 				summary.CI.MCPCIToolCalls++
 			}
+			if ev.cliObservability {
+				summary.CI.CLIObservabilityCalls++
+			}
 		}
 		if ev.isPythonEdit {
 			summary.ShellPythonEditCalls++
@@ -2001,6 +2021,7 @@ func subagentTrace(ctx context.Context, db string, opts TraceOptions) (SubagentT
 	summary.PR.PrematureCleanupCount = premature
 	summary.PR.CleanupBeforeMerge = premature > 0
 	// CI red cycles and failed run IDs.
+	summary.CI.ObservabilityToolCalls = summary.CI.MCPToolCalls + summary.CI.CLIObservabilityCalls
 	summary.CI.TrimmedCICalls += summary.CI.MCPCIToolCalls
 	summary.CI.FailedRunIDs = make([]int64, 0, len(ciFailedRuns))
 	for id := range ciFailedRuns {
@@ -2179,8 +2200,8 @@ func subagentTrace(ctx context.Context, db string, opts TraceOptions) (SubagentT
 	if summary.CI.RawLogCalls > 0 {
 		addFlag("raw-gh-logs", fmt.Sprintf("%d raw gh log calls; %d trimmed/MCP CI calls", summary.CI.RawLogCalls, summary.CI.TrimmedCICalls))
 	}
-	if summary.TotalToolCalls > 0 && summary.CI.MCPToolCalls == 0 {
-		addFlag("no-mcp-use", fmt.Sprintf("0 harbor-insights MCP tool calls across %d tool calls", summary.TotalToolCalls))
+	if summary.TotalToolCalls > 0 && summary.CI.ObservabilityToolCalls == 0 {
+		addFlag("no-mcp-use", fmt.Sprintf("0 harbor-insights MCP or CLI observability calls across %d tool calls", summary.TotalToolCalls))
 	}
 	if summary.CI.RebaseCount > 0 || summary.CI.ForcePushCount > 0 || summary.CI.ConflictCount > 0 {
 		addFlag("stale-base", fmt.Sprintf("rebase=%d conflicts=%d forcePushes=%d", summary.CI.RebaseCount, summary.CI.ConflictCount, summary.CI.ForcePushCount))
