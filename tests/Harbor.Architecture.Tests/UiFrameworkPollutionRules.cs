@@ -44,7 +44,7 @@ internal static class UiFrameworkPollutionProbe
         + @"TuiEffect\w*|TuiPanel\w*|ITuiPanel\w*|PanelContext|PanelServices|IPanelProvider|IPanelRegistry|"
         + @"IPanelSessionGateway|IFileTreeLoader|IGitQuery|GitService|GitSessionInfo|FileTreeLoader|"
         + @"FileTreeSnapshot|PrCommentCard|Markup\w*|QuickSwitchSlots|StatusBarText|ShellStatus|"
-        + @"SetupChecklist\w*|SkillFreshness\w*|SubagentsModel|StatusProjector|StatusBarFacts|ChatColorSlot|"
+        + @"SetupChecklist\w*|SkillFresh\w*|SubagentsModel|StatusProjector|StatusBarFacts|ChatColorSlot|"
         + @"ChatRolePresentation|ContextUsage|IAgentRunner|IApprovalCoordinator|"
         + @"UiState|UiStore|DefaultUiProjector|UiScreenModel|UiHeaderModel|UiTranscriptModel|UiInputModel|"
         + @"UiStatusBarModel|UiRenderedLine|UiRevisionFingerprint|PanelRows|PanelExtractor\w*|"
