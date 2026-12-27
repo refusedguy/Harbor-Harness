@@ -92,7 +92,7 @@ internal sealed class NewSessionCommand : ITuiCommand
         host.Bridge.ResetMessageTracking();
         host.Timeline.Clear();
         host.Selection.Clear();
-        host.Composer.Buffer.Clear();
+        host.Composer.ClearDraft();
         host.Composer.ClearQueued();
         host.Bridge.SetQueuedCount(0);
         host.Attachments?.Clear();

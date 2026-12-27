@@ -1,15 +1,10 @@
-// #1620 adapted slice: same body as the Chat leaf except the one
-// alias-bound vocabulary name. `UnicodeWidth` is pinned in this assembly to
-// Harbor.Ui.Framework.Rendering.UnicodeWidth by GlobalUsings.cs, so the width
-// calls below qualify the engine's verbatim port explicitly.
-// EditOutcome and EditOutcomeKind are declared in this file and move with it,
-// so MarkdownEditOps / ComposerController keep resolving them in the same
-// namespace. Wave 4 moved this leaf out of the engine into the CellForge
-// assembly; body and namespace are otherwise unchanged.
+// ADR-088 S7: renderer-neutral prompt editing state moved out of CellForge
+// into Harbor.Ui.App. EditOutcome and EditOutcomeKind move with it.
 using System.Buffers;
 using System.Text;
+using Harbor.Ui.Framework.Rendering;
 
-namespace Harbor.Tui.CellForge.Rendering;
+namespace Harbor.Ui.App.Composer;
 
 /// <summary>Discriminator for the minimal-redraw outcome of a buffer edit.</summary>
 public enum EditOutcomeKind : byte
@@ -348,7 +343,7 @@ public sealed class PromptBuffer
     ///     array shift (markdown toggle unwrap needs non-caret spans). Char-index based:
     ///     callers must pass rune-aligned bounds.
     /// </summary>
-    internal EditOutcome RemoveRange(int start, int count)
+    public EditOutcome RemoveRange(int start, int count)
     {
         if (count <= 0 || start < 0 || start >= _length)
         {
@@ -590,7 +585,7 @@ public sealed class PromptBuffer
     }
 
     /// <summary>Display-cell span of a slice (surrogate pairs decode to one rune).</summary>
-    internal static int DisplayCells(ReadOnlySpan<char> slice)
+    public static int DisplayCells(ReadOnlySpan<char> slice)
     {
         int cells = 0;
         var rest = slice;
@@ -598,7 +593,7 @@ public sealed class PromptBuffer
         {
             if (Rune.DecodeFromUtf16(rest, out var rune, out int consumed) == OperationStatus.Done)
             {
-                cells += Harbor.Tui.CellForge.Rendering.UnicodeWidth.Width(rune);
+                cells += UnicodeWidth.Width(rune);
                 rest = rest[consumed..];
             }
             else
@@ -629,7 +624,7 @@ public sealed class PromptBuffer
                 consumed = 1;
             }
 
-            acc += Harbor.Tui.CellForge.Rendering.UnicodeWidth.Width(rune);
+            acc += UnicodeWidth.Width(rune);
             cur += consumed;
             if (acc > cells)
             {

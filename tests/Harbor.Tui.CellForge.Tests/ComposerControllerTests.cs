@@ -472,7 +472,7 @@ public class ComposerKeyContextTests
     public async Task History_Keys_Are_Bound_Unmodified_Only()
     {
         var composer = new ComposerController();
-        composer.History.Push("recalled");
+        composer.PushSubmitted("recalled");
 
         await Assert.That(composer.HandleKey(Named(KeyCode.Up, KeyModifiers.Shift)))
             .IsEqualTo(ComposerAction.Ignored);

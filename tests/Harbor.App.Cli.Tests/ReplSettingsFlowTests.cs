@@ -291,7 +291,7 @@ public class ReplSettingsFlowTests
         await Assert.That(rig.Runner._palette.ShowHints).IsFalse();
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.ShowHints).IsFalse();
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.ShowHints).IsFalse();
-        await Assert.That(rig.Runner._vim.Enabled).IsTrue();
+        await Assert.That(rig.Runner._composer.VimEnabled).IsTrue();
         await Assert.That(rig.Screen.Sidebar!.State.TokenDetail).IsEqualTo(TokenDetailMode.Detailed);
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Rail);
 
@@ -306,7 +306,7 @@ public class ReplSettingsFlowTests
         await Assert.That(rig.Runner._palette.ShowHints).IsTrue();
         await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.ShowHints).IsTrue();
         await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.ShowHints).IsTrue();
-        await Assert.That(rig.Runner._vim.Enabled).IsFalse();
+        await Assert.That(rig.Runner._composer.VimEnabled).IsFalse();
         await Assert.That(rig.Screen.Sidebar.State.TokenDetail).IsEqualTo(TokenDetailMode.Compact);
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Top);
     }

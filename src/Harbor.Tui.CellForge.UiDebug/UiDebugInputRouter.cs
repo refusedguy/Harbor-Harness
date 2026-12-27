@@ -162,8 +162,7 @@ internal sealed class UiDebugInputRouter
         ComposerAction action = _host.Composer.HandleKey(key);
         if (action == ComposerAction.Submitted)
         {
-            string submitted = _host.Composer.Buffer.SnapshotText().Trim();
-            _host.Composer.Buffer.Clear();
+            string submitted = _host.Composer.TakeText().Trim();
             if (string.Equals(submitted, "/settings", StringComparison.Ordinal))
             {
                 _host.SettingsWindow.Open();

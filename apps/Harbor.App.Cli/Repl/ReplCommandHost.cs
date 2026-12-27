@@ -226,17 +226,17 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 
     internal void ToggleVimMode()
     {
-        if (host._vim.Enabled)
+        if (host._composer.VimEnabled)
         {
-            host._vim.Enabled = false;
-            host._vim.Reset();
+            host._composer.SetVimEnabled(false);
+            host._composer.ResetVim();
         }
         else
         {
-            host._vim.Enabled = true;
+            host._composer.SetVimEnabled(true);
         }
 
-        host.Bridge.AppendSystemLine(host._vim.Enabled
+        host.Bridge.AppendSystemLine(host._composer.VimEnabled
             ? "vim: on — Esc = normal, i/a/A/I = insert"
             : "vim: off");
     }

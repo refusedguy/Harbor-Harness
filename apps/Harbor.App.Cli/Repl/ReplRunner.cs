@@ -425,7 +425,8 @@ internal sealed class ReplRunner
             },
             screens,
             sessionResult.Value,
-            modeController);
+            modeController,
+            _rendererHost.GetService<Harbor.Ui.App.State.HarborUiStore>());
         int exitCode = await runner.RunAsync(ct).ConfigureAwait(false);
         return Result.Success(exitCode);
     }

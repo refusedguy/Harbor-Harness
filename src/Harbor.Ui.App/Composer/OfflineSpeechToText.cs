@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Speech;
 
-namespace Harbor.Tui.CellForge.Rendering;
+namespace Harbor.Ui.App.Composer;
 
 /// <summary>
 ///     Offline placeholder for <see cref="ISpeechToText"/> (issue #2541). It owns no

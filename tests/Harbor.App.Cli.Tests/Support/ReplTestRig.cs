@@ -123,7 +123,7 @@ internal sealed class ReplTestRig : IDisposable
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
             new NullModeController(),
-            clientHost?.Store);
+            Composer.StateController.Store);
         Runner.WelcomeTransitionEnabled = false;
         agent.Initialize(sessionModel, agentDef);
     }
@@ -188,7 +188,10 @@ internal sealed class ReplTestRig : IDisposable
         var backend = new AsyncOnlyBackend();
         var writer = new AnsiWriter(backend, syncUpdates: true);
         var screenSession = new ScreenSession(writer, cols, rows, sizeSource: () => (cols, rows));
-        var composer = new ComposerController();
+        // ADR-088 S7: composer and runner share one store so the Composer slice,
+        // queue, history and vim state are observable through the runner store.
+        HarborUiStore sharedStore = clientHost?.Store ?? HarborAppReducer.CreateStore();
+        var composer = new ComposerController(sharedStore);
         var status = new StatusViewModel { Model = $"{sessionModel.ProviderId}/{sessionModel.Model}" };
         ChatScreen screen = ChatScreen.Build(composer, status, shell: shell);
         screen.Timeline.Timeline.DisableEntranceFx();

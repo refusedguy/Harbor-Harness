@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Text;
 using Harbor.Ui.Framework.Rendering.Input;
 // File-level alias: the engine owns KeyContext/KeyGesture (Harbor.Tui.CellForge.Input)
 // while KeyEvent/KeyCode stay the shared Rendering types from GlobalUsings.cs.
@@ -8,53 +7,62 @@ using EngineInput = Harbor.Tui.CellForge.Input;
 namespace Harbor.Tui.CellForge.Rendering;
 
 /// <summary>
-/// Vim editing layer over <see cref="ComposerController" /> (optional power-
-/// user mode): Esc leaves insert for NORMAL, i/a/A/I return to insert; normal
-/// chords map onto readline primitives already owned by the buffer (h/l/w/b
+/// Vim key router over <see cref="ComposerController" /> (optional power-user
+/// mode): Esc leaves insert for NORMAL, i/a/A/I return to insert; normal
+/// chords map onto readline primitives owned by the app prompt buffer (h/l/w/b
 /// moves, 0/$ line jumps, x delete, j/k history recall via the composer's own
-/// Up/Down path). When disabled the layer is pure pass-through.
+/// Up/Down path). ADR-088 S7 moved the mode flags into
+/// <c>ComposerUiState.Vim</c>; this type keeps only TUI key translation.
+/// When disabled the layer is pure pass-through.
 /// </summary>
 public sealed class VimComposerMode
 {
-    // #3437: one owner for the opaque chord id -> host behavior map. A table
-    // (not a string switch) keeps the repository's string-switch ratchet
-    // intact: the engine names actions, this host gives them meaning.
-    private static readonly FrozenDictionary<string, Func<VimComposerMode, ComposerController, ComposerAction>> ChordHandlers =
+    private static readonly FrozenDictionary<string, Func<ComposerController, ComposerAction>> ChordHandlers =
         FrozenDictionary.ToFrozenDictionary(
-            new Dictionary<string, Func<VimComposerMode, ComposerController, ComposerAction>>(StringComparer.Ordinal)
+            new Dictionary<string, Func<ComposerController, ComposerAction>>(StringComparer.Ordinal)
             {
-                ["move-left"] = static (mode, c) => { _ = c.Buffer.MoveLeft(); return ComposerAction.Edited; },
-                ["move-right"] = static (mode, c) => { _ = c.Buffer.MoveRight(); return ComposerAction.Edited; },
-                ["move-word-right"] = static (mode, c) => { _ = c.Buffer.MoveWordRight(); return ComposerAction.Edited; },
-                ["move-word-left"] = static (mode, c) => { _ = c.Buffer.MoveWordLeft(); return ComposerAction.Edited; },
-                ["line-start"] = static (mode, c) => { _ = c.Buffer.MoveToLineStart(); return ComposerAction.Edited; },
-                ["line-end"] = static (mode, c) => { _ = c.Buffer.MoveToLineEnd(); return ComposerAction.Edited; },
-                ["delete-forward"] = static (mode, c) => { _ = c.Buffer.DeleteForward(); return ComposerAction.Edited; },
+                ["move-left"] = static c => { _ = c.Buffer.MoveLeft(); return c.NotifyEdited(); },
+                ["move-right"] = static c => { _ = c.Buffer.MoveRight(); return c.NotifyEdited(); },
+                ["move-word-right"] = static c => { _ = c.Buffer.MoveWordRight(); return c.NotifyEdited(); },
+                ["move-word-left"] = static c => { _ = c.Buffer.MoveWordLeft(); return c.NotifyEdited(); },
+                ["line-start"] = static c => { _ = c.Buffer.MoveToLineStart(); return c.NotifyEdited(); },
+                ["line-end"] = static c => { _ = c.Buffer.MoveToLineEnd(); return c.NotifyEdited(); },
+                ["delete-forward"] = static c => { _ = c.Buffer.DeleteForward(); return c.NotifyEdited(); },
 
                 // j/k reuse the composer's own Up/Down path: history recall from the
                 // first/last line, caret movement inside multi-line drafts.
-                ["history-next"] = static (mode, c) => c.HandleKey(KeyEvent.Simple(KeyCode.Down)),
-                ["history-prev"] = static (mode, c) => c.HandleKey(KeyEvent.Simple(KeyCode.Up)),
+                ["history-next"] = static c => c.HandleKey(KeyEvent.Simple(KeyCode.Down)),
+                ["history-prev"] = static c => c.HandleKey(KeyEvent.Simple(KeyCode.Up)),
 
-                ["insert-end"] = static (mode, c) => { _ = c.Buffer.MoveToLineEnd(); mode.NormalMode = false; return ComposerAction.Edited; },
-                ["insert-start"] = static (mode, c) => { _ = c.Buffer.MoveToLineStart(); mode.NormalMode = false; return ComposerAction.Edited; },
-                ["insert-append"] = static (mode, c) => { _ = c.Buffer.MoveRight(); mode.NormalMode = false; return ComposerAction.Edited; },
-                ["insert"] = static (mode, c) => { mode.NormalMode = false; return ComposerAction.Edited; },
+                ["insert-end"] = static c =>
+                {
+                    _ = c.Buffer.MoveToLineEnd();
+                    c.SetVimNormalMode(false);
+                    return c.NotifyEdited();
+                },
+                ["insert-start"] = static c =>
+                {
+                    _ = c.Buffer.MoveToLineStart();
+                    c.SetVimNormalMode(false);
+                    return c.NotifyEdited();
+                },
+                ["insert-append"] = static c =>
+                {
+                    _ = c.Buffer.MoveRight();
+                    c.SetVimNormalMode(false);
+                    return c.NotifyEdited();
+                },
+                ["insert"] = static c =>
+                {
+                    c.SetVimNormalMode(false);
+                    return c.NotifyEdited();
+                },
             },
             StringComparer.Ordinal);
 
-    // #3437: normal-mode chords are a declarative KeyContext ("composer.vim"),
-    // a child of the composer context. Opaque action ids keep the engine free
-    // of host behavior; HandleNormal gives them meaning. The type is BCL-only.
     private readonly EngineInput.KeyContext vimContext;
 
-    /// <summary>True once the user turned vim mode on (palette/leader toggle).</summary>
-    public bool Enabled { get; set; }
-
-    /// <summary>True while in NORMAL mode (only meaningful when <see cref="Enabled" />).</summary>
-    public bool NormalMode { get; private set; }
-
-    /// <summary>Creates a vim layer in the default (disabled, insert) state.</summary>
+    /// <summary>Creates a vim key router in the default (disabled, insert) state.</summary>
     public VimComposerMode()
     {
         vimContext = new EngineInput.KeyContext("composer.vim");
@@ -73,23 +81,17 @@ public sealed class VimComposerMode
         vimContext.Bind(EngineInput.KeyGesture.ForChar('i'), "insert");
     }
 
-    /// <summary>Mode toggle: turns the layer off and resets to insert semantics.</summary>
-    public void Reset()
-    {
-        NormalMode = false;
-    }
-
     /// <summary>Routes one key: normal-mode chords first, everything else reaches the composer.</summary>
     public ComposerAction HandleKey(in KeyEvent key, ComposerController composer)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(composer);
 
-        if (!Enabled)
+        if (!composer.VimEnabled)
         {
             return composer.HandleKey(key);
         }
 
-        if (NormalMode && key.Key == KeyCode.Char && key.Modifiers.IsUnmodified())
+        if (composer.VimNormalMode && key.Key == KeyCode.Char && key.Modifiers.IsUnmodified())
         {
             var chord = EngineInput.KeyEvent.Char(key.Character);
             var handled = HandleNormal(chord, composer);
@@ -100,9 +102,9 @@ public sealed class VimComposerMode
         }
 
         var action = composer.HandleKey(key);
-        if (key.Key == KeyCode.Escape && Enabled)
+        if (key.Key == KeyCode.Escape && composer.VimEnabled)
         {
-            NormalMode = true;
+            composer.SetVimNormalMode(true);
         }
 
         return action;
@@ -121,6 +123,6 @@ public sealed class VimComposerMode
             return ComposerAction.Ignored;
         }
 
-        return handler(this, composer);
+        return handler(composer);
     }
 }

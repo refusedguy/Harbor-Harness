@@ -402,6 +402,18 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `Harbor.Ui.App.Commands.Handlers`; the CLI keeps the `ReplModelPickerController`
 > host adapter and a fallback palette adapter. No project references changed.
 
+> **ADR-088 S7 composer slice (2026-12-27).** `Harbor.Ui.App/Composer/` owns
+> `ComposerUiState`/`ComposerMsg`/`ComposerReducer`, `ComposerStateController`,
+> `PromptBuffer`/`PromptHistoryState`/`DictationUiState`/`MarkdownEditOps`,
+> `OfflineSpeechToText`, `PromptSubmitPolicy` and
+> `SessionPromptHistoryController` over the shared `HarborUiStore`
+> (`HarborUiState.Composer`, `HarborAppMsg.Composer`, effects
+> `HarborEffect.StartDictation`/`StopDictation`). The CellForge
+> `ComposerController` keeps only TUI key translation and forwarding over the
+> app controller; `PromptRenderer`/`PromptViewport`/`VimComposerMode` stay
+> renderer paint/key-routing adapters. The CLI keeps its infrastructure
+> `SessionPromptHistory` adapter and `PromptPipeline` host wiring.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |

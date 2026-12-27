@@ -30,3 +30,4 @@ global using Harbor.Tui.CellForge.Generic;
 
 global using Harbor.Tui.CellForge.Widgets;
 global using Harbor.Ui.App.ModelPicker;
+global using Harbor.Ui.App.Composer;

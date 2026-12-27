@@ -1047,9 +1047,9 @@ public sealed class CellForgeEngineAtomicityRules
         ("Rendering/AgentTitleGlyph.cs", "Generic/ChatLeaves/Rendering/AgentTitleGlyph.cs"),
         ("Rendering/TerminalActivityClassifier.cs", "Generic/ChatLeaves/Rendering/TerminalActivityClassifier.cs"),
         ("Rendering/TerminalTitleWriter.cs", "Generic/ChatLeaves/Rendering/TerminalTitleWriter.cs"),
-        ("Rendering/PromptBuffer.cs", "Generic/ChatLeaves/Rendering/PromptBuffer.cs"),
-        ("Rendering/PromptHistory.cs", "Generic/ChatLeaves/Rendering/PromptHistory.cs"),
-        ("Rendering/MarkdownEditOps.cs", "Generic/ChatLeaves/Rendering/MarkdownEditOps.cs"),
+        // ADR-088 S7 moved PromptBuffer, PromptHistoryState and MarkdownEditOps
+        // out of CellForge into Harbor.Ui.App.Composer; they are no longer
+        // chat leaves under Generic/ChatLeaves.
         ("Input/ReplModalKeyContexts.cs", "Generic/ChatLeaves/Input/ReplModalKeyContexts.cs"),
         ("Widgets/MascotMode.cs", "Generic/ChatLeaves/Widgets/MascotMode.cs"),
         ("Widgets/AutocompletePalette.cs", "Generic/ChatLeaves/Widgets/AutocompletePalette.cs"),

@@ -357,7 +357,7 @@ internal sealed class CellForgeReplRunner(
         () =>
         {
             Pipeline.ClearQueue();
-            _composer.Buffer.Clear();
+            _composer.ClearDraft();
         },
         ApplySessionTitle);
     private SessionTitleService? _titles;

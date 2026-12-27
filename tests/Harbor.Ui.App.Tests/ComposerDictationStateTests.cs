@@ -1,18 +1,14 @@
-using Harbor.Tui.CellForge.Generic.Widgets;
-using TUnit.Core;
+using Harbor.Ui.App.Composer;
 
-namespace Harbor.Tui.CellForge.Tests;
+namespace Harbor.Ui.App.Tests;
 
-// Domain-neutral core of #398 (a #23 killer-feature slice): the transcript
-// contract a composer needs. These tests pin behaviour the host can observe —
-// what Text shows, what StatusLabel says, and whether a session was refused —
-// not how the buffer stores its strings.
-public class DictationBufferTests
+/// <summary>ADR-088 S7: immutable dictation/voice state (moved from CellForge primitives).</summary>
+public class ComposerDictationStateTests
 {
     [Test]
     public async Task NewBuffer_IsIdleWithBaselineText()
     {
-        var buffer = new DictationBuffer("draft");
+        DictationUiState buffer = DictationUiState.Idle("draft");
 
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Idle);
         await Assert.That(buffer.StatusLabel).IsEqualTo("");
@@ -24,10 +20,11 @@ public class DictationBufferTests
     [Test]
     public async Task TryStart_CapturesBaselineAndShowsListening()
     {
-        var buffer = new DictationBuffer();
+        DictationUiState buffer = DictationUiState.Empty;
         string? rejection = "unset";
 
-        bool started = buffer.TryStart("draft", agentStreaming: false, out rejection);
+        bool started = buffer.TryStart("draft", agentStreaming: false, out DictationUiState next, out rejection);
+        buffer = next;
 
         await Assert.That(started).IsTrue();
         await Assert.That(rejection).IsNull();
@@ -41,25 +38,25 @@ public class DictationBufferTests
     [Test]
     public async Task AcceptPartial_ReplacesPreviousPartialInsteadOfAppending()
     {
-        var buffer = new DictationBuffer();
-        _ = buffer.TryStart("draft", agentStreaming: false, out _);
+        DictationUiState buffer = DictationUiState.Empty;
+        _ = buffer.TryStart("draft", agentStreaming: false, out buffer, out _);
 
-        buffer.AcceptPartial("hello");
+        buffer = buffer.AcceptPartial("hello");
         await Assert.That(buffer.Text).IsEqualTo("draft hello");
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Transcribing);
         await Assert.That(buffer.StatusLabel).IsEqualTo("transcribing");
 
-        buffer.AcceptPartial("hello world");
+        buffer = buffer.AcceptPartial("hello world");
         await Assert.That(buffer.Text).IsEqualTo("draft hello world");
     }
 
     [Test]
     public async Task AcceptPartial_WithEmptyBaseline_HasNoLeadingSpace()
     {
-        var buffer = new DictationBuffer();
-        _ = buffer.TryStart("", agentStreaming: false, out _);
+        DictationUiState buffer = DictationUiState.Empty;
+        _ = buffer.TryStart("", agentStreaming: false, out buffer, out _);
 
-        buffer.AcceptPartial("hello");
+        buffer = buffer.AcceptPartial("hello");
 
         await Assert.That(buffer.Text).IsEqualTo("hello");
     }
@@ -67,11 +64,11 @@ public class DictationBufferTests
     [Test]
     public async Task AcceptFinal_CommitsExactlyOnceAndHidesIndicator()
     {
-        var buffer = new DictationBuffer();
-        _ = buffer.TryStart("draft", agentStreaming: false, out _);
-        buffer.AcceptPartial("hello world");
+        DictationUiState buffer = DictationUiState.Empty;
+        _ = buffer.TryStart("draft", agentStreaming: false, out buffer, out _);
+        buffer = buffer.AcceptPartial("hello world");
 
-        buffer.AcceptFinal("hello world");
+        buffer = buffer.AcceptFinal("hello world");
 
         await Assert.That(buffer.Text).IsEqualTo("draft hello world");
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Idle);
@@ -79,20 +76,20 @@ public class DictationBufferTests
         await Assert.That(buffer.IsActive).IsFalse();
         await Assert.That(buffer.CommitCount).IsEqualTo(1);
 
-        buffer.AcceptFinal("ignored");
-
-        await Assert.That(buffer.Text).IsEqualTo("draft hello world");
-        await Assert.That(buffer.CommitCount).IsEqualTo(1);
+        DictationUiState afterCommit = buffer.AcceptFinal("ignored");
+        await Assert.That(ReferenceEquals(afterCommit, buffer)).IsTrue();
+        await Assert.That(afterCommit.Text).IsEqualTo("draft hello world");
+        await Assert.That(afterCommit.CommitCount).IsEqualTo(1);
     }
 
     [Test]
     public async Task Cancel_RestoresPreDictationBufferWithoutCommitting()
     {
-        var buffer = new DictationBuffer("draft");
-        _ = buffer.TryStart("draft", agentStreaming: false, out _);
-        buffer.AcceptPartial("discarded words");
+        DictationUiState buffer = DictationUiState.Idle("draft");
+        _ = buffer.TryStart("draft", agentStreaming: false, out buffer, out _);
+        buffer = buffer.AcceptPartial("discarded words");
 
-        buffer.Cancel();
+        buffer = buffer.Cancel();
 
         await Assert.That(buffer.Text).IsEqualTo("draft");
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Idle);
@@ -103,11 +100,12 @@ public class DictationBufferTests
     [Test]
     public async Task TryStart_WhileAgentStreaming_RefusesWithoutChangingState()
     {
-        var buffer = new DictationBuffer("draft");
+        DictationUiState buffer = DictationUiState.Idle("draft");
 
-        bool started = buffer.TryStart("draft", agentStreaming: true, out string? rejection);
+        bool started = buffer.TryStart("draft", agentStreaming: true, out DictationUiState next, out string? rejection);
 
         await Assert.That(started).IsFalse();
+        await Assert.That(ReferenceEquals(next, buffer)).IsTrue();
         await Assert.That(rejection).IsNotNull();
         await Assert.That(rejection!).Contains("streaming");
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Idle);
@@ -118,13 +116,14 @@ public class DictationBufferTests
     [Test]
     public async Task TryStart_WhileActive_RefusesSecondSession()
     {
-        var buffer = new DictationBuffer("draft");
-        _ = buffer.TryStart("draft", agentStreaming: false, out _);
-        buffer.AcceptPartial("first");
+        DictationUiState buffer = DictationUiState.Idle("draft");
+        _ = buffer.TryStart("draft", agentStreaming: false, out buffer, out _);
+        buffer = buffer.AcceptPartial("first");
 
-        bool started = buffer.TryStart("other", agentStreaming: false, out string? rejection);
+        bool started = buffer.TryStart("other", agentStreaming: false, out DictationUiState next, out string? rejection);
 
         await Assert.That(started).IsFalse();
+        await Assert.That(ReferenceEquals(next, buffer)).IsTrue();
         await Assert.That(rejection).IsNotNull();
         await Assert.That(rejection!).Contains("already");
         await Assert.That(buffer.Text).IsEqualTo("draft first");
@@ -134,18 +133,18 @@ public class DictationBufferTests
     [Test]
     public async Task Fail_ShowsErrorAndFallsBackToBaseline()
     {
-        var buffer = new DictationBuffer("draft");
-        _ = buffer.TryStart("draft", agentStreaming: false, out _);
-        buffer.AcceptPartial("partial");
+        DictationUiState buffer = DictationUiState.Idle("draft");
+        _ = buffer.TryStart("draft", agentStreaming: false, out buffer, out _);
+        buffer = buffer.AcceptPartial("partial");
 
-        buffer.Fail("no input device");
+        buffer = buffer.Fail("no input device");
 
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Error);
         await Assert.That(buffer.StatusLabel).IsEqualTo("error");
         await Assert.That(buffer.Error).IsEqualTo("no input device");
         await Assert.That(buffer.Text).IsEqualTo("draft");
 
-        buffer.Cancel();
+        buffer = buffer.Cancel();
 
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Idle);
         await Assert.That(buffer.Error).IsNull();
@@ -155,12 +154,12 @@ public class DictationBufferTests
     [Test]
     public async Task UpdatesWhileIdle_AreNoOps()
     {
-        var buffer = new DictationBuffer("draft");
+        DictationUiState buffer = DictationUiState.Idle("draft");
 
-        buffer.AcceptPartial("ignored");
-        buffer.AcceptFinal("ignored");
-        buffer.Fail("ignored");
-        buffer.Cancel();
+        await Assert.That(ReferenceEquals(buffer.AcceptPartial("ignored"), buffer)).IsTrue();
+        await Assert.That(ReferenceEquals(buffer.AcceptFinal("ignored"), buffer)).IsTrue();
+        await Assert.That(ReferenceEquals(buffer.Fail("ignored"), buffer)).IsTrue();
+        await Assert.That(ReferenceEquals(buffer.Cancel(), buffer)).IsTrue();
 
         await Assert.That(buffer.Text).IsEqualTo("draft");
         await Assert.That(buffer.Status).IsEqualTo(DictationStatus.Idle);
@@ -171,13 +170,13 @@ public class DictationBufferTests
     [Test]
     public async Task NullInputs_AreTreatedAsEmpty()
     {
-        var buffer = new DictationBuffer(null);
-        _ = buffer.TryStart(null, agentStreaming: false, out _);
-        buffer.AcceptPartial(null);
+        DictationUiState buffer = DictationUiState.Idle(null);
+        _ = buffer.TryStart(null, agentStreaming: false, out buffer, out _);
+        buffer = buffer.AcceptPartial(null);
 
         await Assert.That(buffer.Text).IsEqualTo("");
 
-        buffer.AcceptFinal(null);
+        buffer = buffer.AcceptFinal(null);
 
         await Assert.That(buffer.Text).IsEqualTo("");
         await Assert.That(buffer.CommitCount).IsEqualTo(1);

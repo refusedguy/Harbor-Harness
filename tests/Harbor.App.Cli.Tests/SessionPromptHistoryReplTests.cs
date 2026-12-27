@@ -63,7 +63,7 @@ public class SessionPromptHistoryReplTests
 
         history.Record(sessionA, "alpha");
         history.Sync(sessionA);
-        composer.History.Push("rail-only");
+        composer.PushSubmitted("rail-only");
         history.Sync(sessionA);
         await Assert.That(composer.History.Count).IsEqualTo(2)
             .Because("an unchanged session id does not repopulate or clear the rail");

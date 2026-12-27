@@ -258,7 +258,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // cleaned text; submit routes exactly what the user sees.
                 // Store mirror (epic C): the TEA input box tracks the same
                 // draft the composer paints (cf. CellForgeTuiRenderer sync).
-                _ = host._composer.Buffer.InsertText(sanitized.Text);
+                host._composer.InsertText(sanitized.Text);
                 _ = host._replStore.Dispatch(new HarborAppMsg.InputText(host._composer.Buffer.SnapshotText()));
                 break;
             }
