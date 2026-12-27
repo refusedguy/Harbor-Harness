@@ -1127,6 +1127,22 @@ public sealed class DeadPublicMemberRule
             + "presentation-table cleanup or a renderer adopts it.",
             "ADR-088 F3"),
         new(
+            "Harbor.Ui.App.Projection.ChatRolePolicy",
+            "UsesMarkdown",
+            "The member-walk also attributes ChatRolePresentation's helper to the file's leading "
+            + "positional record type (same public surface); no in-tree host asks the markdown flag "
+            + "separately. It stays with the presentation policy vocabulary until a caller adopts it "
+            + "or the helper is trimmed.",
+            "ADR-088 F3"),
+        new(
+            "Harbor.Ui.App.Projection.ChatRolePolicy",
+            "UnhandledSlot",
+            "The member-walk also attributes ChatRolePresentation's fallback factory to the file's "
+            + "leading positional record type (same public surface); no in-tree renderer calls it "
+            + "after the legacy renderer copies left the product. It stays until the presentation-table "
+            + "cleanup or a renderer adopts it.",
+            "ADR-088 F3"),
+        new(
             "Harbor.Ui.App.Projection.PanelRows",
             "DiagnosticsRows",
             "Moved with PanelRows from the retired Harbor.Ui.Framework.Projection project; the "
