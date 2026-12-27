@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Raster;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Welcome;
+using Harbor.Ui.App.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
@@ -183,12 +184,11 @@ internal sealed class UiDebugFrameRenderer
     {
         WelcomeStagePanel stage = _host.Screen.Timeline.Stage;
         WelcomeSplashPanel legacy = _host.Screen.Timeline.Welcome;
-        stage.InputCard.ModelLine = legacy.ModelLine;
-        stage.InputCard.Hints = _host.SettingsController.Current.Hints ? WelcomeInputCard.DefaultHints : string.Empty;
+        WelcomeStageProjection projection = _host.ProjectWelcome(overlayUp);
         stage.ArtStyle = legacy.ArtStyle;
-        stage.SceneId = _host.ResolvedWelcomeScene;
+        stage.SceneId = WelcomeSceneIds.ToSceneId(projection.Scene);
         stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
-            _host.SettingsController.Current.WelcomeEffects,
+            projection.Effects,
             _host.ReducedMotion));
         bool kittyTiles = _host.KittyImagesEnabled && !overlayUp;
         stage.KittyAvailable = kittyTiles;
@@ -205,9 +205,8 @@ internal sealed class UiDebugFrameRenderer
             _host.Clock.NowMs,
             _host.ReducedMotion,
             CellFallbackMode.Quadrant,
-            TrueColor: true,
-            Focused: !overlayUp);
-        stage.PaintStage(_host.Session.PaintBuffer, area, frame, _host.Composer);
+            TrueColor: true);
+        stage.PaintStage(_host.Session.PaintBuffer, area, frame, _host.Composer, projection.Input);
         _welcomeTiles.Paint(_host.Images, stage, frame, area, kittyTiles);
     }
 

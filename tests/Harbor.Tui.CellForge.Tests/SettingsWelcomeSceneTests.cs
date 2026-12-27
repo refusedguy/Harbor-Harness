@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Welcome;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -33,8 +34,23 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(UiSettings.ParseWelcomeScene("nowhere")).IsEqualTo("auto");
         await Assert.That(UiSettings.ParseWelcomeScene(null)).IsEqualTo("auto");
         await Assert.That(UiSettings.ParseWelcomeScene(string.Empty)).IsEqualTo("auto");
-        await Assert.That(Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(WelcomeSceneId.Transmission01)).IsEqualTo("transmission-01");
-        await Assert.That(Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(WelcomeSceneId.HermitSignal)).IsEqualTo("hermit-signal");
+        await Assert.That(Harbor.Tui.CellForge.Welcome.WelcomeSceneIds.ToWire(WelcomeSceneId.Transmission01)).IsEqualTo("transmission-01");
+        await Assert.That(Harbor.Tui.CellForge.Welcome.WelcomeSceneIds.ToWire(WelcomeSceneId.HermitSignal)).IsEqualTo("hermit-signal");
+    }
+
+    [Test]
+    public async Task WelcomeSceneIds_RoundTripEveryRasterSceneToAppCatalog()
+    {
+        foreach (WelcomeSceneId id in Enum.GetValues<WelcomeSceneId>())
+        {
+            WelcomeSceneChoice choice = WelcomeSceneIds.ToChoice(id);
+            await Assert.That(WelcomeSceneIds.ToSceneId(choice)).IsEqualTo(id).Because(id.ToString());
+            await Assert.That(WelcomeSceneIds.ToWire(id)).IsEqualTo(WelcomeSceneCatalog.ToWire(choice)).Because(id.ToString());
+            await Assert.That(WelcomeSceneIds.TryParse(WelcomeSceneIds.ToWire(id), out WelcomeSceneId parsed)).IsTrue();
+            await Assert.That(parsed).IsEqualTo(id);
+            await Assert.That(WelcomeSceneIds.MascotFor(id).ToString()).IsEqualTo(
+                Harbor.Tui.CellForge.Brand.MascotCandidates.Parse(WelcomeSceneCatalog.MascotFor(choice)).ToString());
+        }
     }
 
     [Test]

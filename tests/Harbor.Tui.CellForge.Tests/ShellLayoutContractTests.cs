@@ -9,6 +9,7 @@ using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
 using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.Shell;
+using Harbor.Ui.App.Welcome;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
@@ -345,7 +346,7 @@ public class ShellLayoutContractTests
         var card = new Harbor.Tui.CellForge.Welcome.WelcomeInputCard();
         var buffer = TestRender.Buffer(72, 30);
         buffer.FillAll(Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
-        card.Paint(buffer, new Rect(0, 0, 72, 30), composer);
+        card.Paint(buffer, new Rect(0, 0, 72, 30), composer, WelcomeInputProjection.Default);
         await Assert.That(TestRender.Art(buffer)).Contains("Ask anything...");
     }
 

@@ -124,7 +124,7 @@ internal sealed class ReplTestRig : IDisposable
             sessionModel,
             new NullModeController(),
             Composer.StateController.Store);
-        Runner.WelcomeTransitionEnabled = false;
+        Runner.WelcomeController.SetTransitionEnabled(false);
         agent.Initialize(sessionModel, agentDef);
     }
 

@@ -10,6 +10,7 @@ using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Onboarding;
 using Harbor.Ui.App.Shell;
+using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.State;
 namespace Harbor.Ui.App.State;
 
@@ -150,6 +151,9 @@ public sealed record HarborUiState
 
     /// <summary>Remote approval/question interaction requests and reply phases.</summary>
     public InteractionUiState Interaction { get; init; } = InteractionUiState.Empty;
+
+    /// <summary>Welcome state (resolved scene, backdrop/effects/transition, splash lifecycle and first-run history).</summary>
+    public WelcomeUiState Welcome { get; init; } = WelcomeUiState.Empty;
 
     /// <summary>
     ///     Append a line to the transcript, returning a new immutable snapshot.

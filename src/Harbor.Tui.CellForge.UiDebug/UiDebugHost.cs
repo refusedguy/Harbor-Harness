@@ -14,6 +14,7 @@ using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Welcome;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>
@@ -79,7 +80,7 @@ internal sealed class UiDebugHost : IDisposable
     private readonly WelcomeEffectsMode _welcomeEffects;
     private readonly long _welcomeFrameTimeMs;
     private readonly bool _welcomeStage;
-    private WelcomeSceneId _resolvedWelcomeScene;
+    private readonly WelcomeController _welcome;
 
     public UiDebugHost(
         UiDebugScenario scenario,
@@ -105,13 +106,15 @@ internal sealed class UiDebugHost : IDisposable
         _welcomeEffects = UiSettings.ParseWelcomeEffects(scenario.WelcomeEffects);
         _welcomeFrameTimeMs = scenario.WelcomeTimeMs ?? scenario.MascotTick ?? 0;
         _welcomeStage = scenario.WelcomeStage;
-        _resolvedWelcomeScene = ResolveWelcomeScene(_welcomeSceneSetting);
         _contextWindow = scenario.ContextWindow;
         _activeSessionId = scenario.SessionId;
         _sessionStore = new UiDebugSessionStore(_activeSessionId);
         UiSettings initialSettings = BuildInitialSettings();
         _settingsStore = new UiDebugSettingsStore(initialSettings);
         _settingsController = new SettingsController(_settingsStore);
+        _welcome = new WelcomeController(_store);
+        _welcome.ApplySettings(initialSettings, startup: true);
+        _ = _welcome.ResolveScene(initialSettings, WelcomeSeed);
         _panels = CellForgePanelRegistry.CreateDefault();
         _panelServices = new PanelServices
         {
@@ -247,6 +250,7 @@ internal sealed class UiDebugHost : IDisposable
         welcome.WindowFocused = true;
         if (scenario.Welcome)
         {
+            _welcome.EnableSplash(welcome.Banner, welcome.ModelLine);
             _ = _mascotQuips.OnWelcome();
         }
 
@@ -351,7 +355,7 @@ internal sealed class UiDebugHost : IDisposable
 
     internal bool WelcomeStage => _welcomeStage;
 
-    internal WelcomeSceneId ResolvedWelcomeScene => _resolvedWelcomeScene;
+    internal WelcomeSceneId ResolvedWelcomeScene => WelcomeSceneIds.ToSceneId(_welcome.State.ResolvedScene);
 
     internal SubAgentCardBlock EnsureSubAgentCard() => _bridge.SubAgentCard;
 
@@ -677,7 +681,7 @@ internal sealed class UiDebugHost : IDisposable
         _screen.Timeline.Welcome.KittyMode = kittyMode;
         _screen.Timeline.Welcome.StateOverride = _mascotState;
         _screen.Timeline.Welcome.ArtStyle = _mascotArtStyle;
-        _screen.Timeline.Welcome.Backdrop = _settingsController.Current.WelcomeBackdrop;
+        _screen.Timeline.Welcome.Backdrop = _welcome.State.Backdrop;
         _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
@@ -753,14 +757,15 @@ internal sealed class UiDebugHost : IDisposable
 
     private void OnSettingsChanged(object? sender, UiSettingsChangedEventArgs e)
     {
+        _welcome.ApplySettings(e.Current, startup: false);
         if (!string.Equals(e.Previous.WelcomeScene, e.Current.WelcomeScene, StringComparison.OrdinalIgnoreCase))
         {
-            _resolvedWelcomeScene = ResolveWelcomeScene(e.Current.WelcomeScene);
+            _ = _welcome.ResolveScene(e.Current, WelcomeSeed);
         }
 
         if (_screen.Timeline.Welcome is { } welcome)
         {
-            welcome.Backdrop = e.Current.WelcomeBackdrop;
+            welcome.Backdrop = _welcome.State.Backdrop;
         }
 
         if (_screen.Shell.SupportsShell)
@@ -772,21 +777,32 @@ internal sealed class UiDebugHost : IDisposable
         _store.DamageAll();
     }
 
-    private WelcomeSceneId ResolveWelcomeScene(string welcomeSceneSetting)
+    private int WelcomeSeed => unchecked((int)(_welcomeFrameTimeMs ^ (_welcomeFrameTimeMs >> 32)));
+
+    internal WelcomeStageProjection ProjectWelcome(bool nonInputOverlay)
     {
-        var settings = UiSettings.Default with
-        {
-            WelcomeScene = welcomeSceneSetting,
-            LastWelcomeScene = UiSettings.ParseLastWelcomeScene(_scenario.LastWelcomeScene),
-            Mascot = UiDebugStepParser.ParseMascot(_scenario.Mascot),
-            MascotCandidate = string.IsNullOrWhiteSpace(_scenario.MascotCandidate)
-                ? UiSettings.Default.MascotCandidate
-                : _scenario.MascotCandidate,
-        };
-        MascotCandidateId? explicitMascot = MascotCandidates.TryParse(_scenario.MascotCandidate, out MascotCandidateId parsed)
-            ? parsed
-            : null;
-        int seed = unchecked((int)(_welcomeFrameTimeMs ^ (_welcomeFrameTimeMs >> 32)));
-        return WelcomeScenePicker.Resolve(settings, explicitMascot, seed, _scenario.LastWelcomeScene);
+        HarborUiState state = _store.State;
+        var inputs = new WelcomeProjectionInputs(
+            Revision: _store.Revision,
+            Cols: _cols,
+            Rows: _rows,
+            Welcome: state.Welcome,
+            ComposerText: state.Composer.Draft,
+            ComposerCursor: state.Composer.Cursor,
+            TimelineEmpty: _screen.Timeline.Timeline.Count == 0,
+            ChatLinesEmpty: state.Chat.Lines.Length == 0,
+            ShellSupportsShell: _screen.Shell.SupportsShell,
+            HasActivePanel: false,
+            ShellPageActive: _screen.Shell.PageActive,
+            ShellModeIsWelcome: _screen.Shell.Mode == ChatScreenMode.Welcome,
+            WindowFocused: true,
+            ReducedMotion: _reducedMotion,
+            KittyInlineImage: _session.Images.Kind == Harbor.Tui.CellForge.Capabilities.InlineImageKind.KittyApc,
+            ImagesEnabled: _session.Images.Enabled,
+            NonInputOverlay: nonInputOverlay,
+            ConnectionBanner: null,
+            NowMs: _clock.NowMs,
+            LastSceneBucket: long.MinValue);
+        return WelcomeProjection.Project(inputs);
     }
 }

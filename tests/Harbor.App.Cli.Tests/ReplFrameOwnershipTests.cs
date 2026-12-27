@@ -11,6 +11,7 @@ using TUnit.Core;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Welcome;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -79,7 +80,7 @@ public class ReplFrameOwnershipTests
         {
             using var rig = ReplTestRig.Create(cols: 120, rows: 40, shell: ShellChromeConfig.Default);
             rig.Runner.EnableWelcomeSplash("model: test/test-model");
-            rig.Runner.WelcomeTransitionEnabled = true;
+            rig.Runner.WelcomeController.SetTransitionEnabled(true);
             Sync(rig, 120, 40);
             ReplWelcomePresenter welcome = rig.Runner.Welcome;
             await Assert.That(rig.Runner.Welcome).IsSameReferenceAs(welcome);
@@ -127,7 +128,7 @@ public class ReplFrameOwnershipTests
         {
             using var rig = ReplTestRig.Create(cols: 120, rows: 40, shell: ShellChromeConfig.Default);
             rig.Runner.EnableWelcomeSplash("model: test/test-model");
-            rig.Runner.WelcomeTransitionEnabled = true;
+            rig.Runner.WelcomeController.SetTransitionEnabled(true);
             var renderer = new ReplFrameRenderer(rig.Runner);
 
             await renderer.RenderFrameAsync(CancellationToken.None);
@@ -163,7 +164,7 @@ public class ReplFrameOwnershipTests
             rig.Runner.EnableWelcomeSplash("model: test/test-model");
             ReplWelcomePresenter welcome = rig.Runner.Welcome;
             long nowMs = 1000;
-            long bucketMs = WelcomeStageKittyTiles.RefreshBucketMs;
+            long bucketMs = WelcomeProjection.SceneBucketMs;
             long nextBucketStart = (((nowMs / bucketMs) + 1) * bucketMs);
 
             await Assert.That(welcome.KittyOwnsStage).IsTrue();

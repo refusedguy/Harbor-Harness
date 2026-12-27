@@ -196,7 +196,7 @@ public class CopyCollapseCommandTests
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
             new NullModeController());
-        runner.WelcomeTransitionEnabled = false;
+        runner.WelcomeController.SetTransitionEnabled(false);
 
         return (runner, backend);
     }

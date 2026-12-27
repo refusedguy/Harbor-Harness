@@ -357,7 +357,7 @@ public static class WelcomeSceneDslParser
                         return parsed;
                     }
                 }
-                else if (WelcomeSceneCatalog.TryParse(name, out WelcomeSceneId id))
+                else if (WelcomeSceneIds.TryParse(name, out WelcomeSceneId id))
                 {
                     if (reader.TokenType != JsonTokenType.StartObject)
                     {
@@ -411,7 +411,7 @@ public static class WelcomeSceneDslParser
                 }
 
                 string key = reader.GetString() ?? string.Empty;
-                if (!WelcomeSceneCatalog.TryParse(key, out WelcomeSceneId id))
+                if (!WelcomeSceneIds.TryParse(key, out WelcomeSceneId id))
                 {
                     if (versioned)
                     {
