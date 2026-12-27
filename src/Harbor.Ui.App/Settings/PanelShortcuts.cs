@@ -1,7 +1,7 @@
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.State;
-namespace Harbor.Tui.CellForge.Panels;
+namespace Harbor.Ui.App.Settings;
 
 /// <summary>One parsed panel shortcut chord (modifiers plus a char or named key).</summary>
 public readonly record struct PanelKeyChord(KeyModifierSet Mods, UiKeyCode Code, char Character)

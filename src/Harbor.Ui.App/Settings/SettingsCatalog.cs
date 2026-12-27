@@ -1,11 +1,9 @@
 using System.Globalization;
 using Harbor.Abstractions.Models.Identifiers;
-using Harbor.Tui.CellForge.Mascot;
-using Harbor.Tui.CellForge.Panels;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Settings;
 
-internal enum SettingsControlKind : byte
+public enum SettingsControlKind : byte
 {
     Value,
     Toggle,
@@ -15,38 +13,38 @@ internal enum SettingsControlKind : byte
     Shortcut,
 }
 
-internal enum SettingsRowKind : byte
+public enum SettingsRowKind : byte
 {
     Header,
     Spacer,
     Control,
 }
 
-internal sealed record SettingsControl(
+public sealed record SettingsControl(
     string Id,
     string Label,
     SettingsControlKind Kind,
     string Description,
     IReadOnlyList<string>? Options = null);
 
-internal sealed record SettingsControlGroup(string Title, SettingsControl[] Controls);
+public sealed record SettingsControlGroup(string Title, SettingsControl[] Controls);
 
-internal sealed record SettingsCategory(string Title, SettingsControlGroup[] Groups);
+public sealed record SettingsCategory(string Title, SettingsControlGroup[] Groups);
 
-internal readonly record struct SettingsRow(SettingsRowKind Kind, int ControlIndex, string Title);
+public readonly record struct SettingsRow(SettingsRowKind Kind, int ControlIndex, string Title);
 
 /// <summary>
 ///     Owns the settings window's category, control and row definitions, choice
 ///     lists, labels, footer hints and default wire values. The Panels category
 ///     rebuilds its dynamic controls from the host's registered panel list.
 /// </summary>
-internal sealed class SettingsCatalog
+public sealed class SettingsCatalog
 {
-    internal const string NormalHints = "↑↓ category · →/Enter controls · / search · Esc close";
-    internal const string ControlHints = "↑↓ move · ←→ change · Enter open · / search · r reset · Tab/Esc back";
-    internal const string SearchHints = "type to search · ↑↓ move · Enter open · Esc clear";
-    internal const string EditHints = "type · ↑↓ select · Enter save · Esc cancel";
-    internal const string CaptureHints = "press Ctrl/Alt chord · Esc cancel";
+    public const string NormalHints = "↑↓ category · →/Enter controls · / search · Esc close";
+    public const string ControlHints = "↑↓ move · ←→ change · Enter open · / search · r reset · Tab/Esc back";
+    public const string SearchHints = "type to search · ↑↓ move · Enter open · Esc clear";
+    public const string EditHints = "type · ↑↓ select · Enter save · Esc cancel";
+    public const string CaptureHints = "press Ctrl/Alt chord · Esc cancel";
 
     private static readonly string[] ThemeChoices = [.. UiSettings.ThemeChoices];
     private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
@@ -55,7 +53,7 @@ internal sealed class SettingsCatalog
     private static readonly string[] PanelsPlacementChoices = [.. UiSettings.PanelsPlacementChoices];
     private static readonly string[] PanelSideChoices = [.. UiSettings.PanelSideChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
-    private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
+    private static readonly string[] MascotCandidateChoices = [.. UiSettings.MascotCandidateChoices];
     private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
     private static readonly string[] QuipLocaleChoices = [.. UiSettings.QuipLocaleChoices];
     private static readonly string[] MascotStyleChoices = [.. UiSettings.MascotStyleChoices];
@@ -63,7 +61,7 @@ internal sealed class SettingsCatalog
     private static readonly string[] WelcomeSceneChoices = [.. UiSettings.WelcomeSceneChoices];
     private static readonly string[] WelcomeEffectsChoices = [.. UiSettings.WelcomeEffectsChoices];
     private static readonly string[] WelcomeTransitionChoices = [.. UiSettings.WelcomeTransitionChoices];
-    private static readonly string[] PackChoices = [MascotPack.BuiltInId];
+    private static readonly string[] PackChoices = [UiSettings.BuiltInMascotPackId];
 
     private static readonly SettingsControl PanelsPlacementControl = new(
         "panelsPlacement",
@@ -85,7 +83,7 @@ internal sealed class SettingsCatalog
         SettingsControlKind.Number,
         "Panel dock width in columns (22..80, 0 = auto) · Enter edits inline; drag the dock border");
 
-    internal static readonly SettingsControl[] PanelLayoutControls =
+    public static readonly SettingsControl[] PanelLayoutControls =
     [
         PanelsPlacementControl,
         PanelSideControl,
@@ -169,11 +167,11 @@ internal sealed class SettingsCatalog
 
     private static readonly string[] CategoryNames = [.. CategoryDefinitions.Select(category => category.Title)];
 
-    internal static IReadOnlyList<string> CategoryTitles => CategoryNames;
+    public static IReadOnlyList<string> CategoryTitles => CategoryNames;
 
-    internal static IReadOnlyList<SettingsCategory> Categories => CategoryDefinitions;
+    public static IReadOnlyList<SettingsCategory> Categories => CategoryDefinitions;
 
-    internal static readonly int PanelsCategoryIndex = Array.IndexOf(CategoryNames, "Panels");
+    public static readonly int PanelsCategoryIndex = Array.IndexOf(CategoryNames, "Panels");
 
     private static readonly SettingsControl[][] ControlsByCategory =
         [.. CategoryDefinitions.Select(category => category.Groups.SelectMany(group => group.Controls).ToArray())];
@@ -183,38 +181,38 @@ internal sealed class SettingsCatalog
     private SettingsControl[] _panelControls;
     private IReadOnlyList<SettingsPanelOption> _panels = Array.Empty<SettingsPanelOption>();
 
-    internal SettingsCatalog()
+    public SettingsCatalog()
     {
         _panelControls = BuildPanelControls(_panels);
     }
 
-    internal SettingsCatalog(IReadOnlyList<SettingsPanelOption> panels)
+    public SettingsCatalog(IReadOnlyList<SettingsPanelOption> panels)
     {
         ArgumentNullException.ThrowIfNull(panels);
         _panels = panels;
         _panelControls = BuildPanelControls(panels);
     }
 
-    internal bool PanelsMatch(IReadOnlyList<SettingsPanelOption> panels) => ReferenceEquals(_panels, panels);
+    public bool PanelsMatch(IReadOnlyList<SettingsPanelOption> panels) => ReferenceEquals(_panels, panels);
 
-    internal void RefreshPanels(IReadOnlyList<SettingsPanelOption> panels)
+    public void RefreshPanels(IReadOnlyList<SettingsPanelOption> panels)
     {
         ArgumentNullException.ThrowIfNull(panels);
         _panels = panels;
         _panelControls = BuildPanelControls(panels);
     }
 
-    internal SettingsControl[] ControlsForCategory(int index) =>
+    public SettingsControl[] ControlsForCategory(int index) =>
         index == PanelsCategoryIndex ? _panelControls : ControlsByCategory[index];
 
-    internal SettingsRow[] RowsForCategory(int index) =>
+    public SettingsRow[] RowsForCategory(int index) =>
         index == PanelsCategoryIndex ? BuildRows(PanelGroups()) : RowsByCategory[index];
 
-    internal static IReadOnlyList<string> OptionsOf(SettingsControl control, UiSettings current, SettingsContext context)
+    public static IReadOnlyList<string> OptionsOf(SettingsControl control, UiSettings current, SettingsContext context)
     {
         if (control.Id == "mascotPack")
         {
-            var packs = new List<string>(1 + context.MascotPacks.Count) { MascotPack.BuiltInId };
+            var packs = new List<string>(1 + context.MascotPacks.Count) { UiSettings.BuiltInMascotPackId };
             foreach (string pack in context.MascotPacks)
             {
                 if (!string.IsNullOrWhiteSpace(pack) && !packs.Contains(pack, StringComparer.OrdinalIgnoreCase))
@@ -267,7 +265,7 @@ internal sealed class SettingsCatalog
         return control.Options ?? Array.Empty<string>();
     }
 
-    internal static IReadOnlyList<string> OptionsForValue(SettingsControl control, SettingsContext context) => control.Id switch
+    public static IReadOnlyList<string> OptionsForValue(SettingsControl control, SettingsContext context) => control.Id switch
     {
         "model" => ModelOptions(context),
         "provider" => context.ProviderChoices,
@@ -301,7 +299,7 @@ internal sealed class SettingsCatalog
         return compatible.Count > 0 ? compatible : all;
     }
 
-    internal static string FooterHints(bool searchActive, bool capturing, bool editing, bool focusControls = false) =>
+    public static string FooterHints(bool searchActive, bool capturing, bool editing, bool focusControls = false) =>
         searchActive
             ? SearchHints
             : capturing
@@ -310,7 +308,7 @@ internal sealed class SettingsCatalog
                     ? EditHints
                     : focusControls ? ControlHints : NormalHints;
 
-    internal static string DefaultWireValue(string id)
+    public static string DefaultWireValue(string id)
     {
         if (id.StartsWith("panelEnabled:", StringComparison.Ordinal))
         {

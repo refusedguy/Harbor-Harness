@@ -11,6 +11,7 @@ using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Settings;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

@@ -12,6 +12,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using RgbColor = Harbor.Ui.Framework.Projection.RgbColor;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>

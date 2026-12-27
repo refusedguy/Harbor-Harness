@@ -358,10 +358,10 @@ public class KeyGateFamilyRules
         // families by state, the same split QuestionFormView documents.
         new("SettingsPanel(navigation)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
         new("SettingsPanel(editing)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
-        // SettingsEditorState routes the Settings window's navigation commands
+        // SettingsUiState routes the Settings window's navigation commands
         // and, while a model/provider/agent value editor is open, types into its
         // draft with AcceptsTypedChar.
-        new("SettingsEditorState", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SettingsEditorState.cs"),
+        new("SettingsUiState", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Settings/SettingsUiState.cs"),
         // Sessions picker: typed runes filter the header search or the inline
         // rename draft (AcceptsTypedChar admits Shift, refuses Ctrl/Alt/Meta);
         // command chords are handled explicitly above the buffer gate.
@@ -383,7 +383,7 @@ public class KeyGateFamilyRules
         new("LeaderKeyRouter", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Widgets/LeaderKeyRouter.cs"),
         // Per-panel shortcut chords and capture: exact modifier match, no text
         // buffer; the key press is a vote on a remappable command chord.
-        new("PanelShortcuts", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Panels/PanelShortcuts.cs"),
+        new("PanelShortcuts", KeyGateFamily.Command, "src/Harbor.Ui.App/Settings/PanelShortcuts.cs"),
         new("ReplPanelCoordinator(panel shortcuts)", KeyGateFamily.Command, "apps/Harbor.App.Cli/Repl/ReplPanelCoordinator.cs"),
 
         // KeyBindings capture table (TR4, #1223, epic #1195): the page-level

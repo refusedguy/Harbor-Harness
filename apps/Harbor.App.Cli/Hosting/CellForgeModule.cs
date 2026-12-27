@@ -13,6 +13,7 @@ using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Microsoft.Extensions.DependencyInjection;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Hosting;
 

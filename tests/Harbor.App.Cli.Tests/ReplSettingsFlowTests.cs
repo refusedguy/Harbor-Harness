@@ -18,6 +18,7 @@ using Harbor.Ui.Framework.Rendering.Input;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 using FakeProviderRegistryBase = Harbor.TestKit.Generated.FakeProviderRegistry;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -250,7 +251,7 @@ public class ReplSettingsFlowTests
                 """{"settings":{"mascot":"footer","mascotCandidate":"hermit-shell","mascotStyle":"balatro","welcomeBackdrop":"matrix","welcomeEffects":"light","quips":"ru-memes","quipLocale":"ru"}}""");
             flow.ReloadMascotCatalog();
 
-            await Assert.That(flow.Current.MascotStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
+            await Assert.That(flow.Current.MascotStyle).IsEqualTo("balatro");
             await Assert.That(flow.Current.WelcomeBackdrop).IsEqualTo(WelcomeBackdropMode.Matrix);
             await Assert.That(flow.Quips.Mode).IsEqualTo(MascotQuipMode.RuMemes);
             await Assert.That(flow.Quips.Locale).IsEqualTo("ru");

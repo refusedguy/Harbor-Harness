@@ -10,6 +10,7 @@ using TUnit.Assertions;
 using TUnit.Core;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

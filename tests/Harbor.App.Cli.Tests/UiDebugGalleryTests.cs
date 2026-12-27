@@ -5,6 +5,7 @@ using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Assertions;
 using TUnit.Core;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Tests;
 

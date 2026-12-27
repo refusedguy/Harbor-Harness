@@ -82,6 +82,10 @@ internal sealed class TuiCommandPorts(ITuiCommandSurface host) : ICommandPorts
 
     public void HidePalette() => host.Palette.Model.Hide();
 
+    public bool HasSettingsOverlay => host.HasSettingsOverlay;
+
+    public void OpenSettings() => host.OpenSettings();
+
     public void RequestQuit(int exitCode) => host.RequestQuit(exitCode);
 
     public void WakeUp() => host.WakeUp();

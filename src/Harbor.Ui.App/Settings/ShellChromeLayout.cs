@@ -1,6 +1,4 @@
-using Harbor.Ui.App.Panels;
-
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Settings;
 
 /// <summary>
 ///     Pure layout math and responsive policy for the W16 shell chrome:
@@ -35,6 +33,9 @@ public static class ShellChromeLayout
     /// <summary>Responsive rule for the default expanded 36-column context sidebar.</summary>
     public static bool ShouldShowContextSidebar(int cols, int rows, int leftSidebarWidth) =>
         ShouldShowContextSidebar(cols, rows, leftSidebarWidth, ShellChromeConfig.ContextSidebarWidth, collapsed: false);
+
+    /// <summary>Columns added or removed by one keyboard/mouse settings step.</summary>
+    public const int ResizeStep = 4;
 
     /// <summary>Clamps a width to the W16 shell range (22..40).</summary>
     public static int ClampWidth(int width) => Math.Clamp(width, ShellChromeConfig.MinWidth, ShellChromeConfig.MaxWidth);

@@ -1,6 +1,4 @@
-using Harbor.Ui.App.Panels;
-
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.Settings;
 
 /// <summary>How sessions are presented by the shell chrome.</summary>
 public enum ShellSessionsStyle : byte

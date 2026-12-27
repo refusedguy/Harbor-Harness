@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 

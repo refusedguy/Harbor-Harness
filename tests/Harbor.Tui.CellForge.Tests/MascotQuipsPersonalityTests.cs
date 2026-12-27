@@ -1,6 +1,7 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 

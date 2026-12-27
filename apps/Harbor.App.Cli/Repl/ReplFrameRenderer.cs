@@ -41,6 +41,7 @@ using EngineCells = Harbor.Tui.CellForge.Rendering;
 // (Capabilities), so the host-side theme path pins the DesignSystem home.
 using DsProbe = Harbor.DesignSystem.TerminalBackgroundProbe;
 using DsRgb = Harbor.Ui.Framework.Projection.RgbColor;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Repl;
 

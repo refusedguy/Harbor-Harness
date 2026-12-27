@@ -6,6 +6,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using TUnit.Assertions;
 using TUnit.Core;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -89,7 +90,7 @@ public class PaletteSurfaceTests
             await Assert.That(panel.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal)).IsTrue();
             await Assert.That(panel.Group).IsEqualTo("Panels");
             await Assert.That(panel.Shortcut).IsEqualTo(
-                Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(panel.Id[ReplCommandHost.PanelItemPrefix.Length..]));
+                Harbor.Ui.App.Settings.PanelShortcuts.DefaultFor(panel.Id[ReplCommandHost.PanelItemPrefix.Length..]));
             await Assert.That(panel.Detail).Contains("closed");
             await Assert.That(panel.Detail.Contains("Workspace", StringComparison.Ordinal)).IsFalse();
             await Assert.That(panel.Detail.Contains("open", StringComparison.Ordinal)

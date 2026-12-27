@@ -19,6 +19,8 @@ using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
 
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
+using Harbor.App.Cli.Configuration;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -208,7 +210,9 @@ public class SessionDirectoryAndTabsTests
     public async Task SettingsCommand_AndCtrlComma_OpenTheSettingsWindow()
     {
         using var rig = ReplTestRig.Create();
-        await new SettingsCommand().ExecuteAsync(
+        var catalog = ReplCommandCatalog.CreateDefault();
+        await Assert.That(catalog.TryResolve("settings", out IReplCommand? settings)).IsTrue();
+        await settings!.ExecuteAsync(
             new TuiCommandContext(rig.Runner, "settings"),
             CancellationToken.None);
         await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsTrue();
@@ -217,9 +221,6 @@ public class SessionDirectoryAndTabsTests
             new RenderKeyEvent(KeyCode.Char, new Rune(','), RenderKeyModifiers.Ctrl, RenderKeyEventType.Press, false),
             CancellationToken.None);
         await Assert.That(rig.Runner.SettingsFlow.Window.Visible).IsFalse();
-
-        var catalog = ReplCommandCatalog.CreateDefault();
-        await Assert.That(catalog.TryResolve("settings", out _)).IsTrue();
     }
 
     [Test]
@@ -351,7 +352,7 @@ public class SessionDirectoryAndTabsTests
                 SkillFreshnessPill: false,
                 ShowDiagnostics: false,
                 ShowTrace: false,
-                MascotStyle: MascotArtStyle.HarborCel,
+                MascotStyle: "cel",
                 WelcomeBackdrop: WelcomeBackdropMode.Waves,
                 WelcomeScene: "drowned-keeper",
                 LastWelcomeScene: "transmission-01",

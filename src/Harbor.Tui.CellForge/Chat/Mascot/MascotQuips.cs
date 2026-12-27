@@ -4,14 +4,6 @@ using Harbor.Tui.CellForge.Brand;
 
 namespace Harbor.Tui.CellForge.Mascot;
 
-/// <summary>Built-in local quip mode selected in settings.</summary>
-public enum MascotQuipMode : byte
-{
-    Off = 0,
-    RuMemes = 1,
-    En = 2,
-}
-
 /// <summary>Contextual triggers understood by the local quip engine.</summary>
 public enum MascotQuipEvent : byte
 {

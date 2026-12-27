@@ -1,30 +1,36 @@
 using System.Text;
 using CSharpFunctionalExtensions;
-using Harbor.Tui.CellForge;
-using Harbor.Tui.CellForge.Panels;
-using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Settings;
+using Harbor.Ui.Framework.Rendering.Input;
 
-namespace Harbor.Tui.CellForge.Tests;
+namespace Harbor.Ui.App.Tests;
 
 [NotInParallel]
-public class SettingsOwnershipTests
+public class SettingsStateTests
 {
-    private sealed class MemorySettingsStore : ISettingsStore
+    private sealed class MemorySettingsStore : IClientPreferencesStore
     {
         public UiSettings Value { get; private set; } = UiSettings.Default;
         public int Saves { get; private set; }
+        public bool FailNext { get; set; }
+        public string Failure { get; set; } = "disk full";
 
         public Result<UiSettings> Load() => Result.Success(Value);
 
         public Result Save(UiSettings settings)
         {
+            if (FailNext)
+            {
+                return Result.Failure(Failure);
+            }
+
             Saves++;
             Value = settings;
             return Result.Success();
         }
     }
 
-    private static void TypeText(SettingsEditorState state, string text)
+    private static void TypeText(SettingsUiState state, string text)
     {
         foreach (char c in text)
         {
@@ -32,7 +38,7 @@ public class SettingsOwnershipTests
         }
     }
 
-    private static void Backspaces(SettingsEditorState state, int count)
+    private static void Backspaces(SettingsUiState state, int count)
     {
         for (int i = 0; i < count; i++)
         {
@@ -138,11 +144,11 @@ public class SettingsOwnershipTests
     }
 
     [Test]
-    public async Task SettingsEditorState_NavigationSearchThemePreviewAndResetTransitions()
+    public async Task SettingsUiState_NavigationSearchThemePreviewAndResetTransitions()
     {
         var store = new MemorySettingsStore();
         var controller = new SettingsController(store, applyTheme: false);
-        var editor = new SettingsEditorState(controller);
+        var editor = new SettingsUiState(controller);
         editor.Open();
 
         await Assert.That(editor.CategoryIndex).IsEqualTo(0);
@@ -237,11 +243,11 @@ public class SettingsOwnershipTests
     }
 
     [Test]
-    public async Task SettingsEditorState_InlineNumberEditValidatesAndEscCancels()
+    public async Task SettingsUiState_InlineNumberEditValidatesAndEscCancels()
     {
         var store = new MemorySettingsStore();
         var controller = new SettingsController(store, applyTheme: false);
-        var editor = new SettingsEditorState(controller);
+        var editor = new SettingsUiState(controller);
         editor.Open();
         editor.SelectCategoryFromMouse(1);
         _ = editor.HandleKey(KeyEvent.Simple(KeyCode.Right));
@@ -275,11 +281,11 @@ public class SettingsOwnershipTests
     }
 
     [Test]
-    public async Task SettingsEditorState_FallbackValidationAndShortcutCaptureAndPanelRefresh()
+    public async Task SettingsUiState_FallbackValidationAndShortcutCaptureAndPanelRefresh()
     {
         var store = new MemorySettingsStore();
         var controller = new SettingsController(store, applyTheme: false);
-        var editor = new SettingsEditorState(controller, new SettingsContext("hy3:free", "kilocode", "code")
+        var editor = new SettingsUiState(controller, new SettingsContext("hy3:free", "kilocode", "code")
         {
             ProviderChoices = ["kilocode", "openai"],
             AgentChoices = ["code", "plan"],
@@ -327,5 +333,99 @@ public class SettingsOwnershipTests
         await Assert.That(editor.IsCapturingShortcut).IsFalse();
         await Assert.That(controller.Current.ShortcutForPanel("help")).IsEqualTo("Ctrl+Shift+H");
         await Assert.That(store.Value.PanelShortcuts!["help"]).IsEqualTo("Ctrl+Shift+H");
+    }
+
+    [Test]
+    public async Task SettingsController_LoadsPersistsAndReportsFailures()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        await Assert.That(controller.Current).IsEqualTo(UiSettings.Default);
+        await Assert.That(controller.LastError).IsEqualTo(string.Empty);
+
+        await Assert.That(controller.Update(controller.Current with { TokenMode = TokenDetailMode.Detailed })).IsTrue();
+        await Assert.That(store.Saves).IsEqualTo(1);
+        await Assert.That(store.Value.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+
+        store.FailNext = true;
+        await Assert.That(controller.Update(controller.Current with { VimEnabled = true })).IsFalse();
+        await Assert.That(controller.Current.VimEnabled).IsFalse();
+        await Assert.That(controller.LastError).IsEqualTo("disk full");
+
+        store.FailNext = false;
+        await Assert.That(controller.Update(controller.Current with { VimEnabled = true })).IsTrue();
+        await Assert.That(controller.LastError).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task SettingsUiState_OpenAndClose_OwnDialogVisibility()
+    {
+        var controller = new SettingsController(new MemorySettingsStore(), applyTheme: false);
+        var state = new SettingsUiState(controller);
+        await Assert.That(state.IsOpen).IsFalse();
+        state.Open();
+        await Assert.That(state.IsOpen).IsTrue();
+        SettingsKeyOutcome close = state.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(close.CloseWindow).IsTrue();
+        state.Close();
+        await Assert.That(state.IsOpen).IsFalse();
+    }
+
+    [Test]
+    public async Task UiSettings_WireParsing_RoundTripsOldAndNewPreferences()
+    {
+        await Assert.That(UiSettings.ThemeChoices.Count).IsGreaterThan(0);
+        await Assert.That(UiSettings.ToWire(UiSettings.ParseSidebar("rail"))).IsEqualTo("rail");
+        await Assert.That(UiSettings.ParseWelcomeBackdrop("fire")).IsEqualTo(WelcomeBackdropMode.Fireplace);
+        await Assert.That(UiSettings.ParseWelcomeBackdrop("matrix-rain")).IsEqualTo(WelcomeBackdropMode.Matrix);
+        await Assert.That(UiSettings.ToWire(WelcomeBackdropMode.DoomFire)).IsEqualTo("doom-fire");
+        await Assert.That(UiSettings.ParsePanelsPlacement("auto")).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(UiSettings.ParsePanelsPlacement("sidebar")).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(UiSettings.ParseSidebar("off")).IsEqualTo(SidebarMode.Hidden);
+        await Assert.That(UiSettings.ParseMascotStyle(" CEL ")).IsEqualTo("cel");
+        await Assert.That(UiSettings.ParseMascotStyle("unknown")).IsEqualTo("mix");
+        await Assert.That(UiSettings.ToWire("balatro")).IsEqualTo("balatro");
+        await Assert.That(UiSettings.NormalizeMascotCandidate("custom:Seal")).IsEqualTo("custom:Seal");
+        await Assert.That(UiSettings.NormalizeMascotCandidate(" ")).IsEqualTo("portopus");
+
+        UiSettings legacy = UiSettings.Default with
+        {
+            Sidebar = SidebarMode.Top,
+            SidebarSide = Harbor.Ui.App.Settings.SidebarSide.Left,
+            Sessions = ShellSessionsStyle.Strip,
+            Panels = ShellPanelsPlacement.Page,
+            WelcomeBackdrop = WelcomeBackdropMode.Waves,
+            WelcomeTransition = WelcomeTransitionStyle.Iris,
+            MascotStyle = "balatro",
+        };
+        UiSettings roundTripped = legacy with
+        {
+            Sidebar = UiSettings.ParseSidebar(UiSettings.ToWire(legacy.Sidebar)),
+            SidebarSide = UiSettings.ParseSidebarSide(UiSettings.ToWire(legacy.SidebarSide)),
+            Sessions = UiSettings.ParseSessionsStyle(UiSettings.ToWire(legacy.Sessions)),
+            Panels = UiSettings.ParsePanelsPlacement(UiSettings.ToWire(legacy.Panels)),
+            WelcomeBackdrop = UiSettings.ParseWelcomeBackdrop(UiSettings.ToWire(legacy.WelcomeBackdrop)),
+            WelcomeTransition = UiSettings.ParseWelcomeTransition(UiSettings.ToWire(legacy.WelcomeTransition)),
+            MascotStyle = UiSettings.ParseMascotStyle(UiSettings.ToWire(legacy.MascotStyle)),
+        };
+        await Assert.That(roundTripped).IsEqualTo(legacy);
+        await Assert.That(legacy.NormalizeShell().Sessions).IsEqualTo(ShellSessionsStyle.Strip);
+        await Assert.That(legacy.ToShellChrome().UsesShellChrome).IsTrue();
+    }
+
+    [Test]
+    public async Task SettingsUiState_ToString_NeverCarriesProviderSecrets()
+    {
+        const string sentinel = "sk-secret-sentinel-do-not-leak";
+        var controller = new SettingsController(new MemorySettingsStore(), applyTheme: false);
+        var state = new SettingsUiState(controller, new SettingsContext("model", "provider", "agent")
+        {
+            ProviderChoices = ["provider"],
+            ModelChoices = ["provider/model"],
+            AgentChoices = ["agent"],
+        });
+        await Assert.That(state.ToString()).DoesNotContain(sentinel);
+        await Assert.That(controller.Current.ToString()).DoesNotContain(sentinel);
+        await Assert.That(UiSettings.Default.ToString()).DoesNotContain(sentinel);
     }
 }

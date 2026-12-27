@@ -14,6 +14,7 @@ using Harbor.Ui.App.Panels;
 using Harbor.Ui.Framework.Rendering.Input;
 using TUnit.Assertions;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.App.Cli.Tests;
 

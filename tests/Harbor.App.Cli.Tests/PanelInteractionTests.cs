@@ -15,6 +15,7 @@ using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
 using RenderKeyEventType = Harbor.Ui.Framework.Rendering.Input.KeyEventType;
 using RenderKeyCode = Harbor.Ui.Framework.Rendering.Input.KeyCode;
 using RenderKeyModifiers = Harbor.Ui.Framework.Rendering.Input.KeyModifiers;
+using Harbor.Ui.App.Settings;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>

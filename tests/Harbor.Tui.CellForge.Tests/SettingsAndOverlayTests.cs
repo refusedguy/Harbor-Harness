@@ -4,13 +4,14 @@ using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
 
 [NotInParallel]
 public class SettingsAndOverlayTests
 {
-    private sealed class MemorySettingsStore : ISettingsStore
+    private sealed class MemorySettingsStore : IClientPreferencesStore
     {
         public UiSettings Value { get; set; } = UiSettings.Default;
         public int Saves { get; private set; }

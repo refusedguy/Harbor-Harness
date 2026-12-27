@@ -7,6 +7,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Settings;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>

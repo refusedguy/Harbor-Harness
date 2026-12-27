@@ -128,6 +128,7 @@ public class CommandRegistryTests
         await new ContextCommand().ExecuteAsync(context, CancellationToken.None);
         await new EditorCommand().ExecuteAsync(context, CancellationToken.None);
         await new ExitCommand().ExecuteAsync(context, CancellationToken.None);
+        await new SettingsCommand().ExecuteAsync(context, CancellationToken.None);
 
         await Assert.That(ports.SlashPalettes).IsEqualTo(1);
         await Assert.That(ports.VimToggles).IsEqualTo(1);
@@ -137,8 +138,9 @@ public class CommandRegistryTests
         await Assert.That(ports.QueueOpens).IsEqualTo(1);
         await Assert.That(ports.ContextOpens).IsEqualTo(1);
         await Assert.That(ports.EditorOpens).IsEqualTo(1);
+        await Assert.That(ports.SettingsOpens).IsEqualTo(1);
         await Assert.That(ports.QuitCodes).IsEquivalentTo(new[] { 0 });
-        await Assert.That(ports.HiddenPalettes).IsEqualTo(1);
+        await Assert.That(ports.HiddenPalettes).IsEqualTo(2);
     }
 
     private sealed class RecordingPorts : ICommandPorts
@@ -167,6 +169,9 @@ public class CommandRegistryTests
         public bool OpenContextBreakdown() { ContextOpens++; return true; }
         public Task<bool> OpenExternalEditorAsync(CancellationToken ct) { EditorOpens++; return Task.FromResult(true); }
         public void HidePalette() => HiddenPalettes++;
+        public bool HasSettingsOverlay { get; init; } = true;
+        public int SettingsOpens { get; private set; }
+        public void OpenSettings() => SettingsOpens++;
         public void RequestQuit(int exitCode) => QuitCodes.Add(exitCode);
         public void WakeUp() => WakeUps++;
         public bool HasPanel(string panelId) => PanelPresent;
