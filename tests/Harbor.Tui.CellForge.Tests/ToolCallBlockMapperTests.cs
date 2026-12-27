@@ -92,29 +92,29 @@ public class ToolCallBlockMapperTests
     public async Task Running_Block_Pill_And_Brush()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "bash", "ls -la"));
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Running);
-        await Assert.That(block.StatusPill).IsEqualTo("running");
-        await Assert.That(block.StatusBrushKey).IsEqualTo("MochaYellow");
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Running);
+        await Assert.That(block.State.StatusPill).IsEqualTo("running");
+        await Assert.That(block.State.StatusBrushKey).IsEqualTo("MochaYellow");
     }
 
     [Test]
     public async Task Completed_Block_Pill_Ok_Brush_Green()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "src/a.cs"));
-        block.Complete(new ToolResultBody("body", isError: false, TimeSpan.FromMilliseconds(850)));
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Success);
-        await Assert.That(block.StatusPill).IsEqualTo("ok");
-        await Assert.That(block.StatusBrushKey).IsEqualTo("MochaGreen");
+        block.State.Complete(new ToolResultBody("body", isError: false, TimeSpan.FromMilliseconds(850)));
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Success);
+        await Assert.That(block.State.StatusPill).IsEqualTo("ok");
+        await Assert.That(block.State.StatusBrushKey).IsEqualTo("MochaGreen");
     }
 
     [Test]
     public async Task Error_Block_Pill_Err_Brush_Red()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t2", "edit", ""));
-        block.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Error);
-        await Assert.That(block.StatusPill).IsEqualTo("err");
-        await Assert.That(block.StatusBrushKey).IsEqualTo("MochaRed");
+        block.State.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Error);
+        await Assert.That(block.State.StatusPill).IsEqualTo("err");
+        await Assert.That(block.State.StatusBrushKey).IsEqualTo("MochaRed");
     }
 
     [Test]
@@ -131,7 +131,7 @@ public class ToolCallBlockMapperTests
     public async Task Completed_Ok_Header_Shows_Duration_And_Pill()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "src/a.cs"));
-        block.Complete(new ToolResultBody("l1\n", isError: false, TimeSpan.FromMilliseconds(850)));
+        block.State.Complete(new ToolResultBody("l1\n", isError: false, TimeSpan.FromMilliseconds(850)));
         string art = PaintHeader(block);
         await Assert.That(art).Contains("✔ read (850ms)");
         await Assert.That(art).Contains("[ok]");
@@ -141,7 +141,7 @@ public class ToolCallBlockMapperTests
     public async Task Completed_Error_Header_Shows_Err_Pill()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t2", "edit", ""));
-        block.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
+        block.State.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
         string art = PaintHeader(block);
         await Assert.That(art).Contains("✖ edit (5ms)");
         await Assert.That(art).Contains("[err]");
@@ -151,7 +151,7 @@ public class ToolCallBlockMapperTests
     public async Task Instant_Call_Hides_Duration_Column_Keeps_Pill()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t3", "read", "f.cs"));
-        block.Complete(new ToolResultBody("body", isError: false, TimeSpan.Zero));
+        block.State.Complete(new ToolResultBody("body", isError: false, TimeSpan.Zero));
         string art = PaintHeader(block);
         await Assert.That(art).DoesNotContain("(");
         await Assert.That(art).Contains("[ok]");
@@ -161,7 +161,7 @@ public class ToolCallBlockMapperTests
     public async Task SubMs_Call_Hides_Duration_But_Shim_Keeps_Lt1ms()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t4", "glob", "*.cs"));
-        block.Complete(new ToolResultBody("hit", isError: false, TimeSpan.FromMicroseconds(400)));
+        block.State.Complete(new ToolResultBody("hit", isError: false, TimeSpan.FromMicroseconds(400)));
         string art = PaintHeader(block);
         await Assert.That(art).DoesNotContain("(");
         await Assert.That(ToolResultBody.FormatDuration(TimeSpan.FromMicroseconds(400))).IsEqualTo("<1ms");
@@ -171,22 +171,22 @@ public class ToolCallBlockMapperTests
     public async Task Complete_First_Result_Wins()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t2", "edit", ""));
-        block.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
-        block.Complete(new ToolResultBody("second", isError: false, TimeSpan.FromMilliseconds(9)));
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Error);
-        await Assert.That(block.Body.Value.Output).IsEqualTo("boom");
-        await Assert.That(block.StatusPill).IsEqualTo("err");
+        block.State.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
+        block.State.Complete(new ToolResultBody("second", isError: false, TimeSpan.FromMilliseconds(9)));
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Error);
+        await Assert.That(block.State.Body.Value.Output).IsEqualTo("boom");
+        await Assert.That(block.State.StatusPill).IsEqualTo("err");
     }
 
     [Test]
     public async Task Lifecycle_Running_To_Ok_Transitions()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "bash", "make"));
-        await Assert.That(block.StatusPill).IsEqualTo("running");
-        await Assert.That(block.StatusBrushKey).IsEqualTo("MochaYellow");
-        block.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(12)));
-        await Assert.That(block.StatusPill).IsEqualTo("ok");
-        await Assert.That(block.StatusBrushKey).IsEqualTo("MochaGreen");
+        await Assert.That(block.State.StatusPill).IsEqualTo("running");
+        await Assert.That(block.State.StatusBrushKey).IsEqualTo("MochaYellow");
+        block.State.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(12)));
+        await Assert.That(block.State.StatusPill).IsEqualTo("ok");
+        await Assert.That(block.State.StatusBrushKey).IsEqualTo("MochaGreen");
     }
 
     // ── #567: the states the old `_ =>` arms invented as "running" ──────────
@@ -198,15 +198,15 @@ public class ToolCallBlockMapperTests
         // into `_ => Running` and the card spun forever. These are the assertions
         // that make that unrepresentable rather than merely unlikely.
         var block = new ToolCallBlock(new ToolCallInfo("t9", "bash", "sleep 999"));
-        block.Stop(ToolCallState.Cancelled, "cancelled by user");
+        block.State.Stop(ToolCallState.Cancelled, "cancelled by user");
 
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Cancelled);
-        await Assert.That(block.Status.IsTerminal()).IsTrue();
-        await Assert.That(block.StatusPill).IsEqualTo("cancelled");
-        await Assert.That(block.StatusPill).IsNotEqualTo("running");
-        await Assert.That(block.StatusBrushKey).IsNotEqualTo("MochaYellow");
-        await Assert.That(block.StatusBrushKey).IsNotEqualTo(StatusMappers.ToolCallStateToBrushKey(ToolCallState.Running));
-        await Assert.That(block.ViewModel.Status).IsEqualTo(ToolCallState.Cancelled);
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Cancelled);
+        await Assert.That(block.State.Status.IsTerminal()).IsTrue();
+        await Assert.That(block.State.StatusPill).IsEqualTo("cancelled");
+        await Assert.That(block.State.StatusPill).IsNotEqualTo("running");
+        await Assert.That(block.State.StatusBrushKey).IsNotEqualTo("MochaYellow");
+        await Assert.That(block.State.StatusBrushKey).IsNotEqualTo(StatusMappers.ToolCallStateToBrushKey(ToolCallState.Running));
+        await Assert.That(block.State.ViewModel.Status).IsEqualTo(ToolCallState.Cancelled);
 
         string art = PaintHeader(block);
         await Assert.That(art).DoesNotContain("⚙");
@@ -217,12 +217,12 @@ public class ToolCallBlockMapperTests
     public async Task TimedOut_Block_Does_Not_Render_As_Running()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t10", "webfetch", "https://example.test"));
-        block.Stop(ToolCallState.TimedOut);
+        block.State.Stop(ToolCallState.TimedOut);
 
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.TimedOut);
-        await Assert.That(block.Status.IsTerminal()).IsTrue();
-        await Assert.That(block.StatusPill).IsEqualTo("timeout");
-        await Assert.That(block.StatusPill).IsNotEqualTo("running");
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.TimedOut);
+        await Assert.That(block.State.Status.IsTerminal()).IsTrue();
+        await Assert.That(block.State.StatusPill).IsEqualTo("timeout");
+        await Assert.That(block.State.StatusPill).IsNotEqualTo("running");
         await Assert.That(PaintHeader(block)).DoesNotContain("⚙");
     }
 
@@ -233,29 +233,29 @@ public class ToolCallBlockMapperTests
         // routed through the throw-on-unnamed-domain switch the paint path
         // uses: guard it explicitly.
         var block = new ToolCallBlock(new ToolCallInfo("t11", "bash", "ls"));
-        await Assert.That(() => block.Stop(ToolCallState.Running))
+        await Assert.That(() => block.State.Stop(ToolCallState.Running))
             .Throws<ArgumentOutOfRangeException>();
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Running);
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Running);
     }
 
     [Test]
     public async Task Stop_After_Complete_Is_A_NoOp()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t12", "read", "a.cs"));
-        block.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(3)));
-        block.Stop(ToolCallState.Cancelled, "late abort");
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Success);
-        await Assert.That(block.StatusPill).IsEqualTo("ok");
+        block.State.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(3)));
+        block.State.Stop(ToolCallState.Cancelled, "late abort");
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Success);
+        await Assert.That(block.State.StatusPill).IsEqualTo("ok");
     }
 
     [Test]
     public async Task Complete_After_Stop_Does_Not_Resurrect()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t13", "bash", "sleep 999"));
-        block.Stop(ToolCallState.Cancelled, "cancelled by user");
-        block.Complete(new ToolResultBody("late", isError: false, TimeSpan.FromMilliseconds(9)));
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Cancelled);
-        await Assert.That(block.StatusPill).IsEqualTo("cancelled");
+        block.State.Stop(ToolCallState.Cancelled, "cancelled by user");
+        block.State.Complete(new ToolResultBody("late", isError: false, TimeSpan.FromMilliseconds(9)));
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Cancelled);
+        await Assert.That(block.State.StatusPill).IsEqualTo("cancelled");
     }
 
     /// <summary>
@@ -281,8 +281,8 @@ public class ToolCallBlockMapperTests
             var block = new ToolCallBlock(new ToolCallInfo($"g{(int)state}", "bash", "ls"));
             if (state.IsTerminal())
             {
-                block.Stop(state, "terminal");
-                await Assert.That(block.StatusPill).IsEqualTo(pill);
+                block.State.Stop(state, "terminal");
+                await Assert.That(block.State.StatusPill).IsEqualTo(pill);
             }
             else
             {
@@ -339,7 +339,7 @@ public class ToolCallBlockMapperTests
     public async Task RawText_Instant_Call_Shows_Lt1ms()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "f.cs"));
-        block.Complete(new ToolResultBody("body", isError: false, TimeSpan.Zero));
+        block.State.Complete(new ToolResultBody("body", isError: false, TimeSpan.Zero));
         await Assert.That(block.RawText()).Contains("<1ms");
     }
 
@@ -349,7 +349,7 @@ public class ToolCallBlockMapperTests
         // #1097: pins the RawText shape (glyph, name, arrow, outcome,
         // duration) that the span rewrite must preserve byte-for-byte.
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "f.cs"));
-        block.Complete(new ToolResultBody("body", isError: false, TimeSpan.FromMilliseconds(250)));
+        block.State.Complete(new ToolResultBody("body", isError: false, TimeSpan.FromMilliseconds(250)));
         await Assert.That(block.RawText()).IsEqualTo("✔ read → ok 250ms");
     }
 
@@ -380,7 +380,7 @@ public class ToolCallBlockMapperTests
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "f.cs"));
         await Assert.That((block.Measure(40).MinLines, block.Measure(40).MaxLines)).IsEqualTo((1, 1));
-        block.Complete(new ToolResultBody("l1\nl2\n", isError: false, TimeSpan.FromMilliseconds(3)));
+        block.State.Complete(new ToolResultBody("l1\nl2\n", isError: false, TimeSpan.FromMilliseconds(3)));
         await Assert.That(block.Measure(40).MinLines).IsGreaterThan(1);
     }
 }

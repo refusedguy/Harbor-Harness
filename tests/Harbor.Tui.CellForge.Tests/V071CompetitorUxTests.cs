@@ -271,10 +271,10 @@ public class V071CompetitorUxTests
         tracker.CompleteCard(new ToolExecutionEndEvent("e1", editResult, IsError: false));
         var editCard = (ToolCallBlock)panel.Timeline.BlockAt(0);
 
-        await Assert.That(editCard.Body.Value.DiffHeader).Contains("Edited src/App.cs");
-        await Assert.That(editCard.Body.Value.DiffText).Contains("@@ -1,2 +1,2 @@");
-        await Assert.That(editCard.Body.Value.DiffText).Contains("-old line");
-        await Assert.That(editCard.Body.Value.DiffText).Contains("+new line");
+        await Assert.That(editCard.State.Body.Value.DiffHeader).Contains("Edited src/App.cs");
+        await Assert.That(editCard.State.Body.Value.DiffText).Contains("@@ -1,2 +1,2 @@");
+        await Assert.That(editCard.State.Body.Value.DiffText).Contains("-old line");
+        await Assert.That(editCard.State.Body.Value.DiffText).Contains("+new line");
 
         tracker.EnsureCard(
             "w1",
@@ -285,10 +285,10 @@ public class V071CompetitorUxTests
             ToolResult.Success("Wrote notes/new.txt"), IsError: false));
         var writeCard = (ToolCallBlock)panel.Timeline.BlockAt(1);
 
-        await Assert.That(writeCard.Body.Value.DiffText).Contains("+++ b/notes/new.txt");
-        await Assert.That(writeCard.Body.Value.DiffText).Contains("+one");
-        await Assert.That(writeCard.Body.Value.DiffText).Contains("+two");
-        await Assert.That(writeCard.Body.Value.DiffHeader).Contains("Wrote notes/new.txt");
+        await Assert.That(writeCard.State.Body.Value.DiffText).Contains("+++ b/notes/new.txt");
+        await Assert.That(writeCard.State.Body.Value.DiffText).Contains("+one");
+        await Assert.That(writeCard.State.Body.Value.DiffText).Contains("+two");
+        await Assert.That(writeCard.State.Body.Value.DiffHeader).Contains("Wrote notes/new.txt");
     }
 
     [Test]
@@ -301,7 +301,7 @@ public class V071CompetitorUxTests
         }
 
         var block = new ToolCallBlock(new ToolCallInfo("d1", "edit", "f.cs"));
-        block.Complete(new ToolResultBody(
+        block.State.Complete(new ToolResultBody(
             string.Empty, false, TimeSpan.FromMilliseconds(4), diff.ToString(), "Edited f.cs"));
         int height = block.Measure(60).MinLines;
         var buffer = TestRender.Buffer(60, height);

@@ -207,7 +207,7 @@ public sealed class EventStringShreddingGates
         var rect = new Rect(0, 0, 80, 20);
         var tl = new VirtualizedChatTimeline();
         var card = new ToolCallBlock(new ToolCallInfo("t1", "read", "src/a.cs")) { MaxBodyLines = 4 };
-        card.Complete(new ToolResultBody(BuildToolOutput(ToolOutputBytes), isError: false, TimeSpan.FromMilliseconds(3)));
+        card.State.Complete(new ToolResultBody(BuildToolOutput(ToolOutputBytes), isError: false, TimeSpan.FromMilliseconds(3)));
         tl.Append(card);
 
         // Warm past the tiered-JIT compilation of the measured path.

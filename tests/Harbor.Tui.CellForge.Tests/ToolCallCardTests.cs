@@ -42,9 +42,9 @@ public class ToolCallCardTests
             await Assert.That(panel.Timeline.Count).IsEqualTo(1);
             var card = (ToolCallBlock)panel.Timeline.BlockAt(0);
             await Assert.That(card.Kind).IsEqualTo("tool-call");
-            await Assert.That(card.Status).IsEqualTo(ToolCallState.Success);
-            await Assert.That(card.Body.Value.Output).IsEqualTo("file body");
-            await Assert.That(card.Body.Value.Duration).IsEqualTo(TimeSpan.FromMilliseconds(120));
+            await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Success);
+            await Assert.That(card.State.Body.Value.Output).IsEqualTo("file body");
+            await Assert.That(card.State.Body.Value.Duration).IsEqualTo(TimeSpan.FromMilliseconds(120));
             await Assert.That(card.IsExpanded).IsFalse();
         }
     }
@@ -60,8 +60,8 @@ public class ToolCallCardTests
             await bus.PublishAsync(TestEvents.ToolExecutionEnd("tc9", ToolResult.Error("exit code 1"), true));
 
             var card = (ToolCallBlock)panel.Timeline.BlockAt(panel.Timeline.Count - 1);
-            await Assert.That(card.Status).IsEqualTo(ToolCallState.Error);
-            await Assert.That(card.Body.Value.Output).IsEqualTo("exit code 1");
+            await Assert.That(card.State.Status).IsEqualTo(ToolCallState.Error);
+            await Assert.That(card.State.Body.Value.Output).IsEqualTo("exit code 1");
 
             var buffer = TestRender.Buffer(40, 2);
             card.Paint(TestRender.Ctx(buffer));
@@ -137,7 +137,7 @@ public class ToolCallCardTests
             MaxBodyLines = 2,
         };
         string output = string.Join("\n", Enumerable.Range(1, 10).Select(i => $"line-{i:00}"));
-        block.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(10)));
+        block.State.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(10)));
 
         await Assert.That(block.Measure(60).MinLines).IsEqualTo(1 + 2 + 1);
         string collapsedArt = TestRender.Art(block, 60, 4);
@@ -161,7 +161,7 @@ public class ToolCallCardTests
     {
         var block = new ToolCallBlock(new ToolCallInfo("t9", "bash", "make"));
         string output = string.Join("\n", Enumerable.Range(1, 30).Select(i => $"line-{i:00}"));
-        block.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
+        block.State.Complete(new ToolResultBody(output, isError: false, TimeSpan.FromMilliseconds(3)));
         block.SetExpanded(true);
 
         await Assert.That(block.Measure(60).MinLines)
@@ -179,7 +179,7 @@ public class ToolCallCardTests
     public async Task TryHitHeader_Maps_Header_Row_Only()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "f.cs"));
-        block.Complete(new ToolResultBody("out", isError: false, TimeSpan.FromMilliseconds(1)));
+        block.State.Complete(new ToolResultBody("out", isError: false, TimeSpan.FromMilliseconds(1)));
 
         await Assert.That(block.TryHitHeader(5, 3)).IsFalse(); // never painted
 

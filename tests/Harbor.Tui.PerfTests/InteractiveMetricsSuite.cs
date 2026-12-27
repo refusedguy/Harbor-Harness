@@ -312,7 +312,7 @@ internal static class InteractiveMetricsSuite
             for (int i = 0; i < 100; i++)
             {
                 var block = new ToolCallBlock(info);
-                block.Complete(body);
+                block.State.Complete(body);
                 _ = block.Measure(100);
                 block.Paint(ctx);
             }
@@ -323,7 +323,7 @@ internal static class InteractiveMetricsSuite
                 () =>
                 {
                     var block = new ToolCallBlock(info);
-                    block.Complete(body);
+                    block.State.Complete(body);
                     _ = block.Measure(100);
                     block.Paint(ctx);
                 }));
@@ -756,7 +756,7 @@ internal sealed class InteractiveProbe : IDisposable
                 $"## Answer {i}\nText with **bold** spans and `code` spans.\n- point a\n- point b\n- point c\n"));
             var tool = new ToolCallBlock(new ToolCallInfo(
                 $"t{i}", "edit", $"{{\"path\":\"src/f{i}.cs\",\"lines\":[1,2]}}"));
-            tool.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(5)));
+            tool.State.Complete(new ToolResultBody("ok", isError: false, TimeSpan.FromMilliseconds(5)));
             timeline.Append(tool);
             _ = timeline.PrepareFrame(Cols, Rows);
         }

@@ -272,7 +272,7 @@ public sealed class ReadGroupBlock : ICollapsibleChatBlock
         bool anyRunning = false;
         for (int i = 0; i < _members.Count; i++)
         {
-            if (_members[i].Body.HasNoValue)
+            if (_members[i].State.Body.HasNoValue)
             {
                 anyRunning = true;
                 break;
@@ -317,7 +317,7 @@ public sealed class ReadGroupBlock : ICollapsibleChatBlock
         // Read the member's ToolCallState, not its body (#567): a cancelled/timed-out
         // member HAS a body (so the former `IsError ? ✖ : ✔` logic called it OK)
         // yet is terminal and must not read as success or as still-running.
-        buffer.SetText(x, y, [member.StatusGlyph], member.StatusGlyphStyle);
+        buffer.SetText(x, y, [member.State.StatusGlyph], member.State.StatusGlyphStyle);
         int cursor = x + 1;
         if (cursor >= x + width)
         {
@@ -339,7 +339,7 @@ public sealed class ReadGroupBlock : ICollapsibleChatBlock
         // existed then: running and success stay in ToolArgs, error goes red.
         // Cancelled is a deliberate stop, so it stays neutral like success;
         // TimedOut is a failure to complete, so it goes red like error.
-        bool faulted = member.Status is ToolCallState.Error or ToolCallState.TimedOut;
+        bool faulted = member.State.Status is ToolCallState.Error or ToolCallState.TimedOut;
         var detailStyle = faulted ? ChatPalette.ToolError : ChatPalette.ToolArgs;
         if (!string.IsNullOrEmpty(member.Info.ArgsSummary))
         {
@@ -347,7 +347,7 @@ public sealed class ReadGroupBlock : ICollapsibleChatBlock
             PaintRun(buffer, ref cursor, end, y, member.Info.ArgsSummary.AsSpan(), detailStyle);
         }
 
-        if (member.Status.IsTerminal() && member.OutcomeText is { Length: > 0 } outcome)
+        if (member.State.Status.IsTerminal() && member.State.OutcomeText is { Length: > 0 } outcome)
         {
             PaintRun(buffer, ref cursor, end, y, " → ", detailStyle);
             PaintRun(buffer, ref cursor, end, y, outcome.AsSpan(), detailStyle);

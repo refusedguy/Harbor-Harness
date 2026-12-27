@@ -113,7 +113,7 @@ public class PartialScanFuzzTests
             {
                 for (int i = 0; i < sessions.Length; i++)
                 {
-                    tools[i].Complete(new ToolResultBody("patched 3 lines", isError: false, TimeSpan.FromMilliseconds(12)));
+                    tools[i].State.Complete(new ToolResultBody("patched 3 lines", isError: false, TimeSpan.FromMilliseconds(12)));
                     sessions[i].Timeline.MarkDirty(tools[i]);
                 }
             }

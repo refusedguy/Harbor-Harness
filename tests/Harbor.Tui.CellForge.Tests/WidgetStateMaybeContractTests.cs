@@ -11,7 +11,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <c>ToolCallBlock.Body</c> was <c>ToolResultBody?</c> and the paint/measure path
+///         <c>ToolCallCardState.Body</c> was <c>ToolResultBody?</c> and the paint/measure path
 ///         dereferenced it through four <c>_body!</c> suppressions. Each suppression existed
 ///         because the "no body yet" guard lived in a <i>different</i> method than the deref:
 ///         <c>Paint</c> returned early on absence, and <c>PaintOutputBody</c>,
@@ -37,8 +37,8 @@ public class WidgetStateMaybeContractTests
     {
         ToolCallBlock block = RunningBlock();
 
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Running);
-        await Assert.That(block.Body.HasNoValue).IsTrue()
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Running);
+        await Assert.That(block.State.Body.HasNoValue).IsTrue()
             .Because(
                 "A running tool call has produced no result yet. That is a state, so the " +
                 "signature says Maybe<T>.None and every consumer has to decide what a running " +
@@ -49,10 +49,10 @@ public class WidgetStateMaybeContractTests
     public async Task ToolCallBlock_Complete_ReportsPresence()
     {
         ToolCallBlock block = RunningBlock();
-        block.Complete(new ToolResultBody("done", false, TimeSpan.FromMilliseconds(5)));
+        block.State.Complete(new ToolResultBody("done", false, TimeSpan.FromMilliseconds(5)));
 
-        await Assert.That(block.Body.HasValue).IsTrue();
-        await Assert.That(block.Body.Value.Output).IsEqualTo("done");
+        await Assert.That(block.State.Body.HasValue).IsTrue();
+        await Assert.That(block.State.Body.Value.Output).IsEqualTo("done");
     }
 
     [Test]
@@ -95,7 +95,7 @@ public class WidgetStateMaybeContractTests
     public async Task ToolCallBlock_Complete_PaintsBody()
     {
         ToolCallBlock block = RunningBlock();
-        block.Complete(new ToolResultBody("the body text", false, TimeSpan.FromMilliseconds(5)));
+        block.State.Complete(new ToolResultBody("the body text", false, TimeSpan.FromMilliseconds(5)));
         var buffer = TestRender.Buffer(80, 4);
 
         block.Paint(TestRender.Ctx(buffer));

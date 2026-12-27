@@ -279,7 +279,7 @@ internal static class ScreenPreviewHarness
     {
         var running = new ToolCallBlock(new ToolCallInfo("tc1", "read", "{\"path\":\"a.cs\"}"));
         var done = new ToolCallBlock(new ToolCallInfo("tc2", "edit", "{\"path\":\"b.cs\"}"));
-        done.Complete(new ToolResultBody("patched 3 lines", isError: false, duration: TimeSpan.FromMilliseconds(120)));
+        done.State.Complete(new ToolResultBody("patched 3 lines", isError: false, duration: TimeSpan.FromMilliseconds(120)));
         var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         int h1 = running.Measure(scenario.Cols).MinLines;
         running.Paint(TestRender.Ctx(buffer, scenario.Cols, h1));
@@ -968,7 +968,7 @@ internal static class ScreenPreviewHarness
         if (scenario.Error)
         {
             var failed = new ToolCallBlock(new ToolCallInfo("tc-fail", "edit", "{\"path\":\"src/parser.cs\"}"));
-            failed.Complete(new ToolResultBody("failed to patch parser", isError: true, duration: TimeSpan.FromMilliseconds(180)));
+            failed.State.Complete(new ToolResultBody("failed to patch parser", isError: true, duration: TimeSpan.FromMilliseconds(180)));
             timeline.Append(failed);
             timeline.Append(new SystemBlock("✗ error: build failed with 2 diagnostics", isError: true));
         }

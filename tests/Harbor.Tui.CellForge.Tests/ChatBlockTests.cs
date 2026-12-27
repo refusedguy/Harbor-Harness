@@ -51,7 +51,7 @@ public class ChatBlockTests
     public async Task ToolCallBlock_Running_IsSingleHeaderLine()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "bash", "ls -la"));
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Running);
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Running);
         var m = block.Measure(40);
         await Assert.That((m.MinLines, m.MaxLines)).IsEqualTo((1, 1));
     }
@@ -63,7 +63,7 @@ public class ChatBlockTests
         {
             MaxBodyLines = 2,
         };
-        block.Complete(new ToolResultBody("l1\nl2\nl3\n", isError: false, TimeSpan.FromMilliseconds(850)));
+        block.State.Complete(new ToolResultBody("l1\nl2\nl3\n", isError: false, TimeSpan.FromMilliseconds(850)));
 
         var m = block.Measure(60);
         await Assert.That(m.MinLines).IsEqualTo(1 /*header*/ + 2 /*body*/ + 1 /*continuation*/);
@@ -110,11 +110,11 @@ public class ChatBlockTests
     public async Task ToolCallBlock_Error_UsesErrorStyleAndFirstResultWins()
     {
         var block = new ToolCallBlock(new ToolCallInfo("t2", "edit", ""));
-        block.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
-        block.Complete(new ToolResultBody("second", isError: false, TimeSpan.FromMilliseconds(9)));
+        block.State.Complete(new ToolResultBody("boom", isError: true, TimeSpan.FromMilliseconds(5)));
+        block.State.Complete(new ToolResultBody("second", isError: false, TimeSpan.FromMilliseconds(9)));
 
-        await Assert.That(block.Status).IsEqualTo(ToolCallState.Error);
-        await Assert.That(block.Body.Value.Output).IsEqualTo("boom");
+        await Assert.That(block.State.Status).IsEqualTo(ToolCallState.Error);
+        await Assert.That(block.State.Body.Value.Output).IsEqualTo("boom");
 
         var buffer = TestRender.Buffer(30, 2);
         block.Paint(TestRender.Ctx(buffer));
@@ -126,7 +126,7 @@ public class ChatBlockTests
     {
         var diff = "--- a/f.cs\n+++ b/f.cs\n@@ -1,1 +1,2 @@\n-old\n+new\n ctx";
         var block = new ToolCallBlock(new ToolCallInfo("t3", "patch", "f.cs"));
-        block.Complete(new ToolResultBody("", isError: false, TimeSpan.Zero, diffText: diff));
+        block.State.Complete(new ToolResultBody("", isError: false, TimeSpan.Zero, diffText: diff));
 
         int expected = 1 + 6; // header + 6 diff lines
         await Assert.That(block.Measure(50).MinLines).IsEqualTo(expected);
