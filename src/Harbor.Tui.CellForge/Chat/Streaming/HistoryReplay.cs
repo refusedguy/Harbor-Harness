@@ -131,7 +131,7 @@ internal sealed class HistoryReplay
         _panel.Timeline.Append(block);
     }
 
-    internal string ModelHeader() => _streams.ModelHeader();
+    internal string? ModelHeader() => _streams.ModelHeader();
 
     internal ChatTimelinePanel Panel => _panel;
 
