@@ -112,7 +112,7 @@ public sealed class SubAgentCardBlockTests
         await Assert.That(art.Contains("read")).IsFalse();
         await Assert.That(art).Contains("bash");
         await Assert.That(art).Contains("1 done");
-        await Assert.That(block.Count).IsEqualTo(2);
+        await Assert.That(block.Tracker.Count).IsEqualTo(2);
         await Assert.That(block.HandleKey(new UiKey(UiKeyCode.Enter))).IsTrue();
         string transcript = TestRender.Art(block, 120, 12);
         await Assert.That(transcript).Contains("streamed note");
@@ -122,8 +122,8 @@ public sealed class SubAgentCardBlockTests
     public async Task Card_IsCollapsible_AndSpaceToggles()
     {
         var block = new SubAgentCardBlock();
-        block.StartSubAgent("sub-a", "explore", "gpt-a", Start);
-        block.NoteToolStart("sub-a", "read", "src/a.cs", "c1", Start);
+        block.Tracker.StartSubAgent("sub-a", "explore", "gpt-a", Start);
+        block.Tracker.NoteToolStart("sub-a", "read", "src/a.cs", "c1", Start);
         string expanded = TestRender.Art(block, 80, 6);
         await Assert.That(expanded).Contains("explore");
         await Assert.That(block.IsExpanded).IsTrue();
@@ -141,10 +141,10 @@ public sealed class SubAgentCardBlockTests
     public async Task Card_EnterOpensTranscript_EscReturns_AndClickOpensRow()
     {
         var block = new SubAgentCardBlock();
-        block.StartSubAgent("sub-a", "explore", "gpt-a", Start);
-        block.StartSubAgent("sub-b", "plan", "gpt-b", Start);
-        block.AppendTranscriptLine("sub-a", "found parsers");
-        block.AppendTranscriptLine("sub-b", "plan ready");
+        block.Tracker.StartSubAgent("sub-a", "explore", "gpt-a", Start);
+        block.Tracker.StartSubAgent("sub-b", "plan", "gpt-b", Start);
+        block.Tracker.AppendTranscriptLine("sub-a", "found parsers");
+        block.Tracker.AppendTranscriptLine("sub-b", "plan ready");
         _ = TestRender.Art(block, 100, 8);
 
         await Assert.That(block.HandleKey(new UiKey(UiKeyCode.Enter))).IsTrue();

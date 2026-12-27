@@ -1139,7 +1139,7 @@ public sealed partial class UiDebugSession : IDisposable
             {
                 SubAgentCardBlock card = EnsureSubAgentCard();
                 string id = string.IsNullOrWhiteSpace(step.Id)
-                    ? "sub-" + (card.Count + 1).ToString(CultureInfo.InvariantCulture)
+                    ? "sub-" + (card.Tracker.Count + 1).ToString(CultureInfo.InvariantCulture)
                     : step.Id!;
                 string role = string.IsNullOrWhiteSpace(step.Name) ? "explore" : step.Name!;
                 string model = string.IsNullOrWhiteSpace(step.Title)
@@ -1188,7 +1188,7 @@ public sealed partial class UiDebugSession : IDisposable
                     FeedSync(new ToolExecutionEndEvent(callId, result, isError) { Timestamp = at });
                     if (step.Ms is { } ms)
                     {
-                        EnsureSubAgentCard().NoteToolEnd(
+                        EnsureSubAgentCard().Tracker.NoteToolEnd(
                             id,
                             callId,
                             isError,
@@ -1247,7 +1247,7 @@ public sealed partial class UiDebugSession : IDisposable
                 FeedSync(new AgentEndEvent(
                     [AssistantMessage.Empty(id, model)],
                     Cancelled: status == SessionStatus.Aborted) { Timestamp = at });
-                EnsureSubAgentCard().UpdateSubAgentStatus(id, status, at);
+                EnsureSubAgentCard().Tracker.UpdateSubAgentStatus(id, status, at);
                 return Result.Success();
             }
 
@@ -1259,7 +1259,7 @@ public sealed partial class UiDebugSession : IDisposable
     private SubAgentCardBlock EnsureSubAgentCard() => _bridge.SubAgentCard;
 
     private SubAgentCardBlock? AttachedSubAgentCard =>
-        _bridge.SubAgentCard.Count > 0 ? _bridge.SubAgentCard : null;
+        _bridge.SubAgentCard.Tracker.Count > 0 ? _bridge.SubAgentCard : null;
 
     private DateTimeOffset DebugNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(_nowMs);
 
@@ -1284,7 +1284,7 @@ public sealed partial class UiDebugSession : IDisposable
         _nowMs += 16;
         _clock.AdvanceMs(16);
         _bridge.Tick(_nowMs);
-        AttachedSubAgentCard?.Refresh(DebugNow());
+        AttachedSubAgentCard?.Tracker.Refresh(DebugNow());
 
         _screen.Composer.AgentBusy = _bridge.IsStreaming || _statusVm.Mode == StatusBarMode.Running;
         _screen.Composer.WindowFocused = true;
