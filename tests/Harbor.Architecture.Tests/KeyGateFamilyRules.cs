@@ -361,7 +361,7 @@ public class KeyGateFamilyRules
         // SettingsUiState routes the Settings window's navigation commands
         // and, while a model/provider/agent value editor is open, types into its
         // draft with AcceptsTypedChar.
-        new("SettingsUiState", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SettingsUiState.cs"),
+        new("SettingsUiState", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Settings/SettingsUiState.cs"),
         // Sessions picker: typed runes filter the header search or the inline
         // rename draft (AcceptsTypedChar admits Shift, refuses Ctrl/Alt/Meta);
         // command chords are handled explicitly above the buffer gate.

@@ -140,7 +140,7 @@ public class CommandRegistryTests
         await Assert.That(ports.EditorOpens).IsEqualTo(1);
         await Assert.That(ports.SettingsOpens).IsEqualTo(1);
         await Assert.That(ports.QuitCodes).IsEquivalentTo(new[] { 0 });
-        await Assert.That(ports.HiddenPalettes).IsEqualTo(1);
+        await Assert.That(ports.HiddenPalettes).IsEqualTo(2);
     }
 
     private sealed class RecordingPorts : ICommandPorts

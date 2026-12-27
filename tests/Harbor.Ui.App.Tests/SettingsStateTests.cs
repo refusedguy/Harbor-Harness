@@ -385,7 +385,7 @@ public class SettingsStateTests
         await Assert.That(UiSettings.ParseMascotStyle(" CEL ")).IsEqualTo("cel");
         await Assert.That(UiSettings.ParseMascotStyle("unknown")).IsEqualTo("mix");
         await Assert.That(UiSettings.ToWire("balatro")).IsEqualTo("balatro");
-        await Assert.That(UiSettings.NormalizeMascotCandidate("custom:Seal")).IsEqualTo("custom:seal");
+        await Assert.That(UiSettings.NormalizeMascotCandidate("custom:Seal")).IsEqualTo("custom:Seal");
         await Assert.That(UiSettings.NormalizeMascotCandidate(" ")).IsEqualTo("portopus");
 
         UiSettings legacy = UiSettings.Default with
