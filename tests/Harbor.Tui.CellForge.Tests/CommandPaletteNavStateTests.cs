@@ -66,10 +66,10 @@ public class CommandPaletteNavStateTests
         // two palettes and both paint the same selection.
         var left = Open();
         var right = Open();
-        left.State.MoveTo(3);
+        left.Model.NavState.MoveTo(3);
 
         var buffer = TestRender.Buffer(60, 12);
-        right.Paint(buffer, new Rect(0, 0, 60, 12), left.State);
+        right.Paint(buffer, new Rect(0, 0, 60, 12), left.Model.NavState);
         await Assert.That(IsPicked(buffer, 5)).IsTrue();
         await Assert.That(IsPicked(buffer, 2)).IsFalse();
     }
