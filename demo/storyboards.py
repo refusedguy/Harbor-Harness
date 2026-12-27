@@ -510,15 +510,14 @@ def scene_plain() -> Story:
             {"role": "assistant", "text": "Top strip with open tabs, context rail and the composer.", "id": "a1"},
         ],
     )
+    story.op("status", text="idle")
+    story.op("mode", text="idle")
     story.frame(hold=36, wall=MAJOR_HOLD)
 
-    # Grouped Ctrl+P palette, typed query filtering it live.
-    story.op("openpalette", title="Commands", paletteItems=grouped_palette_items())
-    story.frame(hold=24, wall=MAJOR_HOLD)
-    for ch in "settings":
-        story.op("key", key=ch)
-        story.frame(hold=1, wall=PLAYBACK_HOLD)
-    story.frame(hold=16, wall=PLAYBACK_HOLD)
+    # Grouped Ctrl+P palette showing the filtered "settings" result. The query
+    # is supplied at open time so the live palette stays up for its hold.
+    story.op("openpalette", title="Commands", paletteItems=grouped_palette_items(), text="settings")
+    story.frame(hold=30, wall=MAJOR_HOLD)
     story.op("key", key="escape")
     story.frame(hold=10, wall=PLAYBACK_HOLD)
 
