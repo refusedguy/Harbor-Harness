@@ -171,6 +171,18 @@ internal sealed class JumpCommand : ITuiCommand
     ///     exception here would take the input loop down rather than leave a
     ///     thinner list.
     /// </remarks>
+    private static IReadOnlyList<GitWorktreeInfo> ToWorktrees(Harbor.Ui.App.Panels.WorktreeListDocument document)
+    {
+        var worktrees = new List<GitWorktreeInfo>(document.Worktrees.Length);
+        for (int i = 0; i < document.Worktrees.Length; i++)
+        {
+            Harbor.Ui.App.Panels.WorktreePanelEntry entry = document.Worktrees[i];
+            worktrees.Add(new GitWorktreeInfo(entry.Path, entry.Branch, entry.IsBare));
+        }
+
+        return worktrees;
+    }
+
     private static async Task<IReadOnlyList<GitWorktreeInfo>> WorktreesAsync(
         ITuiCommandSurface host,
         CancellationToken ct)
@@ -185,26 +197,11 @@ internal sealed class JumpCommand : ITuiCommand
             Result<PanelDataResult> result = await panelData.QueryPanelDataAsync(
                 new PanelDataQuery(PanelDataKind.WorktreeList, Path: Environment.CurrentDirectory),
                 ct).ConfigureAwait(false);
-            if (result.IsFailure)
-            {
-                return [];
-            }
-
-            Result<Harbor.Ui.App.Panels.WorktreeListDocument> parsed =
-                Harbor.Ui.App.Panels.PanelDataDocuments.ParseWorktreeList(result.Value.DataJson);
-            if (parsed.IsFailure)
-            {
-                return [];
-            }
-
-            var worktrees = new List<GitWorktreeInfo>(parsed.Value.Worktrees.Length);
-            for (int i = 0; i < parsed.Value.Worktrees.Length; i++)
-            {
-                Harbor.Ui.App.Panels.WorktreePanelEntry entry = parsed.Value.Worktrees[i];
-                worktrees.Add(new GitWorktreeInfo(entry.Path, entry.Branch, entry.IsBare));
-            }
-
-            return worktrees;
+            return result.Match(
+                payload => Harbor.Ui.App.Panels.PanelDataDocuments.ParseWorktreeList(payload.DataJson).Match(
+                    ToWorktrees,
+                    _ => (IReadOnlyList<GitWorktreeInfo>)[]),
+                _ => (IReadOnlyList<GitWorktreeInfo>)[]);
         }
         catch
         {

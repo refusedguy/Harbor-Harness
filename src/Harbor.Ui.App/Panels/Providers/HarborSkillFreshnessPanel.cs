@@ -31,7 +31,7 @@ public sealed class HarborSkillFreshnessPanel : IPanelProvider
     }
 
     /// <summary>Create a panel over an explicit model (tests drive pills through it).</summary>
-    internal HarborSkillFreshnessPanel(SkillFreshnessModel model)
+    public HarborSkillFreshnessPanel(SkillFreshnessModel model)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
     }
