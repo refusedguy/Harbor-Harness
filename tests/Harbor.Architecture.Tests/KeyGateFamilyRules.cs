@@ -279,7 +279,7 @@ public class KeyGateFamilyRules
         new("ComposerController", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs"),
         new("DialogOverlay(kitty)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/DialogOverlay.cs"),
         new("DialogOverlay(legacy)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/DialogOverlay.cs"),
-        new("QuestionFormView(custom row)", KeyGateFamily.Buffer, "src/Harbor.Ui.Framework.Rendering/Widgets/QuestionFormView.cs"),
+        new("QuestionFormView(custom row)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Widgets/QuestionFormView.cs"),
         new("FilePickerView", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/FilePickerView.cs"),
         new("CommandPaletteView", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/CommandPaletteView.cs"),
         new("ModelPickerOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/ModelPickerOverlay.cs"),
@@ -323,10 +323,10 @@ public class KeyGateFamilyRules
         new("ChatKeyMap", KeyGateFamily.Buffer, "src/Harbor.Ui.Framework.State/State/ChatKeyMap.cs"),
 
         // ---- COMMAND: no buffer; runes navigate or vote ------------------------
-        new("QuestionFormView(option rows)", KeyGateFamily.Command, "src/Harbor.Ui.Framework.Rendering/Widgets/QuestionFormView.cs"),
+        new("QuestionFormView(option rows)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Widgets/QuestionFormView.cs"),
         new("VimComposerMode(normal mode)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Rendering/VimComposerMode.cs"),
         new("VimComposerMode(fall-through)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Rendering/VimComposerMode.cs"),
-        new("ApprovalGateView", KeyGateFamily.Command, "src/Harbor.Ui.Framework.Rendering/Widgets/ApprovalGateView.cs"),
+        new("ApprovalGateView", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Widgets/ApprovalGateView.cs"),
         new("QueuedPromptDock", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Widgets/QueuedPromptDock.cs"),
         new("TreeView", KeyGateFamily.Command, "src/Harbor.Ui.Framework.Rendering/Widgets/TreeView.cs"),
         // GenericTreeView (#2326): the host-agnostic tree+preview primitive.
@@ -679,7 +679,7 @@ public class KeyGateFamilyRules
 
         string[] bothFamilies =
         [
-            "src/Harbor.Ui.Framework.Rendering/Widgets/QuestionFormView.cs",
+            "src/Harbor.Tui.CellForge/Widgets/QuestionFormView.cs",
             "src/Harbor.Tui.CellForge/Chat/Widgets/DialogOverlay.cs",
             "src/Harbor.Tui.CellForge/Chat/Rendering/VimComposerMode.cs",
         ];

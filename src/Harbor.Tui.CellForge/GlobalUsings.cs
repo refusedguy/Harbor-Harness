@@ -30,3 +30,5 @@ global using IFocusTarget = Harbor.Ui.Framework.Rendering.Input.IFocusTarget;
 global using UiKeyDto = Harbor.Ui.Framework.Rendering.Input.UiKeyDto;
 global using UiKeyKind = Harbor.Ui.Framework.Rendering.Input.UiKeyKind;
 global using UiKeyMods = Harbor.Ui.Framework.Rendering.Input.UiKeyMods;
+
+global using Harbor.Tui.CellForge.Widgets;

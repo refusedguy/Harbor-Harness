@@ -1,4 +1,4 @@
-namespace Harbor.Ui.Framework.Rendering.Widgets;
+namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
 /// Fine-grained agent phase behind the coarse <see cref="StatusBarMode" />:

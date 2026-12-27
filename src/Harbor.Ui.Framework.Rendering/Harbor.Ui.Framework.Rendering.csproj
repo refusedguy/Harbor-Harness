@@ -4,17 +4,14 @@
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Ui.Framework.Rendering</PackageId>
-    <Description>Harbor UI framework — renderer-agnostic shared layer: cell/screen primitives (Cell, CellStyle, ScreenBuffer, Rect), input vocabulary (KeyEvent/KeyCode) and reusable chat widgets (StatusViewModel, DiffBlock + UnifiedDiffParser, ApprovalGateView, streaming markdown). BCL-only, AOT-compatible.</Description>
+    <Description>Harbor UI framework — renderer-agnostic shared layer: cell/screen primitives (Cell, CellStyle, ScreenBuffer, Rect), input vocabulary (KeyEvent/KeyCode), generic cell widgets (diff, tabs, tree, cost bars, status segment layout) and streaming markdown. BCL-only, AOT-compatible.</Description>
     <PackageTags>harbor;ui;tui;rendering;cell-diff;markdown</PackageTags>
     <!-- Shared primitives must stay trim/AOT-clean: zero IL2xxx warnings at build time. -->
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- #75: direct reference instead of transitive (CF-A-001 precedent) —
-         StatusViewModel consumes the canonical ContextUsage helper. -->
-    <ProjectReference Include="..\Harbor.Abstractions.Contracts\Harbor.Abstractions.Contracts.csproj"/>
-    <!-- #33 T1: leaf over DesignSystem/Animations/Contracts. The key vocabulary
+    <!-- #33 T1 / ADR-088 F6: leaf over DesignSystem and Extensions. The key vocabulary
          is the BCL-only UiKeyDto (Input/UiKeyDto.cs) — State consumes it
          via KeyEventAdapter, so neither State nor Harbor.Ui.App is referenced
          here (State→Rendering plus a Rendering→Ui.App edge would be a cycle;

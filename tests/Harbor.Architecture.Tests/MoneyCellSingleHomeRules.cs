@@ -154,18 +154,16 @@ public sealed class MoneyCellSingleHomeRules
     private const string ShapeHomeMarker = "public static string ToUsd(decimal costUsd)";
 
     /// <summary>
-    ///     The two assemblies that are architecturally forbidden from calling
-    ///     <c>StatusBarText</c> — and therefore the two the shared shape had to be
-    ///     moved down for. Each reason is measured, not assumed:
-    ///     <c>Harbor.Ui.Framework.Rendering</c> is a BCL-only leaf (its own XML
-    ///     doc at <c>StatusViewModel.SetUsage</c> says the State edge "would be
-    ///     circular"), and <c>LayerDependencyTests.</c>
-    ///     <c>TuiAbstractions_ReferencesOnlyAbstractions</c> forbids
-    ///     <c>Harbor.Terminal.Abstractions</c> from referencing any Harbor
-    ///     assembly but <c>Harbor.Abstractions</c>.
+    ///     The two assemblies that hold money-cell writers and must reach the
+    ///     shared shape. ADR-088 F6 moved <c>StatusViewModel</c> from the
+    ///     BCL-only <c>Harbor.Ui.Framework.Rendering</c> leaf into
+    ///     <c>Harbor.Tui.CellForge</c>, so that widget assembly now hosts the
+    ///     convention-B writer; <c>Harbor.Terminal.Abstractions</c> stays
+    ///     forbidden from referencing any Harbor assembly but
+    ///     <c>Harbor.Abstractions</c> (and its <c>Extensions</c> leaf).
     /// </summary>
     private static readonly string[] BlockedFromTheCanon =
-        ["Harbor.Terminal.Abstractions", "Harbor.Ui.Framework.Rendering"];
+        ["Harbor.Terminal.Abstractions", "Harbor.Tui.CellForge"];
 
     /// <summary>
     ///     A line the scan may not read as a money cell, and why not. The
@@ -187,14 +185,15 @@ public sealed class MoneyCellSingleHomeRules
             + "cannot name where the rule lives has to be re-tuned every time the canon "
             + "moves; MoneyCellSingleHomeRules names it and asserts it still exists."),
         new LineHome(
-            "src/Harbor.Ui.Framework.Rendering/Widgets/StatusViewModel.cs",
+            "src/Harbor.Tui.CellForge/Widgets/StatusViewModel.cs",
             "\"$\" + costUsd.Value.ToString(",
             "CONVENTION B (\"0.####\", trailing zeros trimmed). The narrow sidebar and the "
             + "status widget render the cell here; collapsing B into A's \"F4\" is a "
             + "rendering change with golden-frame and screenshot-hash blast radius, so it "
             + "is tracked separately and this file freezes the count instead of choosing. "
-            + "The XML doc above this line records the other reason it cannot share code "
-            + "with convention A: Harbor.Ui.Framework.Rendering is a BCL-only leaf."),
+            + "ADR-088 F6 moved the status widget out of Harbor.Ui.Framework.Rendering "
+            + "into the CellForge widget layer; the count stays frozen until a deliberate "
+            + "rendering decision unifies B with A."),
         new LineHome(
             "src/Harbor.Tui.CellForge/Chat/Widgets/SideBarView.cs",
             "private static int FormatCostUsd(double cost, Span<char> into)",
@@ -443,13 +442,14 @@ public sealed class MoneyCellSingleHomeRules
         foreach (string blocked in BlockedFromTheCanon)
         {
             await Assert.That(loaded.ContainsKey(blocked)).IsTrue()
-                .Because(blocked + " is one of the two assemblies that cannot call "
-                         + "StatusBarText; if it is not loaded, this assertion is vacuous");
+                .Because(blocked + " holds money-cell surfaces and must reach the shared shape; "
+                         + "if it is not loaded, this assertion is vacuous");
 
             await Assert.That(loaded[blocked].GetReferencedAssemblies().Any(r => r.Name == contracts))
                 .IsTrue()
-                .Because(blocked + " must reach " + contracts + " to read the money cell's shape — "
-                         + "the reason ContextUsage (#75, #651) was put there. See issue #682.");
+                .Because(blocked + " must reach " + contracts + " to read the shared money/token "
+                         + "shapes — CellForge hosts the moved StatusViewModel, and Terminal.Abstractions "
+                         + "holds the table/terminal surfaces. See issue #682 and ADR-088 F6.");
         }
     }
 

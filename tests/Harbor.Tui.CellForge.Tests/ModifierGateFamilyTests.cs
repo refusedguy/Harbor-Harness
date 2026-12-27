@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Ui.Framework.State;
 using TUnit.Core;
 
 namespace Harbor.Tui.CellForge.Tests;

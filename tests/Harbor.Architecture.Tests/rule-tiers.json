@@ -4,15 +4,15 @@
   "issue": 1725,
   "population": {
     "tree": "tests/Harbor.Architecture.Tests",
-    "cs_files": 173,
-    "top_level_classes": 234,
-    "classes_with_tests": 149,
-    "guards": 138,
+    "cs_files": 174,
+    "top_level_classes": 236,
+    "classes_with_tests": 150,
+    "guards": 139,
     "instrument_self_tests": 11,
     "engine_or_probe": 1,
-    "helper_classes_without_tests": 85,
-    "test_attributes": 956,
-    "tree_lines": 99166,
+    "helper_classes_without_tests": 86,
+    "test_attributes": 959,
+    "tree_lines": 99449,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -47,17 +47,17 @@
   "tier_counts_scope": "guard entries only; all_entry_tier_counts counts every live entry",
   "tier_counts": {
     "A": 46,
-    "B": 86,
+    "B": 87,
     "C": 6
   },
   "all_entry_tier_counts": {
     "A": 58,
-    "B": 86,
+    "B": 87,
     "C": 6
   },
   "false_positive_cost_counts": {
     "0": 47,
-    "1": 72,
+    "1": 73,
     "2": 19
   },
   "semantic_candidates": {
@@ -523,7 +523,7 @@
       "kind": "guard",
       "note": null,
       "tests": 3,
-      "file_lines": 363,
+      "file_lines": 364,
       "subject": "The mascot move-out stays a move-out: one home for the types, exactly two consumers.",
       "checks": "Asserts that the mascot types live under Chat/Mascot/ with the mascot namespace, that the Chat/Widgets/ copy is gone, and that the set of product files naming a mascot type is exactly the declared set.",
       "defect_signal": "A move-out that leaves no trace is a move the next person undoes; the copy that comes back is a silent fork (two MascotPanel types, one painted).",
@@ -560,12 +560,33 @@
       "estimated_lines_saved": 0
     },
     {
+      "id": "CellForgeWidgetLayerRules",
+      "file": "tests/Harbor.Architecture.Tests/CellForgeWidgetLayerRules.cs",
+      "kind": "guard",
+      "note": null,
+      "tests": 3,
+      "file_lines": 278,
+      "subject": "ADR-088 F6 boundary for the CellForge widget layer and its store adapter seam.",
+      "checks": "Checks the moved Harbor widgets live in Harbor.Tui.CellForge/Widgets under Harbor.Tui.CellForge.Widgets, checks assembly ownership and absence from generic Rendering, reads the Rendering csproj for the dropped Contracts edge, and verifies the CellForge IProjector<UiState>/CellForgeViewport seam with planted controls.",
+      "defect_signal": "A Harbor cell widget is back in generic Rendering, a moved widget reads the store/domain directly, or generic Rendering regains its Harbor contracts reference.",
+      "refactor_signal": "The moved-widget file table and the Render namespace pin are manual lists; a deliberate widget move or namespace change updates both.",
+      "false_positive_cost": 1,
+      "tier": "B",
+      "evidence": [
+        "ADR-088 F6 widget move and store-adapter boundary"
+      ],
+      "semantic_candidate": false,
+      "semantic_kind": "il-probe",
+      "already_semantic": true,
+      "estimated_lines_saved": 0
+    },
+    {
       "id": "CellForgeWidgetStateRules",
       "file": "tests/Harbor.Architecture.Tests/CellForgeWidgetStateRules.cs",
       "kind": "guard",
       "note": null,
       "tests": 4,
-      "file_lines": 427,
+      "file_lines": 436,
       "subject": "Every nullable public widget property is classified, and the classification table stays alive.",
       "checks": "Source-scans the widget assemblies for `public T?` properties, and requires each to be in the classification table; a second check asks that every classified property still exists and is still a nullable reference.",
       "defect_signal": "A nullable public widget property was not classified, so the widget state had no owner for it.",

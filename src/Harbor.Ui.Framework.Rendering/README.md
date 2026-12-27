@@ -1,8 +1,8 @@
 # Harbor.Ui.Framework.Rendering
 
 The renderer-agnostic shared UI layer: cell and screen primitives, the key
-vocabulary, the cell-diff wire protocol, streaming markdown, and the reusable
-chat widgets. BCL-only and AOT-compatible (`<IsAotCompatible>` — zero IL2xxx
+vocabulary, the cell-diff wire protocol, streaming markdown, and generic cell
+widgets. BCL-only and AOT-compatible (`<IsAotCompatible>` — zero IL2xxx
 warnings).
 
 "Renderer-agnostic" is the load-bearing word. Nothing here draws to a console,
@@ -90,20 +90,23 @@ is what makes re-rendering a long stream cheap. `MarkdownBlockParser`,
 
 ### Widgets
 
-`Widgets/` holds the reusable chat models, all implementing `IChatBlock` (or
-`ICollapsibleChatBlock` where collapsing applies):
+`Widgets/` holds the reusable generic cell models, all implementing `IChatBlock`
+(or `ICollapsibleChatBlock` where collapsing applies):
 
-- `StatusViewModel` with `AgentPhase`, `MascotReaction`, `StatusAccent`,
-  `StatusSeg`, `StatusBarMode` and the `StatusBarLayout`/`StatusBarWidget`
-  renderers — model, cost, tokens, phase, context-window usage, mascot signal.
+- `StatusSegmentBar` with `StatusAccent`, `StatusSeg`, `StatusBarMode` and
+  `StatusBarLayout` — generic status-row layout and width fitting.
 - `DiffBlock` with `DiffLineKind`/`DiffLine` and the static `UnifiedDiffParser`;
   `WordDiff` with `WordSegKind`/`WordSeg`/`WordDiffSides` for intra-line diffs.
-- `ApprovalGateView` with `ApprovalChoice`; `QuestionFormView` with
-  `QuestionItem`/`QuestionOption`/`QuestionAnswer`.
 - `CostBarsBlock` with `CostBar`; `SparklineBlock`; `Tabs`; `TreeView` with
   `TreeNode`/`TreeRow`.
 - `UserBlock`/`SystemBlock` (the basic text blocks) with `WrappedText`,
   `BlockMeasure` and `BlockPaintContext`; `PanelFx`.
+
+Harbor cell widgets (`StatusViewModel`, `MascotPhases`, `ApprovalGateView`,
+`QuestionFormView`) moved to the CellForge primitive/widget layer in ADR-088
+F6 (`Harbor.Tui.CellForge/Widgets`, namespace
+`Harbor.Tui.CellForge.Widgets`). They compose these generic primitives from
+outside the reusable package.
 
 ### Pipelines and performance contracts
 
@@ -120,10 +123,12 @@ reads no configuration; it is consumed by direct construction from the backends.
 It is present in a full build because `src/Harbor.Hosting` and
 `apps/Harbor.App.Cli` reference the CellForge stack above it.
 
-Layout (from issue #33 T1): this is a **leaf** over `Harbor.DesignSystem` and
-`Harbor.Desktop.Animations`. `State` consumes it via `KeyEventAdapter`; the old
-`Rendering → Projection → State` chain was never realised, and the projection
-layer now lives in `Harbor.Ui.App` (ADR-088 F3).
+Layout (from issue #33 T1, tightened by ADR-088 F6): this is a **leaf** over
+`Harbor.DesignSystem` and `Harbor.Extensions`; it no longer references
+`Harbor.Abstractions.Contracts` or carries Harbor product widgets. `State`
+consumes it via `KeyEventAdapter`; the old `Rendering → Projection → State`
+chain was never realised, and the projection layer now lives in `Harbor.Ui.App`
+(ADR-088 F3).
 
 The assembly exposes `InternalsVisibleTo` to `Harbor.Tui.CellForge`,
 `Harbor.Tui.CellForge.Engine` and `Harbor.Tui.CellForge.Tests` — the CellForge
@@ -147,14 +152,13 @@ buffer.SetRune(0, 0, new Rune('>'), default);
 CellDiffBatch batch = new RowHashDiffEncoder().Encode(prev, buffer, hints: null, sequence: 1);
 ```
 
-A chat widget, e.g. an approval gate:
+A generic status-row layout step:
 
 ```csharp
-var gate = new ApprovalGateView(
-    toolName: "bash",
-    detail: "rm -rf build/",
-    invocationId: "tc_1",
-    generation: 1);
+using Harbor.Ui.Framework.Rendering.Widgets;
+
+Span<StatusSeg> segs = [new StatusSeg("model", StatusAccent.Accent, FixedPriority: true)];
+int kept = StatusBarLayout.Fit(segs, width: 80);
 ```
 
 Streaming markdown. The renderer is parameterless; width is supplied per
@@ -176,9 +180,8 @@ IReadOnlyList<MdLine> lines = md.GetLines();
 
 | Reference | Why |
 |-----------|-----|
-| `Harbor.Abstractions.Contracts` | the canonical `ContextUsage` helper consumed by `StatusViewModel` |
-| `Harbor.DesignSystem` | colour/style tokens |
-| `Harbor.Desktop.Animations` | animation primitives |
+| `Harbor.DesignSystem` | colour/style tokens and motion primitives (`ChatPalette`, `PanelFx`) |
+| `Harbor.Extensions` | `Ensure` guards and the canonical `UnicodeDisplayWidth` width helper |
 
 Referenced by `Harbor.Ui.Framework.State`, `Harbor.Tui.CellForge`,
 `Harbor.Tui.CellForge.Engine`, and the UI test/benchmark projects. Per CF-A-001

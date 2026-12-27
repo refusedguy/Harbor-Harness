@@ -2,7 +2,7 @@ using System.Text;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering;
 
-namespace Harbor.Ui.Framework.Rendering.Widgets;
+namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>User decision produced by an <see cref="ApprovalGateView" /> gate.</summary>
 public enum ApprovalChoice : byte

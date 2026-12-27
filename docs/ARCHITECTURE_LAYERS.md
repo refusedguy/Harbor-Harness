@@ -56,7 +56,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │                AppReducer/ChatAppReducer — TEA)                 │
 │    ViewModels/ (generic StoreSubscriberViewModel<TState>, diff, │
 │                query history, command-palette policies)         │
-│    Rendering/  (ChatMessageRenderer, chat rendering widgets)    │
+│    Rendering/  (generic cell/screen/input/diff/markdown/cell   │
+│                 widgets; Harbor cell widgets -> CellForge)      │
 │    Panels/     (dockable panel system)                          │
 │    Services/   (generic contracts/helpers: IDispatcherAdapter,  │
 │                 IThemeService, IToastService, OverlayController,│
@@ -312,7 +313,12 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `StoreSubscriberViewModel<TState>` and moves the Harbor view-models (`ChatLineViewModel`,
 > `ChatViewModelBase`, `DiffViewModelBase`, `SessionItemViewModel`, `TokenUsageViewModel`,
 > `ToolCallViewModel`, `ToolCallProjection`, `StatusMappers`, `CostAnimator`) into
-> `Harbor.Ui.App`; the CellForge host stays a future row. The Phase 0 guardrails
+> `Harbor.Ui.App`; F6 moves the Harbor cell widgets (`StatusViewModel`,
+> `MascotPhases`, `ApprovalGateView`, `QuestionFormView`) out of generic
+> `Harbor.Ui.Framework.Rendering` into the CellForge widget layer
+> (`Harbor.Tui.CellForge/Widgets`) and moves `UnicodeDisplayWidth` to
+> `Harbor.Extensions`, dropping `Harbor.Abstractions.Contracts` from
+> `Harbor.Ui.Framework.Rendering` (the CellForge host stays a future row). The Phase 0 guardrails
 > (`UiFrameworkPollutionRules`, `UiAppLayerBoundaryRules`, `StateSecretRules`,
 > `UiRendererOwnershipRules`, `UiWorkflowFilterCoverageTests`) keep those boundaries
 > enforced.
