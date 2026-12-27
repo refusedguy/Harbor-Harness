@@ -23,7 +23,7 @@ go -C tools/agent-map run . fetch
 
 `stats` prints graph counts, top fan-in and fan-out projects, and the test mapping. `show` is an alias.
 
-`fetch` asks `gh` for the latest successful `agent-map.yml` run on `dev` and downloads the `project-graph` artifact into the user cache directory (`~/.cache/harbor-agent-map` on Linux) or `--out`. It needs an authenticated `gh` CLI and no secrets in the repo. The manual alternative is:
+`fetch` asks `gh` for the latest successful `agent-map.yml` run on `dev` and downloads the `project-graph` artifact into the user cache directory (`~/.cache/harbor-agent-map` on Linux) or `--out`. It downloads into a staging temp directory without `--clobber` and replaces `project-graph.json` and `test-projects.json` only after the download succeeds, so it works with `gh` versions that lack `--clobber` and keeps existing files untouched on failure. It needs an authenticated `gh` CLI and no secrets in the repo. The manual alternative is:
 
 ```bash
 gh run list --workflow agent-map.yml --branch dev --status success --limit 1

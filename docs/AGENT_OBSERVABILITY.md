@@ -81,6 +81,12 @@ database (child or root session):
   milestones, commit count and dirty phase, CI red cycles/reruns/rebase/
   force-push/conflict counts, raw gh log vs trimmed/MCP CI calls, PR/merge
   events, cleanup-before-merge heuristic, and self-merge indicator;
+- observability tool usage: `summary.ci.mcpToolCalls` counts harbor-insights
+  MCP tool calls, `summary.ci.cliObservabilityCalls` counts shell calls to
+  `harbor-insights` CLI commands and `agent-map` (including
+  `go -C tools/agent-map run . ...`), and `summary.ci.observabilityToolCalls`
+  is their sum; the `no-mcp-use` flag is emitted only when a session uses
+  neither MCP nor CLI observability commands;
 - timeline: chronological tool events with elapsed minutes, duration, tool,
   phase, status, exit code when present, bounded/redacted input summary
   (multi-line commands and heredoc/script bodies are omitted), output size,
@@ -89,8 +95,9 @@ database (child or root session):
   `timelineTotal`;
 - top outputs and top slow tools (5 each), repeated commands and repeated file
   reads, and `flags` such as `zero-edit-write`, `huge-outputs`, `raw-gh-logs`,
-  `no-mcp-use`, `stale-base`, `premature-cleanup`, `self-merge`, `long-wait`,
-  and `many-shell-calls`;
+  `no-mcp-use` (only when neither MCP nor CLI observability was used),
+  `stale-base`, `premature-cleanup`, `self-merge`, `long-wait`, and
+  `many-shell-calls`;
 - failure detection is conservative: nonzero exit/status/error metadata, and
   strong CI/test output markers only for CI/test commands; read/grep/source
   outputs containing words like error or failed are not treated as failures;
@@ -345,9 +352,28 @@ install -m 0755 /tmp/opencode/harbor-insights-bin/harbor-insights-linux-x64 ~/.l
 Download the latest project graph artifact from `dev`:
 
 ```bash
+go -C tools/agent-map run . fetch --out ~/.cache/harbor-insights
+export HARBOR_PROJECT_GRAPH=$HOME/.cache/harbor-insights/project-graph.json
+```
+
+`agent-map fetch` stages the download in a temporary directory and replaces
+`project-graph.json`/`test-projects.json` only after the download succeeds, so
+it works with `gh` versions without `--clobber` and leaves an existing cache
+untouched on failure. The manual alternative is:
+
+```bash
 gh run list --repo refusedguy/Harbor-Harness --workflow agent-map.yml --branch dev --status success --limit 1 --json databaseId
 gh run download <run-id> --repo refusedguy/Harbor-Harness --name project-graph --dir ~/.cache/harbor-insights
 export HARBOR_PROJECT_GRAPH=$HOME/.cache/harbor-insights/project-graph.json
+```
+
+Install a CI-built Linux CLI binary into a local prefix with
+`tools/install-harbor-ci.sh` (see
+[docs/AGENT_TOOLS.md](./AGENT_TOOLS.md#release-binary-install)):
+
+```bash
+tools/install-harbor-ci.sh --dry-run
+tools/install-harbor-ci.sh --no-service
 ```
 
 ## Limitations
@@ -372,8 +398,10 @@ export HARBOR_PROJECT_GRAPH=$HOME/.cache/harbor-insights/project-graph.json
   those tables or columns are absent; legacy part scans are capped at 5000 rows.
 - `subagent_trace` is a heuristic analyzer over tool parts and synthetic shell
   completion messages. Phase classification, cleanup-before-merge, stale-base,
-  CI red-cycle, and self-merge signals are heuristics from bounded commands and
-  metadata, not a full semantic log parser. Tool output failure markers are only
+  CI red-cycle, self-merge, and CLI observability signals (`harbor-insights`
+  CLI and `agent-map`, including `go -C tools/agent-map run . ...`) are
+  heuristics from bounded commands and metadata, not a full semantic log
+  parser. Tool output failure markers are only
   scanned for CI/test commands. Part scans are capped at 5000 rows; timeline
   defaults to 40 events (max 1000), top lists 5, and previews are opt-in.
 - `notes_search` requires `sqlite3` with FTS5 support and a writable cache

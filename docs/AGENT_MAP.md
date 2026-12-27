@@ -14,15 +14,17 @@ On `dev` at `761910b8`, the map contains 114 solution rows and 116 projects afte
 
 ## Getting the graph
 
+Prefer the `harbor-insights` MCP tool `project_affected` when MCP or Code Mode is available; in shell-only contexts use `harbor-insights affected` or `agent-map affected` as the CLI fallback (see [docs/AGENT_TOOLS.md](AGENT_TOOLS.md)).
+
 CI publishes a `project-graph` artifact on pushes to `dev` when solution, project, source, app, test, sample, build or tool paths change. The artifact holds `project-graph.json` and `test-projects.json` and is retained for 14 days. Pull requests touching the tool, its docs or the workflow run the Go tests and generator for validation, without uploading a dev artifact.
 
 Download the latest `dev` artifact with the helper:
 
 ```bash
-go -C tools/agent-map run . fetch
+go -C tools/agent-map run . fetch --out ~/.cache/harbor-insights
 ```
 
-`fetch` stores the artifact under the user cache directory (`~/.cache/harbor-agent-map` on Linux). The `gh` alternative is:
+`fetch` stores the artifact under the user cache directory (`~/.cache/harbor-agent-map` on Linux) or `--out`. It downloads into a temporary staging directory without `--clobber` and copies `project-graph.json`/`test-projects.json` into the output directory only after the download succeeds, so it works with older `gh` versions and leaves existing files untouched on failure. The `gh` alternative is:
 
 ```bash
 gh run list --workflow agent-map.yml --branch dev --status success --limit 1
@@ -157,7 +159,7 @@ Files outside project directories, including root `Directory.Build.props`, `Dire
 ## Using the map before reading code
 
 1. List the changed files with `git diff --name-only`.
-2. Run `agent-map affected` with one `--file` per changed path.
+2. Run `harbor-insights` MCP `project_affected` with the changed files when MCP/Code Mode is available, or `agent-map affected` / `harbor-insights affected` with one `--file` per changed path in shell-only contexts.
 3. Start reading in the owning project directory and the affected test projects instead of scanning the whole tree.
 4. Use `agent-map stats` to see which projects depend on a shared assembly before editing a contract or layer boundary.
 5. Regenerate the graph when `Harbor.slnx`, project files or `Directory.Build.*` changed.

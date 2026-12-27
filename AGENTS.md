@@ -7,10 +7,12 @@ Operational guide for AI agents. Code conventions live in [CLAUDE.md](CLAUDE.md)
 Start with [docs/AGENT_TOOLS.md](docs/AGENT_TOOLS.md), the index of agent-facing
 tools and exact commands: `harbor-insights` MCP tools for sessions, notes,
 subagent traces, PR/CI status, worktrees, and affected projects; the project
-map (`docs/AGENT_MAP.md`); UI debug and artifact capture
-(`docs/UI_ARTIFACTS.md`); tree and docs gates (`harbor-gates`, `check-md-links`,
-`md-lint`); build-log/cache helpers; and startup, memory, TUI, and load
-harnesses. Use those before hand-rolling `gh`, `git`, or `rg` loops.
+map (`docs/AGENT_MAP.md`); worktree lifecycle (`tools/worktree-ops.sh`), CI
+release binary install (`tools/install-harbor-ci.sh`), UI debug/gallery diff
+and artifact capture (`docs/UI_DEBUG.md`, `docs/UI_ARTIFACTS.md`); tree and
+docs gates (`harbor-gates`, `check-md-links`, `md-lint`); build-log/cache
+helpers; and startup, memory, TUI, and load harnesses. Use those before
+hand-rolling `gh`, `git`, or `rg` loops.
 
 ## Before you write code
 
@@ -24,7 +26,7 @@ Consult [docs/PATTERNS.md](docs/QUALITY_AND_GUARDS.md), [docs/ANTIPATTERNS.md](d
 
 ## Find the affected projects first
 
-Before reading many files, use the project map to find the owning project and the affected tests. See [docs/AGENT_MAP.md](docs/AGENT_MAP.md). Download the latest `project-graph` artifact from the `agent-map` workflow on `dev` with `go -C tools/agent-map run . fetch`, or generate a static graph locally with `go -C tools/agent-map run . generate --repo ../.. --out /tmp/opencode/harbor-agent-map`. Then run `go -C tools/agent-map run . affected --graph <project-graph.json> --file <path>`, repeating `--file` for each changed path, and start with the returned projects and test projects.
+Before reading many files, use the project map to find the owning project and the affected tests. See [docs/AGENT_MAP.md](docs/AGENT_MAP.md). Prefer the `harbor-insights` MCP tool `project_affected` when MCP or Code Mode is available; in shell-only contexts download the latest `project-graph` artifact from the `agent-map` workflow on `dev` with `go -C tools/agent-map run . fetch`, or generate a static graph locally with `go -C tools/agent-map run . generate --repo ../.. --out /tmp/opencode/harbor-agent-map`, then run `harbor-insights affected` or `go -C tools/agent-map run . affected --graph <project-graph.json> --file <path>`, repeating `--file` for each changed path, and start with the returned projects and test projects.
 
 The map is a static Go parser over `Harbor.slnx`, `*.csproj` and `Directory.Build.*`. It needs no local `dotnet` build. The no local `dotnet` build rule below remains in force: CI is the only build and verification.
 

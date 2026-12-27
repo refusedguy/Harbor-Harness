@@ -15,14 +15,17 @@ locally. Put scratch files, logs, and worktrees under
 
 | Need | Start with | Reference |
 |---|---|---|
-| Find the owner and affected tests for changed files | `harbor-insights` MCP `project_affected` or `agent-map affected` | [Agent map](./AGENT_MAP.md) |
+| Find the owner and affected tests for changed files | `harbor-insights` MCP `project_affected` when MCP/Code Mode is available; CLI fallback `harbor-insights affected` or `agent-map affected` in shell-only contexts | [Agent map](./AGENT_MAP.md) |
 | Check PR state, mergeability, and checks | MCP `pr_status`, or `harbor_prs.py` | [Agent observability](./AGENT_OBSERVABILITY.md) |
 | Diagnose a failed CI job | MCP `ci_failure_findings`, or `harbor_ci_failures.py` | [Agent observability](./AGENT_OBSERVABILITY.md) |
 | Measure CI wall, queue, build, and cache time | `harbor_ci_cycle.py` | [Benchmarks](./BENCHMARKS.md) |
 | Read or write session notes, search past notes | MCP `session_notes` and `notes_search` | [Agent observability](./AGENT_OBSERVABILITY.md) |
 | Inspect subagent progress, cost, and traces | MCP `subagent_activity`, `sessions_stats`, `subagent_trace` | [Agent observability](./AGENT_OBSERVABILITY.md) |
 | Inspect worktrees and dirty state | MCP `worktree_status` | [Agent observability](./AGENT_OBSERVABILITY.md) |
+| Create, clean, or sweep agent worktrees | `tools/worktree-ops.sh` (`new`, `clean`, `sweep`) | [Worktree lifecycle](#worktree-lifecycle) |
+| Install a CI release binary locally or verify a dry run | `tools/install-harbor-ci.sh` | [Release binary install](#release-binary-install) |
 | Render UI screens and capture real-terminal artifacts | `harbor ui-debug --all --out DIR`, `tools/ui-artifacts/capture.sh` | [UI debug](./UI_DEBUG.md), [UI artifacts](./UI_ARTIFACTS.md) |
+| Compare two UI debug galleries | `tools/ui-artifacts/gallery_diff.py --baseline DIR --candidate DIR` | [UI debug](./UI_DEBUG.md) |
 | Run tree, docs, and repo gates | `tools/bin/harbor-gates-linux-x64 all` | [CI and gates](./CI_AND_GATES.md), [CI gates](./CI_GATES.md) |
 | Inspect a build log or cache | `tools/binlog-analyzer`, `build/verify-nuget-cache.py` | [binlog-analyzer](../tools/binlog-analyzer/README.md) |
 | Measure startup, memory, TUI idle CPU/RSS, TTFF, or load | `tools/startup-budget.sh`, `tools/ui-perf/ui_perf.py`, `tools/measure-tui-ttff.sh`, `tools/acceptance/`, `tools/load/` | [Development](./DEVELOPMENT.md), [Benchmarks](./BENCHMARKS.md) |
@@ -85,6 +88,14 @@ The schema, fallback rules, and workflow details are in
 [docs/AGENT_MAP.md](./AGENT_MAP.md) and
 [tools/agent-map/README.md](../tools/agent-map/README.md).
 
+Prefer the `harbor-insights` MCP tool `project_affected` when MCP or Code Mode
+is available. In shell-only contexts, use the CLI fallback
+`harbor-insights affected --file ...` or `go -C tools/agent-map run . affected`.
+`agent-map fetch` downloads into a staging directory and replaces
+`project-graph.json` and `test-projects.json` only after a successful download,
+so it works with `gh` versions that do not support `--clobber` and leaves an
+existing cache untouched on failure.
+
 ```bash
 # Download the latest dev graph into the harbor-insights cache path
 go -C tools/agent-map run . fetch --out ~/.cache/harbor-insights
@@ -141,6 +152,47 @@ read-only except `pr-merge-if-green`, and agents must not merge their own PRs.
 Pull failed logs through bounded summaries or the `harbor-insights` CI tools,
 not raw `gh run view --log-failed` dumps.
 
+## Worktree lifecycle
+
+[tools/worktree-ops.sh](../tools/worktree-ops.sh) creates and removes agent
+worktrees under `${HARBOR_WORKTREE_ROOT:-/home/nbook/Projects/tmp}`. `new`
+fetches `origin dev`, creates `<root>/harbor-<slug>` on branch `work/<slug>`
+(override with `--branch B`), and refuses an existing path or branch. `clean`
+refuses the main worktree, detached HEAD, dirty/untracked trees (unless
+`--force`), and branches not merged into `origin/dev` (or whose `--pr N` is
+`MERGED`); it removes the worktree, deletes the local branch, prunes metadata,
+and deletes the remote branch only with `--delete-remote`. `sweep` reports all
+worktrees under the root and removes only eligible ones with `--apply`. Both
+`clean --dry-run` and `sweep` report only unless `--apply` is passed; the
+current worktree is never removed.
+
+```bash
+tools/worktree-ops.sh new my-task
+tools/worktree-ops.sh clean my-task --dry-run
+tools/worktree-ops.sh clean my-task --delete-remote
+tools/worktree-ops.sh sweep --apply
+```
+
+## Release binary install
+
+[tools/install-harbor-ci.sh](../tools/install-harbor-ci.sh) installs the Linux
+x64 binary from the latest successful `release.yml` run on `dev` (or `--run N`
+or a pre-downloaded `--artifact-dir`). It downloads to scratch under
+`/home/nbook/Projects/tmp`, verifies `Harbor.App.Cli --version` and `--help`
+before touching the prefix, backs up an existing install to
+`/home/nbook/Projects/tmp/harbor-install-backup-<timestamp>`, and swaps
+`<prefix>/lib/harbor` plus the `<prefix>/bin/harbor` shim atomically. The
+default prefix is `~/.local`; `--dry-run` verifies and prints the plan without
+mutating the install or service; `--restart` opts into restarting the user
+`harbor.service`, and `--no-service` forbids systemctl calls.
+
+```bash
+tools/install-harbor-ci.sh --dry-run
+tools/install-harbor-ci.sh --no-service
+tools/install-harbor-ci.sh --run 52001005155 --restart
+tools/install-harbor-ci.sh --artifact-dir /home/nbook/Projects/tmp/harbor-artifact --prefix /home/nbook/Projects/tmp/fake-prefix --no-service
+```
+
 ## UI inspection and visual QA
 
 For every UI change, render the deterministic headless gallery matrix before
@@ -171,8 +223,14 @@ harbor ui-debug <scenario.json> --output /home/nbook/Projects/tmp/ui-frames.json
 # Real-terminal capture with a built binary or DLL (Ghostty under Xvfb and tmux)
 tools/ui-artifacts/capture.sh --cli /path/to/Harbor.App.Cli --out /home/nbook/Projects/tmp/harbor-ui-artifacts
 
+# Compare two headless gallery directories (exit 0 equal, 1 different, 2 invalid)
+python3 tools/ui-artifacts/gallery_diff.py \
+  --baseline /home/nbook/Projects/tmp/ui-before \
+  --candidate /home/nbook/Projects/tmp/ui-after
+
 # Report and gallery logic without a display
 python3 tools/ui-artifacts/ui_artifacts.py --self-test
+python3 tools/ui-artifacts/gallery_diff.py --self-test
 ```
 
 A UI-changing PR must carry the line `UI artifacts: <url> (present | missing:

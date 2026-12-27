@@ -100,6 +100,32 @@ No wall-clock timestamp or random id is written into the manifest, HTML, PNG
 pixels or frame text, so two runs of the same scenario produce byte-identical
 artifacts. The manifest fingerprints the text rendering of each frame.
 
+## Diffing two galleries
+
+`tools/ui-artifacts/gallery_diff.py` compares a baseline and a candidate
+`harbor ui-debug --all --out ...` directory without a browser or display:
+
+```bash
+python3 tools/ui-artifacts/gallery_diff.py \
+  --baseline /home/nbook/Projects/tmp/ui-before \
+  --candidate /home/nbook/Projects/tmp/ui-after
+python3 tools/ui-artifacts/gallery_diff.py --baseline A --candidate B --json --max 50
+python3 tools/ui-artifacts/gallery_diff.py --self-test
+```
+
+It compares `manifest.json` semantically (fields, counts, scenario frame
+fingerprints), SHA-256 sets for `screenshots/*.png` and
+`contact-sheets/*.png`, and frame `.txt`/`.ansi` dumps. Frame `.jsonl` dumps
+are skipped because they contain non-deterministic renderer `frameMs` timings.
+The text output prints compact counts plus the first `--max N` differences
+(default 20); `--json` emits the same data with totals and
+`differencesTruncated`. Exit codes: 0 equal, 1 differences, 2 invalid or
+missing directory/manifest. The self-test builds synthetic bundles covering
+equal, changed screenshot, missing/extra files, manifest mismatch, frame diff,
+and invalid directories. Two real galleries can share identical screenshots and
+contact sheets yet still report a manifest/frame difference, for example when
+a rendered text fingerprint or animation-dependent state differs.
+
 ## Scenario matrix
 
 The built-in catalog is code-defined in
