@@ -195,40 +195,40 @@ public static class CommandPaletteReducer
 
     private static bool TryNavigateHistory(CommandPaletteUiState state, bool up, out CommandPaletteUiState next)
     {
-        if (state.HistoryCursor < 0)
-        {
-            string scope = state.Query.Trim();
-            if (scope.Length == 0)
-            {
-                next = state;
-                return false;
-            }
-
-            var matches = ImmutableArray.CreateBuilder<string>();
-            for (int i = state.RecentQueries.Length - 1; i >= 0; i--)
-            {
-                string entry = state.RecentQueries[i];
-                if (entry.StartsWith(scope, StringComparison.OrdinalIgnoreCase))
-                {
-                    matches.Add(entry);
-                }
-            }
-
-            if (matches.Count == 0)
-            {
-                next = state;
-                return false;
-            }
-
-            state = state with
-            {
-                HistoryTypedQuery = state.Query,
-                HistoryMatches = matches.ToImmutable(),
-            };
-        }
-
         if (up)
         {
+            if (state.HistoryCursor < 0)
+            {
+                string scope = state.Query.Trim();
+                if (scope.Length == 0)
+                {
+                    next = state;
+                    return false;
+                }
+
+                var matches = ImmutableArray.CreateBuilder<string>();
+                for (int i = state.RecentQueries.Length - 1; i >= 0; i--)
+                {
+                    string entry = state.RecentQueries[i];
+                    if (entry.StartsWith(scope, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matches.Add(entry);
+                    }
+                }
+
+                if (matches.Count == 0)
+                {
+                    next = state;
+                    return false;
+                }
+
+                state = state with
+                {
+                    HistoryTypedQuery = state.Query,
+                    HistoryMatches = matches.ToImmutable(),
+                };
+            }
+
             int cursor = state.HistoryCursor < 0
                 ? 0
                 : state.HistoryCursor < state.HistoryMatches.Length - 1
@@ -237,6 +237,12 @@ public static class CommandPaletteReducer
             string value = state.HistoryMatches[cursor];
             next = Refilter(state with { HistoryCursor = cursor, Query = value });
             return true;
+        }
+
+        if (state.HistoryCursor < 0 || state.HistoryMatches.Length == 0)
+        {
+            next = state;
+            return false;
         }
 
         if (state.HistoryCursor > 0)

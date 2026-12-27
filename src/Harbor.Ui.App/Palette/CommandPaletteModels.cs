@@ -52,8 +52,16 @@ public sealed record CommandPaletteFrame(
     /// <summary>Project a public input frame into immutable state.</summary>
     public static CommandPaletteFrame From(PaletteFrame frame, string? actionId = null, string? inputActionId = null)
     {
-        System.Collections.Immutable.ImmutableArray<CommandItem> items =
-            frame.Items is null ? System.Collections.Immutable.ImmutableArray<CommandItem>.Empty : [.. frame.Items];
+        System.Collections.Immutable.ImmutableArray<CommandItem> items;
+        if (frame.Items is null)
+        {
+            items = System.Collections.Immutable.ImmutableArray<CommandItem>.Empty;
+        }
+        else
+        {
+            items = [.. frame.Items];
+        }
+
         return new CommandPaletteFrame(
             frame.Title,
             frame.Breadcrumb,
