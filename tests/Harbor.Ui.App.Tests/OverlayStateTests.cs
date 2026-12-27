@@ -74,7 +74,7 @@ public sealed class OverlayStateTests
         state = OverlayReducer.Reduce(state, new OverlayMsg.Close(OverlayIds.Dialog));
         await Assert.That(state.IsActive(OverlayIds.Dialog)).IsFalse();
         state = OverlayReducer.Reduce(state, new OverlayMsg.Clear);
-        await Assert.That(state).IsEqualTo(OverlayUiState.Empty);
+        await Assert.That(state.IsEmpty).IsTrue();
     }
 
     [Test]
@@ -116,7 +116,7 @@ public sealed class OverlayStateTests
 public sealed class ToastStateTests
 {
     private static ToastNotification Note(string message, ToastKind kind = ToastKind.Info, int index = 0) =>
-        new(new Guid(index + 1, 0, 0, [0, 0, 0, 0, 0, 0, 0, (byte)(index + 1)]), message, kind, DateTimeOffset.UnixEpoch);
+        new(Guid.Parse($"{index + 1:D8}-0000-0000-0000-000000000000"), message, kind, DateTimeOffset.UnixEpoch);
 
     [Test]
     public async Task Queue_HoldsPendingUntilDrained_AndDrainsAtMostFour()

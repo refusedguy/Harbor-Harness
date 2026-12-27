@@ -445,6 +445,25 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > memoizes the paint/hit plan so steady sidebar frames allocate nothing. No
 > project references changed.
 
+> **ADR-088 S10 overlays/toasts slice (2026-12-27).** `Harbor.Ui.App/Overlays/`
+> owns `OverlayRegistry`/`OverlayDescriptor`/`OverlayUiState`/`OverlayReducer`
+> (single seat registry, deterministic order, modality, hit transparency,
+> focus and close-on-Escape stack semantics), `ToastUiState`/`ToastReducer`
+> (queue, pending backlog, kind/id, TTL tick and dismiss), `ContextBreakdownUiState`,
+> `ImageViewerUiState`, `FilePickerItem`/`FilePickerCatalog`/`FilePickerUiState`/
+> `FilePickerReducer`/`FilePickerController` (catalog parse, filter, selection,
+> scroll, preview clip and commit), `SetupChecklistUiState`/
+> `SetupChecklistController`, `WhichKeyUiState`/`WhichKeyReducer` and
+> `LeaderKeyUiState`/`LeaderKeyReducer`. The slices fold through
+> `HarborAppMsg.Overlay`/`Toast`/`ContextBreakdown`/`ImageViewer`/`FilePicker`/
+> `SetupChecklist`/`WhichKey`; `MarkupOverlayState` already lived in
+> `HarborUiState.Chat.Markup`. CellForge overlays keep paint, geometry, hit
+> caches and key decoding only; `OverlaySeatCoordinator` orders seats from
+> `OverlayRegistry`; CLI `ReplFilePickerController`, `ReplContextBreakdownController`
+> (store-backed context slice) and `SetupChecklistController` are thin adapters.
+> No project references or IVT seams changed; generic `Harbor.Ui.Framework*`
+> pollution ledger and `StateSecretRules` raw-key ledger remain empty.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |
