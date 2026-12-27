@@ -115,8 +115,8 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         foreach (SlashCommandDefinition descriptor in SlashCommandCatalog.ForSurface(CommandSurface.Slash))
         {
             items.Add(new CommandItem(
-                descriptor.Id,
-                "/" + descriptor.Id,
+                descriptor.Name,
+                "/" + descriptor.Name,
                 $"{descriptor.Scope} · {descriptor.Description}",
                 string.Empty,
                 string.Empty));

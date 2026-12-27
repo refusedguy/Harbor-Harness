@@ -287,7 +287,12 @@ internal sealed class ReplRunner
             int? slashExitCode = null;
             interactive.SetSlashHandler(async raw =>
             {
+                #pragma warning disable CFE0001
+                // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
+                // The .Value is read inside a slash-handler lambda, further from the guard than the
+                // analyzer's body walk models.
                 SlashCommandOutcome outcome = await DispatchSlashAsync(raw, sessionResult.Value).ConfigureAwait(false);
+                #pragma warning restore CFE0001
                 if (outcome.ShouldQuit)
                 {
                     slashExitCode = outcome.ExitCode;

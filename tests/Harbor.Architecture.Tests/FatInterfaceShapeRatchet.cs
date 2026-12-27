@@ -1074,6 +1074,32 @@ public sealed class FatInterfaceShapeRatchet
     }
 
     /// <summary>
+    ///     How many product files call or property-read a member name. Used for
+    ///     the coordinator's fan-in, where the member names are distinctive enough
+    ///     that a receiver-agnostic scan does not over-match the way it would on
+    ///     <c>IReplHost</c>'s.
+    /// </summary>
+    private static int CountProductCallers(string member)
+    {
+        var pattern = new Regex(@"\.\s*" + Regex.Escape(member) + @"\b", RegexOptions.Compiled);
+        int count = 0;
+        foreach (string path in SourceScan.EnumerateProductCsFiles())
+        {
+            if (SourceScan.TryReadAllText(path) is not { } text)
+            {
+                continue;
+            }
+
+            if (SourceCommentStripper.StripAll(text.Split('\n')).Any(pattern.IsMatch))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>
     ///     Compares one named set against its baseline and labels each delta item
     ///     with what it is, so a failure message reads as a sentence. Every
     ///     comparison in this file goes through here, which is what lets the
