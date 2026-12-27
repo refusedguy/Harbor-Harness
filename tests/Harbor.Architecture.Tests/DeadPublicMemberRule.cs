@@ -1111,7 +1111,6 @@ public sealed class DeadPublicMemberRule
             + "until a consumer returns or the owner retires it.",
             "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
         new(
-<<<<<<< HEAD
             "Harbor.Ui.App.Projection.ChatRolePresentation",
             "UsesMarkdown",
             "Moved with ChatRolePresentation from the retired Harbor.Ui.Framework.Projection project; "
