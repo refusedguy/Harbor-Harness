@@ -3,6 +3,7 @@
 // UiDebug ownership and workflow filter coverage). It reads the XML directly so
 // rules stay green on a tree where the future projects do not exist yet.
 
+using System.Xml;
 using System.Xml.Linq;
 
 namespace Harbor.Architecture.Tests;
