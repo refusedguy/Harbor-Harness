@@ -8,6 +8,7 @@ using Harbor.Ipc;
 using Harbor.Ipc.Client;
 #endif
 using Harbor.Ipc.InProcess;
+using Harbor.Ipc.Operations;
 using Harbor.Ipc.Protocol;
 #if HARBOR_WITH_DAEMON
 using Harbor.Ipc.Server;
@@ -33,6 +34,25 @@ internal static class IpcModule
         IpcModuleLog.HarborMode(ctx.Logger, mode);
 
         string pipeName = HarborEnv.Get(HarborEnv.IpcPipe) ?? "harbor-ipc";
+
+        // One shared operation layer for the server handlers and the
+        // in-process client, so local and remote answer the same requests with
+        // the same logic. Optional services degrade to explicit UNSUPPORTED.
+        services.AddSingleton(sp => new HarborDaemonOperations(
+            sp.GetRequiredService<IAgent>(),
+            sp.GetRequiredService<IAgentRegistry>(),
+            sp.GetRequiredService<ISessionStore>(),
+            sp.GetRequiredService<IProviderRegistry>(),
+            configStore: sp.GetService<IConfigStore>(),
+            authStore: sp.GetService<AuthStore>(),
+            healthCheck: sp.GetService<IProviderHealthCheck>(),
+            diagnostics: sp.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>(),
+            turnChanges: sp.GetService<Harbor.Application.Observability.TurnChangeOracle>(),
+            git: sp.GetService<Harbor.Abstractions.Git.IGitQuery>(),
+            directoryLister: sp.GetService<Harbor.Abstractions.Filesystem.IDirectoryLister>(),
+            fileTreePolicy: sp.GetService<Harbor.Abstractions.Filesystem.IFileTreePolicy>(),
+            logPanel: sp.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
+            coordinator: sp.GetService<IApprovalCoordinator>()));
 
         FrozenDictionary<string, IHarborModeStrategy> registry = HarborModeRegistry.Build();
         Maybe<IHarborModeStrategy> strategy = HarborModeRegistry.Resolve(registry, mode);

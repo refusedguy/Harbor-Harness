@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Harbor.Ipc.Operations — shared daemon-side operation layer for the IPC
+    contracts added in ADR-088 I1/I2. Both Harbor.Ipc.Server handlers and
+    InProcessHarborClient call these operations, so local and remote modes
+    execute the same session/run/settings/auth/panel-data logic instead of
+    duplicating it across request handlers and the in-process client.
+
+    Layer: Infrastructure (IPC family). It implements the application-level
+    operations over Harbor.Abstractions, Harbor.Application, Harbor.Intelligence,
+    Harbor.PolicyConfig and Harbor.SessionContext.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Harbor.Ipc.Operations</PackageId>
+    <Description>Harbor IPC shared daemon operations — session, run, settings, auth and panel-data implementations used by both the IPC server handlers and the in-process client.</Description>
+    <PackageTags>harbor;ipc;daemon;operations;sessions;settings;panel-data</PackageTags>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Harbor.Ipc.Abstractions\Harbor.Ipc.Abstractions.csproj"/>
+    <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
+    <ProjectReference Include="..\Harbor.Application\Harbor.Application.csproj"/>
+    <ProjectReference Include="..\Harbor.Intelligence\Harbor.Intelligence.csproj"/>
+    <ProjectReference Include="..\Harbor.PolicyConfig\Harbor.PolicyConfig.csproj"/>
+    <ProjectReference Include="..\Harbor.SessionContext\Harbor.SessionContext.csproj"/>
+    <ProjectReference Include="..\Harbor.Ui.Framework.Abstractions\Harbor.Ui.Framework.Abstractions.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CSharpFunctionalExtensions"/>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
+  </ItemGroup>
+
+</Project>

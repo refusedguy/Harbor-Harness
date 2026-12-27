@@ -57,23 +57,40 @@ public class ClientContractsTests
     }
 
     [Test]
-    public async Task InProcess_NewRoleOperations_FailClosedUntilWired()
+    public async Task InProcess_NewRoleOperations_AreWired_AndInteractionsStayFailClosed()
     {
         IServiceProvider sp = TestHost.Build();
+        sp.GetRequiredService<IAgentRegistry>().Register(
+            AgentDefinition.CodeDefault("test-model", "ollama"));
         await using var client = NewInProcess(sp);
 
-        Result<SessionBinding> bind = await client.BindSessionAsync("s1");
+        Result<Session> created = await client.CreateSessionAsync("/tmp/ipc-wired", "code", "ollama", "test-model");
+        await Assert.That(created.IsSuccess).IsTrue();
+
+        Result<SessionBinding> bind = await client.BindSessionAsync(created.Value.Id);
+        await Assert.That(bind.IsSuccess).IsTrue();
+        await Assert.That(bind.Value.SessionId).IsEqualTo(created.Value.Id);
+
         Result<SessionPage> page = await client.ListSessionsPageAsync(new SessionListQuery());
-        Result<InteractionReplyResult> approval = await client.RespondApprovalAsync(
-            new ApprovalReply("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false));
+        await Assert.That(page.IsSuccess).IsTrue();
+        await Assert.That(page.Value.Sessions.Any(s => s.Id == created.Value.Id)).IsTrue();
+
         Result<HarborSettings> settings = await client.GetSettingsAsync();
+        await Assert.That(settings.IsSuccess).IsTrue();
+        await Assert.That(settings.Value.DefaultAgent).IsNotEmpty();
+
         Result<PanelDataResult> panel = await client.QueryPanelDataAsync(
             new PanelDataQuery(PanelDataKind.Diagnostics));
+        await Assert.That(panel.IsSuccess).IsTrue();
 
-        foreach (string? error in new[] { bind.Error, page.Error, approval.Error, settings.Error, panel.Error })
-        {
-            await Assert.That(error).Contains(HarborClientErrors.Unsupported);
-        }
+        Result<InteractionReplyResult> approval = await client.RespondApprovalAsync(
+            new ApprovalReply("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false));
+        Result<InteractionReplyResult> question = await client.RespondQuestionAsync(
+            new QuestionReply("s1", "q1", []));
+        await Assert.That(approval.IsFailure).IsTrue();
+        await Assert.That(approval.Error).Contains(HarborClientErrors.Unsupported);
+        await Assert.That(question.IsFailure).IsTrue();
+        await Assert.That(question.Error).Contains(HarborClientErrors.Unsupported);
 
         await Assert.That(client.ConnectionState.IsConnected).IsTrue();
         await Assert.That(client.Handshake).IsNull();
@@ -104,18 +121,22 @@ public class ClientContractsTests
             await Assert.That(capabilities.Contains(HarborProtocol.EventsStream)).IsTrue();
             await Assert.That(capabilities.Contains(HarborProtocol.EventsReplay)).IsTrue();
             await Assert.That(capabilities.Contains(HarborProtocol.SessionPaging)).IsTrue();
+            await Assert.That(capabilities.Contains(HarborProtocol.Steering)).IsTrue();
+            await Assert.That(capabilities.Contains(HarborProtocol.Settings)).IsTrue();
+            await Assert.That(capabilities.Contains(HarborProtocol.PanelData)).IsTrue();
             await Assert.That(capabilities.Contains(HarborProtocol.Interactions)).IsFalse()
-                .Because("new interaction handlers fail closed in I1, so the daemon must not advertise them yet");
-            await Assert.That(capabilities.Contains(HarborProtocol.Settings)).IsFalse();
-            await Assert.That(capabilities.Contains(HarborProtocol.PanelData)).IsFalse();
+                .Because("interaction handlers stay fail-closed until the InteractionBroker slice, so the daemon must not advertise them");
             await Assert.That(client.ConnectionState.IsConnected).IsTrue();
             await Assert.That(states).Contains(ConnectionStatus.Connected);
 
             const string secret = "sk-i1-contract-secret-987654321";
             Result<ProviderAuthStatusInfo> setKey = await client.SetProviderApiKeyAsync("openrouter", secret);
-            await Assert.That(setKey.IsFailure).IsTrue();
-            await Assert.That(setKey.Error).DoesNotContain(secret);
-            await Assert.That(setKey.Error).Contains(HarborClientErrors.Unsupported);
+            await Assert.That(setKey.IsSuccess).IsTrue();
+            await Assert.That(setKey.Value.Configured).IsTrue();
+            await Assert.That(setKey.Value.KeyLength).IsEqualTo(secret.Length);
+            await Assert.That(setKey.Value.MaskedKey).IsNotNull();
+            await Assert.That(setKey.Value.MaskedKey!).DoesNotContain(secret);
+            await Assert.That(setKey.Value.ToString()).DoesNotContain(secret);
 
             Result<InteractionReplyResult> reply = await client.RespondApprovalAsync(
                 new ApprovalReply("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false));
@@ -132,52 +153,40 @@ public class ClientContractsTests
     }
 
     [Test]
-    public async Task NewRequestHandlers_AreRegisteredAndFailClosedWithoutLeakingSecrets()
+    public async Task InteractionRequestHandlers_AreRegisteredAndFailClosedWithoutLeakingSecrets()
     {
         IServiceProvider sp = TestHost.Build();
         var logger = new RecordingLogger<RequestDispatcher>();
         RequestDispatcher dispatcher = TestHost.BuildDispatcher(sp, logger);
 
-        Type[] newRequests =
+        HarborRequest[] requests =
         [
-            typeof(RespondApprovalRequest),
-            typeof(RespondQuestionRequest),
-            typeof(SteerAgentRequest),
-            typeof(BindSessionRequest),
-            typeof(ListSessionsPageRequest),
-            typeof(GetSessionStatsRequest),
-            typeof(GetSessionTreeRequest),
-            typeof(ForkSessionRequest),
-            typeof(RewindSessionRequest),
-            typeof(RetitleSessionRequest),
-            typeof(SearchSessionsRequest),
-            typeof(GetTranscriptRequest),
-            typeof(GetSettingsRequest),
-            typeof(UpdateSettingsRequest),
-            typeof(GetAuthStatusRequest),
-            typeof(SetProviderApiKeyRequest),
-            typeof(ClearProviderApiKeyRequest),
-            typeof(TestProviderRequest),
-            typeof(GetPanelDataRequest),
+            new RespondApprovalRequest("s1", "a1", "inv-1", 1, Approved: true, PersistDecision: false),
+            new RespondQuestionRequest("s1", "q1", [1, 2, 3]),
         ];
 
         const string secret = "sk-request-secret-sentinel-12345";
-        foreach (Type requestType in newRequests)
+        foreach (HarborRequest request in requests)
         {
-            var request = (HarborRequest)Activator.CreateInstance(requestType, true)!;
-            if (request is SetProviderApiKeyRequest keyRequest)
-            {
-                request = keyRequest with { ProviderId = "openrouter", ApiKey = secret };
-            }
-
             HarborResponse response = await dispatcher.DispatchAsync(request, null, null);
             var error = response as ErrorResponse;
             await Assert.That(error).IsNotNull()
-                .Because($"{requestType.Name} must fail closed until I2 wires the daemon operation");
+                .Because($"{request.GetType().Name} must stay fail-closed until the InteractionBroker slice");
             await Assert.That(error!.RequestId).IsEqualTo(request.RequestId);
-            await Assert.That(error.Message).StartsWith($"{HarborClientErrors.Unsupported}:{requestType.Name}:");
+            await Assert.That(error.Message).StartsWith($"{HarborClientErrors.Unsupported}:{request.GetType().Name}:");
             await Assert.That(error.Message).DoesNotContain(secret);
         }
+
+        var keyRequest = new SetProviderApiKeyRequest("openrouter", secret);
+        HarborResponse keyResponse = await dispatcher.DispatchAsync(keyRequest, null, null);
+        var ok = keyResponse as OkResponse;
+        await Assert.That(ok).IsNotNull();
+        await Assert.That(ok!.Payload).IsNotNull();
+        ProviderAuthStatusInfo? status = WireCodec.DeserializeDomain<ProviderAuthStatusInfo>(ok.Payload);
+        await Assert.That(status).IsNotNull();
+        await Assert.That(status!.Configured).IsTrue();
+        await Assert.That(status.ToString()).DoesNotContain(secret);
+        await Assert.That(System.Text.Encoding.UTF8.GetString(ok.Payload!)).DoesNotContain(secret);
 
         foreach (var entry in logger.Entries)
         {
@@ -475,6 +484,7 @@ public class ClientContractsTests
             sp.GetRequiredService<IProviderRegistry>(),
             sp.GetRequiredService<IToolRegistry>(),
             sp.GetRequiredService<IEventBus>(),
-            sp.GetRequiredService<ILogger<InProcessHarborClient>>());
+            sp.GetRequiredService<ILogger<InProcessHarborClient>>(),
+            operations: sp.GetService<Harbor.Ipc.Operations.HarborDaemonOperations>());
 
 }

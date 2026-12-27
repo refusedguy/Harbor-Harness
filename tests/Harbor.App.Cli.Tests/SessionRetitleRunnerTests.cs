@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.App.Cli.Commands;
+using Harbor.Ipc.Operations;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
 

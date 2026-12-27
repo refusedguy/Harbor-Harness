@@ -1,13 +1,12 @@
 using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
-using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 
-namespace Harbor.App.Cli.Commands;
+namespace Harbor.Ipc.Operations;
 
 /// <summary>
 ///     Regenerates a session title on demand (issue #2684 S06). The one-shot

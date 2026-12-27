@@ -2,7 +2,9 @@ using System.Threading.Channels;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.Ipc.Protocol;
 
 namespace Harbor.Ipc.Tests;
 
@@ -32,6 +34,22 @@ internal sealed class StubHarborClient : IHarborClient
     public bool LastPromptAborted { get; private set; }
 
     public bool IsConnected { get; private set; }
+
+    public DaemonHandshakeInfo? Handshake { get; set; }
+
+    public ulong? LastSequence { get; set; }
+
+    public int BindCalls { get; private set; }
+
+    public int SteerCalls { get; private set; }
+
+    public int SettingsCalls { get; private set; }
+
+    public int PanelCalls { get; private set; }
+
+    public List<string> Steers { get; } = [];
+
+    public List<string> SetProviderKeys { get; } = [];
 
     /// <summary>Last <c>sinceSequence</c> cursor passed to <see cref="SubscribeToEventsAsync" />.</summary>
     public ulong? LastSinceSequence { get; private set; }
@@ -141,6 +159,117 @@ internal sealed class StubHarborClient : IHarborClient
         Aborted = true;
         _runCts?.Cancel();
         return Task.FromResult(Result.Success());
+    }
+
+    public Task<Result<SessionBinding>> BindSessionAsync(
+        string sessionId,
+        string? agentName = null,
+        CancellationToken ct = default)
+    {
+        BindCalls++;
+        return Task.FromResult(Result.Success(new SessionBinding(
+            sessionId, agentName ?? "code", "test-model", "ollama")));
+    }
+
+    public Task<Result> SendPromptAsync(string sessionId, string prompt, CancellationToken ct = default)
+        => SendPromptAsync(prompt, ct);
+
+    public Task<Result> SteerAsync(string sessionId, string message, CancellationToken ct = default)
+    {
+        SteerCalls++;
+        Steers.Add($"{sessionId}:{message}");
+        return Task.FromResult(Result.Success());
+    }
+
+    public Task<Result> AbortAsync(string? sessionId = null, CancellationToken ct = default) =>
+        sessionId is null ? AbortAgentAsync(ct) : Task.FromResult(Result.Success());
+
+    public Task<Result<SessionPage>> ListSessionsPageAsync(
+        SessionListQuery query,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(new SessionPage([], false, null)));
+
+    public Task<Result<SessionStatsInfo>> GetSessionStatsAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(new SessionStatsInfo(sessionId, SessionMetadata.Empty)));
+
+    public Task<Result<SessionTreeResult>> GetSessionTreeAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(new SessionTreeResult(sessionId, [])));
+
+    public Task<Result<Session>> ForkSessionAsync(
+        string sessionId,
+        string? messageId = null,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(Session.Create("/tmp", "code", "ollama", "test-model")));
+
+    public Task<Result<int>> RewindSessionAsync(
+        string sessionId,
+        string messageId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(0));
+
+    public Task<Result<Session>> RetitleSessionAsync(
+        string sessionId,
+        string title,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(Session.Create("/tmp", "code", "ollama", "test-model", title)));
+
+    public Task<Result<IReadOnlyList<Session>>> SearchSessionsAsync(
+        string query,
+        int limit = 50,
+        string? projectId = null,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success<IReadOnlyList<Session>>([]));
+
+    public Task<Result<SessionTranscriptResult>> GetTranscriptAsync(
+        string sessionId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(new SessionTranscriptResult([], 0, false, [])));
+
+    public Task<Result<HarborSettings>> GetSettingsAsync(CancellationToken ct = default)
+    {
+        SettingsCalls++;
+        return Task.FromResult(Result.Success(new HarborSettings(
+            "kilocode", "kilocode/tencent/hy3:free", "code", true, "jsonl")));
+    }
+
+    public Task<Result<HarborSettings>> UpdateSettingsAsync(
+        HarborSettingsPatch patch,
+        CancellationToken ct = default) =>
+        GetSettingsAsync(ct);
+
+    public Task<Result<AuthStatusSnapshot>> GetAuthStatusAsync(CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(new AuthStatusSnapshot([])));
+
+    public Task<Result<ProviderAuthStatusInfo>> SetProviderApiKeyAsync(
+        string providerId,
+        string apiKey,
+        CancellationToken ct = default)
+    {
+        SetProviderKeys.Add(providerId);
+        return Task.FromResult(Result.Success(new ProviderAuthStatusInfo(
+            providerId, true, "sk-...", apiKey.Length, "config")));
+    }
+
+    public Task<Result<ProviderAuthStatusInfo>> ClearProviderApiKeyAsync(
+        string providerId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(new ProviderAuthStatusInfo(providerId, false)));
+
+    public Task<Result<ProviderTestResult>> TestProviderAsync(
+        string providerId,
+        CancellationToken ct = default) =>
+        Task.FromResult(Result.Success(new ProviderTestResult(providerId, true, "test-model", 1, null)));
+
+    public Task<Result<PanelDataResult>> QueryPanelDataAsync(
+        PanelDataQuery query,
+        CancellationToken ct = default)
+    {
+        PanelCalls++;
+        return Task.FromResult(Result.Success(new PanelDataResult((int)query.Kind, "{}")));
     }
 
     public Task<Result<Session>> CreateSessionAsync(string dir, string agent, string provider, string model, CancellationToken ct = default)

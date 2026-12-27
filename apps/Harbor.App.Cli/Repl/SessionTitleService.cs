@@ -9,6 +9,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
+using Harbor.Ipc.Operations;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Providers;
 using Harbor.Tools.Builtin;

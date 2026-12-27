@@ -117,7 +117,7 @@ public sealed class IpcHarborClient : IHarborClient
     }
 
     /// <inheritdoc />
-    public ulong? LastSequence => null;
+    public ulong? LastSequence => _eventSubscription.LastSequence;
 
     /// <inheritdoc />
     public async Task ConnectAsync(CancellationToken ct = default)

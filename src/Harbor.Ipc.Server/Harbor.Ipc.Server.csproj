@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Harbor.Ipc.Abstractions\Harbor.Ipc.Abstractions.csproj"/>
+    <ProjectReference Include="..\Harbor.Ipc.Operations\Harbor.Ipc.Operations.csproj"/>
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
   </ItemGroup>
 

@@ -9,6 +9,7 @@ using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.Ipc.Operations;
 using Harbor.Ipc.Protocol;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Ipc.InProcess;
@@ -51,6 +52,7 @@ public sealed class InProcessHarborClient : IHarborClient
     private readonly Lock _subscribersLock = new();
     private readonly List<Channel<HarborEvent>> _subscribers = [];
     private readonly ILogger<InProcessHarborClient> _logger;
+    private readonly HarborDaemonOperations _operations;
     private readonly IProviderRegistry _providers;
     private readonly ISessionStore _sessionStore;
     private readonly IToolRegistry _tools;
@@ -75,6 +77,11 @@ public sealed class InProcessHarborClient : IHarborClient
     /// <param name="eventBus">The event bus (source of streaming events).</param>
     /// <param name="logger">Logger.</param>
     /// <param name="coordinator">#49 PR1 approval/cancellation coordinator (null in tests).</param>
+    /// <param name="operations">
+    ///     Shared daemon operations. Nullable: a direct construction without it
+    ///     builds a minimal instance over the core services, so session/run
+    ///     operations work and absent optional services report UNSUPPORTED.
+    /// </param>
     public InProcessHarborClient(
         IAgent agent,
         IAgentRegistry agents,
@@ -83,7 +90,8 @@ public sealed class InProcessHarborClient : IHarborClient
         IToolRegistry tools,
         IEventBus eventBus,
         ILogger<InProcessHarborClient> logger,
-        IApprovalCoordinator? coordinator = null)
+        IApprovalCoordinator? coordinator = null,
+        HarborDaemonOperations? operations = null)
     {
         _agent = agent;
         _agents = agents;
@@ -93,6 +101,12 @@ public sealed class InProcessHarborClient : IHarborClient
         _eventBus = eventBus;
         _logger = logger;
         _coordinator = coordinator;
+        _operations = operations ?? HarborDaemonOperations.CreateMinimal(
+            agent,
+            agents,
+            sessionStore,
+            providers,
+            coordinator);
 
         _eventBusSubscription = _eventBus.Subscribe(OnEventBusEventAsync);
     }
@@ -190,21 +204,23 @@ public sealed class InProcessHarborClient : IHarborClient
         string sessionId,
         string? agentName = null,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<SessionBinding>(nameof(BindSessionAsync));
+        _operations.BindSessionAsync(sessionId, agentName, ct);
 
     /// <inheritdoc />
-    public Task<Result> SendPromptAsync(string sessionId, string prompt, CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync($"session-scoped {nameof(SendPromptAsync)}");
+    public async Task<Result> SendPromptAsync(string sessionId, string prompt, CancellationToken ct = default)
+    {
+        Result bound = await BindSessionAsync(sessionId, null, ct).ConfigureAwait(false);
+        if (bound.IsFailure) return bound;
+        return await SendPromptAsync(prompt, ct).ConfigureAwait(false);
+    }
 
     /// <inheritdoc />
     public Task<Result> SteerAsync(string sessionId, string message, CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync(nameof(SteerAsync));
+        _operations.SteerAsync(sessionId, message, ct);
 
     /// <inheritdoc />
     public Task<Result> AbortAsync(string? sessionId = null, CancellationToken ct = default) =>
-        sessionId is null
-            ? AbortAgentAsync(ct)
-            : HarborClientErrors.UnsupportedAsync("session-scoped abort");
+        _operations.AbortAsync(sessionId, ct);
 
     // ── Sessions ───────────────────────────────────────────────────────────
 
@@ -252,40 +268,40 @@ public sealed class InProcessHarborClient : IHarborClient
     public Task<Result<SessionPage>> ListSessionsPageAsync(
         SessionListQuery query,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<SessionPage>(nameof(ListSessionsPageAsync));
+        _operations.ListSessionsPageAsync(query, ct);
 
     /// <inheritdoc />
     public Task<Result<SessionStatsInfo>> GetSessionStatsAsync(
         string sessionId,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<SessionStatsInfo>(nameof(GetSessionStatsAsync));
+        _operations.GetSessionStatsAsync(sessionId, ct);
 
     /// <inheritdoc />
     public Task<Result<SessionTreeResult>> GetSessionTreeAsync(
         string sessionId,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<SessionTreeResult>(nameof(GetSessionTreeAsync));
+        _operations.GetSessionTreeAsync(sessionId, ct);
 
     /// <inheritdoc />
     public Task<Result<Session>> ForkSessionAsync(
         string sessionId,
         string? messageId = null,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<Session>(nameof(ForkSessionAsync));
+        _operations.ForkSessionAsync(sessionId, messageId, ct);
 
     /// <inheritdoc />
     public Task<Result<int>> RewindSessionAsync(
         string sessionId,
         string messageId,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<int>(nameof(RewindSessionAsync));
+        _operations.RewindSessionAsync(sessionId, messageId, ct);
 
     /// <inheritdoc />
     public Task<Result<Session>> RetitleSessionAsync(
         string sessionId,
         string title,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<Session>(nameof(RetitleSessionAsync));
+        _operations.RetitleSessionAsync(sessionId, title, ct);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<Session>>> SearchSessionsAsync(
@@ -293,13 +309,13 @@ public sealed class InProcessHarborClient : IHarborClient
         int limit = 50,
         string? projectId = null,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<IReadOnlyList<Session>>(nameof(SearchSessionsAsync));
+        _operations.SearchSessionsAsync(query, limit, projectId, ct);
 
     /// <inheritdoc />
     public Task<Result<SessionTranscriptResult>> GetTranscriptAsync(
         string sessionId,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<SessionTranscriptResult>(nameof(GetTranscriptAsync));
+        _operations.GetTranscriptAsync(sessionId, ct);
 
     // ── Providers ──────────────────────────────────────────────────────────
 
@@ -362,42 +378,42 @@ public sealed class InProcessHarborClient : IHarborClient
 
     /// <inheritdoc />
     public Task<Result<HarborSettings>> GetSettingsAsync(CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<HarborSettings>(nameof(GetSettingsAsync));
+        _operations.GetSettingsAsync(ct);
 
     /// <inheritdoc />
     public Task<Result<HarborSettings>> UpdateSettingsAsync(
         HarborSettingsPatch patch,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<HarborSettings>(nameof(UpdateSettingsAsync));
+        _operations.UpdateSettingsAsync(patch, ct);
 
     /// <inheritdoc />
     public Task<Result<AuthStatusSnapshot>> GetAuthStatusAsync(CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<AuthStatusSnapshot>(nameof(GetAuthStatusAsync));
+        _operations.GetAuthStatusAsync(ct);
 
     /// <inheritdoc />
     public Task<Result<ProviderAuthStatusInfo>> SetProviderApiKeyAsync(
         string providerId,
         string apiKey,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<ProviderAuthStatusInfo>(nameof(SetProviderApiKeyAsync));
+        _operations.SetProviderApiKeyAsync(providerId, apiKey, ct);
 
     /// <inheritdoc />
     public Task<Result<ProviderAuthStatusInfo>> ClearProviderApiKeyAsync(
         string providerId,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<ProviderAuthStatusInfo>(nameof(ClearProviderApiKeyAsync));
+        _operations.ClearProviderApiKeyAsync(providerId, ct);
 
     /// <inheritdoc />
     public Task<Result<ProviderTestResult>> TestProviderAsync(
         string providerId,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<ProviderTestResult>(nameof(TestProviderAsync));
+        _operations.TestProviderAsync(providerId, ct);
 
     /// <inheritdoc />
     public Task<Result<PanelDataResult>> QueryPanelDataAsync(
         PanelDataQuery query,
         CancellationToken ct = default) =>
-        HarborClientErrors.UnsupportedAsync<PanelDataResult>(nameof(QueryPanelDataAsync));
+        _operations.QueryPanelDataAsync(query, ct);
 
     // ── Streaming events ───────────────────────────────────────────────────
 

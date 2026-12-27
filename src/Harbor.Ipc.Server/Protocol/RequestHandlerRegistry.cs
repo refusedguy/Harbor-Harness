@@ -129,6 +129,12 @@ public sealed class RequestHandlerRegistry
     ///     Approval coordinator. Nullable: minimal/test hosts may not register
     ///     it, and <see cref="AbortAgentRequest" /> falls back to direct cancel.
     /// </param>
+    /// <param name="operations">
+    ///     Shared daemon operations for the I2 request surface. Nullable: a
+    ///     minimal host falls back to an instance over the core services, so the
+    ///     wired operations still succeed while settings/auth/panel-data report
+    ///     their absent services explicitly.
+    /// </param>
     public static RequestHandlerRegistry CreateDefault(
         IAgent agent,
         IAgentRegistry agents,
@@ -137,8 +143,16 @@ public sealed class RequestHandlerRegistry
         IToolRegistry tools,
         EventBroadcaster broadcaster,
         SessionLeaseRegistry leases,
-        IApprovalCoordinator? coordinator = null)
+        IApprovalCoordinator? coordinator = null,
+        HarborDaemonOperations? operations = null)
     {
+        operations ??= HarborDaemonOperations.CreateMinimal(
+            agent,
+            agents,
+            sessions,
+            providers,
+            coordinator);
+
         RequestHandlerEntry[] entries =
         [
             Entry(new StartAgentRequestHandler(agent, agents, sessions, leases)),
@@ -160,23 +174,23 @@ public sealed class RequestHandlerRegistry
             Entry(new DisconnectRequestHandler()),
             Entry(new UnsupportedRequestHandler<RespondApprovalRequest>()),
             Entry(new UnsupportedRequestHandler<RespondQuestionRequest>()),
-            Entry(new UnsupportedRequestHandler<SteerAgentRequest>()),
-            Entry(new UnsupportedRequestHandler<BindSessionRequest>()),
-            Entry(new UnsupportedRequestHandler<ListSessionsPageRequest>()),
-            Entry(new UnsupportedRequestHandler<GetSessionStatsRequest>()),
-            Entry(new UnsupportedRequestHandler<GetSessionTreeRequest>()),
-            Entry(new UnsupportedRequestHandler<ForkSessionRequest>()),
-            Entry(new UnsupportedRequestHandler<RewindSessionRequest>()),
-            Entry(new UnsupportedRequestHandler<RetitleSessionRequest>()),
-            Entry(new UnsupportedRequestHandler<SearchSessionsRequest>()),
-            Entry(new UnsupportedRequestHandler<GetTranscriptRequest>()),
-            Entry(new UnsupportedRequestHandler<GetSettingsRequest>()),
-            Entry(new UnsupportedRequestHandler<UpdateSettingsRequest>()),
-            Entry(new UnsupportedRequestHandler<GetAuthStatusRequest>()),
-            Entry(new UnsupportedRequestHandler<SetProviderApiKeyRequest>()),
-            Entry(new UnsupportedRequestHandler<ClearProviderApiKeyRequest>()),
-            Entry(new UnsupportedRequestHandler<TestProviderRequest>()),
-            Entry(new UnsupportedRequestHandler<GetPanelDataRequest>()),
+            Entry(new SteerAgentRequestHandler(operations)),
+            Entry(new BindSessionRequestHandler(operations, leases)),
+            Entry(new ListSessionsPageRequestHandler(operations)),
+            Entry(new GetSessionStatsRequestHandler(operations)),
+            Entry(new GetSessionTreeRequestHandler(operations)),
+            Entry(new ForkSessionRequestHandler(operations)),
+            Entry(new RewindSessionRequestHandler(operations)),
+            Entry(new RetitleSessionRequestHandler(operations)),
+            Entry(new SearchSessionsRequestHandler(operations)),
+            Entry(new GetTranscriptRequestHandler(operations)),
+            Entry(new GetSettingsRequestHandler(operations)),
+            Entry(new UpdateSettingsRequestHandler(operations)),
+            Entry(new GetAuthStatusRequestHandler(operations)),
+            Entry(new SetProviderApiKeyRequestHandler(operations)),
+            Entry(new ClearProviderApiKeyRequestHandler(operations)),
+            Entry(new TestProviderRequestHandler(operations)),
+            Entry(new GetPanelDataRequestHandler(operations)),
         ];
 
         return new RequestHandlerRegistry(entries);

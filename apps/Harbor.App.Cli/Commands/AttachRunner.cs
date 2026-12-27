@@ -74,7 +74,7 @@ internal static class AttachRunner
         ThinAttachAgent? remoteAgent = null;
         Task<int>? runTask = null;
         Task? bootstrapTask = null;
-        EventHandler<ReconnectStatusEventArgs>? statusHandler = null;
+        EventHandler<ConnectionStatusChangedEventArgs>? statusHandler = null;
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
         try
@@ -151,9 +151,9 @@ internal static class AttachRunner
                 modeController);
 
             runtime.Reconnecting.BeginConnecting();
-            runner.Connection.Apply(runtime.Reconnecting.Status);
+            runner.Connection.Apply(runtime.Reconnecting.ConnectionState);
             statusHandler = (_, args) => runner.Connection.Apply(args.Status);
-            runtime.Reconnecting.StatusChanged += statusHandler;
+            runtime.Reconnecting.ConnectionStateChanged += statusHandler;
 
             Task<int> activeRunTask = runner.RunAsync(linkedCts.Token);
             runTask = activeRunTask;
@@ -183,7 +183,7 @@ internal static class AttachRunner
             linkedCts.Cancel();
             if (statusHandler is not null)
             {
-                runtime.Reconnecting.StatusChanged -= statusHandler;
+                runtime.Reconnecting.ConnectionStateChanged -= statusHandler;
             }
 
             if (bootstrapTask is not null)
@@ -237,8 +237,8 @@ internal static class AttachRunner
         CancellationToken ct)
     {
         var connectWatch = Stopwatch.StartNew();
-        bool connected = await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false);
-        if (!connected)
+        await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false);
+        if (ct.IsCancellationRequested)
         {
             return;
         }
@@ -304,7 +304,8 @@ internal static class AttachRunner
             {
                 AttachRunnerLog.ConnectionLost(logger, ex);
                 await runtime.Reconnecting.DisconnectAndWaitForReconnectAsync(ct).ConfigureAwait(false);
-                if (!await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false))
+                await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false);
+                if (ct.IsCancellationRequested)
                 {
                     return;
                 }

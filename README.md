@@ -298,7 +298,7 @@ Infrastructure    Harbor.Storage.{Jsonl,Memory,Sqlite}, Harbor.Providers.{Anthro
                   OpenAI,Ollama,OpenAiCompatible,Shared}, Harbor.Tools.Builtin,
                   Harbor.Logging, Harbor.Telemetry.*, Harbor.Transport.Remote,
                   Harbor.Lsp, Harbor.Terminal.Pty,
-                  Harbor.Ipc.{Client,InProcess,Server},
+                  Harbor.Ipc.{Client,InProcess,Operations,Server},
                   Harbor.Plugins.{Compilation,Hosting,Instantiation,Registration,
                                   Runtime,Storage}
 Presentation      Harbor.Ui.Framework (+ .State/.ViewModels/.Projection/.Rendering/

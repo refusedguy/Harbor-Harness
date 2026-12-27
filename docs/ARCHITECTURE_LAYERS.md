@@ -108,7 +108,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - Harbor.Tools.Builtin — все builtin tools в одном проекте,    │
 │    каталог Tools/ (25 tools — см. docs/TOOLS_CATALOG.md;        │
 │    MCP-клиент в подкаталоге Mcp/)                               │
-│  - Harbor.Ipc.{Client, InProcess, Server} — RPC endpoints       │
+│  - Harbor.Ipc.{Client, InProcess, Operations, Server} — RPC     │
 │    (MessagePack over named pipes / in-process)                  │
 │  - Harbor.Logging (Serilog per-run timestamped files; kept as    │
 │    the observability/tracing seed — no main-solution app         │

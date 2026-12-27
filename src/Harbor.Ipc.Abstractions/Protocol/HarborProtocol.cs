@@ -36,5 +36,8 @@ public static class HarborProtocol
         EventsStream,
         EventsReplay,
         SessionPaging,
+        Steering,
+        Settings,
+        PanelData,
     ];
 }

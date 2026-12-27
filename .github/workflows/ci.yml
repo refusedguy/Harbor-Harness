@@ -538,6 +538,7 @@ jobs:
               - 'src/Harbor.Ipc.Abstractions/**'
               - 'src/Harbor.Ipc.Client/**'
               - 'src/Harbor.Ipc.InProcess/**'
+              - 'src/Harbor.Ipc.Operations/**'
               - 'src/Harbor.Ipc.Server/**'
               - 'src/Harbor.Logging/**'
               - 'src/Harbor.Lsp/**'

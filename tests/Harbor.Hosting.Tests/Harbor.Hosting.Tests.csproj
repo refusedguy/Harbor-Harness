@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Harbor.Hosting/Harbor.Hosting.csproj"/>
+    <!-- ADR-088 I2: AddHarborIpc registers the shared HarborDaemonOperations. -->
+    <ProjectReference Include="../../src/Harbor.Ipc.Operations/Harbor.Ipc.Operations.csproj"/>
     <!-- #1624: binds the moved session-context types directly. -->
     <ProjectReference Include="..\..\src\Harbor.SessionContext\Harbor.SessionContext.csproj"/>
     <!-- #1623: PipelineBehaviorCompositionTests binds Harbor.Application.Agents (moved types). -->

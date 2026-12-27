@@ -36,6 +36,8 @@
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Primitives\Harbor.Tui.CellForge.Primitives.csproj"/>
     <!-- #1624: binds the moved session-context types directly. -->
     <ProjectReference Include="..\..\src\Harbor.SessionContext\Harbor.SessionContext.csproj"/>
+    <!-- ADR-088 I2: SessionTitleRegenerator moved into Harbor.Ipc.Operations. -->
+    <ProjectReference Include="..\..\src\Harbor.Ipc.Operations\Harbor.Ipc.Operations.csproj"/>
     <ProjectReference Include="..\..\tests\Harbor.TestKit\Harbor.TestKit.csproj"/>
     <!-- #1772: the shared terminal-backend doubles. The sibling references
          Harbor.Tui.CellForge.Engine only, which this project already has,
