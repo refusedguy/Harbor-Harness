@@ -13,15 +13,14 @@ using Harbor.Abstractions.Tools;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl;
-using Harbor.App.Cli.Repl.Commands;
 using Harbor.Ipc;
 using Harbor.Ipc.Protocol;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
-using Microsoft.Extensions.Logging.Abstractions;
-
+using Harbor.Ui.App.Client;
 using Harbor.Ui.App.State;
+using Microsoft.Extensions.Logging.Abstractions;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -51,16 +50,16 @@ public class AttachUxTests
         AgentMessage[] history = [user, assistant, result, image];
 
         var client = new AttachFakeClient(session, history);
-        using var eventBus = new IpcEventBus(client, session.Id, NullLogger<IpcEventBus>.Instance);
-        using var remoteAgent = new RemoteAgent(client, eventBus, NullLogger<RemoteAgent>.Instance);
-        remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
+        using var clientHost = new HarborClientHost(client);
+        clientHost.Sessions.SetActiveSession(session);
         var stream = new GatedReadStream();
         using var rig = ReplTestRig.Create(
             inputStream: stream,
-            sessionStore: new RemoteSessionStore(client),
+            sessionStore: new HarborClientHostSessionStore(clientHost),
             session: session,
-            eventBus: eventBus,
-            agent: remoteAgent);
+            eventBus: clientHost,
+            agent: new HarborClientHostAgent(clientHost),
+            clientHost: clientHost);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -103,16 +102,16 @@ public class AttachUxTests
     {
         Session session = ReplTestRig.MakeSession("attach-empty-history", "Empty history");
         var client = new AttachFakeClient(session, []);
-        using var eventBus = new IpcEventBus(client, session.Id, NullLogger<IpcEventBus>.Instance);
-        using var remoteAgent = new RemoteAgent(client, eventBus, NullLogger<RemoteAgent>.Instance);
-        remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
+        using var clientHost = new HarborClientHost(client);
+        clientHost.Sessions.SetActiveSession(session);
         var stream = new GatedReadStream();
         using var rig = ReplTestRig.Create(
             inputStream: stream,
-            sessionStore: new RemoteSessionStore(client),
+            sessionStore: new HarborClientHostSessionStore(clientHost),
             session: session,
-            eventBus: eventBus,
-            agent: remoteAgent);
+            eventBus: clientHost,
+            agent: new HarborClientHostAgent(clientHost),
+            clientHost: clientHost);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -139,20 +138,19 @@ public class AttachUxTests
         EventHandler<ConnectionStatusChangedEventArgs> observer =
             (_, args) => observed.Enqueue(args.Status);
         reconnecting.ConnectionStateChanged += observer;
-        using var eventBus = new IpcEventBus(reconnecting, session.Id, NullLogger<IpcEventBus>.Instance);
-        using var remoteAgent = new RemoteAgent(reconnecting, eventBus, NullLogger<RemoteAgent>.Instance);
-        remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
+        using var clientHost = new HarborClientHost(
+            reconnecting,
+            cachedHistory: reconnecting.GetCachedHistory,
+            historyGeneration: () => reconnecting.HistoryGeneration);
+        clientHost.Sessions.SetActiveSession(session);
         var stream = new GatedReadStream();
         using var rig = ReplTestRig.Create(
             inputStream: stream,
-            sessionStore: new RemoteSessionStore(reconnecting),
+            sessionStore: new HarborClientHostSessionStore(clientHost),
             session: session,
-            eventBus: eventBus,
-            agent: remoteAgent);
-        rig.Runner.Connection.Apply(reconnecting.ConnectionState);
-        EventHandler<ConnectionStatusChangedEventArgs> connectionHandler =
-            (_, args) => rig.Runner.Connection.Apply(args.Status);
-        reconnecting.ConnectionStateChanged += connectionHandler;
+            eventBus: clientHost,
+            agent: new HarborClientHostAgent(clientHost),
+            clientHost: clientHost);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -214,7 +212,6 @@ public class AttachUxTests
         await Assert.That(client.ConnectCalls).IsEqualTo(connectsAfterReconnect);
         await Assert.That(connectsAfterReconnect).IsLessThanOrEqualTo(2);
 
-        reconnecting.ConnectionStateChanged -= connectionHandler;
         stream.ReleaseEof();
         await Assert.That(await run.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
     }
@@ -230,10 +227,15 @@ public class AttachUxTests
         }
 
         var client = new AttachFakeClient(target, history);
-        var attachStore = new AttachSessionStore(new RemoteSessionStore(client), client);
-        attachStore.MarkReady();
+        using var clientHost = new HarborClientHost(client);
+        clientHost.Sessions.MarkReady();
         Session placeholder = ReplTestRig.MakeSession("placeholder", "Connecting");
-        using var rig = ReplTestRig.Create(sessionStore: attachStore, session: placeholder);
+        using var rig = ReplTestRig.Create(
+            sessionStore: new HarborClientHostSessionStore(clientHost),
+            session: placeholder,
+            eventBus: clientHost,
+            agent: new HarborClientHostAgent(clientHost),
+            clientHost: clientHost);
 
         await rig.Runner.Sessions.SwitchToSessionAsync(target.Id, CancellationToken.None);
 

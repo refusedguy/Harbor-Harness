@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Commands;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Ui.App.Client;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -89,7 +90,7 @@ internal sealed class UndoCommand : ITuiCommand
         SessionMetadata usage = SideBarUsageSync.MetadataFromCost(
             host.Store.State.Chat.Cost,
             remaining.Count);
-        SessionStoreHydration.Hydrate(
+        SessionHydration.Hydrate(
             host.Store,
             host.SessionModel,
             SessionSwitchManager.ToChatLines(remaining),

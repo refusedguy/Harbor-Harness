@@ -69,4 +69,10 @@ internal sealed record CellForgeOptionalServices(
 
     /// <summary>Live session projection for panel rows / open action; null lets the runner adapt its switch manager.</summary>
     public Harbor.Ui.App.Panels.IPanelSessionGateway? PanelSessions { get; init; }
+
+    /// <summary>
+    ///     Shared renderer-neutral client host on the attach path. Local hosts
+    ///     keep the direct in-process agent path until the TUI adapter extraction.
+    /// </summary>
+    public Harbor.Ui.App.Client.HarborClientHost? ClientHost { get; init; }
 }

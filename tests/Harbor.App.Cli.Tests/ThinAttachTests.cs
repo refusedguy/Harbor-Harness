@@ -21,12 +21,12 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-
-using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -51,7 +51,7 @@ public class ThinAttachTests
         await Assert.That(services.GetService<IHarborClient>()).IsNotNull();
         await Assert.That(services.GetService<IConfigStore>()).IsNotNull();
         await Assert.That(services.GetService<AuthStore>()).IsNotNull();
-        await Assert.That(services.GetService<AttachClientRuntime>()).IsNotNull();
+        await Assert.That(services.GetService<HarborClientHost>()).IsNotNull();
         await Assert.That(services.GetService<IEventBus>()).IsNotNull();
         await Assert.That(services.GetService<IApprovalCoordinator>()).IsNotNull();
         await Assert.That(services.GetService<ChatScreen>()).IsNotNull();

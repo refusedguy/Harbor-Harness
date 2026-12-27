@@ -2,7 +2,6 @@
 using System.Runtime.CompilerServices;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
@@ -10,75 +9,8 @@ using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Ipc;
-using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Commands;
-
-/// <summary>
-///     Client-side lifetime for an attach process: the raw IPC client, the
-///     reconnecting decorator, and the event bus that starts only after the
-///     first frame and the daemon handshake have both happened.
-/// </summary>
-internal sealed class AttachClientRuntime : IDisposable, IAsyncDisposable
-{
-    private static IHarborClient? s_catalogClient;
-    private int _disposed;
-
-    internal AttachClientRuntime(IHarborClient client, ILoggerFactory loggerFactory)
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-        Reconnecting = new ReconnectingHarborClient(
-            client, loggerFactory.CreateLogger<ReconnectingHarborClient>());
-        EventBus = new DeferredEventBus(
-            Reconnecting, loggerFactory.CreateLogger<IpcEventBus>());
-        Volatile.Write(ref s_catalogClient, Reconnecting);
-    }
-
-    internal ReconnectingHarborClient Reconnecting { get; }
-
-    internal DeferredEventBus EventBus { get; }
-
-    /// <summary>
-    ///     The reconnecting client the attach runtime drives. Client registries
-    ///     constructed through the one-argument attach wiring use it to query the
-    ///     daemon catalog over IPC.
-    /// </summary>
-    internal static IHarborClient? CatalogClient => Volatile.Read(ref s_catalogClient);
-
-    public void Dispose()
-    {
-        EventBus.Dispose();
-        ClearCatalogClient();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-        {
-            return;
-        }
-
-        EventBus.Dispose();
-        ClearCatalogClient();
-        try
-        {
-            await Reconnecting.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-    }
-
-    private void ClearCatalogClient()
-    {
-        IHarborClient? current = Volatile.Read(ref s_catalogClient);
-        if (ReferenceEquals(current, Reconnecting))
-        {
-            Volatile.Write(ref s_catalogClient, null);
-        }
-    }
-}
 
 /// <summary>
 ///     Synchronous catalog reads for the attach UI's sync registry interfaces.
@@ -117,147 +49,6 @@ internal static class ClientCatalogRpc
             // The UI falls back to the session's local view; a catalog RPC
             // failure must never crash the command palette.
             return false;
-        }
-    }
-}
-
-/// <summary>
-///     Marks the agent that drives a thin attach REPL. The wrapper keeps the
-///     client-specific startup rules (no setup discovery, no initial lost /
-///     restored notices) separate from the direct <see cref="RemoteAgent" />
-///     test and embedding paths.
-/// </summary>
-internal sealed class ThinAttachAgent(RemoteAgent inner) : IAgent
-{
-    private readonly RemoteAgent _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-
-    public Maybe<AgentState> State => _inner.State;
-    public CancellationToken AbortToken => _inner.AbortToken;
-    public void RequestAbort() => _inner.RequestAbort();
-    public Task<Result> PromptAsync(string text, CancellationToken ct = default) => _inner.PromptAsync(text, ct);
-    public Task<Result> PromptAsync(UserMessage message, CancellationToken ct = default) => _inner.PromptAsync(message, ct);
-    public Task WaitForIdleAsync(CancellationToken ct = default) => _inner.WaitForIdleAsync(ct);
-    public void ResetAbortSource() => _inner.ResetAbortSource();
-    public IDisposable Subscribe(Func<AgentEvent, CancellationToken, ValueTask> listener) => _inner.Subscribe(listener);
-    public void Initialize(Session session, AgentDefinition agent) => _inner.Initialize(session, agent);
-    public void Steer(AgentMessage message) => _inner.Steer(message);
-    public void Dispose() => _inner.Dispose();
-}
-
-/// <summary>
-///     Event bus that buffers subscribers until the session handshake attaches
-///     the real <see cref="IpcEventBus" />. Keeping the pump off until then is
-///     what lets the first frame paint before any connection attempt.
-/// </summary>
-internal sealed class DeferredEventBus(IHarborClient client, ILogger logger) : IEventBus, IDisposable
-{
-    private readonly Lock _gate = new();
-    private readonly List<PendingSubscription> _pending = [];
-    private IpcEventBus? _inner;
-    private bool _disposed;
-
-    public Task PublishAsync(AgentEvent @event, CancellationToken ct = default) => Task.CompletedTask;
-
-    public IDisposable Subscribe(Func<AgentEvent, CancellationToken, ValueTask> handler)
-    {
-        ArgumentNullException.ThrowIfNull(handler);
-        lock (_gate)
-        {
-            if (_disposed)
-            {
-                return NopDisposable.Instance;
-            }
-
-            if (_inner is not null)
-            {
-                return _inner.Subscribe(handler);
-            }
-
-            var pending = new PendingSubscription(handler);
-            _pending.Add(pending);
-            return new Subscription(this, pending);
-        }
-    }
-
-    public IDisposable Subscribe<TEvent>(Func<TEvent, CancellationToken, ValueTask> handler)
-        where TEvent : AgentEvent
-    {
-        ArgumentNullException.ThrowIfNull(handler);
-        return Subscribe((evt, ct) => evt is TEvent typed ? handler(typed, ct) : ValueTask.CompletedTask);
-    }
-
-    public IReadOnlyList<AgentEvent> GetScrollback(int maxEvents) => Array.Empty<AgentEvent>();
-
-    internal void Attach(string sessionId)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(sessionId);
-        lock (_gate)
-        {
-            if (_disposed || _inner is not null)
-            {
-                return;
-            }
-
-            _inner = new IpcEventBus(client, sessionId, logger);
-            foreach (PendingSubscription pending in _pending)
-            {
-                if (!pending.Disposed)
-                {
-                    pending.Inner = _inner.Subscribe(pending.Handler);
-                }
-            }
-
-            _pending.Clear();
-        }
-    }
-
-    public void Dispose()
-    {
-        IpcEventBus? inner;
-        lock (_gate)
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            _disposed = true;
-            inner = _inner;
-            _inner = null;
-            _pending.Clear();
-        }
-
-        inner?.Dispose();
-    }
-
-    private void Unsubscribe(PendingSubscription pending)
-    {
-        lock (_gate)
-        {
-            pending.Disposed = true;
-            pending.Inner?.Dispose();
-            pending.Inner = null;
-            _pending.Remove(pending);
-        }
-    }
-
-    private sealed class PendingSubscription(Func<AgentEvent, CancellationToken, ValueTask> handler)
-    {
-        public Func<AgentEvent, CancellationToken, ValueTask> Handler { get; } = handler;
-        public IDisposable? Inner { get; set; }
-        public bool Disposed { get; set; }
-    }
-
-    private sealed class Subscription(DeferredEventBus owner, PendingSubscription pending) : IDisposable
-    {
-        public void Dispose() => owner.Unsubscribe(pending);
-    }
-
-    private sealed class NopDisposable : IDisposable
-    {
-        public static NopDisposable Instance { get; } = new();
-        public void Dispose()
-        {
         }
     }
 }
@@ -391,15 +182,10 @@ internal sealed class ClientAgentRegistry : IAgentRegistry
     private string _model = IdentityConfig.FallbackModelRef.ModelId;
     private string _provider = IdentityConfig.FallbackProvider;
 
-    internal ClientAgentRegistry(Session session)
-        : this(session, client: null)
-    {
-    }
-
     internal ClientAgentRegistry(Session session, IHarborClient? client)
     {
         ArgumentNullException.ThrowIfNull(session);
-        _client = client ?? AttachClientRuntime.CatalogClient;
+        _client = client;
         SetSession(session);
     }
 

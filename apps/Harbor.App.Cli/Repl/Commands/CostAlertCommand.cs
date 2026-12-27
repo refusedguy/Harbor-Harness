@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Extensions;
+using Harbor.Ui.App.Client;
 
 namespace Harbor.App.Cli.Repl.Commands;
 

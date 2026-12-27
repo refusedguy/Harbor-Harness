@@ -6,9 +6,9 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Tools;
-using Harbor.App.Cli.Commands;
 using Harbor.Ipc;
 using Harbor.TestKit;
+using Harbor.Ui.App.Client;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.App.Cli.Tests;
@@ -25,9 +25,10 @@ public class AttachEventBusHistoryCacheTests
     {
         var client = new HistoryClient();
         client.Histories["s1"] = [TestMessages.User("hello", id: "u1", sessionId: "s1")];
-        using var eventBus = new IpcEventBus(client, "s1", NullLogger<IpcEventBus>.Instance);
+        using var host = new HarborClientHost(client);
+        host.Sessions.SetActiveSession("s1");
         var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = eventBus.Subscribe((evt, _) =>
+        using var subscription = host.Subscribe((evt, _) =>
         {
             accepted.Writer.TryWrite(evt);
             return ValueTask.CompletedTask;
@@ -55,9 +56,13 @@ public class AttachEventBusHistoryCacheTests
         await Assert.That(handshake).IsSuccessful();
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(1);
 
-        using var eventBus = new IpcEventBus(reconnecting, "s1", NullLogger<IpcEventBus>.Instance);
+        using var host = new HarborClientHost(
+            reconnecting,
+            cachedHistory: reconnecting.GetCachedHistory,
+            historyGeneration: () => reconnecting.HistoryGeneration);
+        host.Sessions.SetActiveSession("s1");
         var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = eventBus.Subscribe((evt, _) =>
+        using var subscription = host.Subscribe((evt, _) =>
         {
             accepted.Writer.TryWrite(evt);
             return ValueTask.CompletedTask;
@@ -85,9 +90,13 @@ public class AttachEventBusHistoryCacheTests
         Result<IReadOnlyList<AgentMessage>> handshake = await reconnecting.GetMessagesAsync("s1");
         await Assert.That(handshake).IsSuccessful();
 
-        using var eventBus = new IpcEventBus(reconnecting, "s1", NullLogger<IpcEventBus>.Instance);
+        using var host = new HarborClientHost(
+            reconnecting,
+            cachedHistory: reconnecting.GetCachedHistory,
+            historyGeneration: () => reconnecting.HistoryGeneration);
+        host.Sessions.SetActiveSession("s1");
         var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = eventBus.Subscribe((evt, _) =>
+        using var subscription = host.Subscribe((evt, _) =>
         {
             accepted.Writer.TryWrite(evt);
             return ValueTask.CompletedTask;
@@ -125,9 +134,13 @@ public class AttachEventBusHistoryCacheTests
         var reconnecting = new ReconnectingHarborClient(client, NullLogger.Instance);
         await reconnecting.GetMessagesAsync("s1");
 
-        using var eventBus = new IpcEventBus(reconnecting, "s1", NullLogger<IpcEventBus>.Instance);
+        using var host = new HarborClientHost(
+            reconnecting,
+            cachedHistory: reconnecting.GetCachedHistory,
+            historyGeneration: () => reconnecting.HistoryGeneration);
+        host.Sessions.SetActiveSession("s1");
         var accepted = Channel.CreateUnbounded<AgentEvent>();
-        using var subscription = eventBus.Subscribe((evt, _) =>
+        using var subscription = host.Subscribe((evt, _) =>
         {
             accepted.Writer.TryWrite(evt);
             return ValueTask.CompletedTask;
@@ -139,11 +152,13 @@ public class AttachEventBusHistoryCacheTests
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(1);
 
         await reconnecting.GetMessagesAsync("s2");
+        host.Sessions.SetActiveSession("s2");
         client.Publish(new HarborEvent.AgentStarted("s2"));
         AgentStartEvent second = await NextStartAsync(accepted.Reader);
         await Assert.That(((UserMessage)second.Messages.Single()).Content).IsEqualTo("two");
         await Assert.That(client.GetMessagesCallCount).IsEqualTo(2);
 
+        host.Sessions.SetActiveSession("s1");
         client.Publish(new HarborEvent.AgentStarted("s1"));
         AgentStartEvent switchedBack = await NextStartAsync(accepted.Reader);
         await Assert.That(((UserMessage)switchedBack.Messages.Single()).Content).IsEqualTo("one")

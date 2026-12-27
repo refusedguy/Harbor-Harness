@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Application.Attachments;
+using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Commands.Handlers;
 

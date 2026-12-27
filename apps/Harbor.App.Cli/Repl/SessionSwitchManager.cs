@@ -1,5 +1,6 @@
 using Harbor.Ui.App.Sessions;
 using System.Collections.Immutable;
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
@@ -8,6 +9,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
 using Harbor.Registries.Agents;
@@ -79,38 +81,25 @@ internal sealed class SessionSwitchManager(
     public IReadOnlyList<Session> LastListedSessions => _lastListedSessions;
 
     /// <summary>Messages requested per history page (initial tail and scroll-up).</summary>
-    internal const int HistoryPageSize = 50;
+    internal const int HistoryPageSize = SessionHistoryPager.DefaultPageSize;
 
-    private readonly Lock _historyPagingLock = new();
-    private string? _historySessionId;
-    private string? _historyOldestCursor;
-    private bool _historyHasEarlier;
-    private bool _historyLoadingEarlier;
+    private readonly SessionHistoryPager _pager = CreatePager(host);
+
+    private static SessionHistoryPager CreatePager(ITuiCommandSurface host) =>
+        new(
+            (sessionId, limit, before, ct) =>
+                host.SessionStore is IPagedSessionStore paged
+                    ? paged.GetMessagesPageAsync(sessionId, limit, before, ct)
+                    : Task.FromResult(Result.Failure<SessionMessagePage>(
+                        "The session store does not expose paged history.")),
+            HistoryPageSize);
 
     /// <summary>Record the tail page loaded for <paramref name="sessionId" />.</summary>
-    internal void RecordPagedHistory(string sessionId, SessionMessagePage page)
-    {
-        lock (_historyPagingLock)
-        {
-            _historySessionId = sessionId;
-            _historyOldestCursor = page.NextCursor
-                ?? (page.Messages.Count > 0 ? page.Messages[0].Id : null);
-            _historyHasEarlier = page.HasEarlier;
-            _historyLoadingEarlier = false;
-        }
-    }
+    internal void RecordPagedHistory(string sessionId, SessionMessagePage page) =>
+        _pager.Record(sessionId, page);
 
     /// <summary>Drop paging state when a session is hydrated through another path.</summary>
-    internal void ResetPagedHistory()
-    {
-        lock (_historyPagingLock)
-        {
-            _historySessionId = null;
-            _historyOldestCursor = null;
-            _historyHasEarlier = false;
-            _historyLoadingEarlier = false;
-        }
-    }
+    internal void ResetPagedHistory() => _pager.Reset();
 
     /// <summary>
     ///     Load the page before the oldest loaded message and prepend its blocks,
@@ -118,31 +107,21 @@ internal sealed class SessionSwitchManager(
     /// </summary>
     internal async Task<bool> LoadEarlierHistoryAsync(CancellationToken ct)
     {
-        if (host.SessionStore is not IPagedSessionStore paged)
+        if (host.SessionStore is not IPagedSessionStore)
         {
             return false;
         }
 
         string sessionId = host.SessionModel.Id;
-        string? before;
-        lock (_historyPagingLock)
+        if (!_pager.TryBeginEarlier(sessionId, out string before))
         {
-            if (!string.Equals(_historySessionId, sessionId, StringComparison.Ordinal)
-                || !_historyHasEarlier
-                || _historyLoadingEarlier
-                || string.IsNullOrEmpty(_historyOldestCursor))
-            {
-                return false;
-            }
-
-            _historyLoadingEarlier = true;
-            before = _historyOldestCursor;
+            return false;
         }
 
         try
         {
-            var pageResult = await paged
-                .GetMessagesPageAsync(sessionId, HistoryPageSize, before, ct)
+            var pageResult = await _pager
+                .FetchPageAsync(sessionId, before, ct)
                 .ConfigureAwait(false);
             if (pageResult.IsFailure)
             {
@@ -164,28 +143,13 @@ internal sealed class SessionSwitchManager(
                 _ = host.Store.Dispatch(new HarborAppMsg.PrependLines(lines));
             }
 
-            lock (_historyPagingLock)
-            {
-                if (string.Equals(_historySessionId, sessionId, StringComparison.Ordinal))
-                {
-                    _historyOldestCursor = page.NextCursor
-                        ?? (page.Messages.Count > 0 ? page.Messages[0].Id : _historyOldestCursor);
-                    _historyHasEarlier = page.HasEarlier;
-                }
-            }
-
+            _pager.CompleteEarlier(sessionId, page);
             host.WakeUp();
             return true;
         }
         finally
         {
-            lock (_historyPagingLock)
-            {
-                if (string.Equals(_historySessionId, sessionId, StringComparison.Ordinal))
-                {
-                    _historyLoadingEarlier = false;
-                }
-            }
+            _pager.AbortEarlier(sessionId);
         }
     }
 
@@ -667,6 +631,11 @@ internal sealed class SessionSwitchManager(
         public void ApplySession(Session session, AgentDefinition definition)
         {
             host.Agent.Initialize(session, definition);
+            if (host is CellForgeReplRunner runner)
+            {
+                runner.ClientHost?.Sessions.SetActiveSession(session);
+            }
+
             host.SessionModel = session;
         }
 
@@ -741,7 +710,7 @@ internal sealed class SessionSwitchManager(
             var lines = messages is null
                 ? ImmutableArray<ChatLine>.Empty
                 : ToChatLines(messages);
-            SessionStoreHydration.Hydrate(host.Store, session, lines, restoreScrollOffset, messages);
+            SessionHydration.Hydrate(host.Store, session, lines, restoreScrollOffset, messages);
             return messages;
         }
 
@@ -768,8 +737,8 @@ internal sealed class SessionSwitchManager(
             CostSnapshot cost = host.Store.State.Chat.Cost;
             if (cost == default)
             {
-                SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
-                cost = SideBarUsageSync.CostFromMetadata(seed);
+                SessionMetadata seed = SessionUsageProjection.SeedMetadata(session, history);
+                cost = SessionUsageProjection.CostFromMetadata(seed);
             }
 
             SideBarUsageSync.ApplyToSidebar(

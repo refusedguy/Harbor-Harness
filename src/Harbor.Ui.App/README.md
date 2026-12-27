@@ -17,6 +17,7 @@ implementations.
 
 | Subfolder | Contents |
 |-----------|----------|
+| `Client/` | `HarborClientHost`, `ConnectionController`, `RunController`, `SessionController`, `SessionHistoryPager`, `SessionHydration`, `SessionUsageProjection`, `EventProjector`, `InteractionController`, `QueueController`, `TurnChangeController`, `CostAlertMonitor`, `CostAlertThreshold` and `AddHarborClientHost` - the renderer-neutral client host over the `IHarborClient` role contracts, shared by in-process and remote clients. |
 | `Commands/` | The single command metadata catalog (`SlashCommandCatalog`, `SlashCommandDefinition`, `CommandMetadata`, `CommandSource`/`CommandSourceLabels`), the renderer-neutral `CommandContext`/`ICommandPorts`/`IHarborCommand` seam, `SlashCommandOutcome` and the moved app command handlers under `Handlers/` (`HelpCommand`, `ExitCommand`, `VimCommand`, `ThemeCommand`, `ToggleSidebarCommand`, `BoopCommand`, `QueueCommand`, `ContextCommand`, `EditorCommand`, `CloseOtherTabsCommand`, `DiagnosticsCommand`). |
 | `Configuration/` | `ICommonConfigModelRefReader` - read-only port over the one provider/model reference session bootstrap needs. |
 | `Forking/` | `ISessionForker` and `SessionForked` - narrow port over the core session fork operation. |
@@ -74,16 +75,38 @@ implementations.
   `SessionItemViewModel`, `TokenUsageViewModel`, `ToolCallViewModel`,
   `ToolCallProjection`, `StatusMappers` and `CostAnimator` own the Harbor
   chat/session/tool/status/diff-base view-model projections.
+- `HarborClientHost` owns the client role facade, connection lifecycle, one
+  event subscription/resume cursor and the renderer-facing event bus;
+  `ConnectionController`, `RunController`, `SessionController`,
+  `InteractionController`, `QueueController` and `EventProjector` expose the
+  connection, run, session/paging/hydration, approval/question, steering and
+  event-projection behavior over `IHarborClient` roles. `AddHarborClientHost`
+  registers the host in DI.
 
 ## Wiring
 
-`Harbor.Hosting` registers `AddUiStrings()`, the session cluster and the
-file-tree/git services. `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
+`Harbor.Hosting` registers `AddUiStrings()`, the session cluster, the
+file-tree/git services and `AddHarborClientHost()`. `Harbor.App.Cli` wires the
+attach client host over `ReconnectingHarborClient` and `HarborClientHost`'s
+store is shared with the CellForge runner; `Harbor.Tui.CellForge`,
 `Harbor.Tui.CellForge.UiDebug` (through CellForge) and the tests reference this
 project. No environment variable or `HARBOR_TUI` value activates the project
 itself; `HARBOR_LOCALE` selects the UI locale used by `UiStrings`.
 
 ## Usage
+
+```csharp
+using Harbor.Ipc;
+using Harbor.Ui.App.Client;
+using Harbor.Ui.App.State;
+
+IHarborClient client = services.GetRequiredService<IHarborClient>();
+var host = new HarborClientHost(client, HarborAppReducer.CreateStore());
+host.Sessions.SetActiveSession(session);
+using IDisposable feed = host.Subscribe((evt, ct) => renderer.AcceptAsync(evt, ct));
+await host.Connection.ConnectWithRetryAsync(ct);
+await host.Run.PromptAsync("hello", ct);
+```
 
 ```csharp
 using Harbor.Ui.App.Commands;
@@ -101,6 +124,7 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Harbor.Abstractions` | Agent, session, git, filesystem, permission and model contracts |
 | `Harbor.DesignSystem` | `RgbColor` used by track styles and theme-aware projection models |
 | `Harbor.Extensions` | Shared guard helpers |
+| `Harbor.Ipc.Abstractions` | `IHarborClient` role contracts and wire events consumed by `HarborClientHost` and its controllers; concrete IPC implementations stay out |
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
 | `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
 | `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>`, reducer/effect contracts and `FrameworkUiState` |
@@ -135,3 +159,11 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
 - The projection layer moved here in ADR-088 F3; the separate
   `Harbor.Ui.Framework.Projection` project is gone and `RgbColor` keeps its
   historical `Harbor.Ui.Framework.Projection` namespace inside `Harbor.DesignSystem`.
+- ADR-088 S6 moved the client host, controllers, event projection, history
+  pager, hydration, cost alert and turn-change formatting here and deleted the
+  old attach agent/store/event-bus shims. The CellForge runner still consumes
+  the host through minimal `HarborClientHostAgent`/
+  `HarborClientHostSessionStore` adapters in `Harbor.App.Cli` until the TUI
+  adapter extraction (H1-H2) removes the legacy `IAgent`/`ISessionStore`
+  surfaces; S1/S7/S8 own commands, composer queue state and interaction
+  presentation.

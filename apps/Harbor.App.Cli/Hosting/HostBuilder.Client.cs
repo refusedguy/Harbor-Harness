@@ -1,12 +1,17 @@
 #if HARBOR_WITH_DAEMON
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Permissions;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Logging;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Ipc;
+using Harbor.Ipc.Client;
+using Harbor.Ui.App.Client;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -55,22 +60,33 @@ internal static partial class HostBuilder
             sp.GetRequiredService<IConfigStore>(),
             sp.GetRequiredService<ILogger<AuthStore>>()));
 
-        if (harborClient is null)
+        string pipeName = HarborEnv.Get(HarborEnv.IpcPipe) ?? "harbor-ipc";
+        services.AddSingleton<IHarborClient>(sp =>
         {
-            string pipeName = HarborEnv.Get(HarborEnv.IpcPipe) ?? "harbor-ipc";
-            services.AddSingleton<IHarborClient>(sp => new IpcHarborClient(
+            ILoggerFactory loggerFactory = sp.GetRequiredService<ILoggerFactory>();
+            IHarborClient raw = harborClient ?? new IpcHarborClient(
                 pipeName,
-                sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>()));
-        }
-        else
+                loggerFactory.CreateLogger<IpcHarborClient>());
+            return new ReconnectingHarborClient(
+                raw,
+                loggerFactory.CreateLogger<ReconnectingHarborClient>());
+        });
+        services.AddSingleton<HarborUiStore>(_ => HarborAppReducer.CreateStore());
+        services.AddHarborClientHost(sp =>
         {
-            services.AddSingleton(harborClient);
-        }
-
-        services.AddSingleton<AttachClientRuntime>(sp => new AttachClientRuntime(
-            sp.GetRequiredService<IHarborClient>(),
-            sp.GetRequiredService<ILoggerFactory>()));
-        services.AddSingleton<IEventBus>(sp => sp.GetRequiredService<AttachClientRuntime>().EventBus);
+            IHarborClient client = sp.GetRequiredService<IHarborClient>();
+            ReconnectingHarborClient? reconnecting = client as ReconnectingHarborClient;
+            Func<string, Maybe<IReadOnlyList<AgentMessage>>>? cachedHistory = reconnecting is null
+                ? null
+                : reconnecting.GetCachedHistory;
+            return new HarborClientHost(
+                client,
+                sp.GetRequiredService<HarborUiStore>(),
+                sp.GetRequiredService<ILoggerFactory>(),
+                cachedHistory: cachedHistory,
+                historyGeneration: reconnecting is null ? null : () => reconnecting.HistoryGeneration);
+        });
+        services.AddSingleton<IEventBus>(sp => sp.GetRequiredService<HarborClientHost>());
         services.AddSingleton<IApprovalCoordinator>(sp => new ApprovalCoordinator(
             sp.GetRequiredService<ILogger<ApprovalCoordinator>>()));
         services.AddCellForgeThin(TryReadCellForgeUi());

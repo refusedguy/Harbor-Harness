@@ -6,18 +6,17 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Tools;
-using Harbor.App.Cli.Commands;
 using Harbor.Ipc;
 using Harbor.Ipc.Protocol;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Microsoft.Extensions.Logging.Abstractions;
-
-using Harbor.Ui.App.State;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
@@ -77,8 +76,9 @@ public class AttachWireParityTests
             new HarborEvent.AgentError("provider failed", "stack trace"),
             new HarborEvent.AgentEnded("s1"));
 
-        using var eventBus = new IpcEventBus(client, "s1", NullLogger<IpcEventBus>.Instance);
         var store = HarborAppReducer.CreateStore();
+        using var eventBus = new HarborClientHost(client, store);
+        eventBus.Sessions.SetActiveSession("s1");
         _ = store.Dispatch(new HarborAppMsg.ConfigureRuntime("m1", "deepseek", "code"));
         var panel = new ChatTimelinePanel("chat", 20, 4);
         var status = new StatusViewModel();
@@ -89,7 +89,6 @@ public class AttachWireParityTests
         const int expectedEvents = 16;
         using var subscription = eventBus.Subscribe(async (evt, ct) =>
         {
-            _ = store.Dispatch(new HarborAppMsg.Agent(evt));
             await bridge.AcceptAsync(evt, ct).ConfigureAwait(false);
             int count;
             lock (received)
@@ -199,7 +198,8 @@ public class AttachWireParityTests
     {
         const string sessionId = "attach-cadence-slow";
         var client = new StubWireClient();
-        using var eventBus = new IpcEventBus(client, sessionId, NullLogger<IpcEventBus>.Instance);
+        using var eventBus = new HarborClientHost(client);
+        eventBus.Sessions.SetActiveSession(sessionId);
         var panel = new ChatTimelinePanel("chat", 60, 8);
         using var bridge = new ChatScreenBridge(
             eventBus, panel, new StatusViewModel { Model = "remote/model" }, autoSubscribe: false);
@@ -249,7 +249,8 @@ public class AttachWireParityTests
     {
         const string sessionId = "attach-cadence-burst";
         var client = new StubWireClient();
-        using var eventBus = new IpcEventBus(client, sessionId, NullLogger<IpcEventBus>.Instance);
+        using var eventBus = new HarborClientHost(client);
+        eventBus.Sessions.SetActiveSession(sessionId);
         var panel = new ChatTimelinePanel("chat", 60, 8);
         using var bridge = new ChatScreenBridge(
             eventBus, panel, new StatusViewModel { Model = "remote/model" }, autoSubscribe: false);

@@ -82,7 +82,8 @@ internal sealed class CellForgeReplRunner(
     CellForgeOptionalServices optional,
     CellForgeScreens screens,
     Session sessionModel,
-    ITerminalModeController modeController)
+    ITerminalModeController modeController,
+    HarborUiStore? store = null)
     : ITuiCommandSurface
 {
     /// <summary>
@@ -152,13 +153,16 @@ internal sealed class CellForgeReplRunner(
     /// <summary>TEA accumulator (epic C): every agent event is dual-written here
     /// alongside the bridge. Nothing paints from it yet (status does in step 3) —
     /// it only accumulates Lines/Cost/Status so projection has real state later.</summary>
-    internal readonly HarborUiStore _replStore = CreateReplStore();
+    internal readonly HarborUiStore _replStore = ReplStore.For(store);
 
-    private static HarborUiStore CreateReplStore()
+    private static class ReplStore
     {
-        var store = HarborAppReducer.CreateStore();
-        store.DamageAll(); // cold start paints the whole screen (old flag defaulted true)
-        return store;
+        internal static HarborUiStore For(HarborUiStore? hostStore)
+        {
+            HarborUiStore result = hostStore ?? HarborAppReducer.CreateStore();
+            result.DamageAll(); // cold start paints the whole screen (old flag defaulted true)
+            return result;
+        }
     }
 
     /// <summary>
@@ -220,6 +224,9 @@ internal sealed class CellForgeReplRunner(
 
     /// <summary>Owns frame rendering, damage hints, gate-glow slots and frame heartbeat cadence.</summary>
     internal ReplFrameRenderer Renderer => _renderer ??= new ReplFrameRenderer(this);
+
+    /// <summary>Attach client host when the runner is driven through <c>HarborClientHost</c>.</summary>
+    internal Harbor.Ui.App.Client.HarborClientHost? ClientHost => optional.ClientHost;
 
     private ReplThemeController? _theme;
 
@@ -704,8 +711,8 @@ internal sealed class CellForgeReplRunner(
                     sessionModel.Status));
             }
 
-            SessionMetadata seed = SideBarUsageSync.SeedMetadata(sessionModel, messages);
-            CostSnapshot cost = SideBarUsageSync.CostFromMetadata(seed);
+            SessionMetadata seed = Harbor.Ui.App.Client.SessionUsageProjection.SeedMetadata(sessionModel, messages);
+            CostSnapshot cost = Harbor.Ui.App.Client.SessionUsageProjection.CostFromMetadata(seed);
             _ = _replStore.Dispatch(new HarborAppMsg.Agent(new SessionStatsEvent(sessionModel.Id, seed)));
             SideBarUsageSync.ApplyToSidebar(Screen.Sidebar, cost, _timeline.Count, sessionModel.Directory);
             SideBarUsageSync.ApplyToStatus(_status, cost);

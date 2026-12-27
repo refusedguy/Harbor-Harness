@@ -1,22 +1,22 @@
 using System.Globalization;
 using Harbor.Abstractions.Events;
-using Harbor.Tools.Builtin;
 
-namespace Harbor.App.Cli.Repl;
+namespace Harbor.Ui.App.Client;
 
 /// <summary>
 ///     Session-scoped cost-alert threshold (issue #3109). Holds the value the
 ///     <c>/cost-alert</c> command parses and compares it with the running spend
-///     carried by <see cref="SessionStatsEvent" />. Both slash entry points set
-///     the same instance; the frame loop is the only observer.
+///     carried by <see cref="SessionStatsEvent" />. The client host owns one
+///     monitor; the renderer only reads the warning string.
 /// </summary>
-internal sealed class CostAlertMonitor
+public sealed class CostAlertMonitor
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private CostAlertThreshold _threshold = CostAlertThreshold.Disabled;
     private bool _warned;
 
-    internal CostAlertThreshold Threshold
+    /// <summary>The active threshold.</summary>
+    public CostAlertThreshold Threshold
     {
         get
         {
@@ -32,7 +32,7 @@ internal sealed class CostAlertMonitor
     ///     stores the result and returns the line the REPL writes back. An
     ///     invalid argument leaves the current threshold untouched.
     /// </summary>
-    internal string Apply(string? argument)
+    public string Apply(string? argument)
     {
         CostAlertThreshold? parsed = CostAlertThreshold.Parse(argument);
         if (parsed is null)
@@ -56,7 +56,7 @@ internal sealed class CostAlertMonitor
     ///     <see cref="CostAlertThreshold.IsExceeded" />. The warning fires once
     ///     per crossing; a snapshot back under the threshold re-arms it.
     /// </summary>
-    internal string? Observe(decimal spentUsd)
+    public string? Observe(decimal spentUsd)
     {
         CostAlertThreshold threshold;
         lock (_gate)
@@ -84,8 +84,10 @@ internal sealed class CostAlertMonitor
     ///     Compares a fresh stats snapshot with the threshold and writes the
     ///     warning into the chat timeline through <paramref name="writeLine" />.
     /// </summary>
-    internal void Notify(SessionStatsEvent stats, Action<string> writeLine)
+    public void Notify(SessionStatsEvent stats, Action<string> writeLine)
     {
+        ArgumentNullException.ThrowIfNull(stats);
+        ArgumentNullException.ThrowIfNull(writeLine);
         string? warning = Observe(stats.Metadata.Cost);
         if (warning is not null)
         {
