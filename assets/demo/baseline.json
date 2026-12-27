@@ -1,52 +1,52 @@
 {
   "version": 1,
-  "generatedAt": "50835228944",
+  "generatedAt": "52065948762",
   "generator": ".github/workflows/demo.yml (drift gate, stdlib GIF walker)",
   "notes": "Per GIF: byte size, frame count, total duration, and a content-hash summary. `framesSha256` is the sha256 over every per-frame LZW payload digest, in frame order (that rollup is the per-frame content hash summary); `uniqueFrames` counts the distinct per-frame digests. The gate fails on a missing GIF, size above baseline + threshold, lost frames, or a duration change outside tolerance, and warns on anything smaller. Re-record with: gh workflow run demo.yml -f record_baseline=true",
   "gifs": {
     "hero": {
       "path": "assets/demo/hero-compressed.gif",
-      "bytes": 259319,
-      "width": 1200,
-      "height": 620,
-      "frames": 216,
-      "durationMs": 9000,
-      "uniqueFrames": 15,
-      "fileSha256": "bd05507fc60ecfad4d8998663f0156a172d383ba5346f5362620b8ca42d879a0",
-      "framesSha256": "77446813ab21a7eb695ef07a0a42d3493fe1ff51648e55fee74946fe5827f9ff"
+      "bytes": 827731,
+      "width": 1620,
+      "height": 940,
+      "frames": 353,
+      "durationMs": 11760,
+      "uniqueFrames": 93,
+      "fileSha256": "bc67b5280cfd6cb0e4b864766e2d6f5253fb876dcea52755f6276fb8a2c23450",
+      "framesSha256": "2e658c44e1cb8c2ccacba77a6ce5275d255ee2aa555d23af31adf2601872f42f"
     },
     "markdown": {
       "path": "assets/demo/markdown-compressed.gif",
-      "bytes": 218923,
-      "width": 1200,
-      "height": 620,
-      "frames": 228,
-      "durationMs": 9500,
-      "uniqueFrames": 16,
-      "fileSha256": "0013ff8e5144fefb7436fa038bbd521973df3fc872a6ef115ca7bc8d2525fa88",
-      "framesSha256": "a45d03ac3ba54410580b61005b90d1d1b84800af5de993eab595fb64266805c2"
+      "bytes": 263102,
+      "width": 1620,
+      "height": 940,
+      "frames": 288,
+      "durationMs": 9600,
+      "uniqueFrames": 89,
+      "fileSha256": "384b95fe40c35216f3c3a856e203af1030e3068ec2605f46f69f001fa7a2409c",
+      "framesSha256": "31221ab33c74e906f806e8e65513c3fb02a5820f948cce7a861603321361f7b4"
     },
     "approval": {
       "path": "assets/demo/approval-compressed.gif",
-      "bytes": 289495,
-      "width": 1200,
-      "height": 620,
-      "frames": 348,
-      "durationMs": 14500,
-      "uniqueFrames": 26,
-      "fileSha256": "e5042f38e26cdeb267d1457180481c5c711c6bdfd326b61666f68d2b4f5e1137",
-      "framesSha256": "4197d3a9b7a1518f3fa1217b08e4510535f2df0779a3b13dcf0c1dd97f41c40c"
+      "bytes": 178540,
+      "width": 1620,
+      "height": 940,
+      "frames": 204,
+      "durationMs": 6800,
+      "uniqueFrames": 39,
+      "fileSha256": "45f4808f94dac0e8b1dcf65a615f289e4a1e47037c5b0c57c6dd65a6d6ef890d",
+      "framesSha256": "94a1aa04d706cab39851b521ab94fac35ff4f2cbd5f38c52ceaeb2f65a6919e0"
     },
     "plain": {
       "path": "assets/demo/plain-compressed.gif",
-      "bytes": 168159,
-      "width": 1200,
-      "height": 620,
-      "frames": 156,
-      "durationMs": 6500,
-      "uniqueFrames": 10,
-      "fileSha256": "adaa88fe406d2ca8986bf708cc8d626bc0b0b66991983ef532b9f5b9c8bb3a81",
-      "framesSha256": "f9545bfca41fd7ee34ca2472a64b2aeb5777a7a61be655875544424e0e5dea43"
+      "bytes": 627253,
+      "width": 1620,
+      "height": 940,
+      "frames": 370,
+      "durationMs": 12330,
+      "uniqueFrames": 17,
+      "fileSha256": "0ff4688ec4b63e4e8c03f1f84876252164090a7744db237ba689c6b478aebc44",
+      "framesSha256": "8b7f32a88419ccea8a19e156bbcb3a049d4a5fd61fe5d86bb3b564db17365f68"
     }
   }
 }
