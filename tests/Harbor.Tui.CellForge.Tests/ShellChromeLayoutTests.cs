@@ -75,8 +75,10 @@ public class ShellChromeLayoutTests
         await Assert.That(ShellChromeLayout.ResolveShellSidebarColumns(wide, 140, collapsed: false, sideDockOpen: true))
             .IsEqualTo(40);
         await Assert.That(ShellChromeLayout.ResolveShellSidebarColumns(wide, 120, collapsed: false, sideDockOpen: true))
-            .IsEqualTo(32);
-        await Assert.That(ShellChromeLayout.ResolveShellSidebarColumns(wide, 120, collapsed: true, sideDockOpen: true))
+            .IsEqualTo(40);
+        await Assert.That(ShellChromeLayout.ResolveShellSidebarColumns(wide, 100, collapsed: false, sideDockOpen: true))
+            .IsEqualTo(38);
+        await Assert.That(ShellChromeLayout.ResolveShellSidebarColumns(wide, 100, collapsed: true, sideDockOpen: true))
             .IsEqualTo(ShellChromeConfig.RailWidth);
     }
 
