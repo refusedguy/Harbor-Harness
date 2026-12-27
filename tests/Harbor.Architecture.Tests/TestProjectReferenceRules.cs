@@ -93,11 +93,10 @@
 // using directives would call both of them dead.
 //
 // Clause (c)'s last half is not decoration either.
-// Harbor.Ui.Framework.Tests declares its OWN TestScalingGate in namespace
-// Harbor.Ui.Framework.Tests while Harbor.TestKit declares a TestScalingGate
-// in namespace Harbor.TestKit; without the exclusion, the bare name would
-// count as a use of the provider's type and the shadowing would hide a dead
-// edge.
+// Harbor.Ui.App.Tests declared its OWN TestScalingGate in namespace
+// Harbor.Ui.App.Tests while Harbor.TestKit declares a TestScalingGate in
+// namespace Harbor.TestKit; without the exclusion, the bare name would count
+// as a use of the provider's type and the shadowing would hide a dead edge.
 //
 // The rule is deliberately PERMISSIVE in the direction that matters: a
 // reported edge is a red build, so every reading that could plausibly mean

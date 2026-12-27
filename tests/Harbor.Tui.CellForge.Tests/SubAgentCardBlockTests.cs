@@ -3,7 +3,6 @@ using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework;
 using TUnit.Assertions;
 using TUnit.Core;
 

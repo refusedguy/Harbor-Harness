@@ -752,7 +752,7 @@ public sealed partial class VirtualizedChatTimeline
 
             bool fading = animating && alpha < 1.0;
             bool fx = fading || (entrance && !animating && !reduced);
-            if (!fx && !reduced && block is ToolCallBlock { State.Status: Harbor.Ui.Framework.ToolCallState.Running })
+            if (!fx && !reduced && block is ToolCallBlock { State.Status: Harbor.Ui.App.State.ToolCallState.Running })
             {
                 _hasRunningTool = true;
                 fx = true;

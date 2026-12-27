@@ -1,6 +1,6 @@
 using System.Text.Json;
 using CSharpFunctionalExtensions;
-using Harbor.Ui.Framework;
+using Harbor.Ui.App.State;
 using FrameworkStatusMappers = Harbor.Ui.App.ViewModels.StatusMappers;
 using VmToolCall = Harbor.Ui.App.ViewModels.ToolCallViewModel;
 

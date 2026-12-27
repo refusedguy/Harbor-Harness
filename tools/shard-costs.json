@@ -47,6 +47,7 @@
     "Harbor.Tui.E2E.Tests": 0.493,
     "Harbor.Tui.RendererTests": 0.576,
     "Harbor.Tui.Tests": 1.583,
-    "Harbor.Ui.Framework.Tests": 5.753
+    "Harbor.Ui.App.Tests": 3.5,
+    "Harbor.Ui.Framework.Tests": 2.253
   }
 }

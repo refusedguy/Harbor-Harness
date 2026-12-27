@@ -1,21 +1,12 @@
 // UiFrameworkPollutionRules.cs — ADR-088 Phase 0 shrink-only anti-pollution
 // ledger for the reusable Harbor.Ui.Framework* library.
 //
-// Today's tree is not generic: the live inventory has 2 files and 4
-// top-level Harbor-specific types under src/Harbor.Ui.Framework* (after ADR-088
-// F1/F2/F3/F4/F6 moved Abstractions/Services/Sessions/Projection, Harbor
-// view-model debt and the Rendering cell widgets to Harbor.Ui.App / CellForge,
-// F5a moved the generic TEA engine contracts out of the Harbor debt, and F5b
-// moved the Harbor state, reducers, effects, question-form models and panel
-// contracts to Harbor.Ui.App; F5c keeps the generic TuiPanel layout vocabulary
-// in Harbor.Ui.Framework.State). Moving the last two rows is the F7 phase;
-// Phase 0 freezes the debt so no new Harbor type, domain assembly reference,
-// forbidden project/package edge or InternalsVisibleTo friend can land before
-// the migration. Every ledger row names the exact file,
-// exact top-level types and why the debt exists; removing or moving a type
-// requires removing its row in the same PR. The detector, freeze tables and
-// ledger comparison are driven by synthetic controls too, so a matcher that
-// silently stops matching fails here instead of leaving a green hole.
+// ADR-088 F7 retires the last two ledger rows: the generic framework now holds
+// zero Harbor-specific files or top-level types. The detector, freeze tables,
+// closure purity check and ledger comparison stay in place so no new Harbor
+// type, domain assembly reference, forbidden project/package edge,
+// InternalsVisibleTo friend or renderer/App closure edge can land. Synthetic
+// controls prove the matcher still fires instead of leaving a green hole.
 
 using System.Text.RegularExpressions;
 
@@ -165,7 +156,7 @@ public sealed class UiFrameworkPollutionRules
             "Harbor.Ui.Framework.State",
             "Harbor.Ui.Framework.ViewModels",
         ],
-        ["Harbor.Ui.Framework.Abstractions"] = ["Harbor.Extensions"],
+        ["Harbor.Ui.Framework.Abstractions"] = [],
         ["Harbor.Ui.Framework.Rendering"] = ["Harbor.DesignSystem", "Harbor.Extensions"],
         ["Harbor.Ui.Framework.Services"] =
         [
@@ -201,44 +192,28 @@ public sealed class UiFrameworkPollutionRules
             ),
             ["Harbor.Ui.Framework.Abstractions"] =
             (
-                [
-                    "Harbor.App.Avalonia", "Harbor.App.Avalonia.Tests", "Harbor.App.Blazor", "Harbor.App.Cli",
-                    "Harbor.App.Maui", "Harbor.App.Wpf", "Harbor.E2E.App.Avalonia", "Harbor.Tui.RazorConsole",
-                    "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui",
-                ],
-                "Legacy pre-split desktop and contrib friend list on the generic contracts; trim to documented friends in ADR-088 F7."
+                Array.Empty<string>(),
+                "ADR-088 F7 trimmed the stale pre-split desktop/contrib friends; no assembly needs internals from the generic contracts."
             ),
             ["Harbor.Ui.Framework.Rendering"] =
             (
-                ["Harbor.Tui.CellForge", "Harbor.Tui.CellForge.Engine", "Harbor.Tui.CellForge.Tests"],
-                "Documented zero-allocation fast-path friends CellForge, Engine and CellForge.Tests; new friends need ADR review."
+                ["Harbor.Tui.CellForge", "Harbor.Tui.CellForge.Tests"],
+                "Documented zero-allocation fast-path friends CellForge (RenderRange/BlockMath/SegWidth) and CellForge.Tests (ScreenBuffer internals/BlockMath/MarkdownBlockParser); new friends need ADR review."
             ),
             ["Harbor.Ui.Framework.Services"] =
             (
-                [
-                    "Harbor.App.Avalonia", "Harbor.App.Avalonia.Tests", "Harbor.App.Blazor", "Harbor.App.Cli",
-                    "Harbor.App.Maui", "Harbor.App.Wpf", "Harbor.E2E.App.Avalonia", "Harbor.Tui.RazorConsole",
-                    "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui",
-                ],
-                "Legacy pre-split desktop and contrib friend list on the generic services; trim to documented friends in ADR-088 F7."
+                Array.Empty<string>(),
+                "ADR-088 F7 trimmed the stale pre-split desktop/contrib friends; the generic services declare no internals consumed elsewhere."
             ),
             ["Harbor.Ui.Framework.State"] =
             (
-                [
-                    "Harbor.App.Avalonia", "Harbor.App.Avalonia.Tests", "Harbor.App.Blazor", "Harbor.App.Cli",
-                    "Harbor.App.Maui", "Harbor.App.Wpf", "Harbor.E2E.App.Avalonia", "Harbor.Tui.RazorConsole",
-                    "Harbor.Tui.SpectreTui", "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui", "Harbor.Tui.Tests",
-                ],
-                "Legacy pre-split desktop, contrib and test friends; trim in ADR-088 F5/F7."
+                Array.Empty<string>(),
+                "ADR-088 F7 trimmed the stale pre-split desktop, contrib and test friends; the generic state engine exposes no internal contract across assemblies."
             ),
             ["Harbor.Ui.Framework.ViewModels"] =
             (
-                [
-                    "Harbor.App.Avalonia", "Harbor.App.Avalonia.Tests", "Harbor.App.Blazor", "Harbor.App.Cli",
-                    "Harbor.App.Maui", "Harbor.App.Wpf", "Harbor.E2E.App.Avalonia", "Harbor.Tui.RazorConsole",
-                    "Harbor.Tui.Termina", "Harbor.Tui.TerminalGui",
-                ],
-                "Legacy pre-split desktop and contrib friend list on the generic view-models; trim to documented friends in ADR-088 F7."
+                Array.Empty<string>(),
+                "ADR-088 F7 trimmed the stale pre-split desktop/contrib friends; the generic view-models declare no internals consumed elsewhere."
             ),
         };
 
@@ -247,21 +222,6 @@ public sealed class UiFrameworkPollutionRules
             "Harbor.slnx not found above " + AppContext.BaseDirectory
             + " — the Ui.Framework pollution ledger reads the tree and cannot run without it.");
 
-    private static Dictionary<string, string[]> LedgerByFile()
-    {
-        var duplicates = UiFrameworkPollutionLedger.Rows
-            .GroupBy(r => r.File, StringComparer.Ordinal)
-            .Where(g => g.Count() > 1)
-            .Select(g => g.Key)
-            .ToList();
-        if (duplicates.Count > 0)
-        {
-            throw new InvalidOperationException("duplicate ledger files: " + string.Join(", ", duplicates));
-        }
-
-        return UiFrameworkPollutionLedger.Rows.ToDictionary(r => r.File, r => r.Types, StringComparer.Ordinal);
-    }
-
     [Test]
     public async Task NoNewHarborSpecificCode_EscapesTheLedger()
     {
@@ -269,42 +229,16 @@ public sealed class UiFrameworkPollutionRules
         IReadOnlyList<UiTextSource> sources = UiFrameworkPollutionProbe.ReadCurrentSources(root);
         Dictionary<string, string[]> current = UiFrameworkPollutionProbe.CollectDebt(
             sources.Select(s => (s.Path, s.Source)));
-        Dictionary<string, string[]> ledger = LedgerByFile();
 
         await Assert.That(sources.Count).IsGreaterThan(80)
-            .Because($"the Ui.Framework source walk must see the surviving generic source set (>80 files after F5b); saw {sources.Count}");
-        await Assert.That(current.Count).IsGreaterThanOrEqualTo(2)
-            .Because($"the Harbor-specificity detector must see the frozen debt (2 files today); saw {current.Count}");
-        await Assert.That(current.Values.Sum(t => t.Length)).IsGreaterThanOrEqualTo(4)
-            .Because("the detector must still find the Harbor-specific types in the frozen ledger (4 after F6 and F5b)");
+            .Because($"the Ui.Framework source walk must see the surviving generic source set (>80 files); saw {sources.Count}");
+        await Assert.That(UiFrameworkPollutionLedger.Rows).IsEmpty()
+            .Because("ADR-088 F7 retires the shrink-only ledger: the generic library has zero Harbor-specific debt.");
 
-        var unlistedFiles = current.Keys
-            .Where(file => !ledger.ContainsKey(file))
-            .OrderBy(f => f, StringComparer.Ordinal)
-            .Select(f => $"{f} [{string.Join(", ", current[f])}]")
-            .ToList();
-        await Assert.That(unlistedFiles).IsEmpty()
-            .Because("new Harbor-specific code in src/Harbor.Ui.Framework* is not allowed; move it to the owning "
-                + "new project (Harbor.Ui.App or the CellForge widget layer) or add a reviewed ledger row only "
-                + "when the debt is real. Unlisted: " + string.Join(" | ", unlistedFiles));
-
-        var unlistedTypes = new List<string>();
-        foreach ((string file, string[] actualTypes) in current.OrderBy(kv => kv.Key, StringComparer.Ordinal))
-        {
-            if (!ledger.TryGetValue(file, out string[]? ledgered))
-            {
-                continue;
-            }
-
-            foreach (string type in actualTypes.Where(t => !ledgered.Contains(t, StringComparer.Ordinal)))
-            {
-                unlistedTypes.Add($"{file}::{type}");
-            }
-        }
-
-        await Assert.That(unlistedTypes).IsEmpty()
-            .Because("a new Harbor-specific top-level type in a ledgered file must be listed and reviewed; "
-                + "unlisted: " + string.Join(", ", unlistedTypes));
+        string offenses = string.Join(" | ", current.Select(kv => $"{kv.Key} [{string.Join(", ", kv.Value)}]"));
+        await Assert.That(current.Count).IsEqualTo(0)
+            .Because("Harbor-specific code in src/Harbor.Ui.Framework* is not allowed; move it to Harbor.Ui.App, "
+                + "the CellForge widget layer or another owning project. Offending files: " + offenses);
     }
 
     [Test]
@@ -346,6 +280,101 @@ public sealed class UiFrameworkPollutionRules
             UiFrameworkPollutionLedger.Rows.Select(r => (r.File, new ExemptionReason.Row(r.Reason, null))));
         await Assert.That(reasonFailures).IsEmpty()
             .Because(string.Join(Environment.NewLine, reasonFailures));
+    }
+
+    internal static bool IsAllowedGenericClosureProject(string name) =>
+        string.Equals(name, "Harbor.Extensions", StringComparison.Ordinal)
+        || string.Equals(name, "Harbor.DesignSystem", StringComparison.Ordinal)
+        || name.StartsWith("Harbor.Ui.Framework", StringComparison.Ordinal);
+
+    internal static readonly string[] AllowedGenericTestClosureNames =
+    [
+        "Harbor.Abstractions",
+        "Harbor.Abstractions.Contracts",
+        "Harbor.DesignSystem",
+        "Harbor.Extensions",
+        "Harbor.TestKit.Support",
+        "Harbor.Ui.Framework",
+        "Harbor.Ui.Framework.Abstractions",
+        "Harbor.Ui.Framework.Rendering",
+        "Harbor.Ui.Framework.Services",
+        "Harbor.Ui.Framework.State",
+        "Harbor.Ui.Framework.Tests",
+        "Harbor.Ui.Framework.ViewModels",
+    ];
+
+    internal static List<string> FindClosurePollution(
+        string project,
+        IReadOnlyDictionary<string, string[]> edges,
+        Func<string, bool> allowed)
+    {
+        var findings = new List<string>();
+        foreach (string dep in UiArchitectureProjectFacts.ClosureNames(project, edges))
+        {
+            if (!allowed(dep))
+            {
+                findings.Add($"{project} reaches forbidden project '{dep}'");
+            }
+        }
+
+        return findings;
+    }
+
+    [Test]
+    public async Task GenericFrameworkAndTests_Closure_IsDisjointFromRenderersAndUiApp()
+    {
+        string root = RequireRoot();
+        var edges = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        foreach (string csproj in BuildGraphProbe.DiskCsprojs(root))
+        {
+            UiProjectFact fact = UiArchitectureProjectFacts.Read(csproj);
+            edges[fact.Name] = fact.ProjectReferences;
+        }
+
+        await Assert.That(edges.ContainsKey("Harbor.Ui.Framework.Tests")).IsTrue()
+            .Because("the generic test project is the headless compile/runtime proof and must stay on disk");
+
+        var findings = new List<string>();
+        foreach (string name in edges.Keys
+                     .Where(n => n.StartsWith("Harbor.Ui.Framework", StringComparison.Ordinal)
+                         && !string.Equals(n, "Harbor.Ui.Framework.Tests", StringComparison.Ordinal))
+                     .OrderBy(n => n, StringComparer.Ordinal))
+        {
+            findings.AddRange(FindClosurePollution(name, edges, IsAllowedGenericClosureProject));
+        }
+
+        findings.AddRange(FindClosurePollution(
+            "Harbor.Ui.Framework.Tests",
+            edges,
+            name => AllowedGenericTestClosureNames.Contains(name, StringComparer.Ordinal)));
+
+        await Assert.That(findings).IsEmpty()
+            .Because("the generic framework and its test project must close over generic framework modules and minimal "
+                + "Domain contracts only; no Harbor.Ui.App, TUI renderer, Terminal, Application or infrastructure project "
+                + "may enter either closure. Findings: " + string.Join(" | ", findings));
+
+        // Controls: the same predicate flags a planted App/TUI edge and accepts a clean generic edge.
+        var polluted = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["Harbor.Ui.Framework.Tests"] = ["Harbor.Ui.Framework", "Harbor.Ui.App"],
+            ["Harbor.Ui.Framework"] = [],
+            ["Harbor.Ui.App"] = [],
+        };
+        List<string> pollutedFindings = FindClosurePollution(
+            "Harbor.Ui.Framework.Tests", polluted, name => AllowedGenericTestClosureNames.Contains(name, StringComparer.Ordinal));
+        await Assert.That(pollutedFindings.Count).IsEqualTo(1)
+            .Because("a planted Harbor.Ui.App reference must be reported once, got: " + string.Join(" | ", pollutedFindings));
+
+        var clean = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["Harbor.Ui.Framework.State"] = ["Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.ViewModels"],
+            ["Harbor.Ui.Framework.Rendering"] = ["Harbor.DesignSystem", "Harbor.Extensions"],
+            ["Harbor.Ui.Framework.ViewModels"] = ["Harbor.Ui.Framework.Rendering"],
+            ["Harbor.DesignSystem"] = [],
+            ["Harbor.Extensions"] = [],
+        };
+        await Assert.That(FindClosurePollution("Harbor.Ui.Framework.State", clean, IsAllowedGenericClosureProject)).IsEmpty()
+            .Because("the allowed generic closure must stay quiet");
     }
 
     [Test]

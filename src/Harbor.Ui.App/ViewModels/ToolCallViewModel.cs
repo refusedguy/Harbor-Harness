@@ -1,6 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Harbor.Ui.Framework;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Ui.App.ViewModels;
 /// <summary>

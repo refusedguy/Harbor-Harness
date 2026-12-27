@@ -1,6 +1,6 @@
 using Harbor.Abstractions.Events;
 using Harbor.Terminal.Abstractions;
-using Harbor.Ui.Framework;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Streaming;
 

@@ -36,12 +36,12 @@ The map is a static Go parser over `Harbor.slnx`, `*.csproj` and `Directory.Buil
 docs/ — 35 top-level docs (architecture, development, ci and gates, testing, evals, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
-tests/ — 47 test/bench projects, one directory each
+tests/ — 48 test/bench projects, one directory each
 src/ — product assemblies, every concern behind an interface
 apps/ — Harbor.App.Cli, the CLI entry point and composition root
 contrib/ — unmaintained, not compiled by CI
 ```
-(`tests/` holds 49 directories: the 47 projects plus `fixtures/` and `Plugins/`, which are data.)
+(`tests/` holds 50 directories: the 48 projects plus `fixtures/` and `Plugins/`, which are data.)
 
 Avalonia desktop code (`Harbor.App.Avalonia`, `Harbor.Desktop.*`) is quarantined under `contrib/desktop-avalonia/` and is not part of the product build. `Harbor.Ui.Framework.*` and `src/Harbor.Logging` stay in `src/` as intentional seed assemblies. Dated records stay dated: `docs/adr/`, `docs/specs/`, `docs/.kilo-docs/` and `docs/audit-archive/` are snapshots, not current guidance.
 

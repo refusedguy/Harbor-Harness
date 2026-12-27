@@ -10,7 +10,7 @@ namespace Harbor.Ui.Framework.Rendering;
 ///
 /// The CellForge engine carries its own independent copy
 /// (<c>Harbor.Tui.CellForge.Rendering.UnicodeWidth</c>) because that assembly
-/// is a BCL-only leaf; tests/Harbor.Ui.Framework.Tests/UnicodeDisplayWidthParityTests.cs
+/// is a BCL-only leaf; tests/Harbor.Tui.CellForge.Tests/UnicodeDisplayWidthParityTests.cs
 /// pins all three implementations to the same answers.
 /// </summary>
 public static class UnicodeWidth

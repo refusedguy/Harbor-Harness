@@ -2,7 +2,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Tests;
 

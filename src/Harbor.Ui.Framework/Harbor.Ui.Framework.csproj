@@ -4,8 +4,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Ui.Framework</PackageId>
-    <Description>Harbor UI Framework — meta-package referencing all sub-modules (State, ViewModels, Services, Abstractions).</Description>
-    <PackageTags>harbor;ui;framework;tea;elm;panels;mvu</PackageTags>
+    <Description>Harbor UI Framework — generic meta-package (Abstractions, State, ViewModels, Services).</Description>
+    <PackageTags>harbor;ui;framework;tea;elm;mvu</PackageTags>
     <NoWarn>$(NoWarn);MA0046</NoWarn>
   </PropertyGroup>
 

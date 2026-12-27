@@ -1,6 +1,5 @@
 using System.Globalization;
 using Harbor.Ui.Framework.Diagnostics;
-using Harbor.Ui.App.Projection;
 using Microsoft.Extensions.Logging;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
@@ -297,99 +296,6 @@ public sealed class LogRowFormatTests
             await Assert.That(back!.Level).IsEqualTo(LogLevel.Error);
             await Assert.That(back.Category).IsEqualTo("Harbor.Ui");
             await Assert.That(back.Message).IsEqualTo("boom");
-        }
-    }
-
-    // =====================================================================
-    // 4. The panel rows themselves, end to end.
-    // =====================================================================
-
-    /// <summary>
-    ///     <see cref="PanelRows.LogRows" /> is the canonical producer, and every row
-    ///     it emits is readable back by the rule-based parser at every level. The
-    ///     old table had a fourth rendering — a 4-question-mark sentinel — for a
-    ///     level it did not name; there is no such arm left to reach.
-    /// </summary>
-    [Test]
-    public async Task PanelRows_ProduceRowsTheParserReadsBack_AtEveryLevel()
-    {
-        const string Category = "Harbor.Ui.App.Projection";
-        const string Message = "hello from the diagnostics panel";
-        var problems = new List<string>();
-
-        foreach (LogLevel level in Enum.GetValues<LogLevel>())
-        {
-            var entry = new DiagnosticEntry(
-                new DateTimeOffset(2026, 9, 29, 12, 0, 0, TimeSpan.Zero),
-                level,
-                Category,
-                Message);
-
-            List<string> rows = PanelRows.LogRows([entry], width: 120, height: 8);
-
-            // rows[0] is the header, rows[1] the separator, rows[2] the entry.
-            string row = rows[2];
-
-            if (!LogRowFormat.TryParse(row, out LogRow? parsed))
-            {
-                problems.Add($"{level} — PanelRows produced an unreadable row: '{row}'");
-                continue;
-            }
-
-            if (parsed.Level != level)
-            {
-                problems.Add($"{level} — PanelRows row read back as {parsed.Level}");
-            }
-
-            // ShortenCategory reduces the category to its leaf name.
-            if (parsed.Category != "Projection")
-            {
-                problems.Add($"{level} — category '{parsed.Category}' != 'Projection'");
-            }
-
-            if (parsed.Message != Message)
-            {
-                problems.Add($"{level} — message '{parsed.Message}' != '{Message}'");
-            }
-
-            if (!row.Contains(LogLevelTag.For(level), StringComparison.Ordinal))
-            {
-                problems.Add($"{level} — the row does not carry its own mnemonic: '{row}'");
-            }
-        }
-
-        await Assert.That(problems).IsEmpty()
-            .Because("PanelRows.LogRows is the canonical producer of the panel row, and a producer "
-                   + "whose rows nobody can parse is exactly the drift #563 was filed about. "
-                   + string.Join("\n", problems));
-    }
-
-    /// <summary>
-    ///     The row a producer builds is budgeted against the REAL widths — the
-    ///     clock's 12 characters and the mnemonic's 4 — so widening either cannot
-    ///     silently push the body off the end. The renderer clips what the producer
-    ///     emits, and clipping is what keeps the panel inside its viewport.
-    /// </summary>
-    [Test]
-    public async Task PanelRows_ClippedRows_StayInsideTheViewport_AtEveryWidth()
-    {
-        var entry = new DiagnosticEntry(
-            new DateTimeOffset(2026, 9, 29, 12, 0, 0, TimeSpan.Zero),
-            LogLevel.Information,
-            "Harbor.Ui.App.Projection",
-            new string('x', 400));
-
-        foreach (int width in new[] { 20, 32, 48, 64, 80, 120, 200 })
-        {
-            IReadOnlyList<string> rows = PanelText.Clip(
-                PanelRows.LogRows([entry], width, height: 8), width, height: 8);
-
-            foreach (string row in rows)
-            {
-                await Assert.That(row.Length).IsLessThanOrEqualTo(width)
-                    .Because($"at width {width} a painted row must not overflow, or the panel wraps "
-                           + "a line the reader would then have to re-parse mid-row");
-            }
         }
     }
 

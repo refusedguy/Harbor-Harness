@@ -31,7 +31,7 @@ Harbor.slnx                          (.sln не существует; есть �
 │   ├── Harbor.AgentRuntime/         (Agents + Pipeline + Resilience, #1623)
 │   ├── Harbor.SessionContext/       (compaction, prompt, tracker, #1624)
 │   ├── Harbor.ChangeTracking/       (verified-change pipeline, #1616)
-│   ├── Harbor.Ui.Framework*/        (TEA state + VMs + services, 9 проектов)
+│   ├── Harbor.Ui.Framework*/        (generic TEA state + VMs + services + rendering, 6 проектов; Harbor product UI state/panels live in Harbor.Ui.App)
 │   ├── Harbor.Storage.Jsonl|Memory|Sqlite/
 │   ├── Harbor.Providers.Anthropic|OpenAI|Ollama|OpenAiCompatible|Shared/
 │   ├── Harbor.Plugins.{Abstractions..Runtime,Host}/  (8 проектов plugin pipeline)
@@ -43,7 +43,7 @@ Harbor.slnx                          (.sln не существует; есть �
 ├── contrib/                         (optional components: tui/, apps/, scripting/, tests/;
 │                                     + the vendored ConsoleEx tree, moved out of the
 │                                     product — ADR-019)
-├── tests/                           (37 csproj dirs incl. benchmarks + E2E harnesses)
+├── tests/                           (38 test csproj dirs incl. benchmarks + E2E harnesses)
 ├── providers/                       (13 JSON LLM provider configs)
 ├── specs/                           (docs/specs/: 19 файлов — 18 design documents + README; top-level specs/ no longer exists)
 └── docs/                            (architecture, development guides)

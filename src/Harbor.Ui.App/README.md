@@ -22,7 +22,7 @@ implementations.
 | `Forking/` | `ISessionForker` and `SessionForked` - narrow port over the core session fork operation. |
 | `Navigation/` | `IWorkspaceCommands` and `OverlayIds` - Harbor workspace command and overlay identifier contracts. |
 | `Strings/` | `UiStrings`, `UiStringsCatalog` and their neutral/Russian resources - the product string catalogue and DI singleton. |
-| `State/` | `HarborUiState`, `TerminalUiState`, `ChatDomainState`, `HarborAppMsg` (+ chat arms), `HarborAppReducer`, `HarborChatReducer`, `HarborEffect`, `HarborEffectHost`, `HarborUiStore`, `ChatKeyMap`, `InputModel`, `StatusBarText`, `ShellStatus`, `AgentReducer`, `SessionReducer`, `TabStripReducer`, `MarkupReducer`, `DiffPreview`, and the session/tool/file-tree/PR state records moved from `Harbor.Ui.Framework.State` in ADR-088 F5b. |
+| `State/` | `HarborUiState`, `TerminalUiState`, `ChatDomainState`, `HarborAppMsg` (+ chat arms), `HarborAppReducer`, `HarborChatReducer`, `HarborEffect`, `HarborEffectHost`, `HarborUiStore`, `ChatKeyMap`, `InputModel`, `StatusBarText`, `ShellStatus`, `AgentReducer`, `SessionReducer`, `TabStripReducer`, `MarkupReducer`, `DiffPreview`, `ToolCallState`/`ToolCallStateExtensions`, and the session/tool/file-tree/PR state records moved from `Harbor.Ui.Framework.State` in ADR-088 F5b (tool-call vocabulary moved from `Harbor.Ui.Framework.Abstractions` in F7). |
 | `Panels/` | `IPanelRegistry`, `PanelRegistry`, `IPanelProvider`, `PanelContext`, `PanelServices`, `ITuiPanelPlugin`, `IFileTreeLoader`, `IPanelSessionGateway` and `HelpKeymap` moved from `Harbor.Ui.Framework.State` in ADR-088 F5b. The generic `TuiPanel`/`TuiPanelPlacement`/`TuiPanelState` layout vocabulary stayed in `Harbor.Ui.Framework.State/Panels` (ADR-088 F5c). |
 | `Services/` | `UiStringsRegistration.AddUiStrings`, `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker` - Harbor file-tree loading, git status projection, session status projection and string registration. |
 | `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` plus the plugin, provider, session-list, session-sidebar, session-tree and worktree-jump palette models. |
@@ -108,7 +108,7 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Microsoft.Extensions.Logging.Abstractions` | `ILogger` contracts |
 
 Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
-`Harbor.Ui.Framework.Tests`, `Harbor.Tui.Tests`, `Harbor.Tui.CellForge.Tests`,
+`Harbor.Ui.App.Tests`, `Harbor.Tui.Tests`, `Harbor.Tui.CellForge.Tests`,
 `Harbor.TestKit.Tui`, `Harbor.App.Cli.Tests` and `Harbor.Architecture.Tests`.
 
 ## Known limitations
@@ -120,9 +120,11 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
 - Harbor view-model types moved here in ADR-088 F4; the remaining generic
   `Harbor.Ui.Framework.ViewModels` base and the generic TEA engine in
   `Harbor.Ui.Framework.State` stay there.
-- Harbor state, reducers, effects and panel contracts moved here in ADR-088 F5b;
-  F5d will fold `TerminalUiState` workspace fields into `FrameworkUiState` and a
-  Harbor workspace slice, and F6 moves `QuestionFormState` here.
+- Harbor state, reducers, effects, `QuestionFormState` and panel contracts moved
+  here in ADR-088 F5b; F5d will fold `TerminalUiState` workspace fields into
+  `FrameworkUiState` and a Harbor workspace slice.
+- Generic framework tests live in `tests/Harbor.Ui.Framework.Tests`; this
+  product layer's tests live in the split `tests/Harbor.Ui.App.Tests`.
 - The projection layer moved here in ADR-088 F3; the separate
   `Harbor.Ui.Framework.Projection` project is gone and `RgbColor` keeps its
   historical `Harbor.Ui.Framework.Projection` namespace inside `Harbor.DesignSystem`.

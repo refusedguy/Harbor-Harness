@@ -1,7 +1,7 @@
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework;
+using Harbor.Ui.App.State;
 using Harbor.Ui.App.ViewModels;
 
 namespace Harbor.Tui.CellForge.Tests;
@@ -262,7 +262,7 @@ public class ToolCallBlockMapperTests
     /// The paint half of the #567 guard. Every declared state must resolve to a
     /// glyph the card can actually paint, and a terminal one must never look
     /// live. The class-wide gate over the enum's full membership lives in
-    /// <c>Harbor.Ui.Framework.Tests/ToolCallStateGuardTests</c>; this asserts the
+    /// <c>Harbor.Ui.App.Tests/ToolCallStateGuardTests</c>; this asserts the
     /// thing only a rendered card can prove — that the glyph reaches the cell
     /// grid.
     /// </summary>
