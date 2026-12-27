@@ -17,5 +17,5 @@ public interface IChatViewBinder
     ///     <c>ObservableCollection</c>s bound to the view.
     /// </summary>
     /// <param name="store">The new session's UiStore.</param>
-    public void Rebind(UiStore store);
+    public void Rebind(UiStore<UiState, AppMsg, TuiEffect> store);
 }

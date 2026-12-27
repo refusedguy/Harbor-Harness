@@ -41,9 +41,9 @@ public class ScrollStoreTests
         public string RawText() => Text;
     }
 
-    private static UiStore SeededStore(int viewportLines, int totalLines)
+    private static UiStore<UiState, AppMsg, TuiEffect> SeededStore(int viewportLines, int totalLines)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new AppMsg.Viewport(viewportLines));
         _ = store.Dispatch(new AppMsg.HistoryMeasured(totalLines));
         return store;
@@ -195,7 +195,7 @@ public class ScrollStoreTests
         // Regression: wheel-up at the tail used to unpin even when max scroll
         // was 0, after which new messages stopped following the bottom.
         var timeline = Populated(blocks: 3, width: 40, viewportH: 5);
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         foreach (AppMsg msg in timeline.MeasureMsgs(5))
         {
             _ = store.Dispatch(msg);
@@ -225,7 +225,7 @@ public class ScrollStoreTests
         }
 
         _ = timeline.PrepareFrame(width: 40, viewportH: 6); // 20 rows, max = 14
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         foreach (AppMsg msg in timeline.MeasureMsgs(6))
         {
             _ = store.Dispatch(msg);
@@ -247,7 +247,7 @@ public class ScrollStoreTests
     public async Task ApplyStoreState_WithSmoothScroll_StartsAnimationInsteadOfSnapping()
     {
         var timeline = Populated(blocks: 30, width: 40, viewportH: 10);
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         foreach (AppMsg msg in timeline.MeasureMsgs(10))
         {
             _ = store.Dispatch(msg);
@@ -297,7 +297,7 @@ public class ScrollStoreTests
     public async Task Roundtrip_Timeline_Store_Timeline()
     {
         var timeline = Populated(blocks: 30, width: 40, viewportH: 10);
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         foreach (AppMsg msg in timeline.MeasureMsgs(10))
         {
             _ = store.Dispatch(msg);

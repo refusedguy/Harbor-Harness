@@ -220,7 +220,7 @@ public class ReplPanelCoordinatorTests
 
     private sealed class StubFileTreeLoader : IFileTreeLoader
     {
-        public void Request(string panelId, string directory, UiStore? store)
+        public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store)
         {
         }
 

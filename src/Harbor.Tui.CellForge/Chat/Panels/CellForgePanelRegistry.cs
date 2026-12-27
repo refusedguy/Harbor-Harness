@@ -101,7 +101,7 @@ public sealed class CellForgePanelRegistry
     ///     seeded registry snapshot so hotkeys and reducers treat them as
     ///     absent; <see langword="null" /> seeds every registered provider.
     /// </param>
-    public TuiEffect EnsureSeeded(UiStore store, IReadOnlySet<string>? enabledIds = null)
+    public TuiEffect EnsureSeeded(UiStore<UiState, AppMsg, TuiEffect> store, IReadOnlySet<string>? enabledIds = null)
     {
         Ensure.NotNull(store);
         var all = Registry.All;

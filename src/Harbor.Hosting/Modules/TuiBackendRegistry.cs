@@ -45,7 +45,7 @@ internal sealed class PlainTuiRendererFactory : ITuiRendererFactory
     public IReadOnlyList<string> Aliases => [];
 
     public ITuiRenderer Create(IServiceProvider sp) =>
-        new PlainTuiRenderer(store: sp.GetRequiredService<UiStore>());
+        new PlainTuiRenderer(store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>());
 }
 
 /// <summary>
@@ -63,7 +63,7 @@ internal sealed class AnsiTuiRendererFactory : ITuiRendererFactory
         // the pipeline restores them across renderer swaps.
         new Harbor.Tui.AnsiPlain.AnsiTuiRenderer(
             sp.GetRequiredService<ILogger<Harbor.Tui.AnsiPlain.AnsiTuiRenderer>>(),
-            store: sp.GetRequiredService<UiStore>());
+            store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>());
 }
 
 /// <summary>Canonical fullscreen cell-diff renderer (<c>cellforge</c>, legacy alias <c>consoleex</c>).</summary>
@@ -90,7 +90,7 @@ internal sealed class CellForgeTuiRendererFactory : ITuiRendererFactory
         // the pipeline restores them across renderer swaps.
         return new Harbor.Tui.CellForge.CellForgeTuiRenderer(
             sp.GetRequiredService<ILogger<Harbor.Tui.CellForge.CellForgeTuiRenderer>>(),
-            store: sp.GetRequiredService<UiStore>(),
+            store: sp.GetRequiredService<UiStore<UiState, AppMsg, TuiEffect>>(),
             // #470: one composition-time projection of the container into the
             // typed bag the panels read. The per-frame PanelContext carries this
             // value, never the IServiceProvider.

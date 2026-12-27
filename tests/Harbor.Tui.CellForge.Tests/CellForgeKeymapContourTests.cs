@@ -66,7 +66,7 @@ public class CellForgeKeymapContourTests
     [Test]
     public async Task KeyInputDispatch_ScrollsSeededStore()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.Dispatch(new AppMsg.Viewport(10));
         store.Dispatch(new AppMsg.HistoryMeasured(100));
 

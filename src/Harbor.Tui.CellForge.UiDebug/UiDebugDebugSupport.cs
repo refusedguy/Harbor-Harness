@@ -63,7 +63,7 @@ internal sealed class UiDebugDiagnosticsPanel : IDiagnosticsPanel
 /// <summary>Deterministic in-memory file tree source for the File Tree panel.</summary>
 internal sealed class UiDebugFileTreeLoader : IFileTreeLoader
 {
-    public void Request(string panelId, string directory, UiStore? store)
+    public void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store)
     {
         if (string.IsNullOrEmpty(panelId) || string.IsNullOrEmpty(directory) || store is null)
         {

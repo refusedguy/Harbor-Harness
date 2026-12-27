@@ -583,7 +583,7 @@ public sealed class DefaultInterfaceMemberRule
             + "why it is a debt with an owner rather than an accident.",
             "https://github.com/refusedguy/Harbor-Harness/issues/579"),
         new(
-            "Harbor.Ui.Framework.State.IAppReducerPlugin",
+            "Harbor.Ui.Framework.State.IReducerPlugin`3",
             "After",
             DimDirection.Conservative,
             "Identity fold: returning state unchanged is the documented contract, and the one arm "
@@ -902,7 +902,7 @@ public sealed class DefaultInterfaceMemberRule
             "Harbor.Terminal.Abstractions.Views.ITuiView.HandleKey",
             "Harbor.Terminal.Abstractions.Views.ITuiView.OnEventAsync",
             "Harbor.Terminal.Abstractions.ITuiRenderer.RunInteractiveAsync",
-            "Harbor.Ui.Framework.State.IAppReducerPlugin.After",
+            "Harbor.Ui.Framework.State.IReducerPlugin`3.After",
             "Harbor.Ui.Framework.Services.IThemeWatcher.Watch",
         ];
 

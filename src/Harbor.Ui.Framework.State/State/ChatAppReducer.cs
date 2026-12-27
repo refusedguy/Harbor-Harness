@@ -26,13 +26,13 @@ namespace Harbor.Ui.Framework.State;
 ///     </para>
 ///     <para>
 ///         Must never call into <c>IAgent</c> or perform I/O — side-effects are the
-///         responsibility of <see cref="ITuiEffectRunner" /> (see
+///         responsibility of <see cref="IEffectRunner<TuiEffect>" /> (see
 ///         <see cref="ClassifySubmit" />).
 ///     </para>
 /// </remarks>
 public static class ChatAppReducer
 {
-    // ── extension surface (IAppReducerPlugin hook lives in ChatAppReducerPlugin) ──
+    // ── extension surface (IReducerPlugin<UiState, AppMsg, TuiEffect> hook lives in ChatAppReducerPlugin) ──
 
     /// <summary>
     ///     Whether a prompt run is in flight. Queried by <see cref="AppReducer" />
@@ -49,10 +49,10 @@ public static class ChatAppReducer
     // by the concrete message type keeps ReduceMessage about the remaining
     // domains without changing a single public signature: the forwarders
     // further down still resolve for every existing call site and test.
-    private static readonly IReadOnlyDictionary<Type, Func<UiState, AppMsg, ReduceResult?>> MarkupDispatch =
-        new Dictionary<Type, Func<UiState, AppMsg, ReduceResult?>>
+    private static readonly IReadOnlyDictionary<Type, Func<UiState, AppMsg, ReduceResult<UiState, TuiEffect>?>> MarkupDispatch =
+        new Dictionary<Type, Func<UiState, AppMsg, ReduceResult<UiState, TuiEffect>?>>
         {
-            [typeof(ChatAppMsg.OpenMarkup)] = Handler<ChatAppMsg.OpenMarkup>(static (s, m) => ReduceResult.NoOp(s with
+            [typeof(ChatAppMsg.OpenMarkup)] = Handler<ChatAppMsg.OpenMarkup>(static (s, m) => TuiEffects.NoOp(s with
             {
                 Chat = s.Chat with
                 {
@@ -60,7 +60,7 @@ public static class ChatAppReducer
                         m.SourcePath, m.SourceName, m.SourceWidth, m.SourceHeight, m.ScrollOffset)
                 }
             })),
-            [typeof(ChatAppMsg.CloseMarkup)] = static (s, _) => ReduceResult.NoOp(s with
+            [typeof(ChatAppMsg.CloseMarkup)] = static (s, _) => TuiEffects.NoOp(s with
             {
                 Chat = s.Chat with { Markup = MarkupOverlayState.Closed },
                 // Restore contract: closing the overlay returns the feed to
@@ -109,14 +109,14 @@ public static class ChatAppReducer
         };
 
     /// <summary>Adapt a typed markup fold to the table's erased handler shape.</summary>
-    private static Func<UiState, AppMsg, ReduceResult?> Handler<TMsg>(Func<UiState, TMsg, ReduceResult?> fold)
+    private static Func<UiState, AppMsg, ReduceResult<UiState, TuiEffect>?> Handler<TMsg>(Func<UiState, TMsg, ReduceResult<UiState, TuiEffect>?> fold)
         where TMsg : AppMsg => (s, m) => fold(s, (TMsg)m);
 
     /// <summary>
     ///     Claim the chat-owned arms. Returns <see langword="null" /> for every
     ///     message this reducer does not own so the generic pass runs.
     /// </summary>
-    public static ReduceResult? ReduceMessage(UiState state, AppMsg msg) =>
+    public static ReduceResult<UiState, TuiEffect>? ReduceMessage(UiState state, AppMsg msg) =>
         TryMarkup(state, msg) ?? ReduceCore(state, msg);
 
     /// <summary>
@@ -124,7 +124,7 @@ public static class ChatAppReducer
     ///     switch below (#2621). The `is ChatAppMsg` guard keeps the generic
     ///     message path free of a dictionary lookup.
     /// </summary>
-    private static ReduceResult? TryMarkup(UiState state, AppMsg msg) =>
+    private static ReduceResult<UiState, TuiEffect>? TryMarkup(UiState state, AppMsg msg) =>
         msg is ChatAppMsg && MarkupDispatch.TryGetValue(msg.GetType(), out var markup)
             ? markup(state, msg)
             : null;
@@ -133,10 +133,10 @@ public static class ChatAppReducer
     ///     The remaining chat-owned arms, after the markup group has been
     ///     claimed by <see cref="MarkupDispatch" /> (#2621).
     /// </summary>
-    private static ReduceResult? ReduceCore(UiState state, AppMsg msg) => msg switch
+    private static ReduceResult<UiState, TuiEffect>? ReduceCore(UiState state, AppMsg msg) => msg switch
     {
-        ChatAppMsg.Agent a => new ReduceResult(Reduce(state, a.Event), new TuiEffect.None()),
-        ChatAppMsg.AgentStarted => new ReduceResult(state with
+        ChatAppMsg.Agent a => new ReduceResult<UiState, TuiEffect>(Reduce(state, a.Event), new TuiEffect.None()),
+        ChatAppMsg.AgentStarted => new ReduceResult<UiState, TuiEffect>(state with
         {
             Chat = state.Chat with
             {
@@ -146,7 +146,7 @@ public static class ChatAppReducer
             }
         }, new TuiEffect.None()),
         ChatAppMsg.AgentEnded ae => OnAgentEnded(state, ae),
-        ChatAppMsg.StatusChanged sc => ReduceResult.NoOp(state with
+        ChatAppMsg.StatusChanged sc => TuiEffects.NoOp(state with
         {
             Chat = state.Chat with
             {
@@ -154,22 +154,22 @@ public static class ChatAppReducer
                 SessionStatus = HostClosedRun(state.Chat, sc.Status)
             }
         }),
-        ChatAppMsg.ConfigureRuntime cr => ReduceResult.NoOp(state with
+        ChatAppMsg.ConfigureRuntime cr => TuiEffects.NoOp(state with
         {
             Chat = state.Chat with { Model = cr.Model, Provider = cr.Provider, AgentName = cr.AgentName }
         }),
-        ChatAppMsg.AppendLine al => ReduceResult.NoOp(state.AddLine(al.Role, al.Text, al.ToolCallId)),
-        ChatAppMsg.PrependLines pl => ReduceResult.NoOp(state with
+        ChatAppMsg.AppendLine al => TuiEffects.NoOp(state.AddLine(al.Role, al.Text, al.ToolCallId)),
+        ChatAppMsg.PrependLines pl => TuiEffects.NoOp(state with
         {
             Chat = state.Chat with { Lines = pl.Lines.AddRange(state.Chat.Lines) }
         }),
-        ChatAppMsg.HydrateSession h => ReduceResult.NoOp(HydrateSession(state, h)),
-        ChatAppMsg.SyncSessions ss => ReduceResult.NoOp(state with
+        ChatAppMsg.HydrateSession h => TuiEffects.NoOp(HydrateSession(state, h)),
+        ChatAppMsg.SyncSessions ss => TuiEffects.NoOp(state with
         {
             Chat = state.Chat with { Sessions = ss.Sessions, ActiveSessionId = ss.ActiveSessionId }
         }),
         // Replaces the snapshot outright — see ChatAppMsg.SyncDiagnostics.
-        ChatAppMsg.SyncDiagnostics sd => ReduceResult.NoOp(state with
+        ChatAppMsg.SyncDiagnostics sd => TuiEffects.NoOp(state with
         {
             Chat = state.Chat with { Diagnostics = sd.Diagnostics }
         }),
@@ -179,24 +179,24 @@ public static class ChatAppReducer
         ChatAppMsg.CloseOtherTabs co => CloseOtherTabs(state, co.Keep),
         ChatAppMsg.CloseTabsToRight ctr => CloseTabsToRight(state, ctr.From),
         ChatAppMsg.CloseAllTabs => CloseAllTabs(state),
-        ChatAppMsg.PinTab pt => ReduceResult.NoOp(PinTab(state, pt.SessionId, pt.Pinned)),
-        ChatAppMsg.ReorderTab ro => ReduceResult.NoOp(ReorderTab(state, ro.SessionId, ro.ToIndex)),
+        ChatAppMsg.PinTab pt => TuiEffects.NoOp(PinTab(state, pt.SessionId, pt.Pinned)),
+        ChatAppMsg.ReorderTab ro => TuiEffects.NoOp(ReorderTab(state, ro.SessionId, ro.ToIndex)),
         ChatAppMsg.CycleNextTab => CycleNextTab(state),
         ChatAppMsg.CyclePreviousTab => CyclePreviousTab(state),
         ChatAppMsg.ReopenTab => ReopenTab(state),
         ChatAppMsg.CycleNextUnreadTab => CycleUnreadTab(state, forward: true),
         ChatAppMsg.CyclePreviousUnreadTab => CycleUnreadTab(state, forward: false),
         ChatAppMsg.ActivateTabSlot s => ActivateTabSlot(state, s.Slot),
-        ChatAppMsg.MarkTabUnread m => ReduceResult.NoOp(MarkTabUnread(state, m.SessionId, m.IsError)),
-        ChatAppMsg.MarkTabRead m => ReduceResult.NoOp(MarkTabRead(state, m.SessionId)),
+        ChatAppMsg.MarkTabUnread m => TuiEffects.NoOp(MarkTabUnread(state, m.SessionId, m.IsError)),
+        ChatAppMsg.MarkTabRead m => TuiEffects.NoOp(MarkTabRead(state, m.SessionId)),
         ChatAppMsg.HydrateTabStrip ht => HydrateTabStrip(state, ht),
 
         // Inline question form (#2627): the reducer owns every answer byte.
-        ChatAppMsg.QuestionFormChanged qf => ReduceResult.NoOp(state with
+        ChatAppMsg.QuestionFormChanged qf => TuiEffects.NoOp(state with
         {
             Chat = state.Chat with { QuestionForm = qf.State }
         }),
-        ChatAppMsg.QuestionSubmit qs => ReduceResult.NoOp(state with
+        ChatAppMsg.QuestionSubmit qs => TuiEffects.NoOp(state with
         {
             Chat = state.Chat with { QuestionForm = state.Chat.QuestionForm.Submit(qs.Answers) }
         }),
@@ -217,7 +217,7 @@ public static class ChatAppReducer
         // \"reset to a fresh empty state\" stops being true: the transcript, the
         // session chrome and the agent binding are all part of what a clear
         // is meant to drop.
-        AppMsg.Reset => ReduceResult.NoOp(
+        AppMsg.Reset => TuiEffects.NoOp(
             new UiState { Chat = ChatDomainState.Empty with { TabStrip = state.Chat.TabStrip } }),
 
         AppMsg.KeyInput k => OnKeyInput(state, k),
@@ -245,8 +245,20 @@ public static class ChatAppReducer
     ///     This is what <see cref="UiStore.Dispatch" /> calls; a non-chat host can
     ///     call <see cref="AppReducer.Update" /> without the extension instead.
     /// </summary>
-    public static ReduceResult Update(UiState state, AppMsg msg) =>
+    public static ReduceResult<UiState, TuiEffect> Update(UiState state, AppMsg msg) =>
         AppReducer.Update(state, msg, ChatAppReducerPlugin.Instance);
+
+    /// <summary>Create the Harbor store wired to the composed reducer.</summary>
+    public static UiStore<UiState, AppMsg, TuiEffect> CreateStore(UiState? initial = null) =>
+        new UiStore<UiState, AppMsg, TuiEffect>(UiReducerAdapter.Instance, initial ?? new UiState());
+
+    private sealed class UiReducerAdapter : IUiReducer<UiState, AppMsg, TuiEffect>
+    {
+        public static readonly UiReducerAdapter Instance = new();
+
+        public ReduceResult<UiState, TuiEffect> Reduce(UiState state, AppMsg msg) =>
+            ChatAppReducer.Update(state, msg);
+    }
 
     // ── agent-event fold (lives in AgentReducer, #95) ──────────────────────────
     //
@@ -258,7 +270,7 @@ public static class ChatAppReducer
     public static UiState Reduce(UiState state, AgentEvent @event) =>
         AgentReducer.Reduce(state, @event);
 
-    private static ReduceResult OnAgentEnded(UiState state, ChatAppMsg.AgentEnded msg) =>
+    private static ReduceResult<UiState, TuiEffect> OnAgentEnded(UiState state, ChatAppMsg.AgentEnded msg) =>
         AgentReducer.OnAgentEnded(state, msg);
 
     private static UiState FlushPending(UiState state) =>
@@ -284,7 +296,7 @@ public static class ChatAppReducer
     ///     every action the generic reducer owns (scroll, focus, input editing,
     ///     panel keys) so <see cref="AppReducer" /> handles it.
     /// </summary>
-    private static ReduceResult? OnKeyInput(UiState state, AppMsg.KeyInput k)
+    private static ReduceResult<UiState, TuiEffect>? OnKeyInput(UiState state, AppMsg.KeyInput k)
     {
         // Both passes consult the same table (#2622). Generic-owned and
         // unmapped actions return null so AppReducer's phase 2 can fold them.
@@ -300,16 +312,16 @@ public static class ChatAppReducer
     ///     host so exit words, slash commands, and prompts behave identically wherever
     ///     a line is submitted.
     /// </summary>
-    internal static ReduceResult ClassifySubmit(UiState state, string submitted)
+    internal static ReduceResult<UiState, TuiEffect> ClassifySubmit(UiState state, string submitted)
     {
         string trimmed = submitted.Trim();
         if (ChatCommands.ExitWords.Contains(trimmed))
-            return new ReduceResult(state, new TuiEffect.QuitApp());
+            return new ReduceResult<UiState, TuiEffect>(state, new TuiEffect.QuitApp());
 
         if (trimmed.StartsWith('/'))
-            return new ReduceResult(state, new TuiEffect.RunSlash(trimmed));
+            return new ReduceResult<UiState, TuiEffect>(state, new TuiEffect.RunSlash(trimmed));
 
-        return new ReduceResult(
+        return new ReduceResult<UiState, TuiEffect>(
             state.AddLine(ChatRole.User, submitted),
             new TuiEffect.PromptAgent(submitted));
     }
@@ -322,7 +334,7 @@ public static class ChatAppReducer
     ///     the renderer's responsibility (driven by <see cref="ChatRole" />), so the
     ///     text here is markup-free.
     /// </summary>
-    internal static ReduceResult TransitionAbort(UiState state)
+    internal static ReduceResult<UiState, TuiEffect> TransitionAbort(UiState state)
     {
         var next = FlushPending(state);
         if (!string.IsNullOrEmpty(next.Chat.Active.ThinkBuffer))
@@ -334,7 +346,7 @@ public static class ChatAppReducer
         // (a single `x.AddLine(..) with { Chat = x.Chat with { .. } }` would
         // overwrite the fresh transcript with the pre-abort one).
         next = next.AddLine(ChatRole.System, "Aborted.");
-        return new ReduceResult(
+        return new ReduceResult<UiState, TuiEffect>(
             next with { Chat = next.Chat with { IsStreaming = false, Active = ActiveMessage.Empty } },
             new TuiEffect.AbortAgent());
     }
@@ -346,27 +358,27 @@ public static class ChatAppReducer
     // site, test and doc reference keeps resolving with identical behaviour.
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult OpenTab(UiState state, SessionTab tab) =>
+    public static ReduceResult<UiState, TuiEffect> OpenTab(UiState state, SessionTab tab) =>
         TabStripReducer.OpenTab(state, tab);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult ActivateTab(UiState state, SessionId sessionId) =>
+    public static ReduceResult<UiState, TuiEffect> ActivateTab(UiState state, SessionId sessionId) =>
         TabStripReducer.ActivateTab(state, sessionId);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult CloseTab(UiState state, SessionId sessionId) =>
+    public static ReduceResult<UiState, TuiEffect> CloseTab(UiState state, SessionId sessionId) =>
         TabStripReducer.CloseTab(state, sessionId);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult CloseOtherTabs(UiState state, SessionId keep) =>
+    public static ReduceResult<UiState, TuiEffect> CloseOtherTabs(UiState state, SessionId keep) =>
         TabStripReducer.CloseOtherTabs(state, keep);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult CloseTabsToRight(UiState state, SessionId from) =>
+    public static ReduceResult<UiState, TuiEffect> CloseTabsToRight(UiState state, SessionId from) =>
         TabStripReducer.CloseTabsToRight(state, from);
 
     /// <summary>Close every open tab and release panels only those tabs owned.</summary>
-    public static ReduceResult CloseAllTabs(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> CloseAllTabs(UiState state) =>
         TabStripReducer.CloseAllTabs(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
@@ -378,11 +390,11 @@ public static class ChatAppReducer
         TabStripReducer.ReorderTab(state, sessionId, toIndex);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult CycleNextTab(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> CycleNextTab(UiState state) =>
         TabStripReducer.CycleNextTab(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult CyclePreviousTab(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> CyclePreviousTab(UiState state) =>
         TabStripReducer.CyclePreviousTab(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
@@ -394,19 +406,19 @@ public static class ChatAppReducer
         TabStripReducer.PruneClosed(stack, sessionId);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult ReopenTab(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> ReopenTab(UiState state) =>
         TabStripReducer.ReopenTab(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult CycleUnreadTab(UiState state, bool forward) =>
+    public static ReduceResult<UiState, TuiEffect> CycleUnreadTab(UiState state, bool forward) =>
         TabStripReducer.CycleUnreadTab(state, forward);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult ActivateTabSlot(UiState state, int slot) =>
+    public static ReduceResult<UiState, TuiEffect> ActivateTabSlot(UiState state, int slot) =>
         TabStripReducer.ActivateTabSlot(state, slot);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult ActivateSlotFromKey(UiState state, UiKey key) =>
+    public static ReduceResult<UiState, TuiEffect> ActivateSlotFromKey(UiState state, UiKey key) =>
         TabStripReducer.ActivateSlotFromKey(state, key);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
@@ -418,27 +430,27 @@ public static class ChatAppReducer
         TabStripReducer.MarkTabRead(state, sessionId);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult NextTabFromKey(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> NextTabFromKey(UiState state) =>
         TabStripReducer.NextTabFromKey(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult PreviousTabFromKey(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> PreviousTabFromKey(UiState state) =>
         TabStripReducer.PreviousTabFromKey(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult CloseFocusedTab(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> CloseFocusedTab(UiState state) =>
         TabStripReducer.CloseFocusedTab(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult RequestOpenTab(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> RequestOpenTab(UiState state) =>
         TabStripReducer.RequestOpenTab(state);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult MoveFocusedTab(UiState state, int delta) =>
+    public static ReduceResult<UiState, TuiEffect> MoveFocusedTab(UiState state, int delta) =>
         TabStripReducer.MoveFocusedTab(state, delta);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
-    public static ReduceResult HydrateTabStrip(UiState state, ChatAppMsg.HydrateTabStrip h) =>
+    public static ReduceResult<UiState, TuiEffect> HydrateTabStrip(UiState state, ChatAppMsg.HydrateTabStrip h) =>
         TabStripReducer.HydrateTabStrip(state, h);
 
     /// <summary>Tab-strip transition — implemented in <see cref="TabStripReducer" />.</summary>
@@ -451,7 +463,7 @@ public static class ChatAppReducer
     // over Chat.Markup. These stay so every existing call site, test and doc
     // reference keeps resolving with identical behaviour.
 
-    private static ReduceResult WithMarkup(UiState state, Func<MarkupOverlayState, MarkupOverlayState> fold) =>
+    private static ReduceResult<UiState, TuiEffect> WithMarkup(UiState state, Func<MarkupOverlayState, MarkupOverlayState> fold) =>
         MarkupReducer.WithMarkup(state, fold);
 
     private static MarkupOverlayState PlaceAtCursor(MarkupOverlayState markup) =>
@@ -471,13 +483,13 @@ public static class ChatAppReducer
 }
 
 /// <summary>
-///     <see cref="IAppReducerPlugin" /> adapter over the stateless
+///     <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>" /> adapter over the stateless
 ///     <see cref="ChatAppReducer" /> statics. This is the object
 ///     <see cref="AppReducer.Update" /> consults, so a host can add its own
-///     <see cref="IAppReducerPlugin" /> without forking the generic reducer
+///     <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>" /> without forking the generic reducer
 ///     (#33/T4, #364).
 /// </summary>
-public sealed class ChatAppReducerPlugin : IAppReducerPlugin
+public sealed class ChatAppReducerPlugin : IReducerPlugin<UiState, AppMsg, TuiEffect>
 {
     /// <summary>The single shared instance (the adapter holds no state).</summary>
     public static readonly ChatAppReducerPlugin Instance = new();
@@ -487,7 +499,7 @@ public sealed class ChatAppReducerPlugin : IAppReducerPlugin
     }
 
     /// <inheritdoc />
-    public ReduceResult? Reduce(UiState state, AppMsg msg) => ChatAppReducer.ReduceMessage(state, msg);
+    public ReduceResult<UiState, TuiEffect>? Reduce(UiState state, AppMsg msg) => ChatAppReducer.ReduceMessage(state, msg);
 
     /// <inheritdoc />
     public bool IsBusy(UiState state) => ChatAppReducer.IsBusy(state);

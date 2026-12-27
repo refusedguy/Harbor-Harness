@@ -26,7 +26,7 @@ implementations.
 | `Overlays/` | `SystemCommandProvider` and `SystemCommandDef` plus the plugin, provider, session-list, session-sidebar, session-tree and worktree-jump palette models. |
 | `Projection/` | `IUiProjector`, `DefaultUiProjector`, `IUiViewport`, `UiScreenModel` record hierarchy, `UiRenderedLine`, `StyledSpan`, `StatusProjector`, `StatusBarFacts`, `StatusSegmentOrdering`, `ChatStreamingPresenter`, `PanelRows`, `PanelExtractors`, `PanelDescriptorRegistry`, `SubagentsModel`, `SetupChecklistModel`, `SkillFreshnessModel` and their supporting records - the Harbor-specific projection layer moved from `Harbor.Ui.Framework.Projection` by ADR-088 F3. |
 | `Sessions/` | `SessionFactory`, `SessionSwitcher`, `SessionLifecycleService`, `SessionLifecycleScope`, `SessionManager`, `SessionEventRouter`, `SessionGitTracker`, `SessionStatusService`, `SessionOptionalFactories`, `SessionContext`, `SessionLog`, `IChatViewBinder`, `ISessionManager`, `ISessionLifecycle`, `ISessionQueries` and `ISessionStatusTracker` - the full harbor session orchestration cluster. |
-| `ViewModels/` | `ChatLineViewModel`, `ChatViewModelBase` (+ gestures), `DiffViewModelBase`, `SessionItemViewModel`, `TokenUsageViewModel`, `ToolCallViewModel`, `ToolCallProjection`, `StatusMappers`, `CostAnimator` and the internal `DispatcherStateSource` bridge - Harbor view-models moved from `Harbor.Ui.Framework.ViewModels` in ADR-088 F4. |
+| `ViewModels/` | `ChatLineViewModel`, `ChatViewModelBase` (+ gestures), `DiffViewModelBase`, `SessionItemViewModel`, `TokenUsageViewModel`, `ToolCallViewModel`, `ToolCallProjection`, `StatusMappers`, `CostAnimator` - Harbor view-models moved from `Harbor.Ui.Framework.ViewModels` in ADR-088 F4. |
 
 ## Public API
 
@@ -50,7 +50,7 @@ implementations.
 - `FileTreeLoader`, `GitService`, `GitSessionInfo` and `SessionStatusTracker`
   own Harbor file-tree demand loading, git status mapping, session git info and
   session status projection.
-- `IUiProjector.Project(UiState)` / `DefaultUiProjector`, `IUiViewport`,
+- `IUiProjector.Project(UiState, long revision = 0)` / `DefaultUiProjector`, `IUiViewport`,
   `UiScreenModel` and the `Harbor.Ui.App.Projection` records own the
   renderer-agnostic projection of `UiState` into screen, status, panel and
   streaming-presentation models.
@@ -92,8 +92,8 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Harbor.Extensions` | Shared guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
 | `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
-| `Harbor.Ui.Framework.State` | `UiStore`, state records and panel contracts |
-| `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>`/`IStateSource<TState>` base used by the Harbor view-models |
+| `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>`, Harbor state records and panel contracts |
+| `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>`/`IStateSource<TState>` base used by the Harbor view-models; `IDispatcherAdapter` inherits the source seam |
 | `Harbor.Ui.Framework.Rendering` | `LineDiff` and `UnifiedDiffParser` used by `DiffViewModelBase` |
 
 | Package | Why |

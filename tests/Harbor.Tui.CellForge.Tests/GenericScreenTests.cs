@@ -75,7 +75,7 @@ public class GenericScreenTests
         var screen = GenericScreen.Build([
             new GenericNodeSpec { Id = "main", Title = "neutral screen", Lines = ["row one", "row two"] },
         ]);
-        using var renderer = new GenericTuiRenderer(new UiStore(), screen);
+        using var renderer = new GenericTuiRenderer(ChatAppReducer.CreateStore(), screen);
         var buffer = renderer.Render(40, 8);
         string art = ScreenFixtures.Art(buffer);
         await Assert.That(art.Contains("neutral screen")).IsTrue();
@@ -86,7 +86,7 @@ public class GenericScreenTests
     [Test]
     public async Task Renderer_Dispatch_GenericFocus_ReachesStore()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new AppMsg.SeedPanels(
             ["p1", "p2"],
             ImmutableDictionary<string, TuiPanelState>.Empty
@@ -107,7 +107,7 @@ public class GenericScreenTests
     [Test]
     public async Task Renderer_Quit_SetsShouldQuit()
     {
-        using var renderer = new GenericTuiRenderer(new UiStore());
+        using var renderer = new GenericTuiRenderer(ChatAppReducer.CreateStore());
         _ = renderer.Quit();
         await Assert.That(renderer.ShouldQuit).IsTrue();
     }

@@ -97,7 +97,7 @@ public sealed class DefaultUiProjector : IUiProjector
     private volatile ProjectionSnapshot? _cache;
 
     /// <inheritdoc />
-    public UiScreenModel Project(UiState state)
+    public UiScreenModel Project(UiState state, long revision = 0)
     {
         var cache = _cache;
 
@@ -113,7 +113,7 @@ public sealed class DefaultUiProjector : IUiProjector
         // older than the last projected one reuses the cached screen instead
         // of rewinding visible output. Revision 0 = hand-built state
         // (tests/replays without a store): always project those.
-        if (cache is not null && state.Revision != 0 && cache.State.Revision > state.Revision)
+        if (cache is not null && revision != 0 && cache.Revision > revision)
         {
             return cache.Screen;
         }
@@ -177,10 +177,10 @@ public sealed class DefaultUiProjector : IUiProjector
                 StatusBar: chrome.StatusBar,
                 Input: chrome.Input,
                 Focus: state.Ui.Focus,
-                StateRevision: ComputeRevision(state));
+                StateRevision: ComputeRevision(state, revision));
         }
 
-        _cache = CreateSnapshot(state, screen, transcript, chrome, history, tail, thinkBuf, textBuf);
+        _cache = CreateSnapshot(state, revision, screen, transcript, chrome, history, tail, thinkBuf, textBuf);
 
         return screen;
     }
@@ -613,6 +613,7 @@ public sealed class DefaultUiProjector : IUiProjector
     private sealed record ProjectionSnapshot
     {
         public required UiState State { get; init; }
+        public required long Revision { get; init; }
         public required UiScreenModel Screen { get; init; }
         public required UiTranscriptModel Transcript { get; init; }
         public required HistoryFingerprint History { get; init; }
@@ -661,6 +662,7 @@ public sealed class DefaultUiProjector : IUiProjector
 
     private static ProjectionSnapshot CreateSnapshot(
         UiState state,
+        long revision,
         UiScreenModel screen,
         UiTranscriptModel transcript,
         ChromeModels chrome,
@@ -671,6 +673,7 @@ public sealed class DefaultUiProjector : IUiProjector
         new()
         {
             State = state,
+            Revision = revision,
             Screen = screen,
             Transcript = transcript,
             History = new HistoryFingerprint(state.Chat.Lines, history.Rendered, history.Blocks),
@@ -752,7 +755,7 @@ public sealed class DefaultUiProjector : IUiProjector
         return default;
     }
 
-    private static UiRevisionFingerprint ComputeRevision(UiState state)
+    private static UiRevisionFingerprint ComputeRevision(UiState state, long revision)
     {
         // Store revision first (stale-drop ordering), then the visible text
         // lengths INCLUDING unflushed pending deltas (#94) so the fingerprint
@@ -761,7 +764,7 @@ public sealed class DefaultUiProjector : IUiProjector
         int textLen = state.Chat.Active.TextBuffer.Length + state.Chat.PendingStreamText.Length;
         int thinkLen = state.Chat.Active.ThinkBuffer.Length + state.Chat.PendingStreamThink.Length;
         return new UiRevisionFingerprint(
-            state.Revision,
+            revision,
             state.Chat.Lines.Length,
             state.Chat.IsStreaming,
             textLen,

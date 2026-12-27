@@ -30,7 +30,7 @@ internal sealed class ReplFrameModel(CellForgeReplRunner host)
     /// <summary>Adopts the current model version as last-rendered (ENG7 gate baseline).</summary>
     internal void SnapshotFrameModel()
     {
-        _lastStoreRevision = host._replStore.State.Revision;
+        _lastStoreRevision = host._replStore.Revision;
         _lastDirtySeq = host._frameDirtySeq;
         _lastCols = host.ScreenSession.CurrentCols;
         _lastRows = host.ScreenSession.CurrentRows;

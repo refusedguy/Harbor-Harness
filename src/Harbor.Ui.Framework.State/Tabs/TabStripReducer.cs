@@ -27,7 +27,7 @@ public static class TabStripReducer
     ///     <b>Idempotent:</b> a session that already has a tab is activated
     ///     instead of duplicated, and its position and fields are left alone.
     /// </summary>
-    public static ReduceResult OpenTab(UiState state, SessionTab tab)
+    public static ReduceResult<UiState, TuiEffect> OpenTab(UiState state, SessionTab tab)
     {
         var strip = state.Chat.TabStrip;
         if (strip.Contains(tab.SessionId))
@@ -48,7 +48,7 @@ public static class TabStripReducer
                 }
             }
         };
-        return new ReduceResult(next, new TuiEffect.ActivateSession(tab.SessionId));
+        return new ReduceResult<UiState, TuiEffect>(next, new TuiEffect.ActivateSession(tab.SessionId));
     }
 
     /// <summary>
@@ -59,18 +59,18 @@ public static class TabStripReducer
     ///     already-active clean tab → same state instance and no effect, so the
     ///     store does not bump the revision on a no-op.
     /// </summary>
-    public static ReduceResult ActivateTab(UiState state, SessionId sessionId)
+    public static ReduceResult<UiState, TuiEffect> ActivateTab(UiState state, SessionId sessionId)
     {
         var strip = state.Chat.TabStrip;
         int index = strip.IndexOf(sessionId);
         if (index < 0)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         var tab = strip.Tabs[index];
         bool refocus = !SameSession(strip.ActiveTabId, sessionId);
         bool acknowledge = tab.HasUnread;
         if (!refocus && !acknowledge)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         var tabs = acknowledge
             ? strip.Tabs.SetItem(index, tab with { IsDirty = false, HasError = false })
@@ -82,7 +82,7 @@ public static class TabStripReducer
         // An acknowledge-only transition switches nothing — the host is
         // already showing this session — so no activate effect fires.
         TuiEffect effect = refocus ? new TuiEffect.ActivateSession(sessionId) : new TuiEffect.None();
-        return new ReduceResult(next, effect);
+        return new ReduceResult<UiState, TuiEffect>(next, effect);
     }
 
     /// <summary>
@@ -91,13 +91,13 @@ public static class TabStripReducer
     ///     one closed, and the panel-ownership rule
     ///     (<see cref="ReleaseOwnedPanels" />).
     /// </summary>
-    public static ReduceResult CloseTab(UiState state, SessionId sessionId)
+    public static ReduceResult<UiState, TuiEffect> CloseTab(UiState state, SessionId sessionId)
     {
         var strip = state.Chat.TabStrip;
         var tabs = strip.Tabs;
         int index = strip.IndexOf(sessionId);
         if (index < 0)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         var remaining = tabs.RemoveAt(index);
         bool closedActive = SameSession(strip.ActiveTabId, sessionId);
@@ -121,7 +121,7 @@ public static class TabStripReducer
         TuiEffect effect = activeId is { } target && closedActive
             ? new TuiEffect.ActivateSession(target)
             : new TuiEffect.None();
-        return new ReduceResult(next, effect);
+        return new ReduceResult<UiState, TuiEffect>(next, effect);
     }
 
     /// <summary>
@@ -137,13 +137,13 @@ public static class TabStripReducer
     ///     <see cref="CloseTab" /> still closes a pinned tab — pin guards bulk
     ///     gestures, not intent.
     /// </remarks>
-    public static ReduceResult CloseOtherTabs(UiState state, SessionId keep)
+    public static ReduceResult<UiState, TuiEffect> CloseOtherTabs(UiState state, SessionId keep)
     {
         var strip = state.Chat.TabStrip;
         var tabs = strip.Tabs;
         int keepIndex = strip.IndexOf(keep);
         if (keepIndex < 0 || tabs.Length == 1)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         var survivors = ImmutableArray.CreateBuilder<SessionTab>(tabs.Length);
         for (int i = 0; i < tabs.Length; i++)
@@ -158,12 +158,12 @@ public static class TabStripReducer
             // Nothing would close — still honour the focus rule when the keep
             // target is not active, without touching order or panels.
             if (SameSession(strip.ActiveTabId, keep))
-                return ReduceResult.NoOp(state);
+                return TuiEffects.NoOp(state);
             var focusOnly = state with
             {
                 Chat = state.Chat with { TabStrip = strip with { ActiveTabId = keep } }
             };
-            return new ReduceResult(focusOnly, new TuiEffect.ActivateSession(keep));
+            return new ReduceResult<UiState, TuiEffect>(focusOnly, new TuiEffect.ActivateSession(keep));
         }
 
         var released = state;
@@ -187,7 +187,7 @@ public static class TabStripReducer
         TuiEffect effect = SameSession(strip.ActiveTabId, keep)
             ? new TuiEffect.None()
             : new TuiEffect.ActivateSession(keep);
-        return new ReduceResult(next, effect);
+        return new ReduceResult<UiState, TuiEffect>(next, effect);
     }
 
     /// <summary>
@@ -197,12 +197,12 @@ public static class TabStripReducer
     ///     follow them into <see cref="TuiPanelState.Hidden" /> through
     ///     <see cref="ReleaseOwnedPanels" />.
     /// </summary>
-    public static ReduceResult CloseAllTabs(UiState state)
+    public static ReduceResult<UiState, TuiEffect> CloseAllTabs(UiState state)
     {
         var strip = state.Chat.TabStrip;
         var tabs = strip.Tabs;
         if (tabs.Length == 0)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         var released = state;
         var closedStack = strip.ClosedStack;
@@ -225,7 +225,7 @@ public static class TabStripReducer
                 }
             }
         };
-        return new ReduceResult(next, new TuiEffect.None());
+        return new ReduceResult<UiState, TuiEffect>(next, new TuiEffect.None());
     }
 
     /// <summary>
@@ -239,13 +239,13 @@ public static class TabStripReducer
     ///     <see cref="CloseOtherTabs" />. When every tab on the right is
     ///     pinned, nothing closes and the state is returned untouched.
     /// </remarks>
-    public static ReduceResult CloseTabsToRight(UiState state, SessionId from)
+    public static ReduceResult<UiState, TuiEffect> CloseTabsToRight(UiState state, SessionId from)
     {
         var strip = state.Chat.TabStrip;
         var tabs = strip.Tabs;
         int index = strip.IndexOf(from);
         if (index < 0 || index == tabs.Length - 1)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         bool closesAnything = false;
         for (int i = index + 1; i < tabs.Length; i++)
@@ -258,7 +258,7 @@ public static class TabStripReducer
         }
 
         if (!closesAnything)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         var survivors = ImmutableArray.CreateBuilder<SessionTab>(tabs.Length);
         for (int i = 0; i <= index; i++)
@@ -291,7 +291,7 @@ public static class TabStripReducer
         TuiEffect effect = SameSession(strip.ActiveTabId, from)
             ? new TuiEffect.None()
             : new TuiEffect.ActivateSession(from);
-        return new ReduceResult(next, effect);
+        return new ReduceResult<UiState, TuiEffect>(next, effect);
     }
 
     /// <summary>
@@ -339,10 +339,10 @@ public static class TabStripReducer
     }
 
     /// <summary>Focus the next tab in tab order (wraps around; no-op with fewer than two tabs).</summary>
-    public static ReduceResult CycleNextTab(UiState state) => CycleTab(state, forward: true);
+    public static ReduceResult<UiState, TuiEffect> CycleNextTab(UiState state) => CycleTab(state, forward: true);
 
     /// <summary>Focus the previous tab in tab order (wraps around; no-op with fewer than two tabs).</summary>
-    public static ReduceResult CyclePreviousTab(UiState state) => CycleTab(state, forward: false);
+    public static ReduceResult<UiState, TuiEffect> CyclePreviousTab(UiState state) => CycleTab(state, forward: false);
 
     // ── reopen stack + unread model (#1173, opencode steal — pure) ──────────
 
@@ -400,12 +400,12 @@ public static class TabStripReducer
     ///     <see cref="ActivateTab" />), and a stale marker on the tab now on
     ///     screen would be a lie.
     /// </remarks>
-    public static ReduceResult ReopenTab(UiState state)
+    public static ReduceResult<UiState, TuiEffect> ReopenTab(UiState state)
     {
         var strip = state.Chat.TabStrip;
         var remaining = strip.ClosedStack;
         if (remaining.IsEmpty)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         while (!remaining.IsEmpty)
         {
@@ -428,13 +428,13 @@ public static class TabStripReducer
                     }
                 }
             };
-            return new ReduceResult(next, new TuiEffect.ActivateSession(entry.SessionId));
+            return new ReduceResult<UiState, TuiEffect>(next, new TuiEffect.ActivateSession(entry.SessionId));
         }
 
         // Every entry was stale (all sessions already open): the pruned stack
         // is still a real change, so it commits instead of being rediscovered
         // on the next reopen.
-        return ReduceResult.NoOp(state with
+        return TuiEffects.NoOp(state with
         {
             Chat = state.Chat with { TabStrip = strip with { ClosedStack = remaining } }
         });
@@ -444,23 +444,23 @@ public static class TabStripReducer
     ///     Focus the next (or previous) tab with an unread signal (#1173).
     ///     No other unread tab → same state instance, no effect.
     /// </summary>
-    public static ReduceResult CycleUnreadTab(UiState state, bool forward)
+    public static ReduceResult<UiState, TuiEffect> CycleUnreadTab(UiState state, bool forward)
     {
         var strip = state.Chat.TabStrip;
         var target = strip.NextUnread(strip.ActiveTabId, forward);
-        return target is null ? ReduceResult.NoOp(state) : ActivateTab(state, target);
+        return target is null ? TuiEffects.NoOp(state) : ActivateTab(state, target);
     }
 
     /// <summary>
     ///     Focus the Nth tab in tab order (#1173 — <c>Ctrl+1</c>..<c>Ctrl+9</c>).
     ///     Slots are one-based; anything outside the open strip is a no-op.
     /// </summary>
-    public static ReduceResult ActivateTabSlot(UiState state, int slot)
+    public static ReduceResult<UiState, TuiEffect> ActivateTabSlot(UiState state, int slot)
     {
         var tabs = state.Chat.TabStrip.Tabs;
         int index = slot - 1;
         return index < 0 || index >= tabs.Length
-            ? ReduceResult.NoOp(state)
+            ? TuiEffects.NoOp(state)
             : ActivateTab(state, tabs[index].SessionId);
     }
 
@@ -471,10 +471,10 @@ public static class TabStripReducer
     ///     is a no-op, which cannot happen through the keymap guard but keeps
     ///     a hand-built <c>KeyInput</c> honest.
     /// </summary>
-    public static ReduceResult ActivateSlotFromKey(UiState state, UiKey key)
+    public static ReduceResult<UiState, TuiEffect> ActivateSlotFromKey(UiState state, UiKey key)
     {
         if (key.Character is not { } c || c < '1' || c > '9')
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
         return ActivateTabSlot(state, c - '0');
     }
 
@@ -543,13 +543,13 @@ public static class TabStripReducer
     ///     fewer than two tabs rather than re-emitting an activate effect for
     ///     the session already on screen.
     /// </summary>
-    public static ReduceResult NextTabFromKey(UiState state) => CycleNextTab(state);
+    public static ReduceResult<UiState, TuiEffect> NextTabFromKey(UiState state) => CycleNextTab(state);
 
     /// <summary>
     ///     <see cref="ChatAction.PreviousTab" /> — the <c>Ctrl+Shift+Tab</c>
     ///     key path. Delegates to <see cref="CyclePreviousTab" />.
     /// </summary>
-    public static ReduceResult PreviousTabFromKey(UiState state) => CyclePreviousTab(state);
+    public static ReduceResult<UiState, TuiEffect> PreviousTabFromKey(UiState state) => CyclePreviousTab(state);
 
     /// <summary>
     ///     <see cref="ChatAction.CloseTab" /> (<c>Ctrl+W</c>) — close the
@@ -563,10 +563,10 @@ public static class TabStripReducer
     ///     <see cref="TuiEffect.QuitApp" />. With no tab open it is a no-op, and
     ///     the explicit quit path (<see cref="ChatAction.Quit" />) is untouched.
     /// </remarks>
-    public static ReduceResult CloseFocusedTab(UiState state)
+    public static ReduceResult<UiState, TuiEffect> CloseFocusedTab(UiState state)
     {
         if (state.Chat.TabStrip.ActiveTabId is not { } active)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         return CloseTab(state, active);
     }
@@ -577,7 +577,7 @@ public static class TabStripReducer
     ///     which session the user means (that is a picker decision), so it only
     ///     asks, and hosts without a picker wired ignore the effect.
     /// </summary>
-    public static ReduceResult RequestOpenTab(UiState state) =>
+    public static ReduceResult<UiState, TuiEffect> RequestOpenTab(UiState state) =>
         new(state, new TuiEffect.RequestOpenSession());
 
     /// <summary>
@@ -588,21 +588,21 @@ public static class TabStripReducer
     ///     effect is always <see cref="TuiEffect.None" /> — moving is
     ///     presentation, not a session switch — and the edges are no-ops.
     /// </summary>
-    public static ReduceResult MoveFocusedTab(UiState state, int delta)
+    public static ReduceResult<UiState, TuiEffect> MoveFocusedTab(UiState state, int delta)
     {
         if (state.Chat.TabStrip.ActiveTabId is not { } active)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         var strip = state.Chat.TabStrip;
         int from = strip.IndexOf(active);
         if (from < 0)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         int to = from + delta;
         if (to < 0 || to >= strip.Tabs.Length)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
-        return ReduceResult.NoOp(ReorderTab(state, active, to));
+        return TuiEffects.NoOp(ReorderTab(state, active, to));
     }
 
     /// <summary>
@@ -620,7 +620,7 @@ public static class TabStripReducer
     ///     restored at all means an empty strip, no focus, no crash — the host
     ///     then opens the default tab through the existing open path.
     /// </remarks>
-    public static ReduceResult HydrateTabStrip(UiState state, ChatAppMsg.HydrateTabStrip h)
+    public static ReduceResult<UiState, TuiEffect> HydrateTabStrip(UiState state, ChatAppMsg.HydrateTabStrip h)
     {
         var byId = new Dictionary<string, SessionTab>(StringComparer.Ordinal);
         foreach (var tab in h.Tabs)
@@ -681,7 +681,7 @@ public static class TabStripReducer
                 $"Restored {tabs.Length} tab(s); dropped {dropped} missing session(s).");
         }
 
-        return ReduceResult.NoOp(next);
+        return TuiEffects.NoOp(next);
     }
 
     /// <summary>
@@ -700,12 +700,12 @@ public static class TabStripReducer
         return remaining[target].SessionId;
     }
 
-    private static ReduceResult CycleTab(UiState state, bool forward)
+    private static ReduceResult<UiState, TuiEffect> CycleTab(UiState state, bool forward)
     {
         var strip = state.Chat.TabStrip;
         var tabs = strip.Tabs;
         if (tabs.Length < 2)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
 
         // No active tab yet → the first tab going forward, the last going back.
         int current = strip.ActiveTabId is { } active ? strip.IndexOf(active) : -1;

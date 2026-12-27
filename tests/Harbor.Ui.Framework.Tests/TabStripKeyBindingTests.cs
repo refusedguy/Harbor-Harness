@@ -28,9 +28,9 @@ public class TabStripKeyBindingTests
     ///     activation has to be explicit — otherwise "focus" would silently mean
     ///     "last opened" and every direction assertion below would be ambiguous.
     /// </summary>
-    private static UiStore StoreWithTabs(int count)
+    private static UiStore<UiState, AppMsg, TuiEffect> StoreWithTabs(int count)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         for (int i = 0; i < count; i++)
             _ = store.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid($"s{i}"), $"session {i}")));
 
@@ -40,7 +40,7 @@ public class TabStripKeyBindingTests
         return store;
     }
 
-    private static TuiEffect Press(UiStore store, UiKey key) =>
+    private static TuiEffect Press(UiStore<UiState, AppMsg, TuiEffect> store, UiKey key) =>
         store.Dispatch(new AppMsg.KeyInput(Map.Resolve(key, store.State), key));
 
     private static UiKey CtrlTab => new(UiKeyCode.Tab, KeyModifierSet.Ctrl);
@@ -127,7 +127,7 @@ public class TabStripKeyBindingTests
     [Test]
     public async Task CtrlW_WithNoTabs_IsInert()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var effect = Press(store, Ctrl('w'));
 
         await Assert.That(effect).IsTypeOf<TuiEffect.None>();
@@ -173,7 +173,7 @@ public class TabStripKeyBindingTests
 
         // The strip itself lives in the host store — tabs are workspace chrome,
         // not transcript. Transcripts live in the router's per-session stores.
-        var host = new UiStore();
+        var host = ChatAppReducer.CreateStore();
         _ = host.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid(a.Session.Id), "alpha")));
         _ = host.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(Sid(b.Session.Id), "beta")));
 

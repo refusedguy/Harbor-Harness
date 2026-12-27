@@ -92,7 +92,7 @@ public class StorePlumbingTests
     [Test]
     public async Task ToolExecutionLines_AndCards_JoinOnSingleToolCallId()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         using var args = JsonDocument.Parse("{\"path\":\"f.txt\"}");
         store.Dispatch(new ChatAppMsg.Agent(new ToolExecutionStartEvent("tc_1", "read", args.RootElement)));
         store.Dispatch(new ChatAppMsg.Agent(TestEvents.ToolExecutionEnd("tc_1", ToolResult.Success("contents"))));
@@ -103,7 +103,7 @@ public class StorePlumbingTests
         await Assert.That(lines[1].Role).IsEqualTo(ChatRole.ToolResult);
 
         var projector = new DefaultUiProjector();
-        var screen = projector.Project(store.State);
+        var screen = projector.Project(store.State, store.Revision);
         var blocks = screen.Transcript.Blocks.OfType<UiMessageBlock>()
             .Where(b => ToolCallKey.Matches(b.Id, "tc_1")).ToList();
         await Assert.That(blocks.Count).IsEqualTo(2);
@@ -116,7 +116,7 @@ public class StorePlumbingTests
     [Test]
     public async Task SetLine_PreservesToolCallIdJoinKey()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         using var args = JsonDocument.Parse("{}");
         store.Dispatch(new ChatAppMsg.Agent(new ToolExecutionStartEvent("tc_9", "bash", args.RootElement)));
 

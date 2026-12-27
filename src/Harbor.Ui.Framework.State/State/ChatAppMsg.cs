@@ -11,7 +11,7 @@ namespace Harbor.Ui.Framework.State;
 ///     <see cref="AppMsg" /> so a <see cref="ChatAppMsg" /> can be dispatched on
 ///     the same <see cref="UiStore.Dispatch(AppMsg)" /> path as a generic message,
 ///     and so <see cref="ChatAppReducer" /> can claim exactly these arms through
-///     the <see cref="IAppReducerPlugin" /> hook without forking
+///     the <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>" /> hook without forking
 ///     <see cref="AppReducer" />.
 /// </summary>
 public abstract record ChatAppMsg : AppMsg

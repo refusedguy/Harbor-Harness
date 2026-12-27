@@ -52,7 +52,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - Harbor.Ui.Framework (+ split projects Abstractions/, State/, │
 │    ViewModels/, Rendering/, Services/; shell csproj is a meta-  │
 │    package)                                                     │
-│    State/      (UiStore, UiState{Ui,Chat}, AppMsg/ChatAppMsg,   │
+│    State/      (UiStore<TState,TMsg,TEffect>, FrameworkUiState, │
 │                AppReducer/ChatAppReducer — TEA)                 │
 │    ViewModels/ (generic StoreSubscriberViewModel<TState>, diff, │
 │                query history, command-palette policies)         │

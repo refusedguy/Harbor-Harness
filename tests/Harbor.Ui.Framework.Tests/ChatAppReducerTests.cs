@@ -12,7 +12,7 @@ namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
 ///     Acceptance tests for the HARBOR half of the TEA split (#33/T4, #364):
-///     <see cref="ChatAppReducer" /> and its <see cref="IAppReducerPlugin" />
+///     <see cref="ChatAppReducer" /> and its <see cref="IReducerPlugin{TState, TMsg, TEffect}" />
 ///     hook. Complements <see cref="AppReducerGenericTests" /> (which stays
 ///     domain-free) — together they pin both halves of the split.
 /// </summary>

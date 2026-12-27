@@ -31,7 +31,7 @@ internal static class KeyActionRegistry
     /// </summary>
     internal sealed record Entry(
         Domain Owner,
-        Func<UiState, AppMsg.KeyInput, bool, ReduceResult?> Fold,
+        Func<UiState, AppMsg.KeyInput, bool, ReduceResult<UiState, TuiEffect>?> Fold,
         bool AllowedWhileBusy = false);
 
     private static readonly IReadOnlyDictionary<ChatAction, Entry> Actions =
@@ -41,7 +41,7 @@ internal static class KeyActionRegistry
             // Quit is busy-sensitive: during a run Escape aborts instead.
             [ChatAction.Quit] = Chat(static (s, _, busy) => busy
                 ? ChatAppReducer.TransitionAbort(s)
-                : new ReduceResult(s, new TuiEffect.QuitApp())),
+                : new ReduceResult<UiState, TuiEffect>(s, new TuiEffect.QuitApp())),
             [ChatAction.Abort] = Chat(static (s, _, _) => ChatAppReducer.TransitionAbort(s)),
             [ChatAction.Submit] = Chat(static (s, _, busy) =>
             {
@@ -50,14 +50,14 @@ internal static class KeyActionRegistry
                 (var input, string? submitted) = s.Ui.Input.Consume();
                 var next = s.SetInput(input);
                 return submitted is null
-                    ? ReduceResult.NoOp(next)
+                    ? TuiEffects.NoOp(next)
                     : ChatAppReducer.ClassifySubmit(next, submitted);
             }),
             [ChatAction.Clear] = Chat(static (s, _, busy) =>
             {
                 if (busy)
                     return null;
-                return ReduceResult.NoOp(s.ClearTranscript());
+                return TuiEffects.NoOp(s.ClearTranscript());
             }),
 
             // Tab-strip keys are chrome: deliberately not gated on busy.
@@ -74,20 +74,20 @@ internal static class KeyActionRegistry
 
             // ── generic (claimed in phase 2) ─────────────────────────────
             // Scroll and focus stay available while an operation is in flight.
-            [ChatAction.ToggleFocus] = Generic(static (s, _, _) => ReduceResult.NoOp(s.SetFocus(
+            [ChatAction.ToggleFocus] = Generic(static (s, _, _) => TuiEffects.NoOp(s.SetFocus(
                 s.Ui.Focus == FocusMode.Input ? FocusMode.Chat : FocusMode.Input)), allowedWhileBusy: true),
             [ChatAction.ScrollUpLine] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(s.SetScroll(s.Ui.ScrollOffset + 1)), allowedWhileBusy: true),
+                TuiEffects.NoOp(s.SetScroll(s.Ui.ScrollOffset + 1)), allowedWhileBusy: true),
             [ChatAction.ScrollDownLine] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(s.SetScroll(s.Ui.ScrollOffset - 1)), allowedWhileBusy: true),
-            [ChatAction.ScrollUpPage] = Generic(static (s, _, _) => ReduceResult.NoOp(
+                TuiEffects.NoOp(s.SetScroll(s.Ui.ScrollOffset - 1)), allowedWhileBusy: true),
+            [ChatAction.ScrollUpPage] = Generic(static (s, _, _) => TuiEffects.NoOp(
                 s.SetScroll(s.Ui.ScrollOffset + Math.Max(1, s.Ui.ViewportLines - 2))), allowedWhileBusy: true),
-            [ChatAction.ScrollDownPage] = Generic(static (s, _, _) => ReduceResult.NoOp(
+            [ChatAction.ScrollDownPage] = Generic(static (s, _, _) => TuiEffects.NoOp(
                 s.SetScroll(s.Ui.ScrollOffset - Math.Max(1, s.Ui.ViewportLines - 2))), allowedWhileBusy: true),
             [ChatAction.ScrollTop] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(s.SetScroll(int.MaxValue)), allowedWhileBusy: true),
+                TuiEffects.NoOp(s.SetScroll(int.MaxValue)), allowedWhileBusy: true),
             [ChatAction.ScrollBottom] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(s.SetScroll(0)), allowedWhileBusy: true),
+                TuiEffects.NoOp(s.SetScroll(0)), allowedWhileBusy: true),
 
             // Input editing is only accepted when the input box owns focus.
             [ChatAction.Backspace] = Generic(static (s, _, _) => Edit(s, new InputMsg.Backspace())),
@@ -96,47 +96,47 @@ internal static class KeyActionRegistry
             [ChatAction.Autocomplete] = Generic(static (s, _, _) =>
                 s.Ui.Focus == FocusMode.Input && s.Ui.Input.Text.StartsWith('/')
                     ? Edit(s, new InputMsg.Autocomplete(TuiEffectHost.KnownSlashCommands))
-                    : ReduceResult.NoOp(s)),
+                    : TuiEffects.NoOp(s)),
             [ChatAction.Char] = Generic(static (s, k, _) =>
                 s.Ui.Focus == FocusMode.Input && k.Pressed.Character is { } c
                     ? Edit(s, new InputMsg.Char(c))
-                    : ReduceResult.NoOp(s)),
+                    : TuiEffects.NoOp(s)),
             [ChatAction.InsertNewline] = Generic(static (s, k, _) =>
                 // Enter-family decision lives here (#359): Shift/Alt+Enter
                 // appends '\n'; Ctrl combos are dropped because the composer
                 // ignores Ctrl+Enter.
                 s.Ui.Focus == FocusMode.Input && !k.Pressed.Has(KeyModifierSet.Ctrl)
                     ? Edit(s, new InputMsg.Char('\n'))
-                    : ReduceResult.NoOp(s)),
+                    : TuiEffects.NoOp(s)),
 
             // Panel keys fold through the existing panel transitions.
             [ChatAction.TogglePanelSlot] = Generic(static (s, k, _) =>
-                ReduceResult.NoOp(ToggleSlot(s, k))),
+                TuiEffects.NoOp(ToggleSlot(s, k))),
             [ChatAction.CyclePanelFocus] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(AppReducer.CycleFocus(s))),
+                TuiEffects.NoOp(AppReducer.CycleFocus(s))),
             [ChatAction.ClosePanel] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(AppReducer.FocusPanel(s, null))),
+                TuiEffects.NoOp(AppReducer.FocusPanel(s, null))),
             [ChatAction.ResizePanelGrow] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(ResizeFocused(s, +1))),
+                TuiEffects.NoOp(ResizeFocused(s, +1))),
             [ChatAction.ResizePanelShrink] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(ResizeFocused(s, -1))),
+                TuiEffects.NoOp(ResizeFocused(s, -1))),
             [ChatAction.HelpPanel] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(AppReducer.TogglePanel(s, "help"))),
+                TuiEffects.NoOp(AppReducer.TogglePanel(s, "help"))),
             [ChatAction.WhichKey] = Generic(static (s, _, _) =>
                 // Noop until a host registers a "whichkey" panel.
-                ReduceResult.NoOp(AppReducer.TogglePanel(s, "whichkey"))),
+                TuiEffects.NoOp(AppReducer.TogglePanel(s, "whichkey"))),
             [ChatAction.ToggleLogsPanel] = Generic(static (s, _, _) =>
-                ReduceResult.NoOp(AppReducer.TogglePanel(s, "logs"))),
+                TuiEffects.NoOp(AppReducer.TogglePanel(s, "logs"))),
             [ChatAction.JumpPalette] = Generic(static (s, _, _) =>
                 // Noop until a host registers a "jump" panel/overlay.
-                ReduceResult.NoOp(AppReducer.TogglePanel(s, "jump"))),
+                TuiEffects.NoOp(AppReducer.TogglePanel(s, "jump"))),
         };
 
-    private static Entry Chat(Func<UiState, AppMsg.KeyInput, bool, ReduceResult?> fold) =>
+    private static Entry Chat(Func<UiState, AppMsg.KeyInput, bool, ReduceResult<UiState, TuiEffect>?> fold) =>
         new(Domain.Chat, fold);
 
     private static Entry Generic(
-        Func<UiState, AppMsg.KeyInput, bool, ReduceResult?> fold,
+        Func<UiState, AppMsg.KeyInput, bool, ReduceResult<UiState, TuiEffect>?> fold,
         bool allowedWhileBusy = false) => new(Domain.Generic, fold, allowedWhileBusy);
 
     /// <summary>Return the entry for <paramref name="action"/>, or null when unmapped.</summary>
@@ -144,10 +144,10 @@ internal static class KeyActionRegistry
         Actions.TryGetValue(action, out Entry? entry) ? entry : null;
 
     /// <summary>Apply an input-model command, but only while the input box owns focus.</summary>
-    private static ReduceResult Edit(UiState state, InputMsg command) =>
+    private static ReduceResult<UiState, TuiEffect> Edit(UiState state, InputMsg command) =>
         state.Ui.Focus == FocusMode.Input
-            ? ReduceResult.NoOp(state.SetInput(InputMsg.Update(state.Ui.Input, command)))
-            : ReduceResult.NoOp(state);
+            ? TuiEffects.NoOp(state.SetInput(InputMsg.Update(state.Ui.Input, command)))
+            : TuiEffects.NoOp(state);
 
     /// <summary>Alt+1..9: slot index from the pressed character.</summary>
     private static UiState ToggleSlot(UiState state, AppMsg.KeyInput k)

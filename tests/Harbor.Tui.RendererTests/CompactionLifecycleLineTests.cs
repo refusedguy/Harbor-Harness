@@ -62,7 +62,7 @@ public class CompactionLifecycleLineTests
     public async Task AnsiPlain_CompactionFailed_WritesTheTruncationWarning()
     {
         using var writer = new StringWriter();
-        using var renderer = new PlainTuiRenderer(writer, new UiStore());
+        using var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
         await renderer.InitializeAsync();
 
         await renderer.RenderAsync(Failure());
@@ -79,7 +79,7 @@ public class CompactionLifecycleLineTests
     public async Task AnsiPlain_CompactionFailed_KeepsTheFailureOffTheSuccessLine()
     {
         using var writer = new StringWriter();
-        using var renderer = new PlainTuiRenderer(writer, new UiStore());
+        using var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
         await renderer.InitializeAsync();
 
         await renderer.RenderAsync(TestEvents.CompactionStarted());
@@ -138,7 +138,7 @@ public class CompactionLifecycleLineTests
                  members.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
             using var writer = new StringWriter();
-            using var renderer = new PlainTuiRenderer(writer, new UiStore());
+            using var renderer = new PlainTuiRenderer(writer, ChatAppReducer.CreateStore());
             await renderer.InitializeAsync();
 
             await renderer.RenderAsync(make());

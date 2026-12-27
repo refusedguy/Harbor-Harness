@@ -190,7 +190,7 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
     private List<SubagentRow> CachedRowsLocked(PanelContext ctx)
     {
         var key = new RowsCacheKey(
-            ctx.State.Revision, ctx.State.Chat.ActiveSessionId?.Value, ctx.Width);
+            ctx.Revision, ctx.State.Chat.ActiveSessionId?.Value, ctx.Width);
         if (_rowsCache is null || _rowsCacheKey != key)
         {
             _rowsCache = BuildRowsLocked(ctx);
@@ -228,7 +228,7 @@ public sealed class CellForgeSubagentsPanel : CellForgePanelBase
     /// <summary>Note a new store revision and kick a refresh when due. Call only under <c>_gate</c>.</summary>
     private void ObserveRevisionLocked(PanelContext ctx, ISessionStore? store)
     {
-        long revision = ctx.State.Revision;
+        long revision = ctx.Revision;
         bool moved = revision != _lastRevision;
         _lastRevision = revision;
         if (moved)

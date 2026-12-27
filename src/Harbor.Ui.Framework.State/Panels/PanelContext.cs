@@ -31,4 +31,7 @@ public sealed record PanelContext(
     ///     null-checking the bag itself.
     /// </summary>
     public PanelServices Deps => Services ?? PanelServices.Empty;
+
+    /// <summary>Store revision of the snapshot, or 0 when no store is wired.</summary>
+    public long Revision => Deps.Store?.Revision ?? 0;
 }

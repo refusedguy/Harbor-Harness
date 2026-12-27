@@ -57,7 +57,7 @@ public class PagedHistoryUiTests
                 Lines = ImmutableArray.Create(new ChatLine(ChatRole.User, "newer")),
             },
         };
-        ReduceResult result = ChatAppReducer.Update(
+        ReduceResult<UiState, TuiEffect> result = ChatAppReducer.Update(
             state,
             new ChatAppMsg.PrependLines(ImmutableArray.Create(
                 new ChatLine(ChatRole.User, "older"),

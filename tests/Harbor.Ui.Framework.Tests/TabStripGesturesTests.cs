@@ -57,12 +57,12 @@ public class TabStripGesturesTests
 
     private static UiKey AltRight => new(UiKeyCode.Right, KeyModifierSet.Alt);
 
-    private static TuiEffect Press(UiStore store, UiKey key) =>
+    private static TuiEffect Press(UiStore<UiState, AppMsg, TuiEffect> store, UiKey key) =>
         store.Dispatch(new AppMsg.KeyInput(Map.Resolve(key, store.State), key));
 
-    private static UiStore StoreWithActive(string active, params SessionTab[] tabs)
+    private static UiStore<UiState, AppMsg, TuiEffect> StoreWithActive(string active, params SessionTab[] tabs)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         foreach (var tab in tabs)
             _ = store.Dispatch(new ChatAppMsg.OpenTab(tab));
         _ = store.Dispatch(new ChatAppMsg.ActivateTab(Id(active)));

@@ -30,7 +30,7 @@ internal sealed class UiDebugHost : IDisposable
     private readonly ComposerController _composer = new();
     private readonly StatusViewModel _statusVm;
     private readonly ChatScreen _screen;
-    private readonly UiStore _store = new();
+    private readonly UiStore<UiState, AppMsg, TuiEffect> _store = ChatAppReducer.CreateStore();
     private readonly ChatScreenBridge _bridge;
     private readonly CommandPaletteView _palette = new();
     private readonly DebugPaletteLayer _paletteLayer;
@@ -266,7 +266,7 @@ internal sealed class UiDebugHost : IDisposable
 
     internal ChatScreen Screen => _screen;
 
-    internal UiStore Store => _store;
+    internal UiStore<UiState, AppMsg, TuiEffect> Store => _store;
 
     internal ChatScreenBridge Bridge => _bridge;
 

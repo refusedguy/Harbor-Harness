@@ -54,7 +54,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// </summary>
     public ChatScreen? Screen { get; set; }
 
-    private readonly UiStore _store;
+    private readonly UiStore<UiState, AppMsg, TuiEffect> _store;
     private readonly ISessionManager? _sessions;
 
     /// <summary>
@@ -81,7 +81,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     ///     shadows the type inside this class.
     /// </summary>
     public PanelServices PanelDeps { get; }
-    private UiStore? _subscribedStore;
+    private UiStore<UiState, AppMsg, TuiEffect>? _subscribedStore;
 
     /// <summary>
     ///     Mediator seam (issue #1556): owns the chat screen's three colleague
@@ -104,7 +104,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     ///     Revision of the last applied <see cref="UiStore" /> notification
     ///     (#94 stale-drop: CAS success and <c>Changed</c> delivery are not
     ///     atomic across threads, so a delayed notification must not rewind
-    ///     the widgets — see <see cref="UiStateChangedEventArgs.IsStale" />).
+    ///     the widgets — see <see cref="UiStoreChangedEventArgs<UiState>.IsStale" />).
     /// </summary>
     private long _lastProjectedRevision;
 
@@ -143,7 +143,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         StatusBarViewModel? statusVm = null,
         ChatHistoryViewModel? chatVm = null,
         InputViewModel? inputVm = null,
-        UiStore? store = null,
+        UiStore<UiState, AppMsg, TuiEffect>? store = null,
         ISessionManager? sessions = null,
         PanelServices? panelServices = null,
         Func<AgentEvent, string?>? activityStatus = null)
@@ -161,7 +161,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         StatusBarViewModel? statusVm = null,
         ChatHistoryViewModel? chatVm = null,
         InputViewModel? inputVm = null,
-        UiStore? store = null,
+        UiStore<UiState, AppMsg, TuiEffect>? store = null,
         ISessionManager? sessions = null,
         PanelServices? panelServices = null,
         Func<AgentEvent, string?>? activityStatus = null)
@@ -183,7 +183,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         StatusBarViewModel? statusVm,
         ChatHistoryViewModel? chatVm,
         InputViewModel? inputVm,
-        UiStore? store,
+        UiStore<UiState, AppMsg, TuiEffect>? store,
         ISessionManager? sessions,
         PanelServices? panelServices,
         Func<string, string?>? environmentLookup,
@@ -195,7 +195,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         // (TuiModule) so chat writes land in the same instance the
         // RendererPipeline restores from. Null keeps the previous behaviour
         // (private store) for tests and non-composed hosts.
-        _store = store ?? new UiStore();
+        _store = store ?? ChatAppReducer.CreateStore();
         // Track D (#27): per-session store from the session manager when a
         // composed host provides one; otherwise the fallback above.
         _sessions = sessions;
@@ -264,7 +264,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     ///     manager with an active context is present, otherwise the fallback
     ///     <see cref="_store" /> (injected shared store or private test seam).
     /// </summary>
-    private UiStore ActiveStore => _sessions?.ActiveContext?.Store ?? _store;
+    private UiStore<UiState, AppMsg, TuiEffect> ActiveStore => _sessions?.ActiveContext?.Store ?? _store;
 
     /// <summary>
     ///     (Re)binds the <see cref="OnStoreChanged" /> projection to
@@ -276,7 +276,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// </summary>
     private void EnsureSubscribedToActiveStore()
     {
-        UiStore active = ActiveStore;
+        UiStore<UiState, AppMsg, TuiEffect> active = ActiveStore;
         if (ReferenceEquals(_subscribedStore, active))
             return;
         if (_subscribedStore is not null)
@@ -289,7 +289,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         _ = Panels.EnsureSeeded(active);
         // The new store's revision ledger starts over — adopt its revision so
         // the stale-drop guard does not swallow its first notifications.
-        _lastProjectedRevision = active.State.Revision;
+        _lastProjectedRevision = active.Revision;
         // #466: the seed goes through the same park→pump seam as every other
         // notification, so a session switch is the one drain point that cannot
         // be forgotten.
@@ -298,7 +298,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         _ = PumpProjection();
     }
 
-    private void OnStoreChanged(object? sender, UiStateChangedEventArgs e)
+    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e)
     {
         if (e.IsStale(_lastProjectedRevision))
             return;
@@ -411,7 +411,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     internal PromptBuffer PromptBuffer => _mediator.PromptBuffer;
 
     /// <summary>Fallback TEA store (test seam for panel-seeding assertions). The live path reads <see cref="ActiveStore"/>.</summary>
-    internal UiStore Store => _store;
+    internal UiStore<UiState, AppMsg, TuiEffect> Store => _store;
 
     /// <summary>Last projected session list (test seam; SideBarView/QuickSwitchSlots wiring is CF-B-008).</summary>
     internal ImmutableArray<SessionInfo> SessionsSnapshot => _chatProjector.SessionsSnapshot;

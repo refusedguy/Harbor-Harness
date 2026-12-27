@@ -63,7 +63,7 @@ public class ProjectorThreadSafetyTests
     /// </summary>
     private static UiState[] BuildStates(int count)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var states = new List<UiState>(count);
 
         for (int i = 0; i < count; i++)

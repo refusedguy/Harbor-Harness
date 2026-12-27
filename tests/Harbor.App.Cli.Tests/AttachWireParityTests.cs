@@ -78,7 +78,7 @@ public class AttachWireParityTests
             new HarborEvent.AgentEnded("s1"));
 
         using var eventBus = new IpcEventBus(client, "s1", NullLogger<IpcEventBus>.Instance);
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new ChatAppMsg.ConfigureRuntime("m1", "deepseek", "code"));
         var panel = new ChatTimelinePanel("chat", 20, 4);
         var status = new StatusViewModel();

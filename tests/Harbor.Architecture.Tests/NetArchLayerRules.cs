@@ -179,7 +179,7 @@ public sealed class NetArchLayerRules
     [Test]
     public async Task NetArch_UiFrameworkState_DoesNotDependOn_Application_Or_Infrastructure()
     {
-        var types = Types.InAssembly(typeof(UiStore).Assembly);
+        var types = Types.InAssembly(typeof(UiStore<UiState, AppMsg, TuiEffect>).Assembly);
         var result = types
             .Should()
             .NotHaveDependencyOn("Harbor.Plugins.Runtime")
@@ -507,7 +507,7 @@ public sealed class NetArchLayerRules
         var assemblies = new[]
         {
             typeof(Session).Assembly,
-            typeof(UiStore).Assembly,
+            typeof(UiStore<UiState, AppMsg, TuiEffect>).Assembly,
             typeof(AgentLoop).Assembly, // Harbor.Application.dll
             typeof(InMemoryMcpRegistry).Assembly, // Harbor.Registries.dll
             typeof(PluginHost).Assembly,

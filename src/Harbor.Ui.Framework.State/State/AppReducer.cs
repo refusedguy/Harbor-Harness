@@ -3,91 +3,21 @@ using Harbor.Ui.Framework.Panels;
 namespace Harbor.Ui.Framework.State;
 
 /// <summary>
-///     Result of a reducer transition: the next immutable <see cref="UiState" />
-///     plus the <see cref="TuiEffect" /> the host should run. A readonly record
-///     struct (not a tuple) so the plugin hook can answer "not my message" with
-///     <see langword="null" /> instead of a sentinel state.
-/// </summary>
-/// <param name="State">The next immutable snapshot.</param>
-/// <param name="Effect">The effect for the host to run (<see cref="TuiEffect.None" /> when there is none).</param>
-public readonly record struct ReduceResult(UiState State, TuiEffect Effect)
-{
-    /// <summary>A transition that only changes state (no host effect).</summary>
-    public static ReduceResult NoOp(UiState state) => new(state, new TuiEffect.None());
-
-    /// <summary>Keep the deconstruction shape of the pre-split <c>(UiState, TuiEffect)</c> tuple.</summary>
-    public void Deconstruct(out UiState state, out TuiEffect effect)
-    {
-        state = State;
-        effect = Effect;
-    }
-}
-
-/// <summary>
-///     Extension point that lets a domain add its own arms to the generic
-///     <see cref="AppReducer" /> without forking it (OCP, #33/T4).
-/// </summary>
-/// <remarks>
-///     <para>
-///         The generic reducer calls the members in this order for every message:
-///     </para>
-///     <list type="number">
-///         <item><description><see cref="Reduce" /> — the domain gets first claim.</description></item>
-///         <item><description>
-///             the generic arms (only reached when <see cref="Reduce" /> returned
-///             <see langword="null" />).
-///         </description></item>
-///         <item><description><see cref="After" /> — the domain folds its own state on top.</description></item>
-///     </list>
-///     <para>
-///         <see cref="IsBusy" /> is a policy <em>query</em>, not a reduction: the
-///         generic input gate asks it whether a key press may edit/commit the
-///         input box, so the generic reducer never has to know what "running"
-///         means.
-///     </para>
-/// </remarks>
-public interface IAppReducerPlugin
-{
-    /// <summary>
-    ///     Try to consume <paramref name="msg" />. Return <see langword="null" />
-    ///     for any message this domain does not own so the generic pass runs.
-    /// </summary>
-    ReduceResult? Reduce(UiState state, AppMsg msg);
-
-    /// <summary>
-    ///     Whether a domain operation is in flight for <paramref name="state" />.
-    ///     While busy the generic reducer suppresses input editing and commits but
-    ///     still allows scroll, focus and panel keys (abort/quit routing is the
-    ///     domain's own claim). The state is passed in rather than captured so the
-    ///     reducer stays pure and the plugin stays stateless.
-    /// </summary>
-    bool IsBusy(UiState state);
-
-    /// <summary>
-    ///     Fold domain state on top of a transition the generic reducer already
-    ///     applied (e.g. the rising-edge snapshot on
-    ///     <see cref="AppMsg.ScrollResetToTail" />). Return <paramref name="state" />
-    ///     unchanged when there is nothing to add.
-    /// </summary>
-    UiState After(UiState state, AppMsg msg) => state;
-}
-
-/// <summary>
 ///     Generic, domain-free reducer: <c>(UiState, AppMsg) → ReduceResult</c>.
 ///     Panels, scroll, input editing, focus and quit all live here. The Harbor
 ///     chat half (<see cref="ChatAppReducer" />) plugs in through
-///     <see cref="IAppReducerPlugin" />, so a non-chat host can use this class
+///     <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>" />, so a non-chat host can use this class
 ///     alone.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         Must never call into <c>IAgent</c> or perform I/O — side-effects are the
-///         responsibility of <see cref="ITuiEffectRunner" />.
+///         responsibility of <see cref="IEffectRunner<TuiEffect>" />.
 ///     </para>
 ///     <para>
 ///         <b>Ordering.</b> <see cref="Update" /> runs the extension first, the
 ///         generic arms second, and the extension's <c>After</c> hook last. Reasons:
-///         (1) the extension owns the <see cref="IAppReducerPlugin.IsBusy" /> input
+///         (1) the extension owns the <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>.IsBusy" /> input
 ///         gate, so it must see a key press before the generic pass decides to
 ///         accept it; (2) the extension returns <see langword="null" /> for anything
 ///         it does not own, so the generic arms stay deterministic and unshadowable
@@ -106,58 +36,58 @@ public static class AppReducer
     /// </summary>
     /// <param name="state">Current snapshot.</param>
     /// <param name="msg">The message to fold.</param>
-    /// <param name="extension">Optional domain extension (see <see cref="IAppReducerPlugin" />).</param>
-    public static ReduceResult Update(UiState state, AppMsg msg, IAppReducerPlugin? extension = null)
+    /// <param name="extension">Optional domain extension (see <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>" />).</param>
+    public static ReduceResult<UiState, TuiEffect> Update(UiState state, AppMsg msg, IReducerPlugin<UiState, AppMsg, TuiEffect>? extension = null)
     {
         // Phase 1 — the domain claims the message.
         if (extension is not null && extension.Reduce(state, msg) is { } claimed)
             return claimed;
 
         // Phase 2 — the framework's own arms.
-        ReduceResult result = ReduceGeneric(state, msg, extension?.IsBusy(state) ?? false);
+        ReduceResult<UiState, TuiEffect> result = ReduceGeneric(state, msg, extension?.IsBusy(state) ?? false);
 
         // Phase 3 — the domain folds its own state on top of the generic pass.
         if (extension is null || ReferenceEquals(result.State, state))
             return result;
-        return new ReduceResult(extension.After(result.State, msg), result.Effect);
+        return new ReduceResult<UiState, TuiEffect>(extension.After(result.State, msg), result.Effect);
     }
 
     /// <summary>
     ///     The framework-owned half: every generic <see cref="AppMsg" /> arm.
     /// </summary>
-    private static ReduceResult ReduceGeneric(UiState state, AppMsg msg, bool busy) => msg switch
+    private static ReduceResult<UiState, TuiEffect> ReduceGeneric(UiState state, AppMsg msg, bool busy) => msg switch
     {
-        AppMsg.InputText it => ReduceResult.NoOp(state.SetInput(state.Ui.Input.SetText(it.Text))),
-        AppMsg.Quit => new ReduceResult(state with { Ui = state.Ui with { ShouldQuit = true } }, new TuiEffect.None()),
-        AppMsg.Reset => new ReduceResult(new UiState(), new TuiEffect.None()),
+        AppMsg.InputText it => TuiEffects.NoOp(state.SetInput(state.Ui.Input.SetText(it.Text))),
+        AppMsg.Quit => new ReduceResult<UiState, TuiEffect>(state with { Ui = state.Ui with { ShouldQuit = true } }, new TuiEffect.None()),
+        AppMsg.Reset => new ReduceResult<UiState, TuiEffect>(new UiState(), new TuiEffect.None()),
         AppMsg.KeyInput k => UpdateKey(state, k, busy),
-        AppMsg.Viewport v => ReduceResult.NoOp(state with { Ui = state.Ui.SetViewportLines(v.ViewportName, v.HistoryHeight) }),
-        AppMsg.HistoryMeasured t => ReduceResult.NoOp(state with { Ui = state.Ui.SetTotalLines(t.ViewportName, t.TotalLines) }),
-        AppMsg.TogglePanel tp => ReduceResult.NoOp(TogglePanel(state, tp.Id)),
-        AppMsg.FocusPanel fp => ReduceResult.NoOp(FocusPanel(state, fp.Id)),
-        AppMsg.CyclePanelFocus => ReduceResult.NoOp(CycleFocus(state)),
-        AppMsg.ResizePanel rp => ReduceResult.NoOp(ResizePanel(state, rp.Id, rp.Delta)),
-        AppMsg.ScrollResetToTail st => ReduceResult.NoOp(state with { Ui = state.Ui.ResetScrollToTail(st.ViewportName) }),
-        AppMsg.ScrollClamp sc => ReduceResult.NoOp(state with { Ui = state.Ui.ClampScroll(sc.ViewportName, sc.MaxScroll) }),
-        AppMsg.SeedPanels sp => ReduceResult.NoOp(SeedPanels(state, sp)),
-        AppMsg.SetPanelCursor pc => ReduceResult.NoOp(SetPanelCursor(state, pc.Id, pc.Cursor)),
-        AppMsg.SetPanelDirectory pd => ReduceResult.NoOp(SetPanelDirectory(state, pd.Id, pd.Directory)),
-        AppMsg.SetPrComments pc => ReduceResult.NoOp(state with
+        AppMsg.Viewport v => TuiEffects.NoOp(state with { Ui = state.Ui.SetViewportLines(v.ViewportName, v.HistoryHeight) }),
+        AppMsg.HistoryMeasured t => TuiEffects.NoOp(state with { Ui = state.Ui.SetTotalLines(t.ViewportName, t.TotalLines) }),
+        AppMsg.TogglePanel tp => TuiEffects.NoOp(TogglePanel(state, tp.Id)),
+        AppMsg.FocusPanel fp => TuiEffects.NoOp(FocusPanel(state, fp.Id)),
+        AppMsg.CyclePanelFocus => TuiEffects.NoOp(CycleFocus(state)),
+        AppMsg.ResizePanel rp => TuiEffects.NoOp(ResizePanel(state, rp.Id, rp.Delta)),
+        AppMsg.ScrollResetToTail st => TuiEffects.NoOp(state with { Ui = state.Ui.ResetScrollToTail(st.ViewportName) }),
+        AppMsg.ScrollClamp sc => TuiEffects.NoOp(state with { Ui = state.Ui.ClampScroll(sc.ViewportName, sc.MaxScroll) }),
+        AppMsg.SeedPanels sp => TuiEffects.NoOp(SeedPanels(state, sp)),
+        AppMsg.SetPanelCursor pc => TuiEffects.NoOp(SetPanelCursor(state, pc.Id, pc.Cursor)),
+        AppMsg.SetPanelDirectory pd => TuiEffects.NoOp(SetPanelDirectory(state, pd.Id, pd.Directory)),
+        AppMsg.SetPrComments pc => TuiEffects.NoOp(state with
         {
             Ui = state.Ui.UpdatePanelField(
                 u => u.PrComments, (u, map) => u with { PrComments = map }, pc.Id, pc.Cards)
         }),
-        AppMsg.SetFileTreePending ft => ReduceResult.NoOp(SetFileTree(
+        AppMsg.SetFileTreePending ft => TuiEffects.NoOp(SetFileTree(
             state, ft.Id, PendingFileTree(state.Ui, ft.Id, ft.Directory))),
-        AppMsg.SetFileTreeLoaded fl => ReduceResult.NoOp(SetFileTree(state, fl.Id, FileTreeSnapshot.Completed(
+        AppMsg.SetFileTreeLoaded fl => TuiEffects.NoOp(SetFileTree(state, fl.Id, FileTreeSnapshot.Completed(
             fl.Directory,
             fl.Entries,
             fl.Truncated,
             fl.TotalCount))),
-        AppMsg.SetFileTreeFailed ff => ReduceResult.NoOp(SetFileTree(state, ff.Id, FileTreeSnapshot.Failed(ff.Directory, ff.Error))),
-        AppMsg.InvalidateFileTree inv => ReduceResult.NoOp(InvalidateFileTree(state, inv.Id)),
-        AppMsg.ToggleFileTreeExpansion ex => ReduceResult.NoOp(ToggleFileTreeExpansion(state, ex.Id, ex.Path)),
-        _ => ReduceResult.NoOp(state)
+        AppMsg.SetFileTreeFailed ff => TuiEffects.NoOp(SetFileTree(state, ff.Id, FileTreeSnapshot.Failed(ff.Directory, ff.Error))),
+        AppMsg.InvalidateFileTree inv => TuiEffects.NoOp(InvalidateFileTree(state, inv.Id)),
+        AppMsg.ToggleFileTreeExpansion ex => TuiEffects.NoOp(ToggleFileTreeExpansion(state, ex.Id, ex.Path)),
+        _ => TuiEffects.NoOp(state)
     };
 
     // ── panel transitions (pure; no IPanelRegistry dependency) ────────────
@@ -474,18 +404,18 @@ public static class AppReducer
     ///     "safe while an operation is in flight" subset is accepted (scroll, focus,
     ///     panels); everything else is dropped so a running run is never disturbed.
     ///     Submit / abort / quit / clear are NOT handled here — they are chat
-    ///     concerns and are claimed by <see cref="IAppReducerPlugin.Reduce" />.
+    ///     concerns and are claimed by <see cref="IReducerPlugin<UiState, AppMsg, TuiEffect>.Reduce" />.
     /// </summary>
-    private static ReduceResult UpdateKey(UiState state, AppMsg.KeyInput k, bool busy)
+    private static ReduceResult<UiState, TuiEffect> UpdateKey(UiState state, AppMsg.KeyInput k, bool busy)
     {
         // One table for both passes (#2622). Chat-owned actions were already
         // claimed in phase 1, so they are no-ops here; unknown actions fall
         // through to the same no-op the old default arm produced.
         KeyActionRegistry.Entry? entry = KeyActionRegistry.Find(k.Action);
         if (entry is null || entry.Owner != KeyActionRegistry.Domain.Generic)
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
         if (busy && !entry.AllowedWhileBusy)
-            return ReduceResult.NoOp(state);
-        return entry.Fold(state, k, busy) ?? ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
+        return entry.Fold(state, k, busy) ?? TuiEffects.NoOp(state);
     }
 }

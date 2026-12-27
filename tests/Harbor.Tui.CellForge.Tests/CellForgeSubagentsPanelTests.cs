@@ -139,9 +139,9 @@ public class CellForgeSubagentsPanelTests
         _ => widget.ToString() ?? string.Empty,
     };
 
-    private static UiStore SeededSubagentsStore()
+    private static UiStore<UiState, AppMsg, TuiEffect> SeededSubagentsStore()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new AppMsg.SeedPanels(
             ImmutableArray.Create(OverlayIds.Subagents),
             ImmutableDictionary<string, TuiPanelState>.Empty.Add(OverlayIds.Subagents, TuiPanelState.Visible),
@@ -317,7 +317,7 @@ public class CellForgeSubagentsPanelTests
         var panel = new CellForgeSubagentsPanel();
         var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
         var inputBefore = uiStore.State.Ui.Input;
-        long revisionBefore = uiStore.State.Revision;
+        long revisionBefore = uiStore.Revision;
 
         // List mode: navigation, transcript entry, refresh.
         _ = panel.Build(ctx);
@@ -341,7 +341,7 @@ public class CellForgeSubagentsPanelTests
         await Assert.That(store.MessageUpdates).IsEqualTo(0);
         await Assert.That(store.Deletes).IsEqualTo(0);
         await Assert.That(uiStore.State.Ui.Input).IsEqualTo(inputBefore);
-        await Assert.That(uiStore.State.Revision).IsEqualTo(revisionBefore);
+        await Assert.That(uiStore.Revision).IsEqualTo(revisionBefore);
     }
 
     [Test]

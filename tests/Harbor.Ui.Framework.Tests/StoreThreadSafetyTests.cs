@@ -25,7 +25,7 @@ public class StoreThreadSafetyTests
     [Test]
     public async Task ConcurrentDispatch_AllTransitionsAppliedExactlyOnce()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var revisions = new ConcurrentBag<long>();
 
         store.Changed += (_, e) => revisions.Add(e.Revision);
@@ -44,7 +44,7 @@ public class StoreThreadSafetyTests
         await Task.WhenAll(tasks);
 
         // Every dispatch won exactly one CAS slot: revisions are dense 1..N.
-        await Assert.That(store.State.Revision).IsEqualTo(Total);
+        await Assert.That(store.Revision).IsEqualTo(Total);
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(Total);
         await Assert.That(revisions.Count).IsEqualTo(Total);
         await Assert.That(revisions.Max()).IsEqualTo(Total);
@@ -54,7 +54,7 @@ public class StoreThreadSafetyTests
     [Test]
     public async Task ConcurrentDispatch_StaleNotificationsDroppableViaIsStale()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var gate = new object();
         long lastApplied = 0;
         UiState? current = null;
@@ -95,15 +95,16 @@ public class StoreThreadSafetyTests
 
         await Assert.That(applied).IsEqualTo(Total);
         await Assert.That(settled).IsNotNull();
-        await Assert.That(settled!.Revision).IsEqualTo(Total);
+        await Assert.That(settled).IsSameReferenceAs(store.State);
+        await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(Total);
 
-        await Assert.That(store.State.Revision).IsEqualTo(Total);
+        await Assert.That(store.Revision).IsEqualTo(Total);
     }
 
     [Test]
     public async Task FailingSubscriber_DoesNotStarveOthers()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         int delivered = 0;
 
         store.Changed += (_, _) => throw new InvalidOperationException("renderer blew up");
@@ -112,7 +113,7 @@ public class StoreThreadSafetyTests
         store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "hello"));
 
         await Assert.That(delivered).IsEqualTo(1);
-        await Assert.That(store.State.Revision).IsEqualTo(1);
+        await Assert.That(store.Revision).IsEqualTo(1);
     }
 
     [Test]
@@ -123,11 +124,11 @@ public class StoreThreadSafetyTests
         // dispatchers nor tear the delivery set (the stable subscriber observes
         // every dispatch exactly once). Bounded wait: a real deadlock must fail
         // the test, not hang the CI job.
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         int deliveredA = 0;
         int deliveredB = 0;
-        EventHandler<UiStateChangedEventArgs> handlerA = (_, _) => Interlocked.Increment(ref deliveredA);
-        EventHandler<UiStateChangedEventArgs> handlerB = (_, _) => Interlocked.Increment(ref deliveredB);
+        EventHandler<UiStoreChangedEventArgs<UiState>> handlerA = (_, _) => Interlocked.Increment(ref deliveredA);
+        EventHandler<UiStoreChangedEventArgs<UiState>> handlerB = (_, _) => Interlocked.Increment(ref deliveredB);
         store.Changed += handlerA;
 
         var dispatchers = new Task[Writers];
@@ -156,7 +157,7 @@ public class StoreThreadSafetyTests
         await Task.WhenAll(all).WaitAsync(TimeSpan.FromSeconds(30));
 
         // Every dispatch applied exactly once; the never-unsubscribed handler saw all.
-        await Assert.That(store.State.Revision).IsEqualTo(Total);
+        await Assert.That(store.Revision).IsEqualTo(Total);
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(Total);
         await Assert.That(deliveredA).IsEqualTo(Total);
         await Assert.That(deliveredB).IsLessThanOrEqualTo(Total);

@@ -183,7 +183,7 @@ public sealed class PromptPipelineObservationTests
         public IAgent Agent { get; } = agent;
         public Session SessionModel { get; set; } = null!;
         public ChatScreenBridge Bridge => null!;
-        public UiStore Store => null!;
+        public UiStore<UiState, AppMsg, TuiEffect> Store => null!;
         public CommandPaletteView Palette => null!;
         public StatusViewModel Status { get; } = new();
         public ChatScreen Screen => null!;

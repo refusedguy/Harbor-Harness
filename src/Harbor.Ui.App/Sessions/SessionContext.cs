@@ -16,13 +16,13 @@ public sealed class SessionContext
     public SessionContext(Session session)
     {
         Session = session;
-        Store = new UiStore();
+        Store = ChatAppReducer.CreateStore();
     }
     /// <summary>The session record.</summary>
     public Session Session { get; set; }
 
     /// <summary>Per-session UiStore — chat state for THIS session only.</summary>
-    public UiStore Store { get; }
+    public UiStore<UiState, AppMsg, TuiEffect> Store { get; }
 
     /// <summary>Current status — idle/working/done/error.</summary>
     public SessionStatus Status { get; set; } = SessionStatus.Idle;

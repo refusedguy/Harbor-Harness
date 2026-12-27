@@ -167,7 +167,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -195,7 +195,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -231,7 +231,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -269,7 +269,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeHelpPanel());
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new AppMsg.TogglePanel("help"));
         _ = store.Dispatch(new AppMsg.FocusPanel("help"));
@@ -287,7 +287,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeLogsPanel());
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new AppMsg.TogglePanel("logs"));
         _ = store.Dispatch(new AppMsg.FocusPanel("logs"));
@@ -305,7 +305,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeHelpPanel());
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new AppMsg.TogglePanel("help")); // Visible, never focused
         var services = new PanelServices { Store = store };
@@ -322,7 +322,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeHelpPanel());
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new AppMsg.FocusPanel("help"));
         var services = new PanelServices { Store = store };
@@ -338,7 +338,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = owner.EnsureSeeded(store);
         _ = store.Dispatch(new AppMsg.FocusPanel("token-breakdown"));
         var services = new PanelServices { Store = store };
@@ -355,7 +355,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Chat = ChatDomainState.Empty with
             {
@@ -389,7 +389,7 @@ public class PanelWiringTests
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = new UiStore(new UiState
+        var store = ChatAppReducer.CreateStore(new UiState
         {
             Chat = ChatDomainState.Empty with
             {

@@ -17,18 +17,18 @@ namespace Harbor.Ui.Framework.State;
 /// </remarks>
 public static class MarkupReducer
 {
-    internal static ReduceResult WithMarkup(UiState state, Func<MarkupOverlayState, MarkupOverlayState> fold)
+    internal static ReduceResult<UiState, TuiEffect> WithMarkup(UiState state, Func<MarkupOverlayState, MarkupOverlayState> fold)
     {
         var markup = state.Chat.Markup;
         if (!markup.IsOpen)
         {
-            return ReduceResult.NoOp(state);
+            return TuiEffects.NoOp(state);
         }
 
         var next = fold(markup);
         return ReferenceEquals(next, markup)
-            ? ReduceResult.NoOp(state)
-            : ReduceResult.NoOp(state with { Chat = state.Chat with { Markup = next } });
+            ? TuiEffects.NoOp(state)
+            : TuiEffects.NoOp(state with { Chat = state.Chat with { Markup = next } });
     }
 
     internal static MarkupOverlayState PlaceAtCursor(MarkupOverlayState markup)

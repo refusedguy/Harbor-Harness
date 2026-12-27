@@ -788,7 +788,7 @@ public class KeyGateFamilyRules
     [Test]
     public async Task The_Formerly_Ungated_Panels_Choose_The_Buffer_Gate()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         _ = store.Dispatch(new AppMsg.FocusPanel("help"));
         var ctx = new PanelContext(store.State, 80, 24, new PanelServices { Store = store });
 

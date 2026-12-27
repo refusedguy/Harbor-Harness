@@ -39,7 +39,7 @@ namespace Harbor.App.Cli.Repl;
 /// </remarks>
 internal sealed class DiagnosticsSync : IDisposable
 {
-    private readonly UiStore _store;
+    private readonly UiStore<UiState, AppMsg, TuiEffect> _store;
     private readonly DiagnosticsAggregator? _aggregator;
     private readonly ILogger _logger;
     private bool _disposed;
@@ -52,7 +52,7 @@ internal sealed class DiagnosticsSync : IDisposable
     ///     empty snapshot, which is honest: nothing was reported.
     /// </param>
     /// <param name="logger">Sink for dispatch failures.</param>
-    public DiagnosticsSync(UiStore store, DiagnosticsAggregator? aggregator, ILogger logger)
+    public DiagnosticsSync(UiStore<UiState, AppMsg, TuiEffect> store, DiagnosticsAggregator? aggregator, ILogger logger)
     {
         _store = store;
         _logger = logger;

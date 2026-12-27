@@ -39,7 +39,7 @@ public class ConfigCommandPaletteHumanizationTests
         public IAgent Agent => null!;
         public Session SessionModel { get => null!; set { } }
         public ChatScreenBridge Bridge => null!;
-        public UiStore Store => null!;
+        public UiStore<UiState, AppMsg, TuiEffect> Store => null!;
         public CommandPaletteView Palette { get; } = new();
         public StatusViewModel Status => null!;
         public ChatScreen Screen => null!;

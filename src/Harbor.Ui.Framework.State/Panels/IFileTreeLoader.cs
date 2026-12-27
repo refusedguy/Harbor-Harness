@@ -43,7 +43,7 @@ public interface IFileTreeLoader
     /// <param name="panelId">The panel id that wants the listing.</param>
     /// <param name="directory">The resolved directory to list, never empty.</param>
     /// <param name="store">Where to publish the result. Null disables the request.</param>
-    void Request(string panelId, string directory, UiStore? store);
+    void Request(string panelId, string directory, UiStore<UiState, AppMsg, TuiEffect>? store);
 
     /// <summary>
     ///     Cancel any walk in flight for <paramref name="panelId" />, without

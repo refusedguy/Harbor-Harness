@@ -30,7 +30,7 @@ public sealed class SessionStatusTracker
     private readonly ConcurrentDictionary<string, int> _messageCounts = new();
 
     /// <summary>The store whose state this projection follows.</summary>
-    private UiStore? _boundStore;
+    private UiStore<UiState, AppMsg, TuiEffect>? _boundStore;
 
     /// <summary>The session the bound store belongs to.</summary>
     private string? _boundSessionId;
@@ -61,7 +61,7 @@ public sealed class SessionStatusTracker
     /// </summary>
     /// <param name="store">The session's store.</param>
     /// <param name="sessionId">The id of the session that owns the store.</param>
-    public void Bind(UiStore store, string sessionId)
+    public void Bind(UiStore<UiState, AppMsg, TuiEffect> store, string sessionId)
     {
         ArgumentNullException.ThrowIfNull(store);
         if (ReferenceEquals(_boundStore, store)
@@ -79,14 +79,14 @@ public sealed class SessionStatusTracker
         _publishedStatus = SessionStatus.Idle;
         _boundStore.Changed += OnStoreChanged;
 
-        PublishFrom(store.State);
+        PublishFrom(store.State, store.Revision);
     }
 
     /// <summary>Read the status the reducer decided out of each published snapshot.</summary>
-    private void OnStoreChanged(object? sender, UiStateChangedEventArgs e)
+    private void OnStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e)
     {
         if (e.IsStale(_lastRevision)) return;
-        PublishFrom(e.State);
+        PublishFrom(e.State, e.Revision);
     }
 
     /// <summary>
@@ -94,12 +94,12 @@ public sealed class SessionStatusTracker
     ///     <c>UiState.Chat.SessionStatus</c> — the value the reducer decided —
     ///     never recomputed from the transcript here.
     /// </summary>
-    private void PublishFrom(UiState state)
+    private void PublishFrom(UiState state, long revision)
     {
         string? sessionId = _boundSessionId;
         if (sessionId is null) return;
 
-        _lastRevision = state.Revision;
+        _lastRevision = revision;
         PublishStatus(sessionId, state.Chat.SessionStatus);
         NotifyMessageCount(sessionId, state.Chat.Lines.Length);
     }

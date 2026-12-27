@@ -69,13 +69,13 @@ public class PanelServicesTests
     [Test]
     public async Task FromContainer_FillsRegisteredServices_AndNullsTheRest()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var registry = new PanelRegistry();
         var diagnostics = new InMemoryDiagnosticsPanel();
         var sessions = new StubGateway();
         var git = new StubGitQuery();
         var container = new StubContainer()
-            .Add<UiStore>(store)
+            .Add<UiStore<UiState, AppMsg, TuiEffect>>(store)
             .Add<IPanelRegistry>(registry)
             .Add<IDiagnosticsPanel>(diagnostics)
             .Add<IPanelSessionGateway>(sessions)
@@ -116,8 +116,8 @@ public class PanelServicesTests
     [Test]
     public async Task WithStore_ReplacesOnlyTheStore()
     {
-        var original = new UiStore();
-        var replacement = new UiStore();
+        var original = ChatAppReducer.CreateStore();
+        var replacement = ChatAppReducer.CreateStore();
         var registry = new PanelRegistry();
         var deps = new PanelServices { Store = original, PanelRegistry = registry };
 

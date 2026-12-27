@@ -46,7 +46,7 @@ public abstract partial class DiffViewModelBase : StoreSubscriberViewModel<UiSta
     /// <param name="dispatcher">UI-thread marshaller / store binder.</param>
     /// <param name="logger">Logger.</param>
     protected DiffViewModelBase(IDispatcherAdapter dispatcher, ILogger logger)
-        : base(new DispatcherStateSource(dispatcher), logger)
+        : base(dispatcher, logger)
     {
         Select(s =>
         {

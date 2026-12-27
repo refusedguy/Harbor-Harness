@@ -156,7 +156,7 @@ public sealed class ProjectHistoryScalingGates
     /// </remarks>
     private static PerfGateLeg DriveLineCost(int lines, int appends)
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         for (int i = 0; i < lines; i++)
         {
             // Distinct texts: the first-occurrence map's dedupe path is
@@ -166,7 +166,7 @@ public sealed class ProjectHistoryScalingGates
         }
 
         var projector = new DefaultUiProjector();
-        _ = projector.Project(store.State);
+        _ = projector.Project(store.State, store.Revision);
         _ = DriveWindow(store, projector, WarmupAppends, prefix: $"warm-{lines}");
 
         // Collect before the window: a collection inside it would be billed
@@ -195,12 +195,12 @@ public sealed class ProjectHistoryScalingGates
     }
 
     /// <summary>Append+Project pairs against a shared store. Returns the append count.</summary>
-    private static int DriveWindow(UiStore store, DefaultUiProjector projector, int appends, string prefix)
+    private static int DriveWindow(UiStore<UiState, AppMsg, TuiEffect> store, DefaultUiProjector projector, int appends, string prefix)
     {
         for (int i = 0; i < appends; i++)
         {
             store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"{prefix}-{i:0000}"));
-            _ = projector.Project(store.State);
+            _ = projector.Project(store.State, store.Revision);
         }
 
         return appends;
@@ -221,14 +221,14 @@ public sealed class ProjectHistoryScalingGates
     /// </remarks>
     private async Task AssertAppendOnlyShape()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         for (int i = 0; i < TranscriptLines; i++)
         {
             store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, $"hist-{i:000000}"));
         }
 
         var projector = new DefaultUiProjector();
-        UiScreenModel screen = projector.Project(store.State);
+        UiScreenModel screen = projector.Project(store.State, store.Revision);
         await Assert.That(store.State.Chat.Lines.Length).IsEqualTo(TranscriptLines);
         int projectedHistory = Math.Min(store.State.Chat.Lines.Length, screen.Transcript.RenderedLines.Count);
         await Assert.That(projectedHistory).IsEqualTo(TranscriptLines);
@@ -236,7 +236,7 @@ public sealed class ProjectHistoryScalingGates
         await AssertIdsFollowFirstEqualWins(store.State, screen);
 
         _ = DriveWindow(store, projector, WarmupAppends, prefix: "control-warm");
-        screen = projector.Project(store.State);
+        screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
 
         await Assert.That(store.State.Chat.Lines.Length)
@@ -261,7 +261,7 @@ public sealed class ProjectHistoryScalingGates
     [Test]
     public async Task BlockIds_KeepFirstEqualWins_ThroughAppends_AndRebuilds()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         var projector = new DefaultUiProjector();
 
         // alpha, beta, alpha-dup: the duplicate's id must point at index 0.
@@ -269,7 +269,7 @@ public sealed class ProjectHistoryScalingGates
         store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.Assistant, "beta"));
         store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "alpha"));
 
-        UiScreenModel screen = projector.Project(store.State);
+        UiScreenModel screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
 
         await Assert.That(screen.Transcript.RenderedLines[0].Id)
@@ -286,7 +286,7 @@ public sealed class ProjectHistoryScalingGates
         store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.Tool, "call", "tc-1"));
         store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.ToolResult, "call-result", "tc-1"));
 
-        screen = projector.Project(store.State);
+        screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
 
         await Assert.That(screen.Transcript.RenderedLines[4].Id)
@@ -314,7 +314,7 @@ public sealed class ProjectHistoryScalingGates
         ImmutableArray<ChatLine> rewritten = store.State.Chat.Lines.SetItem(0, new ChatLine(ChatRole.User, "gamma"));
         store.Dispatch(new ChatAppMsg.HydrateSession("model-x", "prov-x", "code", rewritten));
 
-        screen = projector.Project(store.State);
+        screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
         await Assert.That(screen.Transcript.RenderedLines[0].Id)
             .IsEqualTo("msg:0")
@@ -326,7 +326,7 @@ public sealed class ProjectHistoryScalingGates
         // Appends after the rebuild extend the FRESH map.
         store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "gamma"));
         store.Dispatch(new ChatAppMsg.AppendLine(ChatRole.User, "appended-after-rebuild"));
-        screen = projector.Project(store.State);
+        screen = projector.Project(store.State, store.Revision);
         await AssertIdsFollowFirstEqualWins(store.State, screen);
         await Assert.That(screen.Transcript.RenderedLines[0].Id)
             .IsEqualTo("msg:0")

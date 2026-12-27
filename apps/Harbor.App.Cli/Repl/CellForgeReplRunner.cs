@@ -152,11 +152,11 @@ internal sealed class CellForgeReplRunner(
     /// <summary>TEA accumulator (epic C): every agent event is dual-written here
     /// alongside the bridge. Nothing paints from it yet (status does in step 3) —
     /// it only accumulates Lines/Cost/Status so projection has real state later.</summary>
-    internal readonly UiStore _replStore = CreateReplStore();
+    internal readonly UiStore<UiState, AppMsg, TuiEffect> _replStore = CreateReplStore();
 
-    private static UiStore CreateReplStore()
+    private static UiStore<UiState, AppMsg, TuiEffect> CreateReplStore()
     {
-        var store = new UiStore();
+        var store = ChatAppReducer.CreateStore();
         store.DamageAll(); // cold start paints the whole screen (old flag defaulted true)
         return store;
     }
@@ -236,7 +236,7 @@ internal sealed class CellForgeReplRunner(
     }
 
     ChatScreenBridge IReplHost.Bridge => screens.Bridge;
-    UiStore IReplHost.Store => _replStore;
+    UiStore<UiState, AppMsg, TuiEffect> IReplHost.Store => _replStore;
     UpdateService IUpdateHost.Update => Update;
     CommandPaletteView IReplHost.Palette => _palette;
     StatusViewModel IReplHost.Status => _status;

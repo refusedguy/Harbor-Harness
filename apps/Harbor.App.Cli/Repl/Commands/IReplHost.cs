@@ -24,7 +24,7 @@ internal interface IReplHost
     IAgent Agent { get; }
     Session SessionModel { get; set; }
     ChatScreenBridge Bridge { get; }
-    UiStore Store { get; }
+    UiStore<UiState, AppMsg, TuiEffect> Store { get; }
     CommandPaletteView Palette { get; }
     StatusViewModel Status { get; }
     ChatScreen Screen { get; }

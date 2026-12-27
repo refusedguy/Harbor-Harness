@@ -59,7 +59,7 @@ public class StorePathSkipsMarkdownParseTests
         long parses;
         try
         {
-            var store = new UiStore();
+            var store = ChatAppReducer.CreateStore();
             var projector = new DefaultUiProjector();
             var partial = AssistantMessage.Empty("s", "m");
             store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageStart(partial)));
@@ -68,11 +68,11 @@ public class StorePathSkipsMarkdownParseTests
             for (int i = 0; i < DeltaCount; i++)
             {
                 store.Dispatch(new ChatAppMsg.Agent(TestEvents.TextDeltaUpdate("m", chunk, partial)));
-                _ = projector.Project(store.State);
+                _ = projector.Project(store.State, store.Revision);
             }
 
             store.Dispatch(new ChatAppMsg.Agent(TestEvents.MessageEnd(partial)));
-            _ = projector.Project(store.State);
+            _ = projector.Project(store.State, store.Revision);
 
             parses = UiStageCounters.MarkdownParses;
             materializations = UiStageCounters.Materializations;

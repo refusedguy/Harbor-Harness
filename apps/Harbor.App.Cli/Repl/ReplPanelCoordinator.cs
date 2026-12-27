@@ -262,7 +262,7 @@ internal sealed class ReplPanelCoordinator(
         + UiSettings.ToWire(settings.PanelSide) + ":"
         + settings.PanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-    private void OnReplStoreChanged(object? sender, UiStateChangedEventArgs e) => SyncPanelDock();
+    private void OnReplStoreChanged(object? sender, UiStoreChangedEventArgs<UiState> e) => SyncPanelDock();
 
     /// <summary>
     /// Re-runs panel docking when the viewport or shell layout changed; the
