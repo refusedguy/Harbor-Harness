@@ -48,7 +48,7 @@ public class ShellSidebarAllocationTests
 
     private static long Measure(Action action, int iterations)
     {
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < 2_000; i++)
         {
             action();
         }
@@ -79,7 +79,7 @@ public class ShellSidebarAllocationTests
             layout.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, sidebar, header, config);
             _ = layout.HitTest(rect, ShellSidebarDisplayMode.Expanded, sidebar, 4, 4, config.ShowHints, config.Side);
             _ = layout.HitTest(rect, ShellSidebarDisplayMode.Expanded, sidebar, 2, 1, config.ShowHints, config.Side);
-        }, 200);
+        }, 2_000);
         await Assert.That(expanded).IsEqualTo(0)
             .Because("the expanded sidebar plan is cached by state/rect/showHints; steady paint and hit-test must not allocate");
 
@@ -89,7 +89,7 @@ public class ShellSidebarAllocationTests
             layout.Paint(buffer, headerRect, ShellSidebarDisplayMode.Header, ShellSidebarState.Empty, headerOnly, config);
             _ = layout.HitTestHeader(headerRect, headerOnly, 16, 0);
             _ = layout.HitTestHeader(headerRect, headerOnly, 120, 0);
-        }, 200);
+        }, 2_000);
         await Assert.That(headerBytes).IsEqualTo(0)
             .Because("header segments are cached by snapshot reference; steady paint and hit-test must not allocate");
 
@@ -99,7 +99,7 @@ public class ShellSidebarAllocationTests
         {
             layout.Paint(buffer, railRect, ShellSidebarDisplayMode.Rail, rail, headerOnly, config);
             _ = layout.HitTest(railRect, ShellSidebarDisplayMode.Rail, rail, 2, 4, config.ShowHints, config.Side);
-        }, 200);
+        }, 2_000);
         await Assert.That(railBytes).IsEqualTo(0)
             .Because("rail paint/hit reads static glyph tables only; steady calls must not allocate");
     }
@@ -124,7 +124,7 @@ public class ShellSidebarAllocationTests
             panel.Paint(buffer);
             _ = panel.HitTestShell(4, 4, showHints: true, side: SidebarSide.Left);
             _ = panel.HitTestShellHeader(16, 0);
-        }, 200);
+        }, 2_000);
         await Assert.That(bytes).IsEqualTo(0)
             .Because("SideBarPanel owns one layout instance so its paint and hit paths share the cached plan");
     }

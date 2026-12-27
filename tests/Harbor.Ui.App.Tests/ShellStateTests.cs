@@ -143,7 +143,11 @@ public sealed class ShellStateTests
     [Test]
     public async Task Reducer_IsNoOpForUnchangedState()
     {
-        ShellUiState state = ShellUiState.Empty with { Config = ShellChromeConfig.Default };
+        ShellUiState state = ShellUiState.Empty with
+        {
+            Config = ShellChromeConfig.Default,
+            LastMode = SidebarMode.Always,
+        };
         ShellUiState same = Step(state, new ShellMsg.SyncConfig(ShellChromeConfig.Default));
         await Assert.That(ReferenceEquals(same, state)).IsTrue();
 
@@ -193,6 +197,7 @@ public sealed class ShellStateTests
             Now: now,
             ListedSessions: [first, second],
             ActiveSessionId: SessionId.Create("s1"),
+            SidebarSessionTitle: "Second",
             TabStrip: strip,
             AgentRunning: true,
             AwaitingApproval: false,
@@ -250,6 +255,7 @@ public sealed class ShellStateTests
                 new SessionInfo(SessionId.Create("s2"), "", now.AddDays(-1), now.AddMinutes(-30), "unread"),
                 new SessionInfo(SessionId.Create("sub"), "Subagent", now, now, "idle", IsSubagent: true)),
             ActiveSessionId: SessionId.Create("s1"),
+            SidebarSessionTitle: "Stored",
             TabStrip: new TabStripState
             {
                 Tabs = ImmutableArray.Create(new SessionTab(SessionId.Create("s2"), "Stored two")),
