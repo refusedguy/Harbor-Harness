@@ -114,7 +114,9 @@ public sealed class DemoGifTriggerSurfaceTests
     private static readonly string[] PreFixUncoveredInputs =
     [
         "demo/install-toolchain.sh",
+        "demo/prepare-storyboards.sh",
         "demo/run-scene.sh",
+        "demo/storyboards.py",
         "demo/toolchain.lock",
         "tools/gates/demo-repro/main.go",
     ];

@@ -183,3 +183,4 @@ jscpd-report.json
 # runner asks for the same report so that the two commands agree. It is a
 # diagnostic, never a baseline: the committed one is tools/test-dup-baseline.json.
 test-dup-groups.json
+assets/demo/storyboard/
