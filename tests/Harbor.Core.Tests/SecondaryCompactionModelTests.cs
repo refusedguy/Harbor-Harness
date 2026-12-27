@@ -114,6 +114,84 @@ public class SecondaryCompactionModelTests : CompactionTestBase
     }
 
     [Test]
+    public async Task CompactAsync_SecondaryResolved_CachesPairAcrossCompactions()
+    {
+        var primary = new CapturingLlmClient("primary summary", [PrimaryModel]);
+        var cheap = new CapturingLlmClient("cheap summary", [CheapModel]);
+        var svc = CreateService(primary, "cheap/cheap-model", extraProvider: ("cheap", cheap));
+
+        Result<CompactionResult> first =
+            await svc.CompactAsync("session-1", SixMessageHistory(), HugeWindow(PrimaryModel));
+        Result<CompactionResult> second =
+            await svc.CompactAsync("session-2", SixMessageHistory(), HugeWindow(PrimaryModel));
+
+        await Assert.That(first.IsSuccess && second.IsSuccess).IsTrue();
+        await Assert.That(cheap.Requests.Count).IsEqualTo(2);
+        await Assert.That(cheap.CatalogCalls).IsEqualTo(1)
+            .Because("a successful secondary resolution is cached for the service lifetime");
+        await Assert.That(primary.Requests.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task CompactAsync_SecondaryCatalogFailure_IsNotCached_NextCompactionRetries()
+    {
+        var primary = new CapturingLlmClient("primary summary", [PrimaryModel]);
+        var cheap = new CapturingLlmClient("cheap summary", [CheapModel], failFirstCatalog: true);
+        var log = new CapturingLogger<CompactionService>();
+        var svc = CreateService(
+            primary, "cheap/cheap-model", extraProvider: ("cheap", cheap), logger: log);
+
+        Result<CompactionResult> first =
+            await svc.CompactAsync("session-1", SixMessageHistory(), HugeWindow(PrimaryModel));
+        Result<CompactionResult> second =
+            await svc.CompactAsync("session-2", SixMessageHistory(), HugeWindow(PrimaryModel));
+
+        await Assert.That(first.IsSuccess && second.IsSuccess).IsTrue();
+        await Assert.That(((AssistantMessage)first.Value.SummaryMessage).Model).IsEqualTo("test-model");
+        await Assert.That(((AssistantMessage)second.Value.SummaryMessage).Model).IsEqualTo("cheap-model");
+        await Assert.That(cheap.CatalogCalls).IsEqualTo(2)
+            .Because("a failed resolution must not pin the primary fallback for the service lifetime");
+        await Assert.That(log.Warnings.Count).IsEqualTo(1)
+            .Because("only the unresolved first attempt logs the fallback warning");
+    }
+
+    [Test]
+    public async Task CompactAsync_SecondaryModelMissingFromCatalog_FallsBackAndLogsWarning()
+    {
+        var primary = new CapturingLlmClient("primary summary", [PrimaryModel]);
+        var cheap = new CapturingLlmClient("cheap summary", [CheapModel]);
+        var log = new CapturingLogger<CompactionService>();
+        var svc = CreateService(
+            primary, "cheap/missing-model", extraProvider: ("cheap", cheap), logger: log);
+
+        Result<CompactionResult> result =
+            await svc.CompactAsync("session-1", SixMessageHistory(), HugeWindow(PrimaryModel));
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(((AssistantMessage)result.Value.SummaryMessage).Model).IsEqualTo("test-model");
+        await Assert.That(log.Warnings.Any(
+            w => w.Contains("could not be resolved") && w.Contains("test-model"))).IsTrue();
+        await Assert.That(log.MessagesFor(1)).Contains("could not be resolved");
+    }
+
+    [Test]
+    public async Task CompactAsync_SecondaryModelIdCaseMismatch_FallsBackToPrimary()
+    {
+        var primary = new CapturingLlmClient("primary summary", [PrimaryModel]);
+        var cheap = new CapturingLlmClient("cheap summary", [CheapModel]);
+        var log = new CapturingLogger<CompactionService>();
+        var svc = CreateService(
+            primary, "cheap/CHEAP-MODEL", extraProvider: ("cheap", cheap), logger: log);
+
+        Result<CompactionResult> result =
+            await svc.CompactAsync("session-1", SixMessageHistory(), HugeWindow(PrimaryModel));
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(((AssistantMessage)result.Value.SummaryMessage).Model).IsEqualTo("test-model");
+        await Assert.That(log.Warnings.Any(w => w.Contains("could not be resolved"))).IsTrue();
+    }
+
+    [Test]
     public async Task Constructor_SecondaryInvalid_LogsWarningWithInvalidValueAndReason()
     {
         // #1582: the parse error used to be swallowed — the feature switched off
@@ -125,6 +203,7 @@ public class SecondaryCompactionModelTests : CompactionTestBase
 
         await Assert.That(log.Messages.Any(
             m => m.Contains("no-slash-here") && m.Contains("Invalid model reference"))).IsTrue();
+        await Assert.That(log.MessagesFor(7)).Contains("no-slash-here");
     }
 
     [Test]

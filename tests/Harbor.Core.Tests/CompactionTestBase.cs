@@ -138,9 +138,16 @@ public abstract class CompactionTestBase
     }
 
     /// <summary>Capturing client bound to a fixed provider id and catalog.</summary>
-    protected sealed class CapturingLlmClient(string summary, ModelInfo[] catalog) : ILlmClient
+    protected sealed class CapturingLlmClient(
+        string summary,
+        ModelInfo[] catalog,
+        bool failFirstCatalog = false) : ILlmClient
     {
+        private int _catalogCalls;
+
         public List<LlmRequest> Requests { get; } = [];
+
+        public int CatalogCalls => Volatile.Read(ref _catalogCalls);
 
         public ProviderId ProviderId { get; init; } = ProviderId.Create("test");
 
@@ -155,6 +162,14 @@ public abstract class CompactionTestBase
         }
 
         public Task<Result<IReadOnlyList<ModelInfo>>> GetModelsAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>(catalog));
+        {
+            int call = Interlocked.Increment(ref _catalogCalls);
+            if (failFirstCatalog && call == 1)
+            {
+                return Task.FromResult(Result.Failure<IReadOnlyList<ModelInfo>>("catalog outage"));
+            }
+
+            return Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>(catalog));
+        }
     }
 }
