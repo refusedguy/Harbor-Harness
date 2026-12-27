@@ -111,7 +111,7 @@ namespace Harbor.Application.Sessions;
 ///         environment section renders the MODEL's provider; this key used to
 ///         hold the AGENT's. They agree in-tree because the model is resolved
 ///         <i>through</i> the agent's provider —
-///         <c>TurnRunner.ResolveModelAsync</c> parses <c>agent.ProviderId</c>,
+///         <c>TurnModelResolver.ResolveModelAsync</c> parses <c>agent.ProviderId</c>,
 ///         fetches that provider's catalog and picks the entry whose id is
 ///         <c>agent.Model</c> — and every catalog stamps
 ///         <c>ModelInfo.ProviderId</c> with the fetching provider's own registry
