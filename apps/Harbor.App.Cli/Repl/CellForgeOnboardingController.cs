@@ -47,13 +47,10 @@ internal sealed class CellForgeOnboardingController
             if (host is Harbor.App.Cli.Repl.CellForgeReplRunner runner && runner.SettingsClient is { } settings)
             {
                 var status = await settings.GetAuthStatusAsync(ct).ConfigureAwait(false);
+                statuses = status.IsSuccess ? status.Value : null;
                 if (status.IsFailure)
                 {
                     _host.Bridge.AppendSystemLine($"! Could not read provider auth status: {status.Error}");
-                }
-                else
-                {
-                    statuses = status.Value;
                 }
             }
 

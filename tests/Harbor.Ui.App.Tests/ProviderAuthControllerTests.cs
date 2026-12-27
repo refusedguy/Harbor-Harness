@@ -140,7 +140,7 @@ public sealed class ProviderAuthControllerTests
             new ProviderAuthProvider("kilocode", "Kilocode", "Gateway", true),
             Keyed("openrouter"),
             new ProviderAuthProvider("groq", "Groq", "Fast inference", true),
-            new ProviderAuthProvider("saved", "Saved", "Configured provider", true, hasKey: true),
+            new ProviderAuthProvider("saved", "Saved", "Configured provider", true, HasKey: true),
             Local(),
         ];
         controller.Show(queryProviders);
