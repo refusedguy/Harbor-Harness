@@ -420,7 +420,7 @@ internal sealed class ReplRunner
                 PanelSessions = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
                 SettingsClient = _rendererHost.GetService<Harbor.Ipc.IHarborSettingsClient>()
                     ?? _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
-                CatalogClient = _rendererHost.GetService<IHarborClient>()
+                CatalogClient = (IHarborCatalogClient?)_rendererHost.GetService<IHarborClient>()
                     ?? new ProviderRegistryCatalogClient(_providers, _agentRegistry),
             },
             screens,

@@ -231,7 +231,8 @@ internal sealed class CellForgeReplRunner(
     internal Harbor.Ui.App.Client.HarborClientHost? ClientHost => optional.ClientHost;
 
     /// <summary>Catalog role client for renderer-neutral UI controllers (model picker).</summary>
-    internal IHarborCatalogClient? CatalogClient => optional.ClientHost?.Client ?? optional.CatalogClient;
+    internal IHarborCatalogClient? CatalogClient =>
+        (IHarborCatalogClient?)optional.ClientHost?.Client ?? optional.CatalogClient;
 
     private ReplThemeController? _theme;
 
