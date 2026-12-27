@@ -12,6 +12,7 @@ using Harbor.Ipc.Client;
 using Harbor.Ipc.InProcess;
 using Harbor.Ipc.Operations;
 using Harbor.Ipc.Server;
+using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
