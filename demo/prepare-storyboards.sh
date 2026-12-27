@@ -47,7 +47,8 @@ for scene in "${SCENES[@]}"; do
   python3 - "$OUT_DIR/$scene.json" "$tmp/$scene.dry.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
-data["grid"] = True
+data["cellGrid"] = True
+data["grid"] = False
 json.dump(data, open(sys.argv[2], "w", encoding="utf-8"))
 PY
   HARBOR_LOGLEVEL=Warning "$CLI" ui-debug "$tmp/$scene.dry.json" \

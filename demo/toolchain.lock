@@ -123,6 +123,7 @@ DEMO_CELLFORGE_STEP_MS=250
 DEMO_PLAYBACK_HOLD_MS=150
 DEMO_MOTION_HOLD_MS=600
 DEMO_START_HOLD_MS=4000
+DEMO_STORY_LINGER_MS=30000
 
 # Trailing Sleep of the longest tape (hero). Each tape sleeps long enough for
 # its own storyboard to paint the final frame; the CLI keeps the alternate

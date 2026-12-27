@@ -22,6 +22,7 @@ sure VHS samples every painted screen; they never affect the GIF timing.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -600,24 +601,47 @@ def main() -> int:
     story = build(args.scene, args.compat_installed)
     holds = story.holds
     if args.snapshots:
-        rows = Path(args.snapshots).read_text(encoding="utf-8").splitlines()
-        if len(rows) != len(holds):
-            raise SystemExit(
-                f"storyboards: dry render produced {len(rows)} frames but the storyboard paints {len(holds)}"
-            )
         coalesced: list[int] = []
         previous: str | None = None
-        for index, line in enumerate(rows):
-            snapshot = json.loads(line)
-            grid = snapshot.get("grid")
-            if not grid:
-                raise SystemExit("storyboards: dry snapshots need grid=true")
-            key = "\n".join(grid)
-            if key == previous and coalesced:
-                coalesced[-1] += holds[index]
-            else:
-                coalesced.append(holds[index])
-                previous = key
+        count = 0
+        with Path(args.snapshots).open(encoding="utf-8") as handle:
+            for index, line in enumerate(handle):
+                if not line.strip():
+                    continue
+                snapshot = json.loads(line)
+                cells = snapshot.get("cellGrid")
+                if cells:
+                    # Full visual state: rune + colours + attributes + width.
+                    visual = [
+                        (
+                            cell.get("x"),
+                            cell.get("y"),
+                            cell.get("rune"),
+                            cell.get("width"),
+                            cell.get("fg"),
+                            cell.get("bg"),
+                            cell.get("attrs"),
+                        )
+                        for cell in cells
+                    ]
+                    key = hashlib.sha256(
+                        json.dumps(visual, separators=(",", ":")).encode("utf-8")
+                    ).hexdigest()
+                else:
+                    grid = snapshot.get("grid")
+                    if not grid:
+                        raise SystemExit("storyboards: dry snapshots need cellGrid=true or grid=true")
+                    key = hashlib.sha256("\n".join(grid).encode("utf-8")).hexdigest()
+                if key == previous and coalesced:
+                    coalesced[-1] += holds[index]
+                else:
+                    coalesced.append(holds[index])
+                    previous = key
+                count += 1
+        if count != len(holds):
+            raise SystemExit(
+                f"storyboards: dry render produced {count} frames but the storyboard paints {len(holds)}"
+            )
         holds = coalesced
 
     Path(args.scenario).write_text(json.dumps(story.finish(), indent=2) + "\n", encoding="utf-8")

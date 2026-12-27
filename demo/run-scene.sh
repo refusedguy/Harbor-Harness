@@ -111,9 +111,10 @@ if [[ "$tui" == "cellforge" ]]; then
   [[ -f "$scenario" ]] || die "missing $scenario — run: demo/prepare-storyboards.sh $scene"
   [[ -f "$schedule" ]] || die "missing $schedule — run: demo/prepare-storyboards.sh $scene"
   # Keep the final frame in the alternate screen well past the tape's trailing
-  # Sleep: the restored shell prompt must never enter the recording.
+  # Sleep: the restored shell prompt must never enter the recording. The hold
+  # ends after the longest tape's Sleep, so VHS does not wait on the CLI.
   set +e
-  "$cli" ui-debug "$scenario" --present --hold "$playback_hold" --linger 90000
+  "$cli" ui-debug "$scenario" --present --hold "$playback_hold" --linger "${DEMO_STORY_LINGER_MS:-30000}"
   status=$?
   set -e
   if [[ $status -ne 0 ]]; then
