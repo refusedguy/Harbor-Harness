@@ -264,7 +264,7 @@ public class V071CompetitorUxTests
     public async Task ToolCardTracker_ExtractsEmbeddedEditDiff_AndSynthesizesWriteDiff()
     {
         var panel = new ChatTimelinePanel("chat", 80, 20);
-        var tracker = new ToolCardTracker(panel);
+        var tracker = new ToolCardTracker(panel, new InlineImageAdapter(panel));
         tracker.EnsureCard("e1", "edit", TestArgs.FromJson("{\"path\":\"src/App.cs\"}"));
         ToolResult editResult = ToolResult.Success(
             "Edited src/App.cs\nDiff (context):\n@@ -1,2 +1,2 @@\n-old line\n+new line\n context");

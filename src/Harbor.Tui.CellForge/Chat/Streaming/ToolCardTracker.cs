@@ -1,5 +1,3 @@
-using System.Buffers;
-using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Harbor.Abstractions.Events;
@@ -13,23 +11,26 @@ namespace Harbor.Tui.CellForge.Streaming;
 
 /// <summary>
 /// Tool-card lifecycle extracted from <see cref="ChatScreenBridge"/> (#172):
-/// live card tracking, completion with duration + unified diff, result image
-/// attachments, expand/collapse routing and args shaping. Render-thread only;
-/// the bridge owns the clock and mirrors the last frame tick into
-/// <see cref="NowMs"/>.
+/// owns tool-card, task-card and read-group state, completion with duration +
+/// unified diff, expand/collapse routing and image-card hand-off through
+/// <see cref="InlineImageAdapter"/>. Args shaping lives in
+/// <see cref="ToolArgsShaper"/> and diff extraction in
+/// <see cref="ToolDiffExtractor"/>; the bridge owns the clock and mirrors the
+/// last frame tick into <see cref="NowMs"/>. Render-thread only.
 /// </summary>
 internal sealed class ToolCardTracker
 {
     private readonly ChatTimelinePanel _panel;
+    private readonly InlineImageAdapter _images;
     private readonly Dictionary<string, ToolCard> _cards = new(StringComparer.Ordinal);
-    private readonly Queue<ChatScreenBridge.InlineImage> _pendingImages = new();
 
     /// <summary>Last frame-loop tick (mirrors the bridge clock).</summary>
     public long NowMs { get; set; }
 
-    public ToolCardTracker(ChatTimelinePanel panel)
+    public ToolCardTracker(ChatTimelinePanel panel, InlineImageAdapter images)
     {
         _panel = panel ?? throw new ArgumentNullException(nameof(panel));
+        _images = images ?? throw new ArgumentNullException(nameof(images));
     }
 
     private sealed class ToolCard
@@ -43,15 +44,6 @@ internal sealed class ToolCardTracker
 
     internal static bool IsTaskTool(string toolName) =>
         string.Equals(toolName, TaskToolName, StringComparison.Ordinal);
-
-    /// <summary>Shell tools collapse to the output tail (O11 #1180, opencode
-    /// <c>collapseShellOutput</c>): 2 lines for the command, tail for the
-    /// output via <c>collapseTail</c>. The card owns the geometry
-    /// (<see cref="Widgets.ToolCallBlock"/>) — this is the tracker-side
-    /// routing predicate so completion paths can tell a tail card apart from
-    /// a head card without reaching into the widget.</summary>
-    internal static bool IsShellCollapseTool(string toolName) =>
-        Widgets.ToolCallBlock.IsShellTool(toolName);
 
     private const int MaxTranscriptChars = 8000;
     private const int MaxTranscriptLines = 200;
@@ -102,7 +94,7 @@ internal sealed class ToolCardTracker
             return;
         }
 
-        ShapeArgs(args, out string summary, out string full);
+        ToolArgsShaper.ShapeArgs(args, out string summary, out string full);
         EnsureCard(id, toolName, summary, full, restampStarted);
     }
 
@@ -274,7 +266,7 @@ internal sealed class ToolCardTracker
         // [UX5] #265: the task's own end composes the transcript + tally.
         if (_tasks.TryGetValue(e.ToolCallId, out var taskState))
         {
-            FinishTaskCard(e.ToolCallId, taskState, e.Result.Output, e.Result.IsError, duration: null, diffText: TryExtractDiff(e.Result));
+            FinishTaskCard(e.ToolCallId, taskState, e.Result.Output, e.Result.IsError, duration: null, diffText: ToolDiffExtractor.TryExtractDiff(e.Result));
             return;
         }
 
@@ -285,10 +277,10 @@ internal sealed class ToolCardTracker
 
         long startedAt = card.StartedMs > long.MinValue ? card.StartedMs : NowMs;
         long durationMs = Math.Max(0, NowMs - startedAt);
-        _ = TryExtractDiffParts(e.Result, out string? diffHeader, out string? diffText);
+        _ = ToolDiffExtractor.TryExtractDiffParts(e.Result, out string? diffHeader, out string? diffText);
         if (diffText is null
             && string.Equals(card.Block.Info.ToolName, WellKnownTools.Write, StringComparison.Ordinal)
-            && TrySynthesizeWriteDiff(card.Block.Info, e.Result.Output, out diffHeader, out diffText))
+            && ToolDiffExtractor.TrySynthesizeWriteDiff(card.Block.Info, e.Result.Output, out diffHeader, out diffText))
         {
             // Write has no diff in its output; the args carry the new content.
         }
@@ -308,7 +300,7 @@ internal sealed class ToolCardTracker
             {
                 if (MimeTypes.IsImage(att.MimeType))
                 {
-                    AppendImageCard(att.Path, att.MimeType, att.Data.Length, att.Data);
+                    _images.AppendImageCard(att.Path, att.MimeType, att.Data.Length, att.Data);
                 }
             }
         }
@@ -320,27 +312,6 @@ internal sealed class ToolCardTracker
         _panel.Timeline.MarkDirty(card.Block);
         _panel.Timeline.MarkViewportWide();
     }
-
-    public void AppendImageCard(string path, string mime, long sizeBytes, byte[]? data)
-    {
-        // #387: sample the timeline's inline-image capability at construction so
-        // the block reserves graphic height only when it will actually draw one.
-        // A text-only session (pipes, CI, tmux/screen) then reserves the
-        // two-line card exactly as before — no hole in the feed.
-        bool graphics = _panel.Timeline.InlineImages is { Enabled: true };
-        _panel.Timeline.Append(new ImageBlock(path, mime, sizeBytes, data, graphics));
-        if (data is { Length: > 0 })
-        {
-            // Inline-image hand-off (osc-sprint §1337): the host frame loop
-            // drains payloads and emits them through the terminal backend —
-            // the tracker itself never touches I/O.
-            _pendingImages.Enqueue(new ChatScreenBridge.InlineImage(path, mime, data));
-        }
-    }
-
-    /// <summary>Dequeues the next image attachment awaiting inline emission
-    /// (kitty APC / OSC 1337 per terminal capability); false when drained.</summary>
-    public bool TryTakePendingImage(out ChatScreenBridge.InlineImage image) => _pendingImages.TryDequeue(out image!);
 
     // ── Task cards ([UX5] #265) ────────────────────────────────────────────
 
@@ -630,319 +601,6 @@ internal sealed class ToolCardTracker
     private static string ShortId(string sessionId) =>
         sessionId.Length <= 8 ? sessionId : sessionId[..8];
 
-    /// <summary>Typed-ish diff extraction (widgets §5): tools that attach a
-    /// unified diff in Metadata win; otherwise a raw diff-shaped Output is
-    /// used verbatim, then the embedded Edit/Patch diff blocks are normalized.</summary>
-    internal static string? TryExtractDiff(ToolResult result) =>
-        TryExtractDiffParts(result, out _, out string? diff) ? diff : null;
-
-    internal static bool TryExtractDiffParts(ToolResult result, out string? header, out string? diff)
-    {
-        header = null;
-        diff = null;
-        if (result.Metadata is string meta && UnifiedDiffParser.LooksLikeDiff(meta))
-        {
-            diff = meta;
-            return true;
-        }
-
-        string output = result.Output ?? string.Empty;
-        if (UnifiedDiffParser.LooksLikeDiff(output))
-        {
-            diff = output;
-            return true;
-        }
-
-        return TrySplitEmbeddedDiff(output, out header, out diff);
-    }
-
-    private static bool TrySplitEmbeddedDiff(string output, out string? header, out string? diff)
-    {
-        header = null;
-        diff = null;
-        if (string.IsNullOrEmpty(output))
-        {
-            return false;
-        }
-
-        string marker = "Diff (context):";
-        int markerIndex = output.IndexOf(marker, StringComparison.Ordinal);
-        if (markerIndex < 0)
-        {
-            marker = "Patch preview:";
-            markerIndex = output.IndexOf(marker, StringComparison.Ordinal);
-        }
-
-        if (markerIndex < 0)
-        {
-            return false;
-        }
-
-        int bodyStart = markerIndex + marker.Length;
-        int markerLineEnd = output.IndexOf('\n', bodyStart);
-        string head = (markerLineEnd < 0 ? output : output[..markerLineEnd]).TrimEnd();
-        header = head.Length > 0 ? head : null;
-        if (markerLineEnd < 0)
-        {
-            return false;
-        }
-
-        var body = new StringBuilder();
-        bool hasHunk = false;
-        int contextCount = 0;
-        int addCount = 0;
-        int deleteCount = 0;
-        ReadOnlySpan<char> rest = output.AsSpan(markerLineEnd + 1);
-        while (!rest.IsEmpty)
-        {
-            int nl = rest.IndexOf('\n');
-            ReadOnlySpan<char> rawLine = nl < 0 ? rest : rest[..nl];
-            rest = nl < 0 ? default : rest[(nl + 1)..];
-            if (!rawLine.IsEmpty && rawLine[^1] == '\r')
-            {
-                rawLine = rawLine[..^1];
-            }
-
-            if (rawLine.IsEmpty)
-            {
-                continue;
-            }
-
-            if (rawLine.StartsWith("@@", StringComparison.Ordinal))
-            {
-                hasHunk = true;
-                body.Append(rawLine).Append('\n');
-                continue;
-            }
-
-            if (rawLine.StartsWith("  ", StringComparison.Ordinal))
-            {
-                contextCount++;
-                body.Append(' ').Append(rawLine[2..]).Append('\n');
-            }
-            else if (rawLine.StartsWith("- ", StringComparison.Ordinal))
-            {
-                deleteCount++;
-                body.Append('-').Append(rawLine[2..]).Append('\n');
-            }
-            else if (rawLine.StartsWith("+ ", StringComparison.Ordinal))
-            {
-                addCount++;
-                body.Append('+').Append(rawLine[2..]).Append('\n');
-            }
-            else if (rawLine[0] is ' ' or '-' or '+')
-            {
-                char sign = rawLine[0];
-                if (sign == ' ')
-                {
-                    contextCount++;
-                }
-                else if (sign == '-')
-                {
-                    deleteCount++;
-                }
-                else
-                {
-                    addCount++;
-                }
-
-                body.Append(rawLine).Append('\n');
-            }
-            else
-            {
-                break;
-            }
-        }
-
-        if (body.Length == 0)
-        {
-            return false;
-        }
-
-        string text = body.ToString().TrimEnd('\n');
-        if (!hasHunk)
-        {
-            int oldCount = contextCount + deleteCount;
-            int newCount = contextCount + addCount;
-            text = $"@@ -1,{oldCount} +1,{newCount} @@\n" + text;
-        }
-
-        diff = text;
-        return true;
-    }
-
-    private static bool TrySynthesizeWriteDiff(
-        ToolCallInfo info, string output, out string? header, out string? diff)
-    {
-        header = null;
-        diff = null;
-        if (string.IsNullOrWhiteSpace(info.ArgsFull) || info.ArgsFull[0] != '{')
-        {
-            return false;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(info.ArgsFull);
-            JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("content", out JsonElement contentElement)
-                || contentElement.ValueKind != JsonValueKind.String
-                || contentElement.GetString() is not { Length: > 0 } content)
-            {
-                return false;
-            }
-
-            string path = root.TryGetProperty("path", out JsonElement pathElement)
-                && pathElement.ValueKind == JsonValueKind.String
-                ? pathElement.GetString() ?? "file"
-                : info.FilePath ?? "file";
-            string normalizedPath = path.Replace('\\', '/');
-            int lineCount = 0;
-            for (int i = 0; i < content.Length; i++)
-            {
-                if (content[i] == '\n')
-                {
-                    lineCount++;
-                }
-            }
-
-            lineCount++;
-            if (content.EndsWith('\n'))
-            {
-                lineCount--;
-            }
-
-            if (lineCount <= 0)
-            {
-                return false;
-            }
-
-            var builder = new StringBuilder();
-            builder.Append("--- /dev/null\n+++ b/").Append(normalizedPath).Append('\n');
-            builder.Append("@@ -0,0 +1,")
-                .Append(lineCount.ToString(CultureInfo.InvariantCulture))
-                .Append(" @@\n");
-            ReadOnlySpan<char> rest = content.AsSpan();
-            while (!rest.IsEmpty)
-            {
-                int nl = rest.IndexOf('\n');
-                ReadOnlySpan<char> line = nl < 0 ? rest : rest[..nl];
-                rest = nl < 0 ? default : rest[(nl + 1)..];
-                if (!line.IsEmpty && line[^1] == '\r')
-                {
-                    line = line[..^1];
-                }
-
-                builder.Append('+').Append(line).Append('\n');
-            }
-
-            header = output?.TrimEnd();
-            diff = builder.ToString().TrimEnd('\n');
-            return true;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-    }
-
-    internal static string Summarize(JsonElement args)
-    {
-        ShapeArgs(args, out string summary, out _);
-        return summary;
-    }
-
-    /// <summary>Complete single-line args payload for the expanded card row (bounded for eviction accounting).</summary>
-    internal static string FullArgs(JsonElement args)
-    {
-        ShapeArgs(args, out _, out string full);
-        return full;
-    }
-
-    /// <summary>Args-shape caps (summary line vs expanded payload).</summary>
-    private const int SummaryCap = 48;
-    private const int FullArgsCap = 2000;
-
-    /// <summary>Fused per-tool-start args shaping: one <c>GetRawText</c>
-    /// materialization feeds both the header summary and the expanded payload.
-    /// The previous shape called <c>GetRawText</c> twice (once per helper) plus
-    /// up to three <c>Replace</c> temporaries per tool-call start event; this
-    /// is one raw string plus one single-pass result per output. The transform
-    /// is an exact port of the old chain — <c>'\n' → ' '</c>, one
-    /// non-overlapping <c>"  " → " "</c> pass for the summary, truncate at
-    /// <c>cap - 1</c> plus <c>"…"</c> — so card text is byte-identical.</summary>
-    internal static void ShapeArgs(JsonElement args, out string summary, out string full)
-    {
-        if (args.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array))
-        {
-            summary = string.Empty;
-            full = string.Empty;
-            return;
-        }
-
-        string raw = args.GetRawText();
-        ReadOnlySpan<char> span = raw.AsSpan();
-        full = SingleLine(span, collapseDoubleSpaces: false, cap: FullArgsCap, clean: raw);
-        summary = SingleLine(span, collapseDoubleSpaces: true, cap: SummaryCap, clean: raw);
-    }
-
-    /// <summary>Single-pass single-line projection of <paramref name="span"/>
-    /// with no intermediate strings. When nothing needs rewriting and the text
-    /// fits, <paramref name="clean"/> (the already-materialized raw) is
-    /// returned as-is — zero further allocation.</summary>
-    private static string SingleLine(ReadOnlySpan<char> span, bool collapseDoubleSpaces, int cap, string clean)
-    {
-        int dirty = -1;
-        for (int i = 0; i < span.Length; i++)
-        {
-            char c = span[i];
-            if (c == '\n'
-                || (collapseDoubleSpaces && c == ' ' && i + 1 < span.Length && span[i + 1] == ' '))
-            {
-                dirty = i;
-                break;
-            }
-        }
-
-        if (dirty < 0)
-        {
-            return span.Length <= cap ? clean : clean[..(cap - 1)] + "…";
-        }
-
-        char[] buf = ArrayPool<char>.Shared.Rent(cap);
-        try
-        {
-            int n = 0;
-            char prev = '\0';
-            bool justCollapsed = false;
-            for (int i = 0; i < span.Length; i++)
-            {
-                char c = span[i] == '\n' ? ' ' : span[i];
-                if (collapseDoubleSpaces && c == ' ' && prev == ' ' && !justCollapsed)
-                {
-                    justCollapsed = true;
-                    continue;
-                }
-
-                justCollapsed = false;
-                if (n >= cap - 1)
-                {
-                    return new string(buf.AsSpan(0, n)) + "…";
-                }
-
-                buf[n++] = c;
-                prev = c;
-            }
-
-            return new string(buf.AsSpan(0, n));
-        }
-        finally
-        {
-            ArrayPool<char>.Shared.Return(buf);
-        }
-    }
-
     /// <summary>
     /// Toggles the expanded state of one tool card by id (feed Enter path).
     /// Returns false when no card carries <paramref name="toolCallId"/>.
@@ -1163,6 +821,4 @@ internal sealed class ToolCardTracker
         return false;
     }
 
-    internal void QueuePendingImage(string path, string mime, byte[] data) =>
-        _pendingImages.Enqueue(new ChatScreenBridge.InlineImage(path, mime, data));
 }

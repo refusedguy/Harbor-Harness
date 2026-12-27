@@ -7,7 +7,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// no check of its own.
 ///
 /// <para>Why this is the parser's problem and not the format check's. The
-/// input is not ours. <c>ToolCardTracker.TryExtractDiff</c> hands
+/// input is not ours. <c>ToolDiffExtractor.TryExtractDiff</c> hands
 /// <c>UnifiedDiffParser.Parse</c> <em>any</em> tool result whose first line
 /// starts with <c>"--- "</c>, <c>"@@ -"</c> or <c>"diff --git"</c>, and an
 /// MCP server's resource or prompt body reaches that gate verbatim

@@ -969,16 +969,17 @@ public sealed class ExhaustiveUnionSwitchRule
             .Because("the scan found no switches over any registered union; the arm matchers or the "
                    + "roots are wrong");
 
-        // The site #575 is about, asserted by name: ChatScreenBridge's switch
-        // over AgentEvent. It is the canonical renderer's 21-arm switch and it
-        // carries no wildcard arm — which is precisely why the missing
-        // CompactionFailedEvent arm was invisible for the whole life of the event.
+        // The site #575 is about, asserted by name: the bridge's AgentEvent
+        // switch now lives in AgentEventVisitor.Accept. It is the canonical
+        // renderer's 17-arm switch and it carries no wildcard arm — which is
+        // precisely why the missing CompactionFailedEvent arm was invisible for
+        // the whole life of the event.
         bool foundBridge = sites.Any(s =>
-            s.File.EndsWith("ChatScreenBridge.cs", StringComparison.Ordinal)
+            s.File.EndsWith("AgentEventVisitor.cs", StringComparison.Ordinal)
             && s.UnionName == "AgentEvent");
 
         await Assert.That(foundBridge).IsTrue()
-            .Because("the scan must find ChatScreenBridge's AgentEvent switch — the one #575 was "
+            .Because("the scan must find the bridge's AgentEvent switch — the one #575 was "
                    + "filed against. If it cannot, the scan is not reaching src/Harbor.Tui.CellForge");
     }
 

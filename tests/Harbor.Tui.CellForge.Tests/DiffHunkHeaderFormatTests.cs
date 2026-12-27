@@ -6,7 +6,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///
 /// <para>Where the text comes from. <c>UnifiedDiffParser.Parse</c> is not fed
 /// by Harbor's own diff engine. Its one production caller,
-/// <c>ToolCardTracker.TryExtractDiff</c>, hands it <em>any</em> tool result
+/// <c>ToolDiffExtractor.TryExtractDiff</c>, hands it <em>any</em> tool result
 /// whose first line starts with <c>"--- "</c>, <c>"@@ -"</c> or
 /// <c>"diff --git"</c> — that three-prefix shape check is the entire gate.
 /// Tool output in Harbor includes text this process did not author: an MCP
