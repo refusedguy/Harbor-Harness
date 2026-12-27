@@ -8,6 +8,7 @@ using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Raster.Welcome.Scenes;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Welcome;
+using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using EngineRect = Harbor.Tui.CellForge.Rendering.Rect;
 
@@ -60,11 +61,17 @@ public sealed class WelcomeStagePanelTests
         long timeMs,
         bool reduced,
         ComposerController? composer = null,
-        CellFallbackMode mode = CellFallbackMode.HalfBlock)
+        CellFallbackMode mode = CellFallbackMode.HalfBlock,
+        WelcomeInputProjection? input = null)
     {
         var buffer = TestRender.Buffer(w, h);
         var frame = new WelcomeStageFrame(scene, timeMs, reduced, mode);
-        panel.PaintStage(buffer, new Rect(0, 0, w, h), frame, composer ?? new ComposerController());
+        panel.PaintStage(
+            buffer,
+            new Rect(0, 0, w, h),
+            frame,
+            composer ?? new ComposerController(),
+            input ?? WelcomeInputProjection.Default);
         return buffer;
     }
 
@@ -93,8 +100,8 @@ public sealed class WelcomeStagePanelTests
         foreach (WelcomeSceneId scene in Enum.GetValues<WelcomeSceneId>())
         {
             var panel = new WelcomeStagePanel();
-            panel.InputCard.ModelLine = "model-x";
-            ScreenBuffer buffer = PaintStage(panel, 120, 36, scene, 1000, reduced: false);
+            var input = WelcomeInputProjection.Default with { ModelLine = "model-x" };
+            ScreenBuffer buffer = PaintStage(panel, 120, 36, scene, 1000, reduced: false, input: input);
             await Assert.That(panel.Visible).IsTrue();
             await Assert.That(panel.LastSceneId).IsEqualTo(scene);
             arts.Add(GridDump.Cells(buffer));
@@ -109,10 +116,10 @@ public sealed class WelcomeStagePanelTests
         foreach ((int w, int h) in new[] { (80, 24), (120, 36), (160, 50) })
         {
             var panel = new WelcomeStagePanel();
-            panel.InputCard.ModelLine = "model-x · idle";
+            var input = WelcomeInputProjection.Default with { ModelLine = "model-x · idle" };
             var composer = new ComposerController();
             composer.Buffer.InsertText("hi");
-            ScreenBuffer buffer = PaintStage(panel, w, h, WelcomeSceneId.SealNightTide, 500, reduced: false, composer);
+            ScreenBuffer buffer = PaintStage(panel, w, h, WelcomeSceneId.SealNightTide, 500, reduced: false, composer, input: input);
             WelcomeOverlayLayout layout = panel.LastLayout;
             int left = layout.Card.X;
             int right = w - layout.Card.Right;
@@ -392,7 +399,7 @@ public sealed class WelcomeStagePanelTests
     public async Task SteadyPaint_SameFrame_IsAllocationFree()
     {
         var panel = new WelcomeStagePanel();
-        panel.InputCard.ModelLine = "model-x · idle";
+        var input = WelcomeInputProjection.Default with { ModelLine = "model-x · idle" };
         var composer = new ComposerController();
         composer.Buffer.InsertText("steady draft");
         var buffer = TestRender.Buffer(120, 36);
@@ -400,14 +407,14 @@ public sealed class WelcomeStagePanelTests
         var frame = new WelcomeStageFrame(WelcomeSceneId.SealNightTide, 2000, ReducedMotion: false);
         for (int i = 0; i < 12; i++)
         {
-            panel.PaintStage(buffer, area, frame, composer);
+            panel.PaintStage(buffer, area, frame, composer, input);
         }
 
         GC.WaitForPendingFinalizers();
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 40; i++)
         {
-            panel.PaintStage(buffer, area, frame, composer);
+            panel.PaintStage(buffer, area, frame, composer, input);
         }
 
         long after = GC.GetAllocatedBytesForCurrentThread();

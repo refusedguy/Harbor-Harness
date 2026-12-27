@@ -50,6 +50,7 @@ using Harbor.Registries.Providers;
 
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
+using Harbor.Ui.App.Welcome;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -227,6 +228,11 @@ internal sealed class CellForgeReplRunner(
 
     /// <summary>Owns welcome stage activation, transition, tiles and painted state.</summary>
     internal ReplWelcomePresenter Welcome => _welcome ??= new ReplWelcomePresenter(this);
+
+    private WelcomeController? _welcomeController;
+
+    /// <summary>Renderer-neutral welcome controller over the shared UI store (ADR-088 S12).</summary>
+    internal WelcomeController WelcomeController => _welcomeController ??= new WelcomeController(_replStore);
 
     private ReplFrameRenderer? _renderer;
 
@@ -469,9 +475,6 @@ internal sealed class CellForgeReplRunner(
     /// → OSC 1337, everything else keeps the text description card.</summary>
     internal readonly InlineImageKind _inlineImage = InlineImageProbe.Detect();
 
-    /// <summary>Test seam: when false the Welcome-to-workspace swap is immediate.</summary>
-    internal bool WelcomeTransitionEnabled { get; set; } = true;
-
     /// <summary>
     /// Fullscreen image zoom viewer (KILLER_FEATURES §2.7 Feature 12, issue
     /// #387). Seated on the z-stack by <c>Screen.SyncOverlays</c>; the host
@@ -482,20 +485,18 @@ internal sealed class CellForgeReplRunner(
 
     internal void EnableWelcomeSplash(string modelLine)
     {
-        WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
-        welcome.Enabled = true;
-        welcome.Banner = $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]";
-        welcome.ModelLine = modelLine;
-        welcome.Pack = SettingsFlow.ActivePanelPack;
-        welcome.Quips = SettingsFlow.Quips;
+        WelcomeController welcome = WelcomeController;
+        welcome.EnableSplash(
+            $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]",
+            modelLine);
         UiSettings current = SettingsFlow.Current;
-        welcome.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
-        welcome.Backdrop = current.WelcomeBackdrop;
+        WelcomeSplashPanel splash = Screen.Timeline.Welcome;
+        splash.Pack = SettingsFlow.ActivePanelPack;
+        splash.Quips = SettingsFlow.Quips;
+        splash.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
         WelcomeStagePanel stage = Screen.Timeline.Stage;
-        stage.InputCard.ModelLine = modelLine;
         stage.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
-        stage.SceneId = SettingsFlow.ResolvedWelcomeScene;
-        SettingsFlow.ApplyWelcomeStageLayers(current);
+        SettingsFlow.SyncWelcomeWidgets();
 
         _ = SettingsFlow.Quips.OnWelcome();
     }

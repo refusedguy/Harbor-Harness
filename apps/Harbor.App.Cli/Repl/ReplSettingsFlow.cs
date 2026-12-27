@@ -17,6 +17,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Welcome;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
@@ -62,8 +63,8 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
     /// <summary>Pack currently applied to the welcome stage and footer mascot.</summary>
     internal MascotPack ActivePanelPack => _activePanelPack;
 
-    /// <summary>Welcome scene resolved for this launch.</summary>
-    internal WelcomeSceneId ResolvedWelcomeScene { get; private set; } = WelcomeSceneId.BeaconHeart;
+    /// <summary>Welcome scene resolved for this launch (projected from the welcome slice).</summary>
+    internal WelcomeSceneId ResolvedWelcomeScene => WelcomeSceneIds.ToSceneId(host.WelcomeController.State.ResolvedScene);
 
     /// <summary>True when an explicit settings theme owns the palette.</summary>
     internal bool ThemePaletteApplied => _themePaletteApplied;
@@ -511,11 +512,11 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         host.Screen.Timeline.Welcome.Images = host.ScreenSession.Images;
         host.Screen.Timeline.Welcome.KittyMode = kittyMode;
         host.Screen.Timeline.Welcome.ArtStyle = MascotArtStyles.Parse(current.MascotStyle);
-        host.Screen.Timeline.Welcome.Backdrop = current.WelcomeBackdrop;
+        SyncWelcomeWidgets();
         host.Bridge.Quips = engine;
-        if (host.Screen.Timeline.Welcome.ModelLine.Length > 0)
+        if (host.WelcomeController.State.ModelLine.Length > 0)
         {
-            host.EnableWelcomeSplash(host.Screen.Timeline.Welcome.ModelLine);
+            host.EnableWelcomeSplash(host.WelcomeController.State.ModelLine);
         }
     }
 
@@ -534,30 +535,40 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
     }
 
     /// <summary>
-    /// Resolves the launch welcome scene and persists it as
-    /// <c>lastWelcomeScene</c> so the next launch avoids an immediate repeat.
+    ///     Folds welcome settings into the app slice, resolves the launch scene
+    ///     and persists it as <c>lastWelcomeScene</c> so the next launch avoids
+    ///     an immediate repeat.
     /// </summary>
-    internal void ResolveAndPersistWelcomeScene(UiSettings current)
+    internal void ResolveAndPersistWelcomeScene(UiSettings current, bool startup = false)
     {
         ArgumentNullException.ThrowIfNull(current);
+        WelcomeController welcome = host.WelcomeController;
+        welcome.ApplySettings(current, startup);
         using RandomNumberGenerator rng = RandomNumberGenerator.Create();
-        ResolvedWelcomeScene = WelcomeScenePicker.Resolve(current, explicitMascot: null, rng);
-        string wire = WelcomeSceneCatalog.ToWire(ResolvedWelcomeScene);
-        if (!string.Equals(wire, UiSettings.ParseLastWelcomeScene(current.LastWelcomeScene), StringComparison.Ordinal))
+        string? wire = welcome.ResolveScene(current, rng);
+        if (wire is not null)
         {
             _ = Controller.Update(current with { LastWelcomeScene = wire });
         }
 
-        ApplyWelcomeStageLayers(current);
-        host.Screen.Timeline.Stage.SceneId = ResolvedWelcomeScene;
+        SyncWelcomeWidgets();
         host.Screen.Timeline.Stage.InvalidateSceneCache();
     }
 
-    internal void ApplyWelcomeStageLayers(UiSettings current)
+    /// <summary>Projects welcome slice settings onto the legacy splash and stage widgets.</summary>
+    internal void SyncWelcomeWidgets()
     {
+        WelcomeUiState welcome = host.WelcomeController.State;
+        WelcomeSplashPanel splash = host.Screen.Timeline.Welcome;
+        splash.Enabled = welcome.SplashEnabled;
+        splash.Banner = welcome.Banner;
+        splash.ModelLine = welcome.ModelLine;
+        splash.Backdrop = welcome.Backdrop;
         WelcomeStagePanel stage = host.Screen.Timeline.Stage;
-        stage.SceneId = ResolvedWelcomeScene;
-        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(current.WelcomeEffects, Harbor.Tui.CellForge.MotionPreference.ReducedMotion));
+        stage.SceneId = WelcomeSceneIds.ToSceneId(welcome.ResolvedScene);
+        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
+            welcome.Effects,
+            Harbor.Tui.CellForge.MotionPreference.ReducedMotion));
     }
 
     /// <summary>Applies persisted settings once before the first frame paints.</summary>
@@ -568,7 +579,7 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         ApplyHintsSetting(current.Hints);
         UpdateSidebarTokenMode(current.TokenMode);
         host.Shell.ApplySettings(current, startup: true);
-        ResolveAndPersistWelcomeScene(current);
+        ResolveAndPersistWelcomeScene(current, startup: true);
         ApplyMascotSettings(current);
         ArmMascotWatcher();
         if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
@@ -608,7 +619,8 @@ internal sealed class ReplSettingsFlow(CellForgeReplRunner host) : IDisposable
         }
         else
         {
-            ApplyWelcomeStageLayers(next);
+            host.WelcomeController.ApplySettings(next, startup: false);
+            SyncWelcomeWidgets();
             host.Screen.Timeline.Stage.InvalidateSceneCache();
         }
 

@@ -1,6 +1,7 @@
 using Harbor.Tui.CellForge.Effects;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Welcome;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Welcome;
@@ -53,25 +54,12 @@ public readonly record struct WelcomeTransitionLayout(
 /// </summary>
 public sealed class WelcomeTransitionController
 {
-    /// <summary>Shortest animated reveal in milliseconds.</summary>
-    public const int MinDurationMs = 600;
-
-    /// <summary>Longest animated reveal in milliseconds.</summary>
-    public const int MaxDurationMs = 900;
-
-    /// <summary>Default reveal duration in milliseconds.</summary>
-    public const int DefaultDurationMs = 750;
-
-    /// <summary>Reduced-motion transition duration: an immediate static swap.</summary>
-    public const int ReducedMotionDurationMs = 0;
-
-
-    private readonly SnapshotCrossfade _crossfade = new(DefaultDurationMs, Ease.SineInOut, Pattern.Dissolve, seed: 0x5745u);
+    private readonly SnapshotCrossfade _crossfade = new(WelcomeTransitionTiming.DefaultDurationMs, Ease.SineInOut, Pattern.Dissolve, seed: 0x5745u);
     private readonly TransitionEffect _effect;
     private EffectBatch? _batch;
     private EffectKey _key;
     private bool _active;
-    private float _durationMs = DefaultDurationMs;
+    private float _durationMs = WelcomeTransitionTiming.DefaultDurationMs;
     private WelcomeTransitionStyle _style = WelcomeTransitionStyle.Defocus;
     private static readonly byte[] Bayer4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
@@ -98,7 +86,7 @@ public sealed class WelcomeTransitionController
     /// <summary>True after a reveal ran to completion (false when cancelled before starting).</summary>
     public bool Completed { get; private set; }
 
-    /// <summary>True when the last <see cref="Begin(ScreenSession, WelcomeTransitionLayout, bool, float?)"/> was reduced motion.</summary>
+    /// <summary>True when the last <see cref="Begin(ScreenSession, WelcomeTransitionLayout, WelcomeTransitionPlan)"/> was reduced motion.</summary>
     public bool LastWasReducedMotion { get; private set; }
 
     /// <summary>Effective duration of the active or last reveal; 0 for reduced motion.</summary>
@@ -119,10 +107,6 @@ public sealed class WelcomeTransitionController
     /// <summary>Reusable snapshot buffer (same instance across transitions).</summary>
     internal EngineCells.ScreenBuffer Snapshot => _crossfade.Snapshot;
 
-    /// <summary>Clamps a requested reveal duration into the 600-900 ms window.</summary>
-    public static float ClampDuration(float requestedMs) =>
-        Math.Clamp(requestedMs, MinDurationMs, MaxDurationMs);
-
     /// <summary>
     /// Starts a reveal from the last painted welcome frame held in
     /// <see cref="ScreenSession.Back"/> into the workspace frame already
@@ -131,39 +115,36 @@ public sealed class WelcomeTransitionController
     public bool Begin(
         ScreenSession session,
         WelcomeTransitionLayout layout,
-        bool reducedMotion,
-        float? durationMs = null,
-        WelcomeTransitionStyle style = WelcomeTransitionStyle.Defocus)
+        WelcomeTransitionPlan plan)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return Begin(session, session.Back, layout, reducedMotion, durationMs, style);
+        return Begin(session, session.Back, layout, plan);
     }
 
     /// <summary>
-    /// Starts a reveal from an explicit welcome snapshot buffer. Reduced
-    /// motion cancels any active reveal and completes immediately without
-    /// registering an effect; otherwise the snapshot is copied into the
-    /// reusable buffer and one effect is added to <see cref="ScreenSession.PreDiffEffects"/>.
+    /// Starts a reveal from an explicit welcome snapshot buffer. A reduced
+    /// motion or disabled plan cancels any active reveal and completes
+    /// immediately without registering an effect; otherwise the snapshot is
+    /// copied into the reusable buffer and one effect is added to
+    /// <see cref="ScreenSession.PreDiffEffects"/>.
     /// </summary>
     public bool Begin(
         ScreenSession session,
         EngineCells.ScreenBuffer welcomeSnapshotSource,
         WelcomeTransitionLayout layout,
-        bool reducedMotion,
-        float? durationMs = null,
-        WelcomeTransitionStyle style = WelcomeTransitionStyle.Defocus)
+        WelcomeTransitionPlan plan)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(welcomeSnapshotSource);
         Cancel(session);
 
-        _style = style;
-        LastWasReducedMotion = reducedMotion;
-        _durationMs = reducedMotion ? ReducedMotionDurationMs : ClampDuration(durationMs ?? DefaultDurationMs);
+        _style = plan.Style;
+        LastWasReducedMotion = plan.ReducedMotion;
+        _durationMs = plan.DurationMs;
         _crossfade.Timer.Ease = Ease.SineInOut;
         _crossfade.Timer.Reset(_durationMs);
         _effect.Reset();
-        if (reducedMotion)
+        if (!plan.Animated)
         {
             _active = false;
             Completed = true;

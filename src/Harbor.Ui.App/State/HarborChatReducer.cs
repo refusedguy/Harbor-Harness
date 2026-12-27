@@ -226,6 +226,7 @@ public static class HarborChatReducer
             {
                 Chat = ChatDomainState.Empty with { TabStrip = state.Chat.TabStrip },
                 Shell = state.Shell,
+                Welcome = state.Welcome,
             }),
 
         HarborAppMsg.KeyInput k => OnKeyInput(state, k),

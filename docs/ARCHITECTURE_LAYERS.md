@@ -445,6 +445,19 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > memoizes the paint/hit plan so steady sidebar frames allocate nothing. No
 > project references changed.
 
+> **ADR-088 S12 welcome/projections slice (2026-12-27).** `Harbor.Ui.App/Welcome/`
+> owns `WelcomeUiState`/`WelcomeMsg`/`WelcomeReducer` (`HarborUiState.Welcome`),
+> the six-scene `WelcomeSceneCatalog` and `WelcomeScenePicker`, `WelcomeController`
+> (settings apply, scene resolution, `lastWelcomeScene` persistence signal),
+> `WelcomeProjection`/`WelcomeProjectionCache` (stage/input/Kitty/transition
+> projection cached by state, revision, geometry, composer, clock bucket and
+> renderer flags) and `WelcomeTransitionTiming`/`WelcomeTransitionPlan`. The
+> CellForge `WelcomeSplashPanel`, `WelcomeStagePanel` and
+> `WelcomeTransitionController` are thin paint/effect adapters; the scene DSL,
+> parser, painters, Raster/Kitty tiles, animation clocks and crossfade effect
+> stay in CellForge. S9's `SideBarProjection`/cache stay the single sidebar
+> projection; no project references or `InternalsVisibleTo` changed.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |

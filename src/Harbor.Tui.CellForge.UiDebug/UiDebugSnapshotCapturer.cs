@@ -245,7 +245,7 @@ internal sealed class UiDebugSnapshotCapturer
             MascotArtStyles.Name(welcome.ArtStyle),
             _host.SettingsController.Current.WelcomeScene,
             UiSettings.ToWire(_host.SettingsController.Current.WelcomeEffects),
-            WelcomeSceneCatalog.ToWire(_host.ResolvedWelcomeScene),
+            WelcomeSceneIds.ToWire(_host.ResolvedWelcomeScene),
             _host.ResolvedWelcomeEffects(),
             _host.WelcomeFrameTimeMs);
     }
