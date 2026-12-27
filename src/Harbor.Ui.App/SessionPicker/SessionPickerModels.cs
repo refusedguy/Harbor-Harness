@@ -1,4 +1,4 @@
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.SessionPicker;
 
 /// <summary>Status gutter for a session row.</summary>
 public enum SessionPickerStatus : byte
@@ -9,7 +9,7 @@ public enum SessionPickerStatus : byte
     Unread = 3,
 }
 
-/// <summary>One session row supplied to <see cref="SessionPickerOverlay"/>.</summary>
+/// <summary>One session row supplied to the sessions picker overlay.</summary>
 /// <param name="SessionId">Stable session identifier.</param>
 /// <param name="Title">Human-readable title.</param>
 /// <param name="ProjectDirectory">Project root / cwd used for scope and metadata search.</param>
@@ -49,12 +49,13 @@ public sealed record SessionPickerEntry(
 }
 
 /// <summary>One displayed list row: a group header or a session entry.</summary>
-internal sealed record SessionPickerRow(string? Group, SessionPickerEntry? Entry, int GroupCount = 0);
+public sealed record SessionPickerRow(string? Group, SessionPickerEntry? Entry, int GroupCount = 0);
 
 /// <summary>Row and preview label formatting shared by the picker and its tests.</summary>
-internal static class SessionPickerFormat
+public static class SessionPickerFormat
 {
-    internal static string RowMeta(SessionPickerEntry entry, DateTimeOffset now)
+    /// <summary>Formats the compact age and status suffix for one picker row.</summary>
+    public static string RowMeta(SessionPickerEntry entry, DateTimeOffset now)
     {
         var parts = new List<string>(2);
         if (entry.LastActivityAt != default)
@@ -75,7 +76,8 @@ internal static class SessionPickerFormat
         return string.Join(" ", parts);
     }
 
-    internal static string PreviewStatus(SessionPickerEntry entry) => entry.Status switch
+    /// <summary>Formats the preview pane's status label for an entry.</summary>
+    public static string PreviewStatus(SessionPickerEntry entry) => entry.Status switch
     {
         SessionPickerStatus.Running => "running",
         SessionPickerStatus.Permission => "awaiting permission",

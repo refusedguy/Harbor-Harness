@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.SessionPicker;
 
 namespace Harbor.Tui.CellForge.Widgets;
 

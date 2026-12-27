@@ -380,6 +380,17 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > (moved to `apps/Harbor.App.Cli/Configuration/`) because `IConfigStore` and
 > `UserSettings` live in PolicyConfig/Application, outside `Harbor.Ui.App`.
 
+> **ADR-088 S4 session picker slice (2026-12-27).** `Harbor.Ui.App/SessionPicker/`
+> owns `SessionPickerUiState`, `SessionPickerController`, `ISessionPickerActions`,
+> the picker entry/status models and `SessionRowProjection`. The controller lists,
+> loads, renames and deletes sessions through `IHarborSessionClient` and publishes
+> session sync and tab close into the shared `HarborUiStore`. The CellForge
+> `SessionPickerOverlay` keeps paint, hit-testing and key forwarding only;
+> `SessionPickerListState` and its renderer callbacks are deleted, and the
+> renderer-neutral `SessionsCommand` moved to `Harbor.Ui.App.Commands.Handlers`.
+> The CLI adapts local `ISessionStore` through `SessionStoreHarborSessionClient`
+> and keeps the palette fallback in `ReplSessionSwitch`.
+
 ### Why so many projects in the Domain layer?
 
 | Project | Why it's separate | Why it's in Domain (not Application) |

@@ -4,6 +4,7 @@ using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Tests;
@@ -297,11 +298,10 @@ public class SettingsAndOverlayTests
     public async Task SessionPicker_GroupsByPinnedTodayEarlier_AndInvokesCallback()
     {
         var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
-        var picker = new SessionPickerOverlay();
-        picker.State.Clock = () => now;
-        picker.State.Scope = SessionListScope.AllProjects;
-        SessionPickerEntry? opened = null;
-        picker.OnOpen = entry => opened = entry;
+        var actions = new OpenRecorder();
+        var state = new SessionPickerUiState(actions) { Clock = () => now };
+        state.Scope = SessionListScope.AllProjects;
+        var picker = new SessionPickerOverlay(state);
         picker.Show([
             new SessionPickerEntry("s1", "First", "/repo/a", "code", IsActive: true, LastActivityAt: now.AddMinutes(-1)),
             new SessionPickerEntry("s2", "Second", "/repo/b", "m", false, LastActivityAt: now.AddMinutes(-5)),
@@ -327,16 +327,27 @@ public class SettingsAndOverlayTests
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(opened!.SessionId).IsEqualTo("s1");
+        await Assert.That(actions.Opened!.SessionId).IsEqualTo("s1");
         await Assert.That(picker.Visible).IsFalse();
+    }
+
+    private sealed class OpenRecorder : ISessionPickerActions
+    {
+        public SessionPickerEntry? Opened { get; private set; }
+        public void Open(SessionPickerEntry entry) => Opened = entry;
+        public void Rename(SessionPickerEntry entry, string title) { }
+        public void Delete(SessionPickerEntry entry) { }
+        public void New() { }
+        public void Retry() { }
+        public void Pin(SessionPickerEntry entry) { }
+        public void PreviewRequested(SessionPickerEntry entry) { }
     }
 
     [Test]
     public async Task SessionPicker_ShowsCurrentMarkerStatusAgePreviewAndHints()
     {
         var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
-        var picker = new SessionPickerOverlay();
-        picker.State.Clock = () => now;
+        var picker = new SessionPickerOverlay(new SessionPickerUiState { Clock = () => now });
         picker.Show([
             new SessionPickerEntry(
                 "s1", "Fix login", "/repo/alpha", "abc12345", IsActive: true,
@@ -407,9 +418,9 @@ public class SettingsAndOverlayTests
                 $"m{i:00}", $"Many {i:00}", "/repo/many", LastActivityAt: now.AddMinutes(-(i + 1))));
         }
 
-        var picker = new SessionPickerOverlay();
-        picker.State.Clock = () => now;
-        picker.State.Scope = SessionListScope.AllProjects;
+        var state = new SessionPickerUiState { Clock = () => now };
+        state.Scope = SessionListScope.AllProjects;
+        var picker = new SessionPickerOverlay(state);
         picker.Show(entries);
         await Assert.That(picker.State.Groups[0]).IsEqualTo("Today");
         await Assert.That(picker.State.Groups[1]).IsEqualTo("Earlier");

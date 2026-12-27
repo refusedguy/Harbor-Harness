@@ -362,10 +362,11 @@ public class KeyGateFamilyRules
         // and, while a model/provider/agent value editor is open, types into its
         // draft with AcceptsTypedChar.
         new("SettingsUiState", KeyGateFamily.Buffer, "src/Harbor.Ui.App/Settings/SettingsUiState.cs"),
-        // Sessions picker: typed runes filter the header search or the inline
-        // rename draft (AcceptsTypedChar admits Shift, refuses Ctrl/Alt/Meta);
-        // command chords are handled explicitly above the buffer gate.
-        new("SessionPickerOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SessionPickerOverlay.cs"),
+        // Sessions picker state routes typed runes into the header search or
+        // inline rename draft (AcceptsTypedChar admits Shift, refuses
+        // Ctrl/Alt/Meta); command chords are handled explicitly above the
+        // buffer gate. The CellForge overlay only forwards keys and paints.
+        new("SessionPickerUiState", KeyGateFamily.Buffer, "src/Harbor.Ui.App/SessionPicker/SessionPickerUiState.cs"),
         // ProviderAuthOverlay is a text buffer while the key/search field is
         // focused (Shift types, Ctrl/Alt/Meta chords fall through) and treats
         // runes as text in both states — never as bare o/c shortcuts.

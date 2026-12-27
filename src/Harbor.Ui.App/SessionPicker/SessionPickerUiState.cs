@@ -1,25 +1,28 @@
 using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.Framework.Rendering.Input;
 
-namespace Harbor.Tui.CellForge.Widgets;
+namespace Harbor.Ui.App.SessionPicker;
 
 /// <summary>
-///     Owns the sessions picker list state: entries, scope, query, grouping,
-///     sorting, selection, scroll window, inline rename draft, delete arming,
-///     preview requests, loading/searching/error flags and notices. The overlay
-///     routes input, owns hit rectangles and paints from this state.
+///     Owns the sessions picker state: visibility, entries, scope, query,
+///     grouping, sorting, selection, scroll window, inline rename draft, delete
+///     arming, preview requests, loading/searching/error flags, pins and notices.
+///     The CellForge overlay routes input and paints from this state; I/O actions
+///     cross <see cref="ISessionPickerActions" />.
 /// </summary>
-internal sealed class SessionPickerListState
+public sealed class SessionPickerUiState
 {
-    internal const int MaxQueryLength = 200;
+    /// <summary>Maximum length of the header search query.</summary>
+    public const int MaxQueryLength = 200;
 
-    private readonly Func<bool> _isVisible;
-    private readonly Action<SessionPickerEntry>? _previewSink;
+    private readonly ISessionPickerActions? _actions;
     private readonly List<SessionPickerEntry> _entries = new();
     private readonly List<SessionPickerEntry> _filtered = new();
     private readonly List<SessionPickerRow> _rows = new();
     private readonly HashSet<string> _previewRequested = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _pinnedSessionIds = new(StringComparer.Ordinal);
     private SessionListScope _scope = SessionListScope.Cwd;
     private string _currentProjectDirectory = string.Empty;
     private string _query = string.Empty;
@@ -34,42 +37,59 @@ internal sealed class SessionPickerListState
     private bool _searching;
     private bool _previewVisible;
     private bool _agentBusy;
+    private bool _awaitingApproval;
+    private string _activeSessionId = string.Empty;
 
-    internal SessionPickerListState(
-        Func<bool>? isVisible = null,
-        Action<SessionPickerEntry>? previewSink = null)
+    /// <summary>Creates picker state over the supplied semantic actions.</summary>
+    public SessionPickerUiState(ISessionPickerActions? actions = null)
     {
-        _isVisible = isVisible ?? (static () => false);
-        _previewSink = previewSink;
+        _actions = actions;
     }
 
     /// <summary>Clock used for relative age labels and Today grouping.</summary>
-    internal Func<DateTimeOffset> Clock { get; set; } = static () => DateTimeOffset.UtcNow;
+    public Func<DateTimeOffset> Clock { get; set; } = static () => DateTimeOffset.UtcNow;
+
+    /// <summary>True while the picker is open.</summary>
+    public bool IsOpen { get; private set; }
 
     /// <summary>True while the host agent is running.</summary>
-    internal bool AgentBusy
+    public bool AgentBusy
     {
         get => _agentBusy;
         set => _agentBusy = value;
     }
 
+    /// <summary>True while the active session awaits an approval answer.</summary>
+    public bool AwaitingApproval
+    {
+        get => _awaitingApproval;
+        set => _awaitingApproval = value;
+    }
+
+    /// <summary>Id of the currently active session used for row projection.</summary>
+    public string ActiveSessionId
+    {
+        get => _activeSessionId;
+        set => _activeSessionId = value ?? string.Empty;
+    }
+
     /// <summary>Rows currently supplied (original order).</summary>
-    internal IReadOnlyList<SessionPickerEntry> Entries => _entries;
+    public IReadOnlyList<SessionPickerEntry> Entries => _entries;
 
     /// <summary>Visible rows in grouped display order.</summary>
-    internal IReadOnlyList<SessionPickerEntry> VisibleEntries => _filtered;
+    public IReadOnlyList<SessionPickerEntry> VisibleEntries => _filtered;
 
     /// <summary>Displayed rows including group headers.</summary>
-    internal IReadOnlyList<SessionPickerRow> Rows => _rows;
+    public IReadOnlyList<SessionPickerRow> Rows => _rows;
 
     /// <summary>Number of displayed rows including group headers.</summary>
-    internal int RowCount => _rows.Count;
+    public int RowCount => _rows.Count;
 
     /// <summary>Selected row index in the grouped visible list.</summary>
-    internal int SelectedIndex => _selected;
+    public int SelectedIndex => _selected;
 
     /// <summary>Index of the selected entry in <see cref="Rows" />, or -1.</summary>
-    internal int SelectedRow
+    public int SelectedRow
     {
         get
         {
@@ -92,19 +112,19 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Current first visible row offset.</summary>
-    internal int ScrollRow => _scrollRow;
+    public int ScrollRow => _scrollRow;
 
     /// <summary>Group headers in paint order.</summary>
-    internal IReadOnlyList<string> Groups => _rows
+    public IReadOnlyList<string> Groups => _rows
         .Where(static row => row.Group is not null)
         .Select(static row => row.Group!)
         .ToArray();
 
     /// <summary>Current search text.</summary>
-    internal string Query => _query;
+    public string Query => _query;
 
     /// <summary>Current project scope (Current project / All projects).</summary>
-    internal SessionListScope Scope
+    public SessionListScope Scope
     {
         get => _scope;
         set
@@ -115,7 +135,7 @@ internal sealed class SessionPickerListState
             }
 
             _scope = value;
-            if (_isVisible())
+            if (IsOpen)
             {
                 ResetInteraction();
                 RebuildRows(resetSelection: true);
@@ -125,7 +145,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Directory treated as the current project for scope filtering.</summary>
-    internal string CurrentProjectDirectory
+    public string CurrentProjectDirectory
     {
         get => _currentProjectDirectory;
         set
@@ -137,7 +157,7 @@ internal sealed class SessionPickerListState
             }
 
             _currentProjectDirectory = next;
-            if (_isVisible() && !_loading && _error.Length == 0)
+            if (IsOpen && !_loading && _error.Length == 0)
             {
                 RebuildRows(resetSelection: false, SelectedId());
             }
@@ -145,36 +165,36 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>True while preview is open.</summary>
-    internal bool PreviewVisible => _previewVisible;
+    public bool PreviewVisible => _previewVisible;
 
     /// <summary>True while sessions are loading.</summary>
-    internal bool IsLoading => _loading;
+    public bool IsLoading => _loading;
 
     /// <summary>True while a server search is pending.</summary>
-    internal bool IsSearching => _searching;
+    public bool IsSearching => _searching;
 
     /// <summary>True while the error state is shown.</summary>
-    internal bool IsError => _error.Length > 0;
+    public bool IsError => _error.Length > 0;
 
     /// <summary>Current load error text.</summary>
-    internal string Error => _error;
+    public string Error => _error;
 
     /// <summary>Transient warning or status line (busy guard, failed action).</summary>
-    internal string Notice => _notice;
+    public string Notice => _notice;
 
     /// <summary>True while inline rename is active.</summary>
-    internal bool IsRenaming => _renameDraft is not null;
+    public bool IsRenaming => _renameDraft is not null;
 
     /// <summary>Current inline rename draft.</summary>
-    internal Maybe<string> RenameDraft =>
+    public Maybe<string> RenameDraft =>
         _renameDraft is { } draft ? Maybe<string>.From(draft) : Maybe<string>.None;
 
     /// <summary>Id of the row whose delete confirm is armed.</summary>
-    internal Maybe<string> DeleteArmedId =>
+    public Maybe<string> DeleteArmedId =>
         _deleteArmedId is { } id ? Maybe<string>.From(id) : Maybe<string>.None;
 
     /// <summary>Empty-state message for the current query, scope and directory.</summary>
-    internal string EmptyStateMessage
+    public string EmptyStateMessage
     {
         get
         {
@@ -190,7 +210,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Number of distinct non-empty project directories in the supplied entries.</summary>
-    internal int ProjectCount
+    public int ProjectCount
     {
         get
         {
@@ -210,7 +230,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Returns the selected entry in grouped display order.</summary>
-    internal bool TryGetSelected(out SessionPickerEntry entry)
+    public bool TryGetSelected(out SessionPickerEntry entry)
     {
         if (_selected >= 0 && _selected < _filtered.Count)
         {
@@ -222,8 +242,47 @@ internal sealed class SessionPickerListState
         return false;
     }
 
+    /// <summary>Returns true when <paramref name="sessionId" /> is pinned.</summary>
+    public bool IsPinned(string sessionId) =>
+        !string.IsNullOrEmpty(sessionId) && _pinnedSessionIds.Contains(sessionId);
+
+    /// <summary>Sets the persisted pin flag for a session id.</summary>
+    public void SetPinned(string sessionId, bool pinned)
+    {
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return;
+        }
+
+        if (pinned)
+        {
+            _pinnedSessionIds.Add(sessionId);
+        }
+        else
+        {
+            _pinnedSessionIds.Remove(sessionId);
+        }
+    }
+
+    /// <summary>Flips the pin flag for a session id and returns the new state.</summary>
+    public bool TogglePinned(string sessionId)
+    {
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return false;
+        }
+
+        if (_pinnedSessionIds.Remove(sessionId))
+        {
+            return false;
+        }
+
+        _pinnedSessionIds.Add(sessionId);
+        return true;
+    }
+
     /// <summary>Opens the picker with the supplied entries.</summary>
-    internal void Show(IReadOnlyList<SessionPickerEntry> entries)
+    public void Show(IReadOnlyList<SessionPickerEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
         _entries.Clear();
@@ -245,10 +304,11 @@ internal sealed class SessionPickerListState
         RebuildRows(resetSelection: true);
         _selected = 0;
         _scrollRow = 0;
+        IsOpen = true;
     }
 
     /// <summary>Opens the picker in the Loading state.</summary>
-    internal void ShowLoading()
+    public void ShowLoading()
     {
         _entries.Clear();
         _filtered.Clear();
@@ -262,10 +322,11 @@ internal sealed class SessionPickerListState
         _selected = 0;
         _scrollRow = 0;
         _groupCount = 0;
+        IsOpen = true;
     }
 
     /// <summary>Opens the picker in the Error state with retry hint.</summary>
-    internal void ShowError(string error)
+    public void ShowError(string error)
     {
         _entries.Clear();
         _filtered.Clear();
@@ -279,13 +340,14 @@ internal sealed class SessionPickerListState
         _selected = 0;
         _scrollRow = 0;
         _groupCount = 0;
+        IsOpen = true;
     }
 
     /// <summary>Toggles the Searching state while a server query is pending.</summary>
-    internal void SetSearching(bool searching) => _searching = searching;
+    public void SetSearching(bool searching) => _searching = searching;
 
     /// <summary>Replaces entries while keeping query, scope and selection when possible.</summary>
-    internal void UpdateEntries(IReadOnlyList<SessionPickerEntry> entries)
+    public void UpdateEntries(IReadOnlyList<SessionPickerEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
         string? selectedId = SelectedId();
@@ -306,16 +368,16 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Sets or clears the transient notice line.</summary>
-    internal void SetNotice(string notice)
+    public void SetNotice(string notice)
     {
         _notice = string.IsNullOrWhiteSpace(notice) ? string.Empty : notice.Trim();
     }
 
     /// <summary>Clears the transient notice line.</summary>
-    internal void ClearNotice() => _notice = string.Empty;
+    public void ClearNotice() => _notice = string.Empty;
 
     /// <summary>Updates one entry's preview metadata after lazy loading.</summary>
-    internal void UpdateEntryPreview(string sessionId, int messageCount, string recentPrompt)
+    public void UpdateEntryPreview(string sessionId, int messageCount, string recentPrompt)
     {
         bool changed = false;
         for (int i = 0; i < _entries.Count; i++)
@@ -340,7 +402,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Replaces the search query and resets selection.</summary>
-    internal void SetQuery(string query)
+    public void SetQuery(string query)
     {
         string next = (query ?? string.Empty).TrimStart();
         if (next.Length > MaxQueryLength)
@@ -361,7 +423,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Removes the last query character when present.</summary>
-    internal void RemoveLastQueryChar()
+    public void RemoveLastQueryChar()
     {
         if (_query.Length > 0)
         {
@@ -370,7 +432,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Appends one typed character to the query up to the max length.</summary>
-    internal void AppendQueryChar(Rune rune)
+    public void AppendQueryChar(Rune rune)
     {
         if (_query.Length < MaxQueryLength)
         {
@@ -379,7 +441,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Flips Current project / All projects.</summary>
-    internal void ToggleScope()
+    public void ToggleScope()
     {
         _scope = _scope == SessionListScope.Cwd
             ? SessionListScope.AllProjects
@@ -394,8 +456,9 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Hides the picker and clears transient rows.</summary>
-    internal void Hide()
+    public void Hide()
     {
+        IsOpen = false;
         _rows.Clear();
         _filtered.Clear();
         _entries.Clear();
@@ -412,7 +475,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Moves selection by delta and clears transient interaction state.</summary>
-    internal void MoveSelection(int delta)
+    public void MoveSelection(int delta)
     {
         if (_filtered.Count == 0)
         {
@@ -423,7 +486,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Selects a visible index, clears transient interaction state and refreshes preview.</summary>
-    internal void MoveSelectionTo(int index)
+    public void MoveSelectionTo(int index)
     {
         if (_filtered.Count == 0)
         {
@@ -442,7 +505,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Starts inline rename for the selected entry when allowed.</summary>
-    internal void TryBeginRename()
+    public void TryBeginRename()
     {
         if (!TryGetSelected(out SessionPickerEntry entry))
         {
@@ -462,14 +525,14 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Cancels inline rename and clears the notice.</summary>
-    internal void CancelRename()
+    public void CancelRename()
     {
         _renameDraft = null;
         _notice = string.Empty;
     }
 
     /// <summary>Removes the last character from the active rename draft.</summary>
-    internal void RemoveRenameChar()
+    public void RemoveRenameChar()
     {
         if (!string.IsNullOrEmpty(_renameDraft))
         {
@@ -478,7 +541,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Appends one typed character to the active rename draft up to the max title length.</summary>
-    internal void AppendRenameChar(Rune rune)
+    public void AppendRenameChar(Rune rune)
     {
         if (_renameDraft is null || _renameDraft.Length >= SessionListSearchModel.MaxTitleLength)
         {
@@ -489,7 +552,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Validates and commits inline rename; returns the updated entry and title.</summary>
-    internal bool TryCommitRename(out SessionPickerEntry updated, out string title)
+    public bool TryCommitRename(out SessionPickerEntry updated, out string title)
     {
         updated = default!;
         title = string.Empty;
@@ -522,7 +585,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Returns true when Ctrl+N may create a new session; otherwise sets the busy notice.</summary>
-    internal bool TryNew()
+    public bool TryNew()
     {
         if (_agentBusy)
         {
@@ -535,7 +598,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Toggles the pin flag on the selected entry and returns the updated entry.</summary>
-    internal bool TryTogglePin(out SessionPickerEntry updated)
+    public bool TryTogglePin(out SessionPickerEntry updated)
     {
         updated = default!;
         if (!TryGetSelected(out SessionPickerEntry entry))
@@ -553,7 +616,7 @@ internal sealed class SessionPickerListState
     ///     Runs the two-step delete guard. The first call arms the selected entry;
     ///     the confirming call removes it and returns the deleted entry.
     /// </summary>
-    internal SessionPickerEntry? TryDeleteSelected()
+    public SessionPickerEntry? TryDeleteSelected()
     {
         if (!TryGetSelected(out SessionPickerEntry entry))
         {
@@ -597,7 +660,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Clears an armed delete confirm; returns false when nothing was armed.</summary>
-    internal bool ClearDeleteArmed()
+    public bool ClearDeleteArmed()
     {
         if (_deleteArmedId is null)
         {
@@ -610,7 +673,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Flips preview visibility and requests preview data for the selected entry.</summary>
-    internal void TogglePreview()
+    public void TogglePreview()
     {
         _previewVisible = !_previewVisible;
         if (_previewVisible)
@@ -620,14 +683,14 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>True when delete confirm is armed for the supplied session id.</summary>
-    internal bool IsDeleteArmed(string sessionId) =>
+    public bool IsDeleteArmed(string sessionId) =>
         string.Equals(_deleteArmedId, sessionId, StringComparison.Ordinal);
 
     /// <summary>
     ///     Computes and narrows the visible scroll window so the selected row stays
     ///     on screen, pulling in a preceding group header when needed.
     /// </summary>
-    internal int UpdateScrollWindow(int availableRows)
+    public int UpdateScrollWindow(int availableRows)
     {
         int selectedRow = SelectedRow;
         int maxFirst = Math.Max(0, _rows.Count - availableRows);
@@ -654,7 +717,7 @@ internal sealed class SessionPickerListState
     }
 
     /// <summary>Footer right-hand status text for the current state and visible rows.</summary>
-    internal string FooterStatusText(int availableRows)
+    public string FooterStatusText(int availableRows)
     {
         if (_loading || IsError || _searching || _filtered.Count == 0)
         {
@@ -673,6 +736,168 @@ internal sealed class SessionPickerListState
         return $"{sessions} · {projects} {(projects == 1 ? "project" : "projects")}";
     }
 
+    /// <summary>Routes one key while the picker is open.</summary>
+    public bool HandleKey(in KeyEvent key)
+    {
+        if (!IsOpen || key.EventType == KeyEventType.Release)
+        {
+            return false;
+        }
+
+        if (IsRenaming)
+        {
+            return HandleRenameKey(in key);
+        }
+
+        if (IsError)
+        {
+            switch (key.Key)
+            {
+                case KeyCode.Escape:
+                    Hide();
+                    return true;
+                case KeyCode.Enter when key.EventType == KeyEventType.Press:
+                    ClearNotice();
+                    _actions?.Retry();
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        if (key.Key == KeyCode.Char && (key.Modifiers & KeyModifiers.Ctrl) != 0)
+        {
+            char command = char.ToLowerInvariant((char)key.Character.Value);
+            switch (command)
+            {
+                case 'r':
+                    TryBeginRename();
+                    return true;
+                case 'n':
+                    if (TryNew())
+                    {
+                        _actions?.New();
+                    }
+
+                    return true;
+                case 'a':
+                    ToggleScope();
+                    return true;
+                case 'p':
+                    if (TryTogglePin(out SessionPickerEntry pinned))
+                    {
+                        _actions?.Pin(pinned);
+                    }
+
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        if (key.Modifiers.IsCommandModifier())
+        {
+            return false;
+        }
+
+        switch (key.Key)
+        {
+            case KeyCode.Escape:
+                if (ClearDeleteArmed())
+                {
+                    return true;
+                }
+
+                Hide();
+                return true;
+
+            case KeyCode.Enter:
+                if (TryGetSelected(out SessionPickerEntry entry))
+                {
+                    Hide();
+                    _actions?.Open(entry);
+                }
+
+                return true;
+
+            case KeyCode.Up:
+                MoveSelection(-1);
+                return true;
+
+            case KeyCode.Down:
+                MoveSelection(1);
+                return true;
+
+            case KeyCode.PageUp:
+                MoveSelection(-8);
+                return true;
+
+            case KeyCode.PageDown:
+                MoveSelection(8);
+                return true;
+
+            case KeyCode.Home:
+                MoveSelectionTo(0);
+                return true;
+
+            case KeyCode.End:
+                MoveSelectionTo(VisibleEntries.Count - 1);
+                return true;
+
+            case KeyCode.Delete:
+                if (TryDeleteSelected() is { } deleted)
+                {
+                    _actions?.Delete(deleted);
+                }
+
+                return true;
+
+            case KeyCode.Backspace:
+                RemoveLastQueryChar();
+                return true;
+
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == ' ':
+                TogglePreview();
+                return true;
+
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
+                AppendQueryChar(key.Character);
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private bool HandleRenameKey(in KeyEvent key)
+    {
+        switch (key.Key)
+        {
+            case KeyCode.Escape:
+                CancelRename();
+                return true;
+
+            case KeyCode.Enter:
+                if (TryCommitRename(out SessionPickerEntry updated, out string title))
+                {
+                    _actions?.Rename(updated, title);
+                }
+
+                return true;
+
+            case KeyCode.Backspace:
+                RemoveRenameChar();
+                return true;
+
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
+                AppendRenameChar(key.Character);
+                return true;
+
+            default:
+                return true;
+        }
+    }
+
     private void RequestSelectedPreview()
     {
         if (!TryGetSelected(out SessionPickerEntry entry))
@@ -687,7 +912,7 @@ internal sealed class SessionPickerListState
 
         if (_previewRequested.Add(entry.SessionId))
         {
-            _previewSink?.Invoke(entry);
+            _actions?.PreviewRequested(entry);
         }
     }
 

@@ -1,35 +1,23 @@
-using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.SessionPicker;
 
-namespace Harbor.App.Cli.Repl.Commands;
+namespace Harbor.App.Cli.Repl;
 
-/// <summary>Sessions menu: switch / branch-tree / new session.</summary>
-internal sealed class SessionsCommand : ITuiCommand
+/// <summary>
+///     TUI fallback path for <c>/sessions</c> when the host has no grouped
+///     picker: pushes the switch-session palette from the direct session store.
+///     The renderer-neutral command lives in <c>Harbor.Ui.App.Commands</c>.
+/// </summary>
+internal static class ReplSessionSwitch
 {
-
-    public async Task ExecuteAsync(TuiCommandContext ctx, CancellationToken ct)
-    {
-        Ensure.NotNull(ctx);
-        var host = ctx.Host;
-        if (host.SessionStore is null)
-        {
-            host.Bridge.AppendSystemLine("⇄ переключение недоступно: хост без хранилища сессий");
-            host.WakeUp();
-            return;
-        }
-
-        await ShowSwitchListAsync(host, ct).ConfigureAwait(false);
-    }
-
     /// <summary>
-    ///     Pushes the "switch session" list. Public so the tab strip's
-    ///     <c>Ctrl+T</c> open/switch action (#389) can reach the very same
-    ///     palette instead of growing a second session browser.
+    ///     Opens the grouped picker, or falls back to the palette when the host
+    ///     owns no picker overlay. Returns true when the host handled the open.
     /// </summary>
-    public static async Task ShowSwitchListAsync(ITuiCommandSurface host, CancellationToken ct)
+    internal static async Task<bool> ShowSwitchListAsync(ITuiCommandSurface host, CancellationToken ct)
     {
         var store = host.SessionStore;
         if (store is null)
@@ -37,12 +25,12 @@ internal sealed class SessionsCommand : ITuiCommand
             host.Bridge.AppendSystemLine("⇄ переключение недоступно: хост без хранилища сессий");
             host.Palette.Model.Hide();
             host.WakeUp();
-            return;
+            return true;
         }
 
         if (await host.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
         {
-            return;
+            return true;
         }
 
         var result = await store.ListAsync().ConfigureAwait(false);
@@ -51,7 +39,7 @@ internal sealed class SessionsCommand : ITuiCommand
             host.Bridge.AppendSystemLine($"! {result.Error}");
             host.Palette.Model.Hide();
             host.WakeUp();
-            return;
+            return true;
         }
 
         string activeId = host.CurrentSessionId;
@@ -69,7 +57,6 @@ internal sealed class SessionsCommand : ITuiCommand
                 }
                 else
                 {
-                    // The picker stays usable when one row's count cannot be read.
                     msgCount = 0;
                 }
             }
@@ -99,11 +86,9 @@ internal sealed class SessionsCommand : ITuiCommand
             "Switch Session", "sessions / switch", sessionItems,
             OnCommitAsync: (sessionItem, frameCt) => SwitchAsync(host, sessionItem, frameCt)));
         host.WakeUp();
+        return true;
     }
 
-    // Numbered prefixes keep ascending-group sort chronological (the palette
-    // sorts empty-query results by group, then title). Single source of truth
-    // lives in SessionTreeModel so the tree panel groups identically.
     private static string DateBucket(DateTimeOffset ts) => SessionTreeModel.DateBucket(ts);
 
     private static string TitleOrFallback(string? title) =>
