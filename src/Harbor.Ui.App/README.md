@@ -80,6 +80,7 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Harbor.Abstractions` | Agent, session, git, filesystem, permission and model contracts |
 | `Harbor.Extensions` | Shared guard helpers |
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
+| `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
 | `Harbor.Ui.Framework.State` | `UiStore`, state records and panel contracts |
 | `Harbor.Ui.Framework.ViewModels` | `StatusMappers` used by `SessionContext.StatusText` |
 

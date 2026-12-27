@@ -1,3 +1,4 @@
+using Harbor.Ui.Framework.Overlays;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Ui.App.Overlays;
