@@ -336,6 +336,7 @@ public class HarborClientHostTests
     {
         var client = new FakeHarborClient();
         using var host = new HarborClientHost(client);
+        host.StartEventStream();
         var requested = new List<InteractionRequest>();
         host.Interactions.Requested += requested.Add;
 
