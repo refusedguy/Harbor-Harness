@@ -8,6 +8,9 @@ public readonly record struct CellTextSpan(int X, int Y, string Text, CellStyle 
 /// <summary>A filled rune rectangle (separator, rail, rule) in layout-local cells.</summary>
 public readonly record struct CellRail(int X, int Y, int Width, int Height, Rune Rune, CellStyle Style, int StyleRole);
 
+/// <summary>A direct background fill drawn beneath spans and rails in layout-local cells.</summary>
+public readonly record struct CellFill(int X, int Y, int Width, int Height, Rune Rune, CellStyle Style, int StyleRole);
+
 /// <summary>One semantic hit target in layout-local coordinates.</summary>
 public readonly record struct CellHitRegion<TAction>(Rect Bounds, TAction Action)
     where TAction : struct;
@@ -29,6 +32,7 @@ public sealed class CellLayout<TAction>
 {
     private readonly CellTextSpan[] _spans;
     private readonly CellRail[] _rails;
+    private readonly CellFill[] _fills;
     private readonly CellHitRegion<TAction>[] _hits;
     private readonly Action<CellCanvas>[]? _customs;
     private CellCanvas? _canvas;
@@ -38,6 +42,7 @@ public sealed class CellLayout<TAction>
         int height,
         CellTextSpan[] spans,
         CellRail[] rails,
+        CellFill[] fills,
         CellHitRegion<TAction>[] hits,
         Action<CellCanvas>[]? customs)
     {
@@ -45,6 +50,7 @@ public sealed class CellLayout<TAction>
         Height = height;
         _spans = spans;
         _rails = rails;
+        _fills = fills;
         _hits = hits;
         _customs = customs;
     }
@@ -56,6 +62,8 @@ public sealed class CellLayout<TAction>
     public IReadOnlyList<CellTextSpan> Spans => _spans;
 
     public IReadOnlyList<CellRail> Rails => _rails;
+
+    public IReadOnlyList<CellFill> Fills => _fills;
 
     public IReadOnlyList<CellHitRegion<TAction>> HitRegions => _hits;
 
@@ -72,6 +80,32 @@ public sealed class CellLayout<TAction>
         if (target.Width <= 0 || target.Height <= 0)
         {
             return;
+        }
+
+        var targetLocal = new Rect(0, 0, target.Width, target.Height);
+        for (int i = 0; i < _fills.Length; i++)
+        {
+            CellFill fill = _fills[i];
+            if (fill.Width <= 0 || fill.Height <= 0)
+            {
+                continue;
+            }
+
+            Rect local = new Rect(fill.X, fill.Y - skipRows, fill.Width, fill.Height).Intersect(targetLocal);
+            if (local.Width <= 0 || local.Height <= 0)
+            {
+                continue;
+            }
+
+            CellStyle fillStyle = fill.Style;
+            if (resolver is not null)
+            {
+                fillStyle = resolver.Resolve(fill.StyleRole, in fillStyle);
+            }
+
+            buffer.Fill(
+                new Rect(target.X + local.X, target.Y + local.Y, local.Width, local.Height),
+                Cell.From(fill.Rune, fillStyle));
         }
 
         for (int i = 0; i < _spans.Length; i++)

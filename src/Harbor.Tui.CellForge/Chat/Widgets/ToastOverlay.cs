@@ -1,7 +1,6 @@
-using System.Text;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.State;
-using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Services;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -18,17 +17,11 @@ public sealed class ToastOverlay
 {
     private const int MinWidth = 28;
     private const int MaxWidth = 38;
-    private const int AccentWidth = 3;
+    internal const int AccentWidth = 3;
     private const int MinInnerHeight = 1;
 
-    /// <summary>
-    ///     Cells a toast row may take: the glyph, the separator, the message
-    ///     and the ellipsis. The row is bounded by the toast width, which is
-    ///     bounded by <see cref="MaxWidth" />.
-    /// </summary>
-    private const int MaxRowChars = MaxWidth + 2;
-
     private readonly HarborUiStore? _store;
+    private readonly ToastComponent _component = new();
     private ToastUiState _state = ToastUiState.Empty;
 
     public ToastOverlay()
@@ -40,6 +33,8 @@ public sealed class ToastOverlay
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
     }
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     private ToastUiState State => _store?.State.Toasts ?? _state;
 
@@ -147,120 +142,39 @@ public sealed class ToastOverlay
                 return;
             }
         }
-        IReadOnlyList<ToastNotification> active = State.Active;
-        if (active.Count == 0)
+
+        var active = State.Active;
+        if (active.Length == 0)
         {
             return;
         }
+
         if (rect.Width < MinWidth + AccentWidth || rect.Height < MinInnerHeight)
         {
             return;
         }
+
         if (rect.X >= buffer.Cols || rect.Y >= buffer.Rows)
         {
             return;
         }
 
         int width = Math.Min(MaxWidth, Math.Min(MinWidth, rect.Width - AccentWidth));
-        int right = rect.X + width + AccentWidth - 1;
-        // No snapshot: _active is owned by the render thread (mutated only via
-        // Show/Dismiss/Tick/Clear on the owning ChatScreenLayout; Paint runs on
-        // the same pass) and never published, so a per-paint ToArray copied a
-        // list nothing else can touch mid-pass. Capped index loop: at most
-        // MaxVisible reads, no allocation.
-        int count = Math.Min(active.Count, ToastUiState.MaxVisible);
-        int bottom = Math.Min(rect.Y + count - 1, rect.Bottom - 1);
-        int painted = 0;
-        // One row buffer for the whole strip. The row used to be built as a
-        // fresh string per toast per frame ("<glyph> " + message, plus a
-        // truncated copy when it did not fit) — two allocations per toast on
-        // every frame the toast was up. The buffer is allocated once per
-        // painted strip, on the stack, and never escapes.
-        Span<char> row = stackalloc char[MaxRowChars];
-        for (int i = 0; i < count && rect.Y + painted <= bottom; i++)
-        {
-            PaintToast(buffer, rect.X, rect.Y + painted, right, active[i], row);
-            painted++;
-        }
-    }
-
-    private void PaintToast(
-        ScreenBuffer buffer,
-        int left,
-        int top,
-        int right,
-        ToastNotification toast,
-        Span<char> row)
-    {
-        if (top >= buffer.Rows || right >= buffer.Cols)
+        int totalW = width + AccentWidth;
+        int right = rect.X + totalW - 1;
+        if (right >= buffer.Cols)
         {
             return;
         }
 
-        // The accent is a PALETTE COLOUR, not a presentation key, so it does
-        // not come from the shared table: the table names theme resource keys
-        // and a glyph, and the colour it would have to name lives in
-        // Harbor.DesignSystem, which this project references and
-        // Harbor.Ui.Framework.Services does not. The kind still decides the
-        // colour; it just decides it here, next to the palette.
-        var accentColor = toast.Kind switch
+        int count = Math.Min(active.Length, ToastUiState.MaxVisible);
+        int targetHeight = Math.Min(count, rect.Height);
+        if (targetHeight <= 0)
         {
-            ToastKind.Success => ChatPalette.Success,
-            ToastKind.Warning => ChatPalette.Warning,
-            ToastKind.Error => ChatPalette.Error,
-            _ => ChatPalette.Accent,
-        };
-        var accentStyle = new CellStyle(accentColor, ChatPalette.Panel);
-        var fillStyle = new CellStyle(ChatPalette.Text, ChatPalette.Panel);
-        var textStyle = new CellStyle(ChatPalette.Accent, ChatPalette.Panel);
-
-        for (int x = left; x <= right; x++)
-        {
-            buffer.At(x, top) = Cell.From(new Rune(' '), fillStyle);
-        }
-        for (int dx = 0; dx < AccentWidth && left + dx <= right; dx++)
-        {
-            buffer.At(left + dx, top) = Cell.From(new Rune('█'), accentStyle);
-        }
-        int textX = left + AccentWidth;
-        int textW = right - textX + 1;
-
-        // The row is "<glyph> <message>", truncated to textW - 1 characters
-        // plus an ellipsis when it does not fit — the same characters, in the
-        // same order, as the concatenated string the row used to be.
-        int full = 2 + toast.Message.Length;
-        bool ellipsis = full > textW;
-        int take = ellipsis ? Math.Max(0, textW - 1) : full;
-
-        int len = 0;
-        if (take > 0)
-        {
-            // The glyph comes from the shared table (#1543): the toast's
-            // leading character is a property of the KIND, and the table that
-            // says so is the one the Avalonia converters read too. A char and
-            // not a string, because the row is written into a caller-owned
-            // buffer and a one-character string per toast per frame would be
-            // an allocation for a constant.
-            row[len++] = ToastPresentations.Glyph(toast.Kind);
-        }
-        if (take > 1)
-        {
-            row[len++] = ' ';
+            return;
         }
 
-        int message = Math.Min(Math.Max(0, take - 2), toast.Message.Length);
-        if (message > 0)
-        {
-            toast.Message.AsSpan(0, message).CopyTo(row[len..]);
-            len += message;
-        }
-
-        if (ellipsis)
-        {
-            row[len++] = '…';
-        }
-
-        buffer.SetText(textX, top, row[..len], textStyle);
+        CellLayout<ToastAction> layout = _component.Layout(new ToastProps(active), totalW);
+        layout.Paint(buffer, new Rect(rect.X, rect.Y, totalW, targetHeight));
     }
-
 }
