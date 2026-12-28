@@ -546,7 +546,8 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         for (int s = 0; s < spans.Count && remaining > 0; s++)
         {
             var span = spans[s];
-            var style = WithBackground(span.Style, background);
+            var spanStyle = span.Style.IsPlain ? ChatPalette.BodyText : span.Style;
+            var style = WithBackground(spanStyle, background);
             int used = PaintTextClamped(buffer, cursor, y, span.Text.AsSpan(), remaining, style, out bool complete);
             cursor += used;
             remaining -= used;
