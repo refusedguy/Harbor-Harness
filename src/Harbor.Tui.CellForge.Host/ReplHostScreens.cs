@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Permissions;
 using Harbor.Terminal.Abstractions;
 using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 
