@@ -24,6 +24,7 @@ using Harbor.Registries.Providers;
 using Harbor.Tui.CellForge.Host;
 using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.Client;
+using AppTurnChangeReport = Harbor.Ui.App.Client.TurnChangeReport;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Panels;
@@ -92,7 +93,7 @@ internal sealed class CliReplHostPortsFactory(
             Catalog: new CatalogPort(providers, agents),
             Images: new ImagePort(providers, logger),
             SessionTitles: new SessionTitlePort(clientHost, providers),
-            SetupChecklist: new SetupChecklistPort(new Harbor.Onboarding.SetupChecklistDetector(configStore, authStore, healthCheck)),
+            SetupChecklist: new SetupChecklistPort(new SetupChecklistDetector(configStore, authStore, healthCheck)),
             Update: new UpdatePort(updateService ?? UpdateService.Inert),
             Plugins: new PluginsPort(pluginReload),
             Renderer: rendererPipeline is null ? null : new RendererPort(rendererPipeline),
@@ -311,11 +312,11 @@ internal sealed class CliReplHostPortsFactory(
         }
     }
 
-    private sealed class SetupChecklistPort(Harbor.Onboarding.SetupChecklistDetector detector) : IReplSetupChecklistPort
+    private sealed class SetupChecklistPort(SetupChecklistDetector detector) : IReplSetupChecklistPort
     {
         public async Task<ReplSetupSignals> DetectAsync(CancellationToken ct = default)
         {
-            Harbor.Onboarding.SetupChecklistSignals s = await detector.DetectAsync(ct).ConfigureAwait(false);
+            SetupChecklistSignals s = await detector.DetectAsync(ct).ConfigureAwait(false);
             return new ReplSetupSignals(s.ConfigFileExists, s.ProviderKeyStored, s.WorkspaceResolved);
         }
 
@@ -676,7 +677,7 @@ internal sealed class CliReplHostPortsFactory(
 
     private sealed class TurnChangeSource(TurnChangeOracle? oracle) : IReplTurnChangeSource
     {
-        public IReadOnlyList<TurnChangeReport> Reports
+        public IReadOnlyList<AppTurnChangeReport> Reports
         {
             get
             {
@@ -685,7 +686,7 @@ internal sealed class CliReplHostPortsFactory(
                     return [];
                 }
 
-                var reports = new List<TurnChangeReport>();
+                var reports = new List<AppTurnChangeReport>();
                 foreach (Harbor.Application.Observability.TurnChangeReport report in oracle.Reports)
                 {
                     var files = new List<TurnChangeFile>();
@@ -700,7 +701,7 @@ internal sealed class CliReplHostPortsFactory(
                         unobserved.Add(tool);
                     }
 
-                    reports.Add(new TurnChangeReport(report.Sequence, files, unobserved));
+                    reports.Add(new AppTurnChangeReport(report.Sequence, files, unobserved));
                 }
 
                 return reports;
