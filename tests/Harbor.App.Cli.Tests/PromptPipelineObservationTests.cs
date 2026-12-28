@@ -37,6 +37,7 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl;
@@ -187,7 +188,7 @@ public sealed class PromptPipelineObservationTests
             var auth = new AuthStore(config);
             var agentDef = new AgentDefinition(
                 AgentName.Create("code"), "Code", "stub", "mock-model", "mock",
-                Harbor.Abstractions.Models.Identifiers.PermissionRuleset.Default);
+                Harbor.Abstractions.Permissions.PermissionRuleset.Default);
             _ports = TestReplHostParts.Build(
                 agent,
                 new FakeSessionStore(),

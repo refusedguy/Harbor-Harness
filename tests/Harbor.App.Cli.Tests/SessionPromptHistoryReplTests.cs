@@ -22,7 +22,7 @@ public class SessionPromptHistoryReplTests
         const string sessionA = "session-A";
         const string sessionB = "session-B";
         var composer = new ComposerController();
-        var history = new SessionPromptHistory(composer);
+        var history = new SessionPromptHistory(composer, new BuiltinStore());
 
         // Two submits in A, recorded and bound exactly as the input loop does.
         history.Record(sessionA, "  first prompt  ");
@@ -60,7 +60,7 @@ public class SessionPromptHistoryReplTests
         const string sessionA = "session-A";
         const string sessionB = "session-B";
         var composer = new ComposerController();
-        var history = new SessionPromptHistory(composer);
+        var history = new SessionPromptHistory(composer, new BuiltinStore());
 
         history.Record(sessionA, "alpha");
         history.Sync(sessionA);
@@ -85,7 +85,7 @@ public class SessionPromptHistoryReplTests
     public async Task Record_TrimsAndIgnoresBlankPrompts()
     {
         var composer = new ComposerController();
-        var history = new SessionPromptHistory(composer);
+        var history = new SessionPromptHistory(composer, new BuiltinStore());
 
         history.Record("session-1", "  padded  ");
         history.Record("session-1", "   ");
@@ -97,4 +97,18 @@ public class SessionPromptHistoryReplTests
         composer.HandleKey(KeyEvent.Simple(KeyCode.Up));
         await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("padded");
     }
+}
+
+internal sealed class BuiltinStore : Harbor.Ui.App.Composer.IPromptHistoryStore
+{
+    private readonly Harbor.Tools.Builtin.SessionPromptHistory _store = new();
+
+    public void Record(string sessionId, string? text) =>
+        _store.Record(Harbor.Abstractions.Models.Identifiers.SessionId.Create(sessionId), text);
+
+    public int Count(string sessionId) =>
+        _store.Count(Harbor.Abstractions.Models.Identifiers.SessionId.Create(sessionId));
+
+    public string? At(string sessionId, int indexFromNewest) =>
+        _store.At(Harbor.Abstractions.Models.Identifiers.SessionId.Create(sessionId), indexFromNewest);
 }

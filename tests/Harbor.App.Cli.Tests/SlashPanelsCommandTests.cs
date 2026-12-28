@@ -62,8 +62,6 @@ public class SlashPanelsCommandTests
         public FakeHost(Session session, ISessionStore store, AuthStore auth, HarborUiState? initialState = null)
         {
             SessionModel = session;
-            SessionStore = store;
-            AuthStore = auth;
             Store = HarborAppReducer.CreateStore(initialState);
             var bus = new InMemoryEventBus();
             Bridge = new ChatScreenBridge(bus, _timelinePanel, Status, autoSubscribe: false);

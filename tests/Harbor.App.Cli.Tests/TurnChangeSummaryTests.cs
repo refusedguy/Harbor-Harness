@@ -38,7 +38,7 @@ public class TurnChangeSummaryTests
     {
         var bus = new FakeEventBus();
         using var oracle = new TurnChangeOracle(bus);
-        var summary = new TurnChangeSummary(oracle);
+        var summary = new TurnChangeSummary(new CliTurnChangeSource(oracle));
 
         await RunTurnAsync(bus, []);
 
@@ -53,7 +53,7 @@ public class TurnChangeSummaryTests
     {
         var bus = new FakeEventBus();
         using var oracle = new TurnChangeOracle(bus);
-        var summary = new TurnChangeSummary(oracle);
+        var summary = new TurnChangeSummary(new CliTurnChangeSource(oracle));
 
         await RunTurnAsync(bus, [new ToolCall("write", "notes.md")]);
 
@@ -67,7 +67,7 @@ public class TurnChangeSummaryTests
     {
         var bus = new FakeEventBus();
         using var oracle = new TurnChangeOracle(bus);
-        var summary = new TurnChangeSummary(oracle);
+        var summary = new TurnChangeSummary(new CliTurnChangeSource(oracle));
 
         await RunTurnAsync(bus, [new ToolCall("bash", null)]);
 
@@ -81,7 +81,7 @@ public class TurnChangeSummaryTests
     {
         var bus = new FakeEventBus();
         using var oracle = new TurnChangeOracle(bus);
-        var summary = new TurnChangeSummary(oracle);
+        var summary = new TurnChangeSummary(new CliTurnChangeSource(oracle));
 
         await RunTurnAsync(bus, [new ToolCall("task", null)]);
 
@@ -94,7 +94,7 @@ public class TurnChangeSummaryTests
     {
         var bus = new FakeEventBus();
         using var oracle = new TurnChangeOracle(bus);
-        var summary = new TurnChangeSummary(oracle);
+        var summary = new TurnChangeSummary(new CliTurnChangeSource(oracle));
 
         await RunTurnAsync(bus, [new ToolCall("write", "notes.md"), new ToolCall("task", null)]);
 
@@ -109,7 +109,7 @@ public class TurnChangeSummaryTests
     {
         var bus = new FakeEventBus();
         using var oracle = new TurnChangeOracle(bus);
-        var summary = new TurnChangeSummary(oracle);
+        var summary = new TurnChangeSummary(new CliTurnChangeSource(oracle));
 
         await RunTurnAsync(bus, [new ToolCall("write", "notes.md")]);
 
