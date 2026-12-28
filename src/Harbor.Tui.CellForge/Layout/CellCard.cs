@@ -12,22 +12,30 @@ public sealed class CellCanvas
 {
     private ScreenBuffer? _buffer;
     private Rect _target;
+    private int _skipRows;
 
-    internal void SetTarget(ScreenBuffer buffer, Rect target)
+    internal void SetTarget(ScreenBuffer buffer, Rect target, int skipRows)
     {
         _buffer = buffer;
         _target = target;
+        _skipRows = skipRows;
     }
 
     public void SetText(int x, int y, string text, in CellStyle style)
     {
-        if (_buffer is null || x < 0 || y < 0 || x >= _target.Width || y >= _target.Height)
+        if (_buffer is null)
+        {
+            return;
+        }
+
+        int viewY = y - _skipRows;
+        if (x < 0 || viewY < 0 || x >= _target.Width || viewY >= _target.Height)
         {
             return;
         }
 
         int screenX = _target.X + x;
-        int screenY = _target.Y + y;
+        int screenY = _target.Y + viewY;
         if ((uint)screenY >= (uint)_buffer.Rows || (uint)screenX >= (uint)_buffer.Cols)
         {
             return;
@@ -53,13 +61,19 @@ public sealed class CellCanvas
 
     public void SetRune(int x, int y, Rune rune, in CellStyle style)
     {
-        if (_buffer is null || x < 0 || y < 0 || x >= _target.Width || y >= _target.Height)
+        if (_buffer is null)
+        {
+            return;
+        }
+
+        int viewY = y - _skipRows;
+        if (x < 0 || viewY < 0 || x >= _target.Width || viewY >= _target.Height)
         {
             return;
         }
 
         int screenX = _target.X + x;
-        int screenY = _target.Y + y;
+        int screenY = _target.Y + viewY;
         if ((uint)screenX < (uint)_buffer.Cols && (uint)screenY < (uint)_buffer.Rows)
         {
             _buffer.SetRune(screenX, screenY, rune, in style);
@@ -73,7 +87,7 @@ public sealed class CellCanvas
             return;
         }
 
-        var rect = new Rect(_target.X + x, _target.Y + y, width, height)
+        var rect = new Rect(_target.X + x, _target.Y + y - _skipRows, width, height)
             .Intersect(_target)
             .Intersect(new Rect(0, 0, _buffer.Cols, _buffer.Rows));
         if (rect.Width > 0 && rect.Height > 0)

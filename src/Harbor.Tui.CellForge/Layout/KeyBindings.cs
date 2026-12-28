@@ -22,6 +22,7 @@ public sealed class KeyBindings<TAction>
     where TAction : struct
 {
     private readonly List<KeyBinding<TAction>> _entries = [];
+    private readonly List<(int Position, string Text)> _notes = [];
 
     public int Count => _entries.Count;
 
@@ -43,6 +44,17 @@ public sealed class KeyBindings<TAction>
         }
 
         _entries.Add(new KeyBinding<TAction>(gesture, action, keyLabel ?? string.Empty, hint ?? string.Empty));
+        return this;
+    }
+
+    /// <summary>Appends a non-key hint segment (e.g. "type for custom") to the hint row.</summary>
+    public KeyBindings<TAction> Hint(string text)
+    {
+        if (!string.IsNullOrEmpty(text))
+        {
+            _notes.Add((_entries.Count, text));
+        }
+
         return this;
     }
 
@@ -91,8 +103,28 @@ public sealed class KeyBindings<TAction>
     public string HintLine(string separator = "   ")
     {
         var sb = new StringBuilder();
-        for (int i = 0; i < _entries.Count; i++)
+        for (int i = 0; i <= _entries.Count; i++)
         {
+            for (int n = 0; n < _notes.Count; n++)
+            {
+                if (_notes[n].Position != i)
+                {
+                    continue;
+                }
+
+                if (sb.Length > 0)
+                {
+                    sb.Append(separator);
+                }
+
+                sb.Append(_notes[n].Text);
+            }
+
+            if (i == _entries.Count)
+            {
+                break;
+            }
+
             KeyBinding<TAction> entry = _entries[i];
             if (!entry.HasHint)
             {

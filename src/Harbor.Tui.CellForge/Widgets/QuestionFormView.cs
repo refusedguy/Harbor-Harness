@@ -1,6 +1,5 @@
 using System.Text;
-using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.Rendering;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -26,32 +25,20 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public sealed class QuestionFormView : IChatBlock, IFocusTarget
 {
-    private const string HeaderLabel = "? question";
-    private const string HintLine = "[tab] switch · [↑↓] move · [space] toggle · type for custom · [enter] submit";
-    private const int LeftPad = 2;
-
     private static long _nextId;
     private readonly long _id = Interlocked.Increment(ref _nextId);
 
     private readonly List<QuestionItem> _questions;
     private readonly Func<QuestionFormState> _getState;
     private readonly Action<QuestionFormState> _setState;
+    private readonly QuestionFormComponent _component = new();
 
-    private List<string> _wrappedPrompt = [];
-    private int _wrappedFor = -1;
-    private int _wrappedWidth = -1;
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Stable router id — unique per form instance.</summary>
     public string Id => $"question:{_id}";
 
     public void OnFocusChanged(bool focused) => SetState(State.SetFocused(focused));
-
-    /// <summary>
-    /// Screen-space clip rect from the most recent <see cref="Paint" /> pass.
-    /// Lets hosts hit-test mouse clicks against the card without a layout pass;
-    /// harmless staleness until the next frame.
-    /// </summary>
-    internal Rect? LastPaintRect { get; private set; }
 
     /// <summary>
     ///     Standalone form: owns a private immutable snapshot. Use the overload
@@ -300,125 +287,22 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
     /// option rows + custom row (when offered) + hint/stamp — identical pending
     /// and submitted so a repaint never shifts timeline slots.
     /// </summary>
-    public BlockMeasure Measure(int width)
-    {
-        if (_questions.Count == 0)
-        {
-            return BlockMeasure.Exact(1);
-        }
+    public BlockMeasure Measure(int width) => BlockMeasure.Exact(LayoutFor(width).Height);
 
-        int w = Math.Max(8, width);
-        EnsurePromptWrapped(SelectedQuestion, w);
-        return BlockMeasure.Exact(1 + StripRows() + _wrappedPrompt.Count + RowCount(SelectedQuestion) + 1);
-    }
-
-    public int CheapEstimate(int width)
-    {
-        if (_questions.Count == 0)
-        {
-            return 1;
-        }
-
-        int w = Math.Max(8, width);
-        var item = _questions[SelectedQuestion];
-        return 1 + StripRows() + BlockMath.EstimateLines(item.Prompt, Math.Max(4, w - LeftPad)) + RowCount(SelectedQuestion) + 1;
-    }
+    public int CheapEstimate(int width) => LayoutFor(width).Height;
 
     public void Paint(in BlockPaintContext ctx)
     {
-        var buffer = ctx.Buffer;
         if (ctx.Rect.Width <= 0 || ctx.Rect.Height <= 0)
         {
             return;
         }
 
-        LastPaintRect = ctx.Rect;
-
-        if (_questions.Count == 0)
-        {
-            if (ctx.SkipRows == 0)
-            {
-                buffer.SetText(ctx.Rect.X, ctx.Rect.Y, "(empty)", ChatPalette.Dim);
-            }
-
-            return;
-        }
-
-        int q = SelectedQuestion;
-        var item = _questions[q];
-        var state = State.Questions[q];
-        int width = ctx.Rect.Width;
-        int total = TotalRows(width);
-        int skip = Math.Min(ctx.SkipRows, total);
-        int rows = Math.Min(ctx.Rect.Height, total - skip);
-
-        var headerStyle = State.IsSubmitted
-            ? ChatPalette.Dim
-            : new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var promptStyle = new CellStyle(ChatPalette.Text);
-        var optionStyle = ChatPalette.ToolArgs;
-        var cursorStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var checkedStyle = ChatPalette.ToolOk;
-        var hintStyle = ChatPalette.Dim;
-
-        string focusRail = State.Focused && !State.IsSubmitted ? "▸" : string.Empty;
-        var body = new List<Row>(TotalRows(width));
-        body.Add(new Row(focusRail + HeaderLabel + $" · {q + 1}/{_questions.Count} · {item.Title}", headerStyle));
-        if (StripRows() == 1)
-        {
-            body.Add(new Row(BuildStrip(), ChatPalette.Dim, IsStrip: true));
-        }
-
-        EnsurePromptWrapped(q, Math.Max(8, width));
-        for (int i = 0; i < _wrappedPrompt.Count; i++)
-        {
-            body.Add(new Row(_wrappedPrompt[i], promptStyle, Pad: true));
-        }
-
-        int cursor = state.Cursor;
-        for (int i = 0; i < item.Options.Count; i++)
-        {
-            var opt = item.Options[i];
-            string text = opt.Description is null ? opt.Label : $"{opt.Label} — {opt.Description}";
-            body.Add(new Row(
-                $"{(i == cursor ? "▸" : " ")} {(state.Selected.IndexOf(i) >= 0 ? "[x]" : "[ ]")} {text}",
-                i == cursor ? cursorStyle : optionStyle,
-                OptionIndex: i));
-        }
-
-        if (item.AllowCustom)
-        {
-            bool customCursor = cursor >= item.Options.Count;
-            string caret = State.IsSubmitted ? string.Empty : "▌";
-            body.Add(new Row(
-                $"{(customCursor ? "▸" : " ")} ✎ custom: {state.Custom}{caret}",
-                customCursor ? cursorStyle : optionStyle));
-        }
-
-        body.Add(State.IsSubmitted
-            ? new Row("✓ submitted", ChatPalette.ToolOk)
-            : new Row(HintLine, hintStyle));
-
-        for (int r = 0; r < rows; r++)
-        {
-            var row = body[skip + r];
-            int y = ctx.Rect.Y + r;
-            if (row.IsStrip)
-            {
-                PaintStrip(buffer, ctx.Rect.X, y, width);
-            }
-            else if (row.OptionIndex >= 0 && row.OptionIndex == cursor && !State.IsSubmitted)
-            {
-                // Cursor row: accent marker, checkbox tone keeps its audit color.
-                PaintOptionRow(buffer, ctx.Rect.X, y, width, row, cursorStyle, checkedStyle);
-            }
-            else
-            {
-                string line = row.Pad ? new string(' ', Math.Min(LeftPad, width)) + row.Text : row.Text;
-                buffer.SetText(ctx.Rect.X, y, Harbor.Abstractions.Extensions.StringTruncation.Truncate(line, width, string.Empty), row.Style);
-            }
-        }
+        LayoutFor(Math.Max(8, ctx.Rect.Width)).Paint(ctx.Buffer, ctx.Rect, ctx.SkipRows);
     }
+
+    private CellLayout<QuestionAction> LayoutFor(int width) =>
+        _component.Layout(new QuestionFormProps(_questions, State, SelectedQuestion), Math.Max(8, width));
 
     public string RawText()
     {
@@ -428,7 +312,7 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
         }
 
         var sb = new System.Text.StringBuilder();
-        sb.Append(HeaderLabel).Append(" · ").Append(_questions.Count).AppendLine(" question(s)");
+        sb.Append(QuestionFormComponent.HeaderLabel).Append(" · ").Append(_questions.Count).AppendLine(" question(s)");
         for (int i = 0; i < _questions.Count; i++)
         {
             var item = _questions[i];
@@ -450,7 +334,7 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
             }
         }
 
-        _ = sb.Append(State.IsSubmitted ? "submitted" : HintLine);
+        _ = sb.Append(State.IsSubmitted ? "submitted" : QuestionFormComponent.HintLine);
         return sb.ToString();
     }
 
@@ -489,34 +373,37 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
             return false;
         }
 
-        switch (key.Key)
+        if (key.Key == KeyCode.Char && OnCustomRow())
         {
-            case KeyCode.Tab:
-                return NextQuestion();
-            case KeyCode.Left:
-                return PrevQuestion();
-            case KeyCode.Right:
-                return NextQuestion();
-            case KeyCode.Home:
-                return SelectQuestion(0);
-            case KeyCode.End:
-                return SelectQuestion(_questions.Count - 1);
-            case KeyCode.Up:
-                return MoveCursor(-1);
-            case KeyCode.Down:
-                return MoveCursor(1);
-            case KeyCode.Enter:
-                return TrySubmit();
-            case KeyCode.Backspace:
-                return BackspaceCustom();
-            case KeyCode.Escape:
-                return false;
-            case KeyCode.Char:
-                return HandleChar(key.Character);
-            default:
-                return false;
+            return HandleChar(key.Character);
         }
+
+        if (QuestionFormComponent.Keys.TryMatch(key, out QuestionAction action))
+        {
+            return ApplyAction(action);
+        }
+
+        return key.Key switch
+        {
+            KeyCode.Backspace => BackspaceCustom(),
+            KeyCode.Escape => false,
+            KeyCode.Char => HandleChar(key.Character),
+            _ => false,
+        };
     }
+
+    private bool ApplyAction(QuestionAction action) => action switch
+    {
+        QuestionAction.NextTab => NextQuestion(),
+        QuestionAction.PrevTab => PrevQuestion(),
+        QuestionAction.HomeTab => SelectQuestion(0),
+        QuestionAction.EndTab => SelectQuestion(_questions.Count - 1),
+        QuestionAction.MoveUp => MoveCursor(-1),
+        QuestionAction.MoveDown => MoveCursor(1),
+        QuestionAction.Toggle => ToggleAtCursor(),
+        QuestionAction.Submit => TrySubmit(),
+        _ => false,
+    };
 
     /// <summary>
     /// The typing half of the modifier gate, and the reason this widget is not
@@ -653,121 +540,9 @@ public sealed class QuestionFormView : IChatBlock, IFocusTarget
         return questionIndex;
     }
 
-    private int StripRows() => _questions.Count > 1 ? 1 : 0;
-
     private int RowCount(int q)
     {
         var item = _questions[q];
         return item.Options.Count + (item.AllowCustom ? 1 : 0);
     }
-
-    private int TotalRows(int width)
-    {
-        EnsurePromptWrapped(SelectedQuestion, Math.Max(8, width));
-        return 1 + StripRows() + _wrappedPrompt.Count + RowCount(SelectedQuestion) + 1;
-    }
-
-    private void EnsurePromptWrapped(int q, int width)
-    {
-        if (_wrappedFor == q && _wrappedWidth == width)
-        {
-            return;
-        }
-
-        var lines = new List<string>(1);
-        string prompt = _questions[q].Prompt;
-        if (prompt.Length > 0)
-        {
-            TextWrap.WrapTo(prompt, Math.Max(4, width - LeftPad), lines);
-        }
-
-        _wrappedPrompt = lines;
-        _wrappedFor = q;
-        _wrappedWidth = width;
-    }
-
-    private string BuildStrip()
-    {
-        var sb = new System.Text.StringBuilder();
-        for (int i = 0; i < _questions.Count; i++)
-        {
-            if (i > 0)
-            {
-                _ = sb.Append(" │ ");
-            }
-
-            if (i == SelectedQuestion)
-            {
-                _ = sb.Append('[').Append(i + 1).Append(' ').Append(_questions[i].Title).Append(']');
-            }
-            else
-            {
-                _ = sb.Append(i + 1).Append(' ').Append(_questions[i].Title);
-            }
-        }
-
-        return sb.ToString();
-    }
-
-    private void PaintStrip(ScreenBuffer buffer, int x, int y, int width)
-    {
-        var selectedStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var plainStyle = ChatPalette.ToolArgs;
-        var dividerStyle = ChatPalette.Dim;
-
-        int cx = x;
-        int right = x + width;
-        for (int i = 0; i < _questions.Count && cx < right; i++)
-        {
-            if (i > 0)
-            {
-                buffer.SetText(cx, y, " │ ".AsSpan(0, Math.Min(3, right - cx)), dividerStyle);
-                cx += 3;
-                if (cx >= right)
-                {
-                    break;
-                }
-            }
-
-            string segment = i == SelectedQuestion
-                ? $"[{i + 1} {_questions[i].Title}]"
-                : $"{i + 1} {_questions[i].Title}";
-            int avail = right - cx;
-            if (avail <= 0)
-            {
-                break;
-            }
-
-            if (segment.Length > avail)
-            {
-                segment = segment[..avail];
-            }
-
-            buffer.SetText(cx, y, segment, i == SelectedQuestion ? selectedStyle : plainStyle);
-            cx += segment.Length;
-        }
-    }
-
-    private static void PaintOptionRow(
-        ScreenBuffer buffer, int x, int y, int width, Row row, CellStyle cursorStyle, CellStyle checkedStyle)
-    {
-        // Full row first, then the marker cell in accent, then the checkbox in
-        // its audit tone on top — painting the checkbox before the row fill
-        // buries it under the row style.
-        string text = row.Text;
-        buffer.SetText(x, y, Harbor.Abstractions.Extensions.StringTruncation.Truncate(text, width, string.Empty), row.Style);
-        if (width > 0 && text.Length > 0)
-        {
-            buffer.SetText(x, y, text.AsSpan(0, 1), cursorStyle);
-        }
-
-        int box = text.IndexOf('[');
-        int boxLen = box < 0 ? 0 : Math.Min(3, Math.Min(text.Length - box, width - box));
-        if (boxLen > 0)
-        {
-            buffer.SetText(x + box, y, text.AsSpan(box, boxLen), checkedStyle);
-        }
-    }
-
-    private readonly record struct Row(string Text, CellStyle Style, bool Pad = false, bool IsStrip = false, int OptionIndex = -1);
 }
