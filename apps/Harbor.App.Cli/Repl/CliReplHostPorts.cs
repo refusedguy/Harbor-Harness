@@ -13,8 +13,10 @@ using Harbor.Application.Diagnostics;
 using Harbor.Application.Observability;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Configuration;
+using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Update;
 using Harbor.DesignSystem;
+using Harbor.Hosting;
 using Harbor.Hosting.Rendering;
 using Harbor.Hosting.Themes;
 using Harbor.Ipc;
@@ -25,6 +27,7 @@ using Harbor.Tui.CellForge.Host;
 using Harbor.Ui.App.Auth;
 using Harbor.Ui.App.Client;
 using AppTurnChangeReport = Harbor.Ui.App.Client.TurnChangeReport;
+using AppTurnChangeFile = Harbor.Ui.App.Client.TurnChangeFile;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Panels;
@@ -60,6 +63,50 @@ internal sealed class CliTuiBackends : IReplTuiBackendsPort
         return registry.ContainsKey(trimmed) ? registry[trimmed].BackendId : trimmed;
     }
 }
+
+internal sealed class CliTurnChangeSource(TurnChangeOracle? oracle) : IReplTurnChangeSource
+{
+    public IReadOnlyList<AppTurnChangeReport> Reports
+    {
+        get
+        {
+            if (oracle is null)
+            {
+                return [];
+            }
+
+            var reports = new List<AppTurnChangeReport>();
+            foreach (Harbor.Application.Observability.TurnChangeReport report in oracle.Reports)
+            {
+                var files = new List<AppTurnChangeFile>();
+                foreach (WorkspaceChange file in report.Files)
+                {
+                    files.Add(new AppTurnChangeFile(file.Path, MapKind(file.Kind)));
+                }
+
+                var unobserved = new List<string>();
+                foreach (string tool in report.UnobservedTools)
+                {
+                    unobserved.Add(tool);
+                }
+
+                reports.Add(new AppTurnChangeReport(report.Sequence, files, unobserved));
+            }
+
+            return reports;
+        }
+    }
+
+    private static TurnChangeKind MapKind(WorkspaceChangeKind kind) => kind switch
+    {
+        WorkspaceChangeKind.Created => TurnChangeKind.Created,
+        WorkspaceChangeKind.Modified => TurnChangeKind.Modified,
+        WorkspaceChangeKind.Deleted => TurnChangeKind.Deleted,
+        WorkspaceChangeKind.Unchanged => TurnChangeKind.Unchanged,
+        _ => TurnChangeKind.Unverified,
+    };
+}
+
 
 internal sealed class CliReplHostPortsFactory(
     HarborClientHost clientHost,
@@ -100,10 +147,10 @@ internal sealed class CliReplHostPortsFactory(
             TuiBackends: new CliTuiBackends(),
             Theme: new ThemePort(),
             Mascot: new MascotPort(),
-            Files: new FileIoPort(logger),
+            Files: new FileIoPort(),
             Processes: new ProcessPort(),
             StartupProbe: new StartupProbePort(),
-            TurnChanges: new TurnChangeSource(turnChanges),
+            TurnChanges: new CliTurnChangeSource(turnChanges),
             DiagnosticsSource: diagnostics is null ? null : new DiagnosticsSource(diagnostics),
             Slashes: new SlashPort(slashes, agent, agents, configStore, authStore, providers),
             PromptHistory: promptHistoryStore,
@@ -194,7 +241,7 @@ internal sealed class CliReplHostPortsFactory(
                 ProviderPresets.Preset preset = all[i];
                 presets.Add(new ReplProviderPreset(
                     preset.Id, preset.DisplayName, preset.Description, preset.DefaultModel,
-                    preset.RequiresApiKey, preset.KeyPageUrl, preset.SetupHint));
+                    preset.RequiresApiKey, preset.KeyPageUrl, preset.SetupHint ?? string.Empty));
             }
 
             return presets;
@@ -538,7 +585,7 @@ internal sealed class CliReplHostPortsFactory(
             new MascotDirectoryWatcher(DefaultDirectory, onChanged, ConfigFilePath);
     }
 
-    private sealed class FileIoPort(ILogger logger) : IReplFileIoPort
+    private sealed class FileIoPort : IReplFileIoPort
     {
         public bool FileExists(string path) => File.Exists(path);
 
@@ -673,49 +720,6 @@ internal sealed class CliReplHostPortsFactory(
         public void ReportOnce(ILogger logger) => StartupProbe.ReportOnce(logger);
 
         public void NotifyFrameRendered() => StartupProbe.NotifyFrameRendered();
-    }
-
-    private sealed class TurnChangeSource(TurnChangeOracle? oracle) : IReplTurnChangeSource
-    {
-        public IReadOnlyList<AppTurnChangeReport> Reports
-        {
-            get
-            {
-                if (oracle is null)
-                {
-                    return [];
-                }
-
-                var reports = new List<AppTurnChangeReport>();
-                foreach (Harbor.Application.Observability.TurnChangeReport report in oracle.Reports)
-                {
-                    var files = new List<TurnChangeFile>();
-                    foreach (WorkspaceChange file in report.Files)
-                    {
-                        files.Add(new TurnChangeFile(file.Path, MapKind(file.Kind)));
-                    }
-
-                    var unobserved = new List<string>();
-                    foreach (string tool in report.UnobservedTools)
-                    {
-                        unobserved.Add(tool);
-                    }
-
-                    reports.Add(new AppTurnChangeReport(report.Sequence, files, unobserved));
-                }
-
-                return reports;
-            }
-        }
-
-        private static TurnChangeKind MapKind(WorkspaceChangeKind kind) => kind switch
-        {
-            WorkspaceChangeKind.Created => TurnChangeKind.Created,
-            WorkspaceChangeKind.Modified => TurnChangeKind.Modified,
-            WorkspaceChangeKind.Deleted => TurnChangeKind.Deleted,
-            WorkspaceChangeKind.Unchanged => TurnChangeKind.Unchanged,
-            _ => TurnChangeKind.Unverified,
-        };
     }
 
     private sealed class DiagnosticsSource : IReplDiagnosticsSource

@@ -544,7 +544,7 @@ internal sealed class ReplRunner
         // #1745: the oracle is resolved BEFORE the prompt, because it
         // subscribes to the bus in its constructor — an oracle resolved after
         // the run would have missed every turn of that run.
-        var changes = new TurnChangeSummary(_rendererHost.GetService<TurnChangeOracle>());
+        var changes = new TurnChangeSummary(new CliTurnChangeSource(_rendererHost.GetService<TurnChangeOracle>()));
         var result = await _agent.PromptAsync(prompt).ConfigureAwait(false);
 
         // What the run changed in the workspace, as the harness saw it. One
