@@ -1,11 +1,14 @@
 using System.Collections.Immutable;
+using CSharpFunctionalExtensions;
 using System.Text;
+using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Auth;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.Shell;
 using Harbor.Ui.App.State;
@@ -30,6 +33,19 @@ public class CellDxLayoutTests
     }
 
     private readonly record struct SampleProps(int Count, string Text);
+
+    private sealed class TestSettingsStore : IClientPreferencesStore
+    {
+        public UiSettings Value { get; private set; } = UiSettings.Default;
+
+        public Result<UiSettings> Load() => Result.Success(Value);
+
+        public Result Save(UiSettings settings)
+        {
+            Value = settings;
+            return Result.Success();
+        }
+    }
 
     private sealed class SampleComponent : CellComponent<SampleProps, SampleAction>
     {
@@ -863,5 +879,161 @@ public class CellDxLayoutTests
         await Assert.That(list.LayoutBuildsForTests).IsEqualTo(2);
         list.Paint(buffer, rect, list.State);
         await Assert.That(list.LayoutBuildsForTests).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ShellSidebar_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var layout = new ShellSidebarLayout();
+        var buffer = TestRender.Buffer(120, 24);
+        var rect = new Rect(0, 0, 28, 24);
+        var state = new ShellSidebarState(
+            Sessions: [new ShellSessionRow("s1", "First", "1m", IsOpenTab: true)],
+            SelectedIndex: 2,
+            IsFocused: true,
+            Hint: "Sidebar: Enter open");
+        ShellHeaderState header = ShellHeaderState.Empty;
+        ShellChromeConfig config = ShellChromeConfig.Default;
+
+        layout.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, state, header, config);
+        layout.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, state, header, config);
+        await Assert.That(layout.LayoutBuildsForTests).IsEqualTo(1);
+        _ = layout.HitTest(rect, ShellSidebarDisplayMode.Expanded, state, 4, 4, config.ShowHints, config.Side);
+        await Assert.That(layout.LayoutBuildsForTests).IsEqualTo(1);
+
+        var headerRect = new Rect(0, 0, 80, 1);
+        layout.Paint(buffer, headerRect, ShellSidebarDisplayMode.Header, ShellSidebarState.Empty, header, config);
+        _ = layout.HitTestHeader(headerRect, header, 10, 0);
+        layout.Paint(buffer, headerRect, ShellSidebarDisplayMode.Header, ShellSidebarState.Empty, header, config);
+        await Assert.That(layout.LayoutBuildsForTests).IsEqualTo(2);
+
+        var railRect = new Rect(0, 0, 5, 24);
+        layout.Paint(buffer, railRect, ShellSidebarDisplayMode.Rail, state, header, config);
+        _ = layout.HitTest(railRect, ShellSidebarDisplayMode.Rail, state, 2, 4, config.ShowHints, config.Side);
+        layout.Paint(buffer, railRect, ShellSidebarDisplayMode.Rail, state, header, config);
+        await Assert.That(layout.LayoutBuildsForTests).IsEqualTo(3);
+
+        var changed = state with { SelectedIndex = 3 };
+        layout.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, changed, header, config);
+        await Assert.That(layout.LayoutBuildsForTests).IsEqualTo(4);
+        layout.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, changed, header, config);
+        await Assert.That(layout.LayoutBuildsForTests).IsEqualTo(4);
+
+        layout.Paint(buffer, new Rect(0, 0, 22, 24), ShellSidebarDisplayMode.Expanded, changed, header, config);
+        await Assert.That(layout.LayoutBuildsForTests).IsEqualTo(5);
+    }
+
+    [Test]
+    public async Task ShellSidebar_HitRegions_ResolveActionsFromCachedLayout()
+    {
+        var component = new ShellSidebarComponent();
+        var state = new ShellSidebarState(
+            Sessions:
+            [
+                new ShellSessionRow("s1", "First", "1m", IsOpenTab: true),
+                new ShellSessionRow("s2", "Second", "2m"),
+            ]);
+        var props = new ShellSidebarProps(
+            ShellSidebarDisplayMode.Expanded,
+            state,
+            ShellHeaderState.Empty,
+            true,
+            SidebarSide.Left,
+            14,
+            TerminalColorPalette.Current);
+        CellLayout<ShellSidebarHit> layout = component.Layout(in props, 28);
+
+        await Assert.That(layout.TryHit(4, 1, out ShellSidebarHit newHit)).IsTrue();
+        await Assert.That(newHit.Zone).IsEqualTo(ShellSidebarZone.NewSession);
+        await Assert.That(layout.TryHit(26, 4, out ShellSidebarHit closeHit)).IsTrue();
+        await Assert.That(closeHit.Zone).IsEqualTo(ShellSidebarZone.SessionClose);
+        await Assert.That(closeHit.Id).IsEqualTo("s1");
+        await Assert.That(layout.TryHit(4, 4, out ShellSidebarHit rowHit)).IsTrue();
+        await Assert.That(rowHit.Zone).IsEqualTo(ShellSidebarZone.Session);
+        await Assert.That(rowHit.Id).IsEqualTo("s1");
+        await Assert.That(layout.TryHit(26, 5, out ShellSidebarHit openRowHit)).IsTrue();
+        await Assert.That(openRowHit.Zone).IsEqualTo(ShellSidebarZone.Session);
+        await Assert.That(openRowHit.Id).IsEqualTo("s2");
+
+        var railProps = new ShellSidebarProps(
+            ShellSidebarDisplayMode.Rail,
+            state,
+            ShellHeaderState.Empty,
+            false,
+            SidebarSide.Left,
+            14,
+            TerminalColorPalette.Current);
+        CellLayout<ShellSidebarHit> rail = component.Layout(in railProps, 5);
+        await Assert.That(rail.TryHit(1, 4, out ShellSidebarHit railHit)).IsTrue();
+        await Assert.That(railHit.Zone).IsEqualTo(ShellSidebarZone.SessionsPicker);
+        await Assert.That(rail.TryHit(4, 1, out _)).IsFalse();
+        await Assert.That(rail.TryHit(1, 18, out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task SettingsWindow_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var controller = new SettingsController(new TestSettingsStore(), applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var buffer = TestRender.Buffer(110, 34);
+        var viewport = new Rect(0, 0, 110, 34);
+
+        window.Paint(buffer, viewport);
+        window.Paint(buffer, viewport);
+        await Assert.That(window.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        window.Paint(buffer, viewport);
+        await Assert.That(window.LayoutBuildsForTests).IsEqualTo(2);
+        window.Paint(buffer, viewport);
+        await Assert.That(window.LayoutBuildsForTests).IsEqualTo(2);
+
+        window.Paint(buffer, new Rect(0, 0, 80, 34));
+        await Assert.That(window.LayoutBuildsForTests).IsEqualTo(3);
+        window.Paint(buffer, new Rect(0, 0, 80, 34));
+        await Assert.That(window.LayoutBuildsForTests).IsEqualTo(3);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        window.Paint(buffer, new Rect(0, 0, 80, 34));
+        await Assert.That(window.LayoutBuildsForTests).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task SettingsWindow_HitRegions_ResolveActionsFromCachedLayout()
+    {
+        var component = new SettingsWindowComponent();
+        var snapshot = new SettingsWindowSnapshot
+        {
+            Height = 20,
+            Heading = "SETTINGS › General",
+            CategoryTitles = new[] { "General", "Appearance" },
+            CategoryIndex = 0,
+            FocusOnControls = true,
+            ControlIndex = 0,
+            ControlCount = 1,
+            RowLabels = new[] { "Model" },
+            RowControlTexts = new[] { "‹ hy3:free ›" },
+            Rows = new[]
+            {
+                new SettingsRow(SettingsRowKind.Header, 0, "Session"),
+                new SettingsRow(SettingsRowKind.Control, 0, string.Empty),
+            },
+        };
+        CellLayout<SettingsWindowAction> layout = component.Layout(new SettingsWindowProps(snapshot), 60);
+
+        await Assert.That(layout.TryHit(23, 1, out SettingsWindowAction search)).IsTrue();
+        await Assert.That(search.Kind).IsEqualTo(SettingsWindowActionKind.Search);
+        await Assert.That(layout.TryHit(3, 3, out SettingsWindowAction category)).IsTrue();
+        await Assert.That(category.Kind).IsEqualTo(SettingsWindowActionKind.Category);
+        await Assert.That(category.Index).IsEqualTo(1);
+        await Assert.That(layout.TryHit(24, 4, out SettingsWindowAction left)).IsTrue();
+        await Assert.That(left.Kind).IsEqualTo(SettingsWindowActionKind.Control);
+        await Assert.That(left.Index).IsEqualTo(0);
+        await Assert.That(left.Delta).IsEqualTo(-1);
+        await Assert.That(layout.TryHit(45, 4, out SettingsWindowAction right)).IsTrue();
+        await Assert.That(right.Kind).IsEqualTo(SettingsWindowActionKind.Control);
+        await Assert.That(right.Index).IsEqualTo(0);
+        await Assert.That(right.Delta).IsEqualTo(1);
     }
 }
