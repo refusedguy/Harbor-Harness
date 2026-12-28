@@ -161,14 +161,16 @@ public sealed class UiFrameworkPollutionRules
         ["Harbor.Ui.Framework.Services"] =
         [
             "Harbor.Ui.Framework.State",
-            "Harbor.Ui.Framework.ViewModels",
         ],
         ["Harbor.Ui.Framework.State"] =
         [
             "Harbor.Ui.Framework.Rendering",
-            "Harbor.Ui.Framework.ViewModels",
         ],
-        ["Harbor.Ui.Framework.ViewModels"] = ["Harbor.Ui.Framework.Rendering"],
+        ["Harbor.Ui.Framework.ViewModels"] =
+        [
+            "Harbor.Ui.Framework.Rendering",
+            "Harbor.Ui.Framework.State",
+        ],
     };
 
     internal static readonly Dictionary<string, string[]> FrozenPackageReferences = new(StringComparer.Ordinal)
@@ -367,9 +369,9 @@ public sealed class UiFrameworkPollutionRules
 
         var clean = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["Harbor.Ui.Framework.State"] = ["Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.ViewModels"],
+            ["Harbor.Ui.Framework.State"] = ["Harbor.Ui.Framework.Rendering"],
             ["Harbor.Ui.Framework.Rendering"] = ["Harbor.DesignSystem", "Harbor.Extensions"],
-            ["Harbor.Ui.Framework.ViewModels"] = ["Harbor.Ui.Framework.Rendering"],
+            ["Harbor.Ui.Framework.ViewModels"] = ["Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.State"],
             ["Harbor.DesignSystem"] = [],
             ["Harbor.Extensions"] = [],
         };

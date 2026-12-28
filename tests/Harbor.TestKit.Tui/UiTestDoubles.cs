@@ -23,6 +23,7 @@
 
 using Harbor.Ui.App.ViewModels;
 using Harbor.Ui.Framework.Services;
+using Harbor.Ui.Framework.State;
 using Harbor.Ui.Framework.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

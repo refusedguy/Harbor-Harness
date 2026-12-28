@@ -4,7 +4,7 @@ Generic platform service contracts and controllers for the Harbor UI Framework â
 
 ## Layer
 
-**Presentation (framework services).** Depends on `Harbor.Ui.Framework.State` and `Harbor.Ui.Framework.ViewModels`. Harbor product services (file-tree loader, git status, session status, session orchestration) and Harbor palette models moved to `Harbor.Ui.App` in ADR-088 F2.
+**Presentation (framework services).** Depends on `Harbor.Ui.Framework.State`. Harbor product services (file-tree loader, git status, session status, session orchestration) and Harbor palette models moved to `Harbor.Ui.App` in ADR-088 F2.
 
 ## What's in it
 
@@ -38,7 +38,7 @@ Generic platform service contracts and controllers for the Harbor UI Framework â
 | Project | Purpose |
 |---------|---------|
 | `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>` bound by `IDispatcherAdapter` |
-| `Harbor.Ui.Framework.ViewModels` | `IStateSource<TState>` inherited by `IDispatcherAdapter<TState>` |
+| `Harbor.Ui.Framework.State` | `IStateSource<TState>` inherited by `IDispatcherAdapter<TState>` and `UiStore<TState, TMsg, TEffect>` |
 
 ## Tests
 

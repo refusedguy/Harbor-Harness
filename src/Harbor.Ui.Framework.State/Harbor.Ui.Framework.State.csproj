@@ -14,8 +14,6 @@
          (Rendering.Input) — the reversed edge (State→Rendering) replaces the
          old Rendering→State one; Presentation→Presentation is rule-conforming. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.Rendering\Harbor.Ui.Framework.Rendering.csproj"/>
-    <!-- ADR-088 F5a: UiStore implements the generic IStateSource<TState> seam. -->
-    <ProjectReference Include="..\Harbor.Ui.Framework.ViewModels\Harbor.Ui.Framework.ViewModels.csproj"/>
   </ItemGroup>
 
   <ItemGroup>

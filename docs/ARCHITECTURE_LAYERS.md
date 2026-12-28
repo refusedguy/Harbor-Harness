@@ -358,6 +358,14 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > fast-path friends. Generic framework tests live in the renderer-free
 > `Harbor.Ui.Framework.Tests`; Harbor product UI tests live in `Harbor.Ui.App.Tests`.
 
+> **ADR-088 IStateSource dependency flip (2026-12-28).** `IStateSource<TState>`
+> moved from `Harbor.Ui.Framework.ViewModels` to `Harbor.Ui.Framework.State`.
+> The generic store now depends only on the `Rendering` damage primitive;
+> `ViewModels` depends on `State` for the stream contract, `Services` reaches
+> `State` alone for `IDispatcherAdapter<TState>`, and `Harbor.Tui.CellForge`
+> dropped its declared-but-unbound `ViewModels` reference. No friend seam or
+> Harbor type was added; the framework pollution ledger stays empty.
+
 > **ADR-088 S1 command registry (2026-12-27).** `Harbor.Ui.App.Commands` owns the
 > single command metadata catalog (`SlashCommandCatalog` with title, scope, surface,
 > group, shortcut, arguments and provenance), the renderer-neutral

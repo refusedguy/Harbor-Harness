@@ -4,13 +4,14 @@ Generic TEA (The Elm Architecture) engine for `Harbor.Ui.Framework`: the typed s
 
 ## Layer
 
-**Presentation (framework state).** Innermost UI Framework project after Abstractions. Depends on `Harbor.Ui.Framework.Rendering` (the `Rect` damage primitive) and `Harbor.Ui.Framework.ViewModels` (`IStateSource<TState>` implemented by the store). It has no Harbor domain-assembly reference.
+**Presentation (framework state).** Innermost UI Framework project after Abstractions. Depends on `Harbor.Ui.Framework.Rendering` (the `Rect` damage primitive) only; `IStateSource<TState>` lives here and `Harbor.Ui.Framework.ViewModels` depends on this module. It has no Harbor domain-assembly reference.
 
 ## What's in it
 
 | Subfolder / File | Purpose |
 |------------------|---------|
 | `State/UiStore.cs` | Generic Elm-style store `UiStore<TState, TMsg, TEffect>` implementing `IStateSource<TState>`: immutable snapshot, store-owned revision, CAS dispatch with a no-op reference short-circuit, `Changed` event carrying revision and stale-drop guard, subscriber isolation, damage ledger. |
+| `State/IStateSource.cs` | Generic `IStateSource<TState>` state-stream contract (`StateChanged`) implemented by `UiStore` and inherited by dispatcher adapters; view-models depend on it without reverse coupling. |
 | `State/IUiReducer.cs` | Generic `IUiReducer<TState, TMsg, TEffect>`, `IReducerPlugin<TState, TMsg, TEffect>`, `ReduceResult<TState, TEffect>`. |
 | `State/IEffectRunner.cs` | Generic `IEffectRunner<in TEffect>`. |
 | `State/FrameworkUiState.cs` | Minimal generic shell state: input, focus, viewports, scroll helpers, panel layout/runtime state and quit. |
@@ -22,7 +23,7 @@ Generic TEA (The Elm Architecture) engine for `Harbor.Ui.Framework`: the typed s
 
 ## Public API summary
 
-- **`UiStore<TState, TMsg, TEffect>`**: implements `IStateSource<TState>`; `State`, `Revision`, `Dispatch(TMsg)`, `Changed` carrying `UiStoreChangedEventArgs<TState>` with `State`, `Revision`, `IsStale(lastAppliedRevision)`, and `StateChanged` for the generic source seam.
+- **`IStateSource<TState>`** / **`UiStore<TState, TMsg, TEffect>`**: the store implements the generic source seam; `State`, `Revision`, `Dispatch(TMsg)`, `Changed` carrying `UiStoreChangedEventArgs<TState>` with `State`, `Revision`, `IsStale(lastAppliedRevision)`, and `StateChanged` for the generic source seam.
 - **`IUiReducer` / `IReducerPlugin` / `ReduceResult` / `IEffectRunner<in TEffect>`**: generic reducer and effect contracts; the reducer may return the same state reference to short-circuit a no-op.
 - **`FrameworkUiState`**: generic input/focus/scroll/viewport/panel-order/state/size/quit shell state, with `DefaultViewport` and named-viewport scroll helpers (`ScrollOf`, `SetViewportLines`, `SetTotalLines`, `ResetScrollToTail`, `ClampScroll`, `SetScroll`, `ScrollPercent`).
 - **`TuiPanel` / `TuiPanelPlacement` / `TuiPanelState`**: generic panel layout description, docking placement and visibility/focus state.
@@ -40,7 +41,6 @@ Generic TEA (The Elm Architecture) engine for `Harbor.Ui.Framework`: the typed s
 | Project | Purpose |
 |---------|---------|
 | `Harbor.Ui.Framework.Rendering` | `Rect` damage primitive |
-| `Harbor.Ui.Framework.ViewModels` | `IStateSource<TState>` implemented by `UiStore<TState, TMsg, TEffect>` |
 
 ## Tests
 

@@ -1,19 +1,9 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 
 namespace Harbor.Ui.Framework.ViewModels;
-
-/// <summary>
-///     Push source for <see cref="StoreSubscriberViewModel{TState}" />: one
-///     <c>StateChanged</c> stream per UI state type. Renderer hosts adapt their
-///     dispatcher/store to this seam; ADR-088 F5a replaces the pre-generic store
-///     with a generic store whose event implements it directly.
-/// </summary>
-public interface IStateSource<TState>
-{
-    event EventHandler<TState>? StateChanged;
-}
 
 /// <summary>
 ///     Base class for view-models that subscribe to a state-change source,
