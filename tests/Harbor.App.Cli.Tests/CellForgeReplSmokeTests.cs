@@ -112,8 +112,10 @@ public class CellForgeReplSmokeTests
             .Because("an onboarded startup must not run the setup checklist's provider probe");
 
         string art = Art(session.Back);
+        var tc = (TestHarborClient)parts.Host.Client;
+        string diag = $"built={tc.BuiltCount} published={tc.PublishedCount} yielded={tc.YieldedCount} timeline={screen.Timeline.Timeline.Count} lines={parts.Host.Store.State.Chat.Lines.Length} rev={parts.Host.Store.Revision}";
         await Assert.That(art).Contains("скажи привет");          // локальное эхо промпта
-        await Assert.That(art).Contains("Готово: mock-ответ");     // committed ответ агента
+        await Assert.That(art.Contains("Готово: mock-ответ")).IsTrue().Because(diag);     // committed ответ агента
         await Assert.That(art).Contains("mock/mock-model");       // статус-бар
 
         string expected = Golden.VerifyText(Golden.FixtureDir("celldiff"), "ce4-consoleex-repl", art);

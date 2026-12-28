@@ -37,6 +37,9 @@ internal sealed class TestHarborClient : IHarborClient
     private readonly IHarborSettingsClient? _settings;
     private volatile bool _subscribed;
     private int _pendingEvents;
+    internal int PublishedCount;
+    internal int YieldedCount;
+    internal int BuiltCount;
 
     public TestHarborClient(
         IAgent agent,
@@ -58,9 +61,11 @@ internal sealed class TestHarborClient : IHarborClient
         _settings = settings;
         _ = bus.Subscribe((evt, _) =>
         {
+            Interlocked.Increment(ref BuiltCount);
             EventProjection projection = AgentEventProjector.Project(evt, _projection);
             if (projection.IsEmitted && projection.Event is not null)
             {
+                Interlocked.Increment(ref PublishedCount);
                 Interlocked.Increment(ref _pendingEvents);
                 _events.Writer.TryWrite(projection.Event);
             }
@@ -265,6 +270,7 @@ internal sealed class TestHarborClient : IHarborClient
         _subscribed = true;
         await foreach (HarborEvent evt in _events.Reader.ReadAllAsync(ct).ConfigureAwait(false))
         {
+            Interlocked.Increment(ref YieldedCount);
             yield return evt;
             if (Volatile.Read(ref _pendingEvents) > 0)
             {
