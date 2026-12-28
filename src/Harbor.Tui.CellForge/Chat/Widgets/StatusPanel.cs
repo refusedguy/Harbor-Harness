@@ -1,4 +1,3 @@
-using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Brand;
@@ -64,6 +63,8 @@ public sealed class StatusPanel : Panel
     private static readonly MascotColorMode FooterColorMode = MascotEnvironment.DetectColorMode();
 
     private readonly StatusSeg[] _compose = new StatusSeg[14];
+    private readonly StatusBarComponent _barComponent = new();
+    private readonly StatusRowSegmentsTracker _rowSegments = new();
     private readonly MascotDirector _director;
     private string? _footerRetrySource;
     private bool _footerRetryReconnecting;
@@ -74,13 +75,17 @@ public sealed class StatusPanel : Panel
     private long _modeFlipMs = long.MinValue;
     private StatusBarMode _lastElapsedMode = StatusBarMode.Idle;
     private long _runStartedMs = long.MinValue;
-    private string? _modelTruncSource;
-    private int _modelTruncMaxCells = -1;
-    private string? _modelTruncResult;
     private int _ctxPctCache = -1;
     private string? _ctxPctText;
     private long _elapsedTicksCache = long.MinValue;
     private string? _elapsedTextCache;
+    private string? _shellHintSource;
+    private int _shellHintWidth = -1;
+    private string _shellHintText = string.Empty;
+    private bool _shellHintShow;
+    private int _shellHintReserve;
+
+    internal int LayoutBuildsForTests => _barComponent.LayoutBuilds;
 
     /// <summary>Creates a status footer bound to <paramref name="status"/>.</summary>
     /// <param name="id">Panel id.</param>
@@ -318,15 +323,6 @@ public sealed class StatusPanel : Panel
             return;
         }
 
-        // Clear the whole rect (every row) before painting: a status panel
-        // taller than one row must not leave stale caller/panel cells under
-        // the single status line.
-        buffer.Fill(Rect, CanvasCell());
-        if (ShowChrome)
-        {
-            PanelChrome.FillPanelBackground(buffer, Rect);
-        }
-
         // Smooth state transition: on a mode flip (running ⇄ approval-wait ⇄
         // compaction …) crossfade the whole row in over the HDS micro fade.
         // CF-D-002: the projected path derives the mode from HarborUiState.Chat.Status.
@@ -437,16 +433,18 @@ public sealed class StatusPanel : Panel
         int total = n + 1;
 
         SpinnerRhythm? rhythm = StatusProjectorPanel.MapRhythm(effectiveMode);
-
-        if (rhythm is null)
+        bool hasSpinner = rhythm is not null;
+        string spinnerGlyph = string.Empty;
+        long spinTick = reduced ? 0 : Tick;
+        if (!hasSpinner)
         {
             ShiftLeft(n); // drop the reserved slot
             total = n;
         }
         else
         {
-            long spinTick = reduced ? 0 : Tick;
-            _compose[0] = new StatusSeg(SpinnerStrip.FrameString(spinTick, rhythm.Value), StatusAccent.Accent, FixedPriority: true);
+            _compose[0] = new StatusSeg(StatusBarComponent.SpinnerPlaceholder, StatusAccent.Accent, FixedPriority: true);
+            spinnerGlyph = SpinnerStrip.FrameString(spinTick, rhythm!.Value);
         }
 
         bool footerMascot = MascotEnabled && FooterMascotEnabled
@@ -526,34 +524,35 @@ public sealed class StatusPanel : Panel
             }
         }
 
-        string shellHintText = string.Empty;
-        bool showShellHint = false;
-        if (ShellHint.Length > 0 && Rect.Width >= 28)
+        ResolveShellHint(Rect.Width);
+        string shellHintText = _shellHintText;
+        bool showShellHint = _shellHintShow;
+        if (showShellHint)
         {
-            shellHintText = PanelChrome.FitOverlayText(ShellHint, Math.Max(1, Rect.Width / 3));
-            int hintCells = UnicodeWidth.Width(shellHintText) + 2;
-            if (hintCells < Rect.Width - 8)
-            {
-                showShellHint = true;
-                mascot = null;
-            }
+            mascot = null;
         }
 
-        Span<StatusSeg> span = _compose;
-        int hintReserve = showShellHint ? UnicodeWidth.Width(shellHintText) + 2 : 0;
-        int budget = Rect.Width - 1 - hintReserve - (mascot is null ? 0 : AmbientMascot.Width(mascot) + MascotGap);
-        TruncateModelSegment(span[..total], rhythm is null ? 0 : 1, budget);
-        int kept = StatusBarLayout.Fit(span[..total], budget);
-        StatusBarWidget.Paint(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1), span[..kept]);
+        int mascotReserve = mascot is null ? 0 : AmbientMascot.Width(mascot) + MascotGap;
+        StatusRowSegments segments = _rowSegments.Update(_compose.AsSpan(0, total));
+        StatusBarProps props = StatusBarComponent.PropsOf(
+            segments,
+            hasSpinner,
+            Rect.Height,
+            ShowChrome,
+            mascotReserve,
+            shellHintText,
+            _shellHintReserve);
+        var layout = _barComponent.Layout(in props, Rect.Width);
+        layout.Paint(buffer, Rect);
+
+        if (hasSpinner)
+        {
+            buffer.SetText(Rect.X, Rect.Y, spinnerGlyph, StatusBarWidget.StyleOf(StatusAccent.Accent));
+        }
 
         if (mascot is not null)
         {
             buffer.SetText(Rect.Right - mascot.Length, Rect.Y, mascot, mascotStyle);
-        }
-
-        if (showShellHint)
-        {
-            buffer.SetText(Rect.Right - hintReserve + 1, Rect.Y, shellHintText, ChatPalette.Dim);
         }
 
         if (ShowChrome)
@@ -613,6 +612,32 @@ public sealed class StatusPanel : Panel
         }
     }
 
+    private void ResolveShellHint(int width)
+    {
+        if (ShellHint.Length == 0 || width < 28)
+        {
+            _shellHintSource = null;
+            _shellHintWidth = -1;
+            _shellHintText = string.Empty;
+            _shellHintShow = false;
+            _shellHintReserve = 0;
+            return;
+        }
+
+        if (_shellHintWidth == width && string.Equals(_shellHintSource, ShellHint, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string fitted = PanelChrome.FitOverlayText(ShellHint, Math.Max(1, width / 3));
+        int cells = UnicodeWidth.Width(fitted) + 2;
+        _shellHintSource = ShellHint;
+        _shellHintWidth = width;
+        _shellHintShow = cells < width - 8;
+        _shellHintReserve = _shellHintShow ? cells : 0;
+        _shellHintText = _shellHintShow ? fitted : string.Empty;
+    }
+
     private bool SyncFooterRetryReconnecting()
     {
         string? retry = Vm.Retry;
@@ -632,56 +657,6 @@ public sealed class StatusPanel : Panel
         return _footerRetryReconnecting;
     }
 
-    private void TruncateModelSegment(Span<StatusSeg> segments, int modelIndex, int budget)
-    {
-        if ((uint)modelIndex >= (uint)segments.Length || budget <= 0)
-        {
-            return;
-        }
-
-        string model = segments[modelIndex].Text;
-        if (string.IsNullOrEmpty(model))
-        {
-            return;
-        }
-
-        int modelWidth = UnicodeWidth.Width(model.AsSpan());
-        if (modelWidth <= 1)
-        {
-            return;
-        }
-
-        int total = StatusBarLayout.TotalWidth(segments);
-        if (total <= budget)
-        {
-            return;
-        }
-
-        int maxModel = Math.Max(1, budget - (total - modelWidth));
-        if (maxModel >= modelWidth)
-        {
-            return;
-        }
-
-        string cut;
-        if (_modelTruncMaxCells != maxModel || !string.Equals(_modelTruncSource, model, StringComparison.Ordinal))
-        {
-            cut = UnicodeTruncation.Truncate(model, maxModel, UnicodeTruncation.Ellipsis);
-            _modelTruncSource = model;
-            _modelTruncMaxCells = maxModel;
-            _modelTruncResult = cut;
-        }
-        else
-        {
-            cut = _modelTruncResult ?? string.Empty;
-        }
-
-        if (cut.Length > 0)
-        {
-            segments[modelIndex] = new StatusSeg(cut, segments[modelIndex].Accent, segments[modelIndex].FixedPriority);
-        }
-    }
-
     private void ShiftLeft(int count)
     {
         for (int i = 0; i < count; i++)
@@ -689,7 +664,4 @@ public sealed class StatusPanel : Panel
             _compose[i] = _compose[i + 1];
         }
     }
-
-    private static Cell CanvasCell() =>
-        Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg));
 }

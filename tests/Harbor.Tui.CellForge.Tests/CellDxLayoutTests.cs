@@ -1481,4 +1481,79 @@ public class CellDxLayoutTests
         await Assert.That(allocated).IsEqualTo(0)
             .Because("steady sidebar paint reads the cached section/slot/scrollbar layout");
     }
+
+    [Test]
+    public async Task StatusPanel_RepaintReusesLayout_UntilPropsWidthOrHintChange()
+    {
+        var status = new StatusViewModel { Model = "m", Mode = StatusBarMode.Running };
+        status.SetContext(4300, 10_000);
+        var panel = new StatusPanel("status", status, minWidth: 10, minHeight: 1)
+        {
+            ShowChrome = true,
+            FixedTick = 0,
+        };
+        panel.Rect = new Rect(0, 0, 80, 1);
+        var buffer = TestRender.Buffer(80, 1);
+
+        panel.Paint(buffer);
+        panel.Paint(buffer);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(1);
+
+        panel.FixedTick = 1;
+        panel.Paint(buffer);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(1);
+
+        status.Model = "next-model";
+        panel.Paint(buffer);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(2);
+        panel.Paint(buffer);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(2);
+
+        panel.Rect = new Rect(0, 0, 60, 1);
+        var narrow = TestRender.Buffer(60, 1);
+        panel.Paint(narrow);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(3);
+        panel.Paint(narrow);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(3);
+
+        panel.ShellHint = "hover hint";
+        panel.Paint(narrow);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(4);
+        panel.Paint(narrow);
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(4);
+    }
+
+    [Test]
+    [NotInParallel("alloc-tripwire")]
+    public async Task StatusPanel_SteadyPaint_IsAllocationFree()
+    {
+        var status = new StatusViewModel { Model = "kilocode/hy3", Mode = StatusBarMode.Running };
+        status.SetContext(4300, 10_000);
+        status.SetUsage(12_400, 5_200, 0.0021m);
+        status.SetCache(500, 500, 0);
+        var panel = new StatusPanel("status", status, minWidth: 10, minHeight: 1)
+        {
+            ShowChrome = true,
+        };
+        panel.Rect = new Rect(0, 0, 100, 1);
+        var buffer = TestRender.Buffer(100, 1);
+
+        for (int i = 0; i < 16; i++)
+        {
+            panel.Paint(buffer);
+        }
+
+        await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(1);
+
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            panel.Paint(buffer);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0)
+            .Because("steady status paint reuses the cached row layout and immutable segment snapshot");
+    }
 }
