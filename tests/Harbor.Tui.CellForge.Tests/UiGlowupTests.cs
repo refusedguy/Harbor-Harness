@@ -512,6 +512,40 @@ public class UiGlowupTests
     }
 
     [Test]
+    public async Task LightTheme_FencePlainSpans_UseExplicitBodyTextColor()
+    {
+        TerminalColorPalette.Apply(HarborTheme.HarborLight);
+        ChatPalette.UnpinFrame();
+
+        var block = new AssistantMarkdownBlock("```csharp\nvar value = 1;\n```\n");
+        int height = block.Measure(36).MinLines;
+        var buffer = TestRender.Buffer(40, height + 2);
+        var marker = Cell.From(new Rune('#'), CellStyle.Plain);
+        buffer.FillAll(in marker);
+        var rect = new Rect(2, 1, 36, height);
+        block.Paint(TestRender.Ctx(buffer, rect.X, rect.Y, rect.Width, rect.Height));
+
+        bool sawPlainCodeGlyph = false;
+        for (int y = rect.Y; y < rect.Bottom; y++)
+        {
+            for (int x = rect.X; x < rect.Right; x++)
+            {
+                Cell cell = buffer.Get(x, y);
+                if (cell.Rune == 'u' || cell.Rune == '=')
+                {
+                    sawPlainCodeGlyph = true;
+                    await Assert.That(cell.Style.Fg).IsEqualTo(ChatPalette.BodyText.Fg)
+                        .Because("plain fenced-code spans must name the theme text token on light surfaces");
+                }
+            }
+        }
+
+        await Assert.That(sawPlainCodeGlyph).IsTrue();
+        TerminalColorPalette.Apply(HarborTheme.HarborDark);
+        ChatPalette.UnpinFrame();
+    }
+
+    [Test]
     public async Task AssistantMarkdown_LongFenceLine_ClampsToWidth_WithoutOverflow()
     {
         var block = new AssistantMarkdownBlock("```text\n" + new string('x', 120) + "\n```\n");
