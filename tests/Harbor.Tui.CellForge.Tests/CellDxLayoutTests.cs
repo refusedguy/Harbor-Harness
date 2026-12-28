@@ -3,6 +3,7 @@ using System.Text;
 using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.Auth;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.SessionPicker;
@@ -680,5 +681,71 @@ public class CellDxLayoutTests
         await Assert.That(action.HasValue).IsTrue();
         await Assert.That(action!.Value).IsEqualTo(TabContextAction.CloseAll);
         await Assert.That(menu.Visible).IsFalse();
+    }
+
+    private static (int Column, int Row) FindText(string art, string needle)
+    {
+        string[] lines = art.Split('\n');
+        for (int y = 0; y < lines.Length; y++)
+        {
+            int x = lines[y].IndexOf(needle, StringComparison.Ordinal);
+            if (x >= 0)
+            {
+                return (x + Math.Min(2, needle.Length - 1), y);
+            }
+        }
+
+        throw new InvalidOperationException($"'{needle}' not found in art");
+    }
+
+    [Test]
+    public async Task ProviderAuthOverlay_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var controller = new ProviderAuthController(HarborAppReducer.CreateStore());
+        var overlay = new ProviderAuthOverlay(controller);
+        overlay.Show([
+            new ProviderAuthProvider("openrouter", "OpenRouter", "Router", true, KeyPageUrl: "https://openrouter.ai/keys"),
+            new ProviderAuthProvider("ollama", "Ollama", "Local inference", false),
+        ], "openrouter");
+        var buffer = TestRender.Buffer(100, 30);
+        var viewport = new Rect(0, 0, 100, 30);
+
+        overlay.Paint(buffer, viewport);
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = overlay.HandleKey(KeyEvent.Simple(KeyCode.Tab));
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+
+        overlay.Paint(buffer, new Rect(0, 0, 80, 24));
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task ProviderAuthOverlay_HitRegions_ResolveActionsFromCachedLayout()
+    {
+        var controller = new ProviderAuthController(HarborAppReducer.CreateStore());
+        var overlay = new ProviderAuthOverlay(controller);
+        overlay.Show([
+            new ProviderAuthProvider("openrouter", "OpenRouter", "Router", true, KeyPageUrl: "https://openrouter.ai/keys"),
+            new ProviderAuthProvider("kilocode", "Kilo Code", "Gateway", true),
+        ], "openrouter");
+        var buffer = TestRender.Buffer(100, 30);
+        var viewport = new Rect(0, 0, 100, 30);
+        overlay.Paint(buffer, viewport);
+
+        (int col, int row) = FindText(TestRender.Art(buffer), "kilocode");
+        await Assert.That(overlay.TryHandleMouse(col, row)).IsTrue();
+        await Assert.That(overlay.State.SelectedProviderId).IsEqualTo("kilocode");
+
+        overlay.Paint(buffer, viewport);
+        (col, row) = FindText(TestRender.Art(buffer), "+ Add provider");
+        await Assert.That(overlay.TryHandleMouse(col, row)).IsTrue();
+        overlay.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Add a custom provider");
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(3);
     }
 }
