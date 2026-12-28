@@ -31,8 +31,11 @@ public sealed class ComposerPanel : Panel
     // O7 (#1482): queue depth dock, right-aligned on the prompt rail's top row.
     private static CellStyle QueuedCounterStyle => ChatPalette.ToolRunning;
 
+    private readonly ComposerCardComponent _cardComponent = new();
     private long _lastRevision = -1;
     private long _typingUntilMs = long.MinValue;
+
+    internal int CardLayoutBuildsForTests => _cardComponent.LayoutBuilds;
 
     public ComposerPanel(string id, Rendering.ComposerController composer, int minWidth, int minHeight, int priority = 5)
         : base(id, new Size(minWidth, minHeight), priority)
@@ -158,7 +161,8 @@ public sealed class ComposerPanel : Panel
                 badge,
                 ShowFeedback ? badgeStyle : null,
                 queued is { Length: > 0 } ? queued : null,
-                QueuedCounterStyle);
+                QueuedCounterStyle,
+                _cardComponent);
         }
         else if (chrome)
         {

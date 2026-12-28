@@ -56,6 +56,10 @@ public sealed class WelcomeInputCard
     private static CellStyle ModelStyle => new(ChatPalette.Text);
     private static CellStyle HintStyle => new(ChatPalette.Muted);
 
+    private readonly ComposerCardSurfaceComponent _cardSurface = new();
+
+    internal int CardLayoutBuildsForTests => _cardSurface.LayoutBuilds;
+
     /// <summary>Layout from the last paint.</summary>
     public WelcomeOverlayLayout LastLayout { get; private set; }
 
@@ -148,7 +152,7 @@ public sealed class WelcomeInputCard
         }
 
         LastLogoPaint = PaintLogo(buffer, LastLayout.Logo);
-        ComposerCardPainter.PaintSurface(buffer, LastLayout.Card, input.Focused);
+        ComposerCardPainter.PaintSurface(buffer, LastLayout.Card, input.Focused, _cardSurface);
         ComposerCardPainter.PaintPrompt(buffer, LastLayout.PromptContent, composer, input.Placeholder, input.Focused);
         LastModelPaint = input.ModelLine.Length > 0
             ? PaintCenteredLine(buffer, LastLayout.ModelLine, input.ModelLine, ModelStyle)

@@ -14,6 +14,7 @@ using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.Shell;
 using Harbor.Ui.App.State;
+using Harbor.Ui.App.Welcome;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
@@ -1163,5 +1164,179 @@ public class CellDxLayoutTests
         await Assert.That(layout.Rails.Count).IsEqualTo(1);
         await Assert.That(layout.Rails[0].Y).IsEqualTo(1);
         await Assert.That(layout.Rails[0].Width).IsEqualTo(plan.Cells[0].Width);
+    }
+
+    [Test]
+    public async Task ComposerCard_RepaintReusesLayout_UntilPropsOrWidthChanges()
+    {
+        var component = new ComposerCardComponent();
+        var props = new ComposerCardProps(Height: 5, Focused: true, Title: "INPUT");
+        CellLayout<ComposerCardAction> first = component.Layout(in props, 30);
+
+        await Assert.That(first.Height).IsEqualTo(5);
+        await Assert.That(first.Fills.Count).IsEqualTo(2);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+        await Assert.That(ReferenceEquals(component.Layout(in props, 30), first)).IsTrue();
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+
+        props = props with { Title = "NEXT" };
+        _ = component.Layout(in props, 30);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
+
+        props = props with { Badge = "READY", BadgeStyle = ChatPalette.Dim };
+        _ = component.Layout(in props, 30);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(3);
+
+        props = props with { Focused = false };
+        _ = component.Layout(in props, 30);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(4);
+        _ = component.Layout(in props, 30);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(4);
+
+        _ = component.Layout(in props, 32);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(5);
+    }
+
+    [Test]
+    public async Task ComposerCardSurface_RepaintReusesLayout_UntilFocusedOrSizeChanges()
+    {
+        var component = new ComposerCardSurfaceComponent();
+        var props = new ComposerCardSurfaceProps(Focused: true, Height: 5);
+        CellLayout<ComposerCardAction> first = component.Layout(in props, 24);
+
+        await Assert.That(first.Fills.Count).IsEqualTo(1);
+        await Assert.That(first.Rails.Count).IsEqualTo(3);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+        await Assert.That(ReferenceEquals(component.Layout(in props, 24), first)).IsTrue();
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+
+        props = props with { Focused = false };
+        _ = component.Layout(in props, 24);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
+
+        props = props with { Height = 6 };
+        _ = component.Layout(in props, 24);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(3);
+        _ = component.Layout(in props, 24);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(3);
+
+        _ = component.Layout(in props, 26);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task ComposerPanel_CardPaintReusesLayout_UntilFocusOrWidthChanges()
+    {
+        var panel = new ComposerPanel("composer", new ComposerController(), minWidth: 8, minHeight: 3)
+        {
+            ShowChrome = true,
+            ShowCard = true,
+            WindowFocused = true,
+        };
+        panel.Rect = new Rect(0, 0, 40, 8);
+        var buffer = TestRender.Buffer(40, 8);
+        panel.Paint(buffer);
+        panel.Paint(buffer);
+        await Assert.That(panel.CardLayoutBuildsForTests).IsEqualTo(1);
+
+        panel.WindowFocused = false;
+        panel.Paint(buffer);
+        await Assert.That(panel.CardLayoutBuildsForTests).IsEqualTo(2);
+        panel.Paint(buffer);
+        await Assert.That(panel.CardLayoutBuildsForTests).IsEqualTo(2);
+
+        panel.Rect = new Rect(0, 0, 44, 8);
+        var wider = TestRender.Buffer(44, 8);
+        panel.Paint(wider);
+        await Assert.That(panel.CardLayoutBuildsForTests).IsEqualTo(3);
+        panel.Paint(wider);
+        await Assert.That(panel.CardLayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task WelcomeInputCard_RepaintReusesCardSurfaceLayout_UntilFocusChanges()
+    {
+        var card = new WelcomeInputCard();
+        var composer = new ComposerController();
+        var buffer = TestRender.Buffer(120, 36);
+        var area = new Rect(0, 0, 120, 36);
+        WelcomeInputProjection input = WelcomeInputProjection.Default;
+
+        card.Paint(buffer, area, composer, input);
+        card.Paint(buffer, area, composer, input);
+        await Assert.That(card.CardLayoutBuildsForTests).IsEqualTo(1);
+
+        input = input with { Focused = false };
+        card.Paint(buffer, area, composer, input);
+        await Assert.That(card.CardLayoutBuildsForTests).IsEqualTo(2);
+        card.Paint(buffer, area, composer, input);
+        await Assert.That(card.CardLayoutBuildsForTests).IsEqualTo(2);
+    }
+
+    [Test]
+    [NotInParallel("alloc-tripwire")]
+    public async Task ComposerCard_SteadyPaint_IsAllocationFree()
+    {
+        var card = new ComposerCardComponent();
+        var surface = new ComposerCardSurfaceComponent();
+        var cardBuffer = TestRender.Buffer(40, 8);
+        var surfaceBuffer = TestRender.Buffer(24, 5);
+        var cardRect = new Rect(0, 0, 40, 8);
+        var surfaceRect = new Rect(0, 0, 24, 5);
+        var cardProps = new ComposerCardProps(
+            Height: 8,
+            Focused: true,
+            Title: PanelChrome.ComposerTitle,
+            Badge: "READY",
+            BadgeStyle: ChatPalette.Dim,
+            QueuedText: "⏳ 1 queued",
+            QueuedStyle: ChatPalette.ToolRunning);
+        var surfaceProps = new ComposerCardSurfaceProps(Focused: true, Height: 5);
+
+        for (int i = 0; i < 16; i++)
+        {
+            card.Layout(in cardProps, 40).Paint(cardBuffer, cardRect);
+            surface.Layout(in surfaceProps, 24).Paint(surfaceBuffer, surfaceRect);
+        }
+
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            card.Layout(in cardProps, 40).Paint(cardBuffer, cardRect);
+            surface.Layout(in surfaceProps, 24).Paint(surfaceBuffer, surfaceRect);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
+    [NotInParallel("alloc-tripwire")]
+    public async Task ComposerPanel_SteadyCardPaint_IsAllocationFree()
+    {
+        var panel = new ComposerPanel("composer", new ComposerController(), minWidth: 8, minHeight: 3)
+        {
+            ShowChrome = true,
+            ShowCard = true,
+            WindowFocused = true,
+        };
+        panel.Rect = new Rect(0, 0, 40, 8);
+        var buffer = TestRender.Buffer(40, 8);
+
+        for (int i = 0; i < 16; i++)
+        {
+            panel.Paint(buffer);
+        }
+
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            panel.Paint(buffer);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0);
     }
 }

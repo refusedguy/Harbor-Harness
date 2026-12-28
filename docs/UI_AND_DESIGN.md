@@ -117,7 +117,7 @@ sidebar projection (`SideBarProjection`), while `ShellSidebarLayout` and
 `ShellSidebarComponent` cache the paint/hit layout for the projected rows. `TabStripLayout` owns
 the pure tab-strip fit and overflow plan while `SessionTabStripPanel` and
 `SessionTabStripComponent` cache the paint/underline layout and hit regions
-(plan memo and settle drain stay in the panel); `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.
+(plan memo and settle drain stay in the panel); `ComposerCardPainter` keeps the live prompt wrap/caret path and paints the composer/welcome card chrome through cached `ComposerCardComponent`/`ComposerCardSurfaceComponent` layouts; `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.
 `Harbor.Ui.App/Streaming` owns tool-call lifecycle/result state
 (`ToolCallCardState`, `ToolCallInfo`, `ToolResultBody`), task child runs
 (`TaskCardState`), read-group coalescing and collapse (`ReadGroupState`),
