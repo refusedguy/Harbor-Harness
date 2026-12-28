@@ -151,7 +151,6 @@ public sealed class MascotHiResRenderer
             ArtStyle = scene.ArtStyle,
             CustomModel = scene.CustomModel,
             HideWater = _hideWater,
-            OutlineRgb = scene.OutlineRgb,
         };
         return RenderCore(input, null);
     }
