@@ -19,9 +19,13 @@ public sealed class SideBarPanel : Panel
 
     private readonly ShellSidebarLayout _shellLayout = new();
     private readonly ContextSidebarRailComponent _railComponent = new();
+    private readonly SideBarComponent _sidebarComponent = new();
+    private readonly SideBarSlotTracker _sidebarSlots = new();
     private volatile SideBarState _state = SideBarState.Empty;
 
     internal int RailLayoutBuildsForTests => _railComponent.LayoutBuilds;
+
+    internal int SidebarLayoutBuildsForTests => _sidebarComponent.LayoutBuilds;
 
     public SideBarPanel(string id, int minWidth = SideBarLayout.DefaultWidth, int priority = 5)
         : base(id, new Size(minWidth, 1), priority)
@@ -77,7 +81,7 @@ public sealed class SideBarPanel : Panel
 
         if (DisplayMode == ShellSidebarDisplayMode.Context)
         {
-            SideBarView.Paint(buffer, Rect, State, Slots);
+            SideBarView.Paint(buffer, Rect, State, Slots, _sidebarComponent, _sidebarSlots);
             PaintContextCollapseHandle(buffer);
             return;
         }

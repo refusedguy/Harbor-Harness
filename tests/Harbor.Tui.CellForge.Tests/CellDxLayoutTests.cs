@@ -1342,4 +1342,143 @@ public class CellDxLayoutTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(allocated).IsEqualTo(0);
     }
+
+    [Test]
+    public async Task SideBar_RepaintReusesLayout_UntilStateWidthOrThemeChanges()
+    {
+        var component = new SideBarComponent();
+        SideBarProps props = SideBarView.PropsOf(SideBarState.Empty, SideBarSlotsSnapshot.Empty, 24);
+        CellLayout<SideBarAction> first = component.Layout(in props, 42);
+
+        await Assert.That(first.Height).IsEqualTo(24);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+        await Assert.That(ReferenceEquals(component.Layout(in props, 42), first)).IsTrue();
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+
+        props = SideBarView.PropsOf(
+            new SideBarState(SessionTitle: "Fix the parser", Model: "kilocode/hy3"),
+            SideBarSlotsSnapshot.Empty,
+            24);
+        _ = component.Layout(in props, 42);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
+        _ = component.Layout(in props, 42);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
+
+        _ = component.Layout(in props, 36);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(3);
+
+        props = props with { Theme = HarborTheme.HarborLight };
+        _ = component.Layout(in props, 36);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(4);
+        _ = component.Layout(in props, 36);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task SideBarPanel_RepaintReusesLayout_AndRefreshesChangedSlotLines()
+    {
+        var panel = new SideBarPanel("sidebar")
+        {
+            DisplayMode = ShellSidebarDisplayMode.Context,
+            State = new SideBarState(SessionTitle: "session", Model: "m", TokensIn: 1000),
+        };
+        panel.Rect = new Rect(0, 0, 42, 24);
+        var buffer = TestRender.Buffer(42, 24);
+
+        panel.Paint(buffer);
+        panel.Paint(buffer);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(1);
+
+        panel.State = panel.State with { Model = "next-model" };
+        panel.Paint(buffer);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(2);
+        panel.Paint(buffer);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(2);
+
+        var lines = new SideBarLine[] { new("plugin-line", "v1") };
+        int calls = 0;
+        panel.Slots = [new SideBarSlot("PLUGINS", _ =>
+        {
+            calls++;
+            return lines;
+        })];
+        panel.Paint(buffer);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(3);
+        await Assert.That(calls).IsEqualTo(1);
+        await Assert.That(TestRender.Art(buffer)).Contains("v1");
+
+        panel.Paint(buffer);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(3);
+        await Assert.That(calls).IsEqualTo(2);
+
+        lines[0] = new SideBarLine("plugin-line", "v2");
+        panel.Paint(buffer);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(4);
+        await Assert.That(TestRender.Art(buffer)).Contains("v2");
+
+        panel.Rect = new Rect(0, 0, 36, 24);
+        var narrow = TestRender.Buffer(36, 24);
+        panel.Paint(narrow);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(5);
+        panel.Paint(narrow);
+        await Assert.That(panel.SidebarLayoutBuildsForTests).IsEqualTo(5);
+    }
+
+    [Test]
+    [NotInParallel("alloc-tripwire")]
+    public async Task SideBarPanel_SteadyPaint_IsAllocationFree()
+    {
+        var files = new List<string>();
+        for (int i = 0; i < 30; i++)
+        {
+            files.Add("src/File" + i + ".cs");
+        }
+
+        var state = new SideBarState(
+            SessionTitle: "Fix the parser",
+            SessionId: "0123456789abcdef",
+            Model: "kilocode/tencent/hy3:free",
+            TokensIn: 12_345,
+            TokensOut: 678,
+            CostUsd: 0.0123,
+            ModifiedFiles: files,
+            LspErrors: 2,
+            LspWarnings: 5,
+            McpServers:
+            [
+                new McpServerStatus("git", McpServerState.Connected),
+                new McpServerStatus("fs", McpServerState.Error),
+            ],
+            Agent: "code",
+            MessageCount: 12,
+            ContextWindow: 10_000,
+            TokensCacheRead: 500,
+            TraceErrors: 2,
+            TraceDebug: 3,
+            Directory: "src/Harbor.Tui.CellForge",
+            ContextTokens: 8100);
+        var panel = new SideBarPanel("sidebar")
+        {
+            DisplayMode = ShellSidebarDisplayMode.Context,
+            State = state,
+        };
+        panel.Rect = new Rect(0, 0, 42, 20);
+        var buffer = TestRender.Buffer(42, 20);
+
+        for (int i = 0; i < 100; i++)
+        {
+            panel.Paint(buffer);
+        }
+
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            panel.Paint(buffer);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0)
+            .Because("steady sidebar paint reads the cached section/slot/scrollbar layout");
+    }
 }
