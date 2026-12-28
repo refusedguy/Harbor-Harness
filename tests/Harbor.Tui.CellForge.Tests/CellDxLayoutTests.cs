@@ -157,7 +157,7 @@ public class CellDxLayoutTests
         var card = new CellCard<SampleAction>(8);
         card.Text("top", ChatPalette.Dim);
         card.Text("mid", ChatPalette.Dim);
-        card.Rail(new Rune('|'), ChatPalette.Dim, height: 2, x: 7);
+        card.Rail(new Rune('|'), ChatPalette.Dim, height: 2, x: 7, y: 1);
         int customRow = card.Height;
         card.Custom(canvas => canvas.SetText(0, customRow, "custom", ChatPalette.Dim), rows: 1);
         card.Text("bottom", ChatPalette.Dim);
