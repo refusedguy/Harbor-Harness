@@ -8,6 +8,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Ipc;
 using Harbor.Ipc.Protocol;
