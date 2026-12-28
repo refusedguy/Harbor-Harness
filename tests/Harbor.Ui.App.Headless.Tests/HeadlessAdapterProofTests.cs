@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Sessions;
 using Harbor.Ipc;
 using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Projection;
