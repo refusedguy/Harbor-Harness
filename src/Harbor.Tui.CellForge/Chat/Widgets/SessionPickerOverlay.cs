@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.SessionPicker;
 
@@ -22,12 +24,11 @@ public sealed class SessionPickerOverlay
 
     private const int Padding = 1;
 
-    private readonly record struct RowHit(Rect Rect, string SessionId);
-
     private readonly SessionPickerUiState _state;
-    private readonly List<RowHit> _rowHits = new();
-    private Rect _currentScopeHit;
-    private Rect _allScopeHit;
+    private readonly SessionPickerComponent _component = new();
+    private CellLayout<SessionPickerAction>? _lastLayout;
+    private int _lastOriginX;
+    private int _lastOriginY;
 
     /// <summary>Creates the sessions picker overlay over app-owned state.</summary>
     public SessionPickerOverlay(SessionPickerUiState state)
@@ -35,6 +36,8 @@ public sealed class SessionPickerOverlay
         ArgumentNullException.ThrowIfNull(state);
         _state = state;
     }
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>App-owned picker state this overlay paints and forwards keys to.</summary>
     public SessionPickerUiState State => _state;
@@ -83,53 +86,49 @@ public sealed class SessionPickerOverlay
             return false;
         }
 
-        if (_currentScopeHit.Width > 0 && _currentScopeHit.Contains(column, row))
+        if (_lastLayout is null
+            || !_lastLayout.TryHit(column - _lastOriginX, row - _lastOriginY, out SessionPickerAction hit))
         {
-            if (_state.Scope != SessionListScope.Cwd)
-            {
-                _state.ToggleScope();
-            }
-
-            return true;
+            return false;
         }
 
-        if (_allScopeHit.Width > 0 && _allScopeHit.Contains(column, row))
+        switch (hit.Kind)
         {
-            if (_state.Scope != SessionListScope.AllProjects)
-            {
-                _state.ToggleScope();
-            }
-
-            return true;
-        }
-
-        for (int i = 0; i < _rowHits.Count; i++)
-        {
-            RowHit hit = _rowHits[i];
-            if (!hit.Rect.Contains(column, row))
-            {
-                continue;
-            }
-
-            int index = -1;
-            for (int j = 0; j < _state.VisibleEntries.Count; j++)
-            {
-                if (string.Equals(_state.VisibleEntries[j].SessionId, hit.SessionId, StringComparison.Ordinal))
+            case SessionPickerActionKind.CurrentScope:
+                if (_state.Scope != SessionListScope.Cwd)
                 {
-                    index = j;
-                    break;
+                    _state.ToggleScope();
                 }
-            }
 
-            if (index >= 0)
-            {
-                _state.MoveSelectionTo(index);
-            }
+                return true;
+            case SessionPickerActionKind.AllProjects:
+                if (_state.Scope != SessionListScope.AllProjects)
+                {
+                    _state.ToggleScope();
+                }
 
-            return true;
+                return true;
+            case SessionPickerActionKind.Row:
+                int index = -1;
+                IReadOnlyList<SessionPickerEntry> visible = _state.VisibleEntries;
+                for (int j = 0; j < visible.Count; j++)
+                {
+                    if (string.Equals(visible[j].SessionId, hit.SessionId, StringComparison.Ordinal))
+                    {
+                        index = j;
+                        break;
+                    }
+                }
+
+                if (index >= 0)
+                {
+                    _state.MoveSelectionTo(index);
+                }
+
+                return true;
+            default:
+                return false;
         }
-
-        return false;
     }
 
     /// <summary>Centered box for the viewport; promoted to a full page below 100 columns.</summary>
@@ -170,372 +169,104 @@ public sealed class SessionPickerOverlay
 
         OverlayBackdrop.DimOutside(buffer, viewport, box);
         PanelChrome.PaintBorderBox(buffer, box);
-        _rowHits.Clear();
-        _currentScopeHit = default;
-        _allScopeHit = default;
+        _lastLayout = null;
 
-        int x = box.X + Padding + 1;
-        int y = box.Y + Padding;
+        int innerX = box.X + Padding + 1;
+        int innerY = box.Y + Padding;
         int innerW = Math.Max(0, box.Width - (2 * (Padding + 1)));
         if (innerW <= 0)
         {
             return;
         }
 
-        PaintHeader(buffer, x, y, innerW);
-        buffer.SetText(x, y + 1, new string('─', innerW), PanelChrome.BorderStyle);
-        buffer.SetText(
-            x,
-            y + 2,
-            PanelChrome.FitOverlayText(
-                "▌ selected · ● active · ◐ running · ! permission · • unread · * pinned · ~ dirty",
-                innerW),
-            ChatPalette.Dim);
-
-        int listTop = y + 3;
-        int footerRuleY = box.Bottom - 3;
-        int hintsY = box.Bottom - 2;
-        int available = Math.Max(1, footerRuleY - listTop);
-
-        if (_state.IsLoading)
-        {
-            PaintState(buffer, x, listTop, innerW, "Loading sessions…", ChatPalette.Dim);
-        }
-        else if (_state.IsError)
-        {
-            PaintState(buffer, x, listTop, innerW, "Could not load sessions: " + _state.Error, new CellStyle(ChatPalette.Error));
-            PaintDetail(buffer, x, listTop + 1, innerW, "Press Enter to retry · Esc to close", ChatPalette.Dim);
-        }
-        else if (_state.IsSearching)
-        {
-            PaintState(buffer, x, listTop, innerW, "Searching sessions…", ChatPalette.Dim);
-        }
-        else if (_state.Entries.Count == 0)
-        {
-            PaintState(buffer, x, listTop, innerW, "No sessions available", ChatPalette.Dim);
-            PaintDetail(buffer, x, listTop + 1, innerW, "Press Ctrl+N to start a new session", ChatPalette.Dim);
-        }
-        else if (_state.VisibleEntries.Count == 0)
-        {
-            PaintState(buffer, x, listTop, innerW, _state.EmptyStateMessage, ChatPalette.Dim);
-        }
-        else
-        {
-            bool sidePreview = _state.PreviewVisible && innerW >= 56;
-            if (_state.PreviewVisible && !sidePreview)
-            {
-                PaintPreview(buffer, x, listTop, innerW, available);
-            }
-            else
-            {
-                int listW = innerW;
-                if (sidePreview)
-                {
-                    int previewW = Math.Min(38, Math.Max(24, innerW / 3));
-                    listW = innerW - previewW - 2;
-                    int separatorX = x + listW + 1;
-                    for (int row = listTop; row < footerRuleY; row++)
-                    {
-                        buffer.SetText(separatorX, row, "│", PanelChrome.BorderStyle);
-                    }
-
-                    PaintList(buffer, x, listTop, listW, available);
-                    PaintPreview(buffer, separatorX + 2, listTop, previewW, available);
-                }
-                else
-                {
-                    PaintList(buffer, x, listTop, listW, available);
-                }
-            }
-        }
-
-        PaintFooter(buffer, x, footerRuleY, hintsY, innerW, available);
-    }
-
-    private void PaintHeader(ScreenBuffer buffer, int x, int y, int innerW)
-    {
-        string current = _state.Scope == SessionListScope.Cwd ? "● Current project" : "○ Current project";
-        string all = _state.Scope == SessionListScope.AllProjects ? "● All projects" : "○ All projects";
-        int currentW = UnicodeWidth.Width(current);
-        int allW = UnicodeWidth.Width(all);
-        int scopeW = currentW + 2 + allW;
-        bool showScope = innerW >= 34;
-        int leftW = showScope ? Math.Max(1, innerW - scopeW - 2) : innerW;
-
-        var titleStyle = PanelChrome.TitleStyle;
-        var dim = ChatPalette.Dim;
-        var accent = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        int cursorX = x;
-        buffer.SetText(cursorX, y, PanelChrome.FitOverlayText("SESSIONS", Math.Max(0, leftW)), titleStyle);
-        cursorX += UnicodeWidth.Width("SESSIONS");
-        if (cursorX + 3 > x + leftW)
+        int innerH = box.Height - 2;
+        if (innerH <= 0)
         {
             return;
         }
 
-        buffer.SetText(cursorX, y, "  ❯ ", accent);
-        cursorX += 4;
-        int queryW = Math.Max(0, (x + leftW) - cursorX);
-        if (queryW > 0)
+        int available = Math.Max(1, innerH - 5);
+        bool listBranch = !_state.IsLoading
+            && !_state.IsError
+            && !_state.IsSearching
+            && _state.Entries.Count > 0
+            && _state.VisibleEntries.Count > 0;
+        bool previewOnly = listBranch && _state.PreviewVisible && innerW < 56;
+        bool paintList = listBranch && !previewOnly;
+        bool usesPreview = listBranch && _state.PreviewVisible;
+        int firstRow = 0;
+        if (paintList)
         {
-            string queryText = _state.Query.Length > 0 ? _state.Query : "Search sessions";
-            string fitted = PanelChrome.FitOverlayText(queryText, queryW);
-            buffer.SetText(cursorX, y, fitted, _state.Query.Length > 0 ? new CellStyle(ChatPalette.Text) : dim);
-            int used = UnicodeWidth.Width(fitted);
-            if (used < queryW)
-            {
-                buffer.SetText(cursorX + used, y, "▏", accent);
-            }
+            firstRow = _state.UpdateScrollWindow(available);
         }
 
-        if (!showScope)
+        DateTimeOffset now = paintList || usesPreview ? _state.Clock() : default;
+        SessionPickerEntry? selectedEntry = null;
+        if (usesPreview && _state.TryGetSelected(out SessionPickerEntry entry))
         {
-            return;
+            selectedEntry = entry;
         }
 
-        int scopeX = x + innerW - scopeW;
-        buffer.SetText(scopeX, y, current, _state.Scope == SessionListScope.Cwd ? PanelChrome.FocusRingStyle : dim);
-        int allX = scopeX + currentW + 2;
-        buffer.SetText(allX, y, all, _state.Scope == SessionListScope.AllProjects ? PanelChrome.FocusRingStyle : dim);
-        _currentScopeHit = new Rect(scopeX, y, currentW, 1);
-        _allScopeHit = new Rect(allX, y, allW, 1);
+        string emptyMessage = _state.Entries.Count > 0 && _state.VisibleEntries.Count == 0
+            ? _state.EmptyStateMessage
+            : string.Empty;
+        string footerStatus = _state.Notice.Length > 0 ? string.Empty : _state.FooterStatusText(available);
+        var props = new SessionPickerProps(
+            _state.Scope,
+            _state.Query,
+            _state.Error,
+            _state.Notice,
+            emptyMessage,
+            _state.RenameDraft.HasValue ? _state.RenameDraft.Value : null,
+            _state.DeleteArmedId.HasValue ? _state.DeleteArmedId.Value : null,
+            _state.PreviewVisible,
+            _state.IsLoading,
+            _state.IsError,
+            _state.IsSearching,
+            _state.Entries.Count,
+            _state.VisibleEntries.Count,
+            _state.SelectedRow,
+            firstRow,
+            now,
+            footerStatus,
+            selectedEntry,
+            _state.Rows,
+            paintList ? ComputeRowsVersion(firstRow, available) : 0,
+            ShowHints,
+            innerH);
+        CellLayout<SessionPickerAction> layout = _component.Layout(in props, innerW);
+        layout.Paint(buffer, new Rect(innerX, innerY, innerW + 1, innerH));
+        _lastLayout = layout;
+        _lastOriginX = innerX;
+        _lastOriginY = innerY;
     }
 
-    private void PaintList(ScreenBuffer buffer, int x, int listTop, int listW, int available)
+    private int ComputeRowsVersion(int firstRow, int available)
     {
-        var headerStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        int selectedRow = _state.SelectedRow;
-        int first = _state.UpdateScrollWindow(available);
-
-        DateTimeOffset now = _state.Clock();
         IReadOnlyList<SessionPickerRow> rows = _state.Rows;
-        for (int r = first, painted = 0; r < rows.Count && painted < available; r++, painted++)
+        int hash = 17;
+        unchecked
         {
-            int drawY = listTop + painted;
-            SessionPickerRow row = rows[r];
-            if (row.Group is { } group)
+            hash = (hash * 31) + rows.Count;
+            hash = (hash * 31) + firstRow;
+            int end = Math.Min(rows.Count, firstRow + available);
+            for (int r = firstRow; r < end; r++)
             {
-                string suffix = $"  {row.GroupCount}";
-                string header = PanelChrome.FitOverlayText(" " + group + suffix, listW);
-                buffer.SetText(x, drawY, header, headerStyle);
-                continue;
-            }
+                SessionPickerRow row = rows[r];
+                hash = (hash * 31) + RuntimeHelpers.GetHashCode(row);
+                if (row.Group is not null)
+                {
+                    hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(row.Group);
+                }
 
-            SessionPickerEntry entry = row.Entry!;
-            bool chosen = r == selectedRow;
-            PaintRow(buffer, x, drawY, listW, entry, chosen, now);
-            _rowHits.Add(new RowHit(new Rect(x, drawY, listW, 1), entry.SessionId));
-        }
-    }
-
-    private void PaintRow(
-        ScreenBuffer buffer,
-        int x,
-        int y,
-        int width,
-        SessionPickerEntry entry,
-        bool chosen,
-        DateTimeOffset now)
-    {
-        bool armed = _state.IsDeleteArmed(entry.SessionId);
-        bool renaming = chosen && _state.IsRenaming;
-        string prefix = (chosen ? "▌" : " ")
-            + SessionRowProjection.StatusGlyphChar(entry.Status)
-            + (entry.IsActive ? "●" : " ")
-            + (entry.IsPinned ? "*" : " ")
-            + (entry.IsDirty ? "~" : " ")
-            + " ";
-
-        string title;
-        if (renaming)
-        {
-            title = _state.RenameDraft.Value + "▏";
-        }
-        else if (armed)
-        {
-            title = "Press Del again to delete \"" + entry.Title + "\"";
-        }
-        else
-        {
-            title = entry.Title;
-        }
-
-        string meta = renaming
-            ? "Enter save · Esc cancel"
-            : armed
-                ? "Del again"
-                : SessionPickerFormat.RowMeta(entry, now);
-
-        int metaWidth = 0;
-        if (meta.Length > 0 && width >= 24)
-        {
-            metaWidth = Math.Min(UnicodeWidth.Width(meta), Math.Max(8, width / 2));
-        }
-
-        int textW = Math.Max(1, width - (metaWidth > 0 ? metaWidth + 2 : 0));
-        CellStyle style = armed
-            ? new CellStyle(ChatPalette.Error, attrs: StyleAttr.Bold)
-            : chosen
-                ? PanelChrome.FocusRingStyle
-                : entry.IsActive
-                    ? new CellStyle(ChatPalette.Success, attrs: StyleAttr.Bold)
-                    : ChatPalette.ToolArgs;
-        buffer.SetText(x, y, PanelChrome.FitOverlayText(prefix + title, textW), style);
-
-        if (metaWidth > 0)
-        {
-            int metaX = x + width - metaWidth;
-            CellStyle metaStyle = armed ? new CellStyle(ChatPalette.Error) : ChatPalette.Dim;
-            buffer.SetText(metaX, y, PanelChrome.FitOverlayText(meta, metaWidth), metaStyle);
-        }
-    }
-
-    private void PaintPreview(ScreenBuffer buffer, int x, int top, int width, int height)
-    {
-        if (!_state.TryGetSelected(out SessionPickerEntry entry) || width <= 0 || height <= 0)
-        {
-            return;
-        }
-
-        int row = top;
-        int bottom = top + height;
-        DateTimeOffset now = _state.Clock();
-
-        void Line(string text, CellStyle style)
-        {
-            if (row >= bottom)
-            {
-                return;
-            }
-
-            buffer.SetText(x, row++, PanelChrome.FitOverlayText(text, width), style);
-        }
-
-        Line(entry.Title, PanelChrome.TitleStyle);
-        Line(new string('─', width), PanelChrome.BorderStyle);
-        Line("updated   " + SessionRowProjection.FormatAge(entry.LastActivityAt, now), ChatPalette.Dim);
-        if (!string.IsNullOrWhiteSpace(entry.Model))
-        {
-            Line("model     " + entry.Model.Trim(), ChatPalette.ToolArgs);
-        }
-
-        if (!string.IsNullOrWhiteSpace(entry.Agent))
-        {
-            Line("agent     " + entry.Agent.Trim(), ChatPalette.ToolArgs);
-        }
-
-        if (!string.IsNullOrWhiteSpace(entry.Branch) || entry.IsDirty)
-        {
-            string branch = string.IsNullOrWhiteSpace(entry.Branch) ? "(detached)" : entry.Branch.Trim();
-            Line("branch    " + branch + (entry.IsDirty ? " (dirty)" : string.Empty), ChatPalette.ToolArgs);
-        }
-
-        if (!string.IsNullOrWhiteSpace(entry.ProjectDirectory))
-        {
-            Line("directory " + entry.ProjectDirectory.Trim(), ChatPalette.Dim);
-        }
-
-        Line($"messages  {entry.MessageCount} · {entry.Tokens} tokens", ChatPalette.Dim);
-        Line("status    " + SessionPickerFormat.PreviewStatus(entry), entry.Status == SessionPickerStatus.Permission ? new CellStyle(ChatPalette.Warning) : ChatPalette.Dim);
-        Line(string.Empty, ChatPalette.Dim);
-        Line("recent prompt", ChatPalette.Dim);
-        string prompt = string.IsNullOrWhiteSpace(entry.RecentPrompt) ? "(no messages yet)" : entry.RecentPrompt.Trim();
-        string[] wrapped = PanelChrome.WrapOverlayText(prompt, Math.Max(1, width - 1));
-        int promptLines = Math.Min(wrapped.Length, 4);
-        for (int i = 0; i < promptLines; i++)
-        {
-            Line("  " + wrapped[i], new CellStyle(ChatPalette.Text));
-        }
-
-        Line(string.Empty, ChatPalette.Dim);
-        Line("actions", ChatPalette.Dim);
-        Line("  Ctrl+R rename", ChatPalette.Dim);
-        Line("  Del delete · press twice", ChatPalette.Dim);
-        Line("  Ctrl+N new session", ChatPalette.Dim);
-        Line("  Ctrl+A scope", ChatPalette.Dim);
-        Line("  Ctrl+P pin", ChatPalette.Dim);
-    }
-
-    private void PaintState(ScreenBuffer buffer, int x, int y, int width, string text, CellStyle style) =>
-        buffer.SetText(x, y, PanelChrome.FitOverlayText(text, width), style);
-
-    private void PaintDetail(ScreenBuffer buffer, int x, int y, int width, string text, CellStyle style) =>
-        buffer.SetText(x, y, PanelChrome.FitOverlayText(text, width), style);
-
-    private void PaintFooter(ScreenBuffer buffer, int x, int footerRuleY, int hintsY, int innerW, int available)
-    {
-        if (_state.Notice.Length > 0)
-        {
-            buffer.SetText(
-                x,
-                footerRuleY,
-                PanelChrome.FitOverlayText("! " + _state.Notice, innerW),
-                new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold));
-        }
-        else
-        {
-            string right = _state.FooterStatusText(available);
-            if (right.Length > 0 && UnicodeWidth.Width(right) + 2 < innerW)
-            {
-                int rightW = UnicodeWidth.Width(right);
-                buffer.SetText(x + innerW - rightW, footerRuleY, right, ChatPalette.Dim);
-                buffer.SetText(x, footerRuleY, new string('─', Math.Max(0, innerW - rightW - 1)), PanelChrome.BorderStyle);
-            }
-            else
-            {
-                buffer.SetText(x, footerRuleY, new string('─', innerW), PanelChrome.BorderStyle);
+                if (row.Entry is not null)
+                {
+                    hash = (hash * 31) + RuntimeHelpers.GetHashCode(row.Entry);
+                }
             }
         }
 
-        if (!ShowHints)
-        {
-            return;
-        }
-
-        const string previewHint = "Space preview";
-        int previewHintW = UnicodeWidth.Width(previewHint);
-        string hints;
-        bool showPreviewHint = false;
-        if (_state.IsError)
-        {
-            hints = "Enter retry · Esc close";
-        }
-        else if (_state.IsLoading)
-        {
-            hints = "Loading sessions… · Esc close";
-        }
-        else
-        {
-            const string longHints = "↑↓ PgUp · Enter open · Ctrl+R rename · Del ×2 delete · Ctrl+N new · Esc close";
-            const string shortHints = "↑↓ Enter · Ctrl+R rename · Del×2 · Ctrl+N · Esc close";
-            int longW = UnicodeWidth.Width(longHints);
-            int shortW = UnicodeWidth.Width(shortHints);
-            if (longW + 1 + previewHintW <= innerW)
-            {
-                hints = longHints;
-                showPreviewHint = true;
-            }
-            else if (shortW + 1 + previewHintW <= innerW)
-            {
-                hints = shortHints;
-                showPreviewHint = true;
-            }
-            else
-            {
-                hints = longW <= innerW ? longHints : shortHints;
-            }
-        }
-
-        if (showPreviewHint)
-        {
-            int hintsW = Math.Max(1, innerW - previewHintW - 1);
-            buffer.SetText(x, hintsY, PanelChrome.FitOverlayText(hints, hintsW), ChatPalette.Dim);
-            buffer.SetText(x + innerW - previewHintW, hintsY, previewHint, ChatPalette.Dim);
-        }
-        else
-        {
-            buffer.SetText(x, hintsY, PanelChrome.FitOverlayText(hints, innerW), ChatPalette.Dim);
-        }
+        return hash;
     }
 }
 

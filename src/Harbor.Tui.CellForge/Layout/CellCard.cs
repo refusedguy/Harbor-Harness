@@ -107,6 +107,7 @@ public sealed class CellCard<TAction>
 {
     private readonly List<CellTextSpan> _spans = [];
     private readonly List<CellRail> _rails = [];
+    private readonly List<CellFill> _fills = [];
     private readonly List<CellHitRegion<TAction>> _hits = [];
     private List<Action<CellCanvas>>? _customs;
     private readonly int _width;
@@ -300,6 +301,24 @@ public sealed class CellCard<TAction>
         return this;
     }
 
+    /// <summary>Adds a direct fill rectangle drawn beneath spans and rails.</summary>
+    public CellCard<TAction> Fill(
+        int x,
+        int y,
+        int width,
+        int height,
+        Rune rune,
+        CellStyle style,
+        int styleRole = 0)
+    {
+        if (width > 0 && height > 0)
+        {
+            _fills.Add(new CellFill(x, y, width, height, rune, style, styleRole));
+        }
+
+        return this;
+    }
+
     /// <summary>Registers a semantic hit region in layout-local coordinates.</summary>
     public CellCard<TAction> Hit(int x, int y, int width, int height, TAction action)
     {
@@ -325,6 +344,7 @@ public sealed class CellCard<TAction>
             height ?? _row,
             _spans.ToArray(),
             _rails.ToArray(),
+            _fills.ToArray(),
             _hits.ToArray(),
             _customs?.ToArray());
 }

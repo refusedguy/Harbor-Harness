@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Generic.Widgets;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.State;
@@ -16,17 +17,15 @@ namespace Harbor.Tui.CellForge.Widgets;
 public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 {
     private const int MinimumWidth = 24;
-    private const int ShortcutGap = 2;
-    private const int MinimumContentBeforeShortcut = 8;
-    private const int MaxTitleColumn = 28;
     private const int CompactMinHeight = 6;
     private const int CompactMaxHeight = 9;
-    private const int CompactMarkerWidth = 2;
 
     private readonly record struct CommandPaletteWindow(
         bool UseExternal,
         int SelectedVisualRow,
         int FirstVisibleRow);
+
+    private readonly CommandPaletteComponent _component = new();
 
     /// <summary>Wrap a renderer-neutral command palette controller.</summary>
     public CommandPaletteView(CommandPaletteController controller)
@@ -39,6 +38,8 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         : this(new CommandPaletteController(HarborAppReducer.CreateStore()))
     {
     }
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Renderer-neutral controller/store owner of the palette state.</summary>
     public CommandPaletteController Controller { get; }
@@ -63,11 +64,11 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         get
         {
             CommandPaletteUiState state = State;
-            int titleColumn = TitleColumnWidth(state);
+            int titleColumn = CommandPaletteComponent.TitleColumnWidth(state);
             int rowWidth = 0;
             int shortcutWidth = 0;
             bool compact = state.IsCompact;
-            int markerWidth = compact ? CompactMarkerWidth : 0;
+            int markerWidth = compact ? CommandPaletteComponent.CompactMarkerWidth : 0;
             foreach (CommandPaletteRow row in state.Rows)
             {
                 if (row.IsHeader)
@@ -91,13 +92,13 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 rowWidth = Math.Max(rowWidth, markerWidth + lineWidth);
             }
 
-            string queryText = BuildQueryText(state, out _);
+            string queryText = CommandPaletteComponent.BuildQueryText(state, out _);
             int queryWidth = UnicodeWidth.Width(queryText);
             int footerWidth = state.Rows.Length == 0
                 ? UnicodeWidth.Width("(no matches)")
-                : UnicodeWidth.Width(BuildHints(state));
+                : UnicodeWidth.Width(CommandPaletteComponent.BuildHints(state, ShowHints));
             int withShortcut = shortcutWidth > 0
-                ? rowWidth + ShortcutGap + shortcutWidth
+                ? rowWidth + CommandPaletteComponent.ShortcutGap + shortcutWidth
                 : rowWidth;
             int contentWidth = Math.Max(withShortcut, Math.Max(queryWidth, footerWidth));
             return Math.Max(MinimumWidth, contentWidth + 2);
@@ -140,20 +141,6 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// </summary>
     public bool HandleKey(in KeyEvent key) => Controller.HandleKey(key);
 
-    private static int TitleColumnWidth(CommandPaletteUiState state)
-    {
-        int max = 0;
-        foreach (CommandPaletteRow row in state.Rows)
-        {
-            if (!row.IsHeader)
-            {
-                max = Math.Max(max, UnicodeWidth.Width(row.Text));
-            }
-        }
-
-        return Math.Min(max, MaxTitleColumn);
-    }
-
     /// <summary>
     /// Paints the palette inside <paramref name="rect" /> (host-computed,
     /// typically a centered box for the modal surface or an anchored box for
@@ -172,62 +159,6 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(navState);
         PaintCore(buffer, rect, navState);
-    }
-
-    private static string BuildQueryText(CommandPaletteUiState state, out CellStyle queryStyle)
-    {
-        queryStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        if (state.IsInputFrame)
-        {
-            if (state.Query.Length > 0)
-            {
-                return "> " + state.Query;
-            }
-
-            if (!string.IsNullOrEmpty(state.InputPlaceholder))
-            {
-                queryStyle = ChatPalette.Dim;
-                return "> " + state.InputPlaceholder;
-            }
-
-            return "> ";
-        }
-
-        if (state.IsCompact && state.CurrentBreadcrumb == "slash")
-        {
-            return "> /" + state.Query;
-        }
-
-        if (!string.IsNullOrEmpty(state.CurrentBreadcrumb))
-        {
-            return "> [" + state.CurrentBreadcrumb + "] " + state.Query;
-        }
-
-        return "> " + state.Query;
-    }
-
-    private string BuildHints(CommandPaletteUiState state)
-    {
-        if (!ShowHints)
-        {
-            return string.Empty;
-        }
-
-        if (state.IsInputFrame)
-        {
-            return "enter submit · esc back";
-        }
-
-        if (state.IsCompact)
-        {
-            return state.FrameDepth > 1
-                ? "↑↓ move · Enter run · Esc back"
-                : "↑↓ move · Enter run · Esc close";
-        }
-
-        return state.FrameDepth > 1
-            ? "↑↓ move · enter run · esc back · ⌫ back"
-            : "↑↓ move · enter run · esc close";
     }
 
     private CommandPaletteWindow ResolveWindow(
@@ -267,140 +198,40 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
         PanelChrome.PaintBorderBox(buffer, rect);
         int innerW = rect.Width - 2;
-
-        string queryText = BuildQueryText(state, out CellStyle queryStyle);
-        buffer.SetText(rect.X + 1, rect.Y + 1, PanelChrome.FitOverlayText(queryText, innerW), queryStyle);
-
-        int listTop = rect.Y + 2;
-        int availableRows = rect.Height - 3 - 1; // query row + hint footer
+        int innerH = rect.Height - 2;
+        int availableRows = rect.Height - 4; // query row + hint footer
         CommandPaletteWindow window = ResolveWindow(state, availableRows, navState);
         state = State;
-        int pickedVis = window.SelectedVisualRow;
-        int firstVis = window.FirstVisibleRow;
-        bool useExternal = window.UseExternal;
 
-        bool compact = state.IsCompact;
-        int maxShortcutCells = 0;
-        if (!compact)
-        {
-            foreach (CommandPaletteRow row in state.Rows)
-            {
-                if (!row.IsHeader && !string.IsNullOrEmpty(row.Shortcut))
-                {
-                    maxShortcutCells = Math.Max(maxShortcutCells, UnicodeWidth.Width(row.Shortcut));
-                }
-            }
-        }
-
-        int shortcutColumn = maxShortcutCells > 0 && innerW >= maxShortcutCells + ShortcutGap + MinimumContentBeforeShortcut
-            ? maxShortcutCells + ShortcutGap
-            : 0;
-        int markerColumn = compact ? CompactMarkerWidth : 0;
-        int contentW = Math.Max(0, innerW - shortcutColumn - markerColumn);
-        int contentX = rect.X + 1 + markerColumn;
-        int titleColumn = compact ? 0 : Math.Min(TitleColumnWidth(state), contentW);
-        int detailWidth = contentW - titleColumn - 2;
-
-        var selectedStyle = PanelChrome.FocusRingStyle;
-        var titleStyle = ChatPalette.ToolArgs;
-        var detailStyle = ChatPalette.Dim;
-        var headerStyle = new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Bold);
-        var itemCatalog = new StyleCatalog(titleStyle, Selected: selectedStyle);
-        int painted = 0;
-        var rows = state.Rows;
-        for (int i = firstVis; i < rows.Length && painted < availableRows; i++)
-        {
-            CommandPaletteRow row = rows[i];
-            int y = listTop + painted;
-            if (row.IsHeader)
-            {
-                int headerW = compact ? innerW : contentW;
-                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(row.Text, headerW), headerStyle);
-            }
-            else
-            {
-                bool isPicked = i == pickedVis;
-                if (compact && isPicked)
-                {
-                    buffer.SetText(rect.X + 1, y, "› ", selectedStyle);
-                }
-
-                string titleText = compact
-                    ? PanelChrome.FitOverlayText(row.Text, contentW)
-                    : PanelChrome.FitOverlayText(row.Text, titleColumn);
-                bool titleCut = !string.Equals(titleText, row.Text, StringComparison.Ordinal);
-                buffer.SetText(contentX, y, titleText,
-                    StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
-
-                if (!string.IsNullOrEmpty(row.Detail) && !titleCut)
-                {
-                    if (compact)
-                    {
-                        int titleCells = UnicodeWidth.Width(titleText);
-                        if (contentW > titleCells)
-                        {
-                            string suffix = PanelChrome.FitOverlayText("  " + row.Detail, contentW - titleCells);
-                            buffer.SetText(contentX + titleCells, y, suffix, detailStyle);
-                        }
-                    }
-                    else if (detailWidth > 0)
-                    {
-                        string suffix = PanelChrome.FitOverlayText(row.Detail, detailWidth);
-                        buffer.SetText(contentX + titleColumn + 2, y, suffix, detailStyle);
-                    }
-                }
-
-                if (!compact && !string.IsNullOrEmpty(row.Shortcut) && shortcutColumn > 0)
-                {
-                    int shortcutCells = UnicodeWidth.Width(row.Shortcut);
-                    if (shortcutCells > 0 && shortcutCells <= maxShortcutCells)
-                    {
-                        int shortcutX = (rect.X + 1 + innerW) - shortcutCells;
-                        buffer.SetText(shortcutX, y, PanelChrome.FitOverlayText(row.Shortcut, shortcutCells),
-                            detailStyle);
-                    }
-                }
-            }
-
-            painted++;
-        }
+        var props = new CommandPaletteProps(
+            state,
+            innerH,
+            window.SelectedVisualRow,
+            window.FirstVisibleRow,
+            ShowHints);
+        CellLayout<PaletteLayoutAction> layout = _component.Layout(in props, innerW);
+        layout.Paint(buffer, new Rect(rect.X + 1, rect.Y + 1, innerW, innerH));
 
         if (availableRows > 0)
         {
-            if (useExternal)
+            if (window.UseExternal)
             {
                 _ = Scrollbar.TryPaint(
-                    buffer, new Rect(rect.Right - 1, listTop, 1, availableRows),
-                    rows.Length, firstVis, availableRows);
+                    buffer,
+                    new Rect(rect.Right - 1, rect.Y + 2, 1, availableRows),
+                    state.Rows.Length,
+                    window.FirstVisibleRow,
+                    availableRows);
             }
             else
             {
                 _ = Scrollbar.TryPaint(
                     buffer,
-                    new Rect(rect.Right - 1, listTop, 1, availableRows),
-                    rows.Length,
+                    new Rect(rect.Right - 1, rect.Y + 2, 1, availableRows),
+                    state.Rows.Length,
                     state.ScrollOffset,
                     Math.Max(0, availableRows));
             }
-        }
-
-        if (rows.Length == 0 && availableRows > 0)
-        {
-            const string empty = "(no matches)";
-            buffer.SetText(rect.X + 1, listTop, PanelChrome.FitOverlayText(empty, innerW), ChatPalette.Dim);
-        }
-        else if (state.SelectableCount > availableRows)
-        {
-            var more = $"… +{state.SelectableCount - availableRows}";
-            buffer.SetText(rect.X + 1, rect.Bottom - 2, PanelChrome.FitOverlayText(more, innerW), detailStyle);
-        }
-
-        string hints = BuildHints(state);
-        int hintCells = UnicodeWidth.Width(hints);
-        if (hintCells > 0 && innerW >= hintCells)
-        {
-            int hintX = (rect.X + 1 + innerW) - hintCells;
-            buffer.SetText(hintX, rect.Bottom - 2, hints, ChatPalette.Dim);
         }
     }
 }

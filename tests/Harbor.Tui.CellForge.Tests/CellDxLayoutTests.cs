@@ -3,6 +3,7 @@ using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
+using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
@@ -408,5 +409,139 @@ public class CellDxLayoutTests
         _ = gate.BeginReasonEntry();
         gate.Paint(TestRender.Ctx(buffer));
         await Assert.That(gate.LayoutBuildsForTests).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task CellLayout_Paint_FillsUnderSpansAndClipsToTarget()
+    {
+        var card = new CellCard<SampleAction>(6);
+        var fillStyle = new CellStyle(ChatPalette.Warning);
+        card.Fill(0, 0, 6, 1, new Rune('.'), fillStyle);
+        card.Text("hi", ChatPalette.Dim);
+        CellLayout<SampleAction> layout = card.Build();
+        var buffer = TestRender.Buffer(8, 2);
+
+        layout.Paint(buffer, new Rect(1, 0, 4, 1));
+
+        await Assert.That(buffer.Get(1, 0).Rune).IsEqualTo((int)'h');
+        await Assert.That(buffer.Get(2, 0).Rune).IsEqualTo((int)'i');
+        await Assert.That(buffer.Get(3, 0).Rune).IsEqualTo((int)'.');
+        await Assert.That(buffer.Get(4, 0).Rune).IsEqualTo((int)'.');
+        await Assert.That(buffer.Get(4, 0).Style == fillStyle).IsTrue();
+        await Assert.That(buffer.Get(5, 0).Rune).IsEqualTo((int)' ');
+    }
+
+    [Test]
+    public async Task ToastOverlay_RepaintReusesLayout_UntilContentOrWidthChanges()
+    {
+        var overlay = new ToastOverlay();
+        overlay.Show("saved");
+        var buffer = TestRender.Buffer(40, 6);
+        var rect = new Rect(0, 0, 40, 6);
+
+        overlay.Paint(buffer, rect);
+        overlay.Paint(buffer, rect);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(1);
+
+        overlay.Clear();
+        overlay.Show("second");
+        overlay.Paint(buffer, rect);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+        overlay.Paint(buffer, rect);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+        await Assert.That(TestRender.Art(buffer)).Contains("second");
+
+        overlay.Paint(buffer, new Rect(0, 0, 30, 6));
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task SessionPickerOverlay_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
+        var state = new SessionPickerUiState { Clock = () => now };
+        state.Scope = SessionListScope.AllProjects;
+        var picker = new SessionPickerOverlay(state);
+        picker.Show([
+            new SessionPickerEntry("s1", "First", "/repo/a", LastActivityAt: now.AddMinutes(-5)),
+            new SessionPickerEntry("s2", "Second", "/repo/a", LastActivityAt: now.AddMinutes(-3)),
+        ]);
+        var buffer = TestRender.Buffer(100, 24);
+        var viewport = new Rect(0, 0, 100, 24);
+
+        picker.Paint(buffer, viewport);
+        picker.Paint(buffer, viewport);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        picker.Paint(buffer, viewport);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(2);
+        picker.Paint(buffer, viewport);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(2);
+
+        picker.State.SetQuery("First");
+        picker.Paint(buffer, viewport);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(3);
+
+        picker.Paint(buffer, new Rect(0, 0, 80, 24));
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task SessionPickerOverlay_ScopeHitRegion_TogglesScopeFromLayout()
+    {
+        var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
+        var state = new SessionPickerUiState
+        {
+            Clock = () => now,
+            CurrentProjectDirectory = "/repo/a",
+        };
+        var picker = new SessionPickerOverlay(state);
+        picker.Show([
+            new SessionPickerEntry("s1", "First", "/repo/a", LastActivityAt: now.AddMinutes(-5)),
+            new SessionPickerEntry("s2", "Second", "/repo/b", LastActivityAt: now.AddMinutes(-3)),
+        ]);
+        var viewport = new Rect(0, 0, 100, 24);
+        var buffer = TestRender.Buffer(100, 24);
+        picker.Paint(buffer, viewport);
+        Rect box = picker.ComputeBox(viewport);
+        string header = TestRender.Art(buffer).Split('\n')[box.Y + 1];
+
+        int allColumn = header.IndexOf("All projects", StringComparison.Ordinal);
+        await Assert.That(allColumn > 0).IsTrue();
+        await Assert.That(picker.TryHandleMouse(allColumn, box.Y + 1)).IsTrue();
+        await Assert.That(state.Scope).IsEqualTo(SessionListScope.AllProjects);
+
+        picker.Paint(buffer, viewport);
+        header = TestRender.Art(buffer).Split('\n')[box.Y + 1];
+        int currentColumn = header.IndexOf("Current project", StringComparison.Ordinal);
+        await Assert.That(currentColumn > 0).IsTrue();
+        await Assert.That(picker.TryHandleMouse(currentColumn, box.Y + 1)).IsTrue();
+        await Assert.That(state.Scope).IsEqualTo(SessionListScope.Cwd);
+    }
+
+    [Test]
+    public async Task CommandPaletteView_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var palette = new CommandPaletteView();
+        palette.Controller.Show([
+            new CommandItem("q", "Quit", "leave"),
+            new CommandItem("m", "Model", "switch"),
+        ]);
+        var buffer = TestRender.Buffer(40, 10);
+        var rect = new Rect(0, 0, 40, 10);
+
+        palette.Paint(buffer, rect);
+        palette.Paint(buffer, rect);
+        await Assert.That(palette.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        palette.Paint(buffer, rect);
+        await Assert.That(palette.LayoutBuildsForTests).IsEqualTo(2);
+        palette.Paint(buffer, rect);
+        await Assert.That(palette.LayoutBuildsForTests).IsEqualTo(2);
+
+        palette.Paint(buffer, new Rect(0, 0, 30, 10));
+        await Assert.That(palette.LayoutBuildsForTests).IsEqualTo(3);
     }
 }
