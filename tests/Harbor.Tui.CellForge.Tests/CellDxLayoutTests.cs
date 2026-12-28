@@ -647,7 +647,7 @@ public class CellDxLayoutTests
         menu.Paint(buffer, viewport);
         await Assert.That(menu.LayoutBuildsForTests).IsEqualTo(2);
 
-        menu.Paint(buffer, new Rect(0, 0, 30, 12));
+        menu.Paint(buffer, new Rect(0, 0, 14, 12));
         await Assert.That(menu.LayoutBuildsForTests).IsEqualTo(3);
     }
 
