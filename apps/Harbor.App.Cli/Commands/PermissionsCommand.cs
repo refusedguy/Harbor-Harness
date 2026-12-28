@@ -18,6 +18,7 @@ public sealed class PermissionsCommand : ISlashCommand
     private readonly Action<string> _writer;
     private readonly IAgent? _agent;
     private readonly Session? _session;
+    private readonly string? _agentName;
 
     public PermissionsCommand(
         IPermissionService permissions,
@@ -44,6 +45,18 @@ public sealed class PermissionsCommand : ISlashCommand
         _session = session;
     }
 
+    /// <summary>Construct for a host that already resolved the active agent name.</summary>
+    public PermissionsCommand(
+        IPermissionService permissions,
+        IAgentRegistry agentRegistry,
+        IConfigStore configStore,
+        Action<string> writer,
+        string agentName)
+        : this(permissions, agentRegistry, configStore, writer, null, null)
+    {
+        _agentName = agentName;
+    }
+
     public string Name => "permissions";
     public string Description => "View and edit permission overrides";
     public string Usage => "/permissions | /permissions <tool> <pattern> <allow|deny|ask> | /permissions clear";
@@ -57,11 +70,26 @@ public sealed class PermissionsCommand : ISlashCommand
         // fall back to the session's own agent name, which is the field this
         // meant to mirror. Not `?.` — a Maybe is a struct, so `?.` does not even
         // bind to it (CS0023).
-        Maybe<AgentState> state = _agent is { } bound ? bound.State : Maybe<AgentState>.None;
-        string agentName = state.HasValue
-            ? state.Value.Agent.Name.Value
-            : context.Session.Session.Agent;
+        string agentName;
+        if (_agentName is { Length: > 0 } explicitName)
+        {
+            agentName = explicitName;
+        }
+        else
+        {
+            Maybe<AgentState> state = _agent is { } bound ? bound.State : Maybe<AgentState>.None;
+            agentName = state.HasValue
+                ? state.Value.Agent.Name.Value
+                : context.Session.Session.Agent;
+        }
 
+        return await ExecuteForAgentAsync(agentName, args, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Execute the rule editor for a host that already resolved the active agent name.</summary>
+    public async Task<Result> ExecuteForAgentAsync(
+        string agentName, IReadOnlyList<string> args, CancellationToken ct = default)
+    {
         if (args.Count == 0)
         {
             return await ListRules(agentName).ConfigureAwait(false);

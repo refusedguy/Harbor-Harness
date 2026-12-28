@@ -136,10 +136,14 @@ implementations.
 
 ## Wiring
 
-`Harbor.Hosting` registers `AddUiStrings()`, the session cluster, the
-file-tree/git services and `AddHarborClientHost()`. `Harbor.App.Cli` wires the
-attach client host over `ReconnectingHarborClient` and `HarborClientHost`'s
-store is shared with the CellForge runner; `Harbor.Tui.CellForge`,
+`Harbor.Hosting` registers `AddUiStrings()`, the session cluster and the
+file-tree/git services, then `Registration.AddHarborClient()` registers the
+shared `HarborClientHost`/store/preferences composition. `Harbor.App.Cli`
+builds both the full local host and the thin attach host through that shared
+client composition: local mode uses `InProcessHarborClient` (or the remote pair
+in `ipc-client` mode), attach uses `IpcHarborClient` wrapped in
+`ReconnectingHarborClient` and shares its store with the CellForge runner;
+`Harbor.Tui.CellForge`, `Harbor.Tui.CellForge.Host`,
 `Harbor.Tui.CellForge.UiDebug` (through CellForge) and the tests reference this
 project. No environment variable or `HARBOR_TUI` value activates the project
 itself; `HARBOR_LOCALE` selects the UI locale used by `UiStrings`.
@@ -213,11 +217,11 @@ Referenced by: `Harbor.Hosting`, `Harbor.App.Cli`, `Harbor.Tui.CellForge`,
   historical `Harbor.Ui.Framework.Projection` namespace inside `Harbor.DesignSystem`.
 - ADR-088 S6 moved the client host, controllers, event projection, history
   pager, hydration, cost alert and turn-change formatting here and deleted the
-  old attach agent/store/event-bus shims. The CellForge runner still consumes
-  the host through minimal `HarborClientHostAgent`/
-  `HarborClientHostSessionStore` adapters in `Harbor.App.Cli` until the TUI
-  adapter extraction (H1-H2) removes the legacy `IAgent`/`ISessionStore`
-  surfaces; S1/S8 own commands and interaction presentation.
+  old attach agent/store/event-bus shims. ADR-088 Phase 4 B1-B2 removed the
+  remaining temporary `HarborClientHostAgent`/`HarborClientHostSessionStore`
+  adapters: the CellForge host dispatches the full slash catalog through its
+  explicit ports and the shared `Registration.AddHarborClient` composition;
+  the thin attach host uses only the `IHarborClient` role surface.
 - ADR-088 S7 moved composer/prompt state, prompt buffer/history, dictation
   state, submit classification and session prompt-history binding here into
   `Harbor.Ui.App/Composer`. The CellForge `ComposerController` owns no state

@@ -46,8 +46,7 @@ internal static class AttachVerb
 
         string? configuredMode = HarborEnv.Get(HarborEnv.Mode);
         AttachMode mode = ResolveMode(configuredMode);
-        if (string.IsNullOrEmpty(configuredMode))
-            Environment.SetEnvironmentVariable(HarborEnv.Mode, "ipc-client");
+        HostBuilder.EnsureIpcClientMode();
 
         if (mode == AttachMode.InProcessRepl)
         {

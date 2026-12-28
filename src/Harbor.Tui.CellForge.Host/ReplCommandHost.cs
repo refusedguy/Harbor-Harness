@@ -1,4 +1,3 @@
-using System.Text;
 using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
@@ -235,69 +234,6 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         }
     }
 
-    /// <summary>
-    ///     Quick-switch slot resolution (<c>&lt;leader&gt;1..9</c>, sprint UI-V2
-    ///     P2.2): loads the bound session from the store and rebinds the idle
-    ///     agent to it. The timeline shows only new traffic from the switch on.
-    /// </summary>
-    internal async Task ExecuteInfoCommandAsync(string text, CancellationToken ct)
-    {
-        var captured = new List<string>();
-        var writer = new Action<string>(s => captured.Add(s));
-
-        try
-        {
-            var outcome = await host.Slashes.DispatchAsync(
-                text,
-                writer,
-                prompt =>
-                {
-                    captured.Add($"{prompt} — interactive input unavailable in consoleex");
-                    return Task.FromResult(string.Empty);
-                },
-                host.SessionModel).ConfigureAwait(false);
-
-            if (outcome.ShouldQuit)
-            {
-                host._slashExitCode = outcome.ExitCode;
-                host._quitRequested = true;
-            }
-        }
-        catch (Exception ex)
-        {
-            captured.Add($"Error: {ex.Message}");
-        }
-
-        if (captured.Count == 0)
-        {
-            host._wake.Writer.TryWrite(null);
-            return;
-        }
-
-        string cmd = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
-        string formatted = FormatInfoBlock(cmd, captured);
-        host.Bridge.AppendSystemLine(formatted);
-        host._wake.Writer.TryWrite(null);
-    }
-
-    private static string FormatInfoBlock(string title, IReadOnlyList<string> lines)
-    {
-        var sb = new StringBuilder();
-        sb.Append("┌─ ").Append(title).Append(' ');
-        int pad = Math.Max(0, 56 - title.Length - 4);
-        sb.Append('─', pad);
-        sb.AppendLine("┐");
-        foreach (var line in lines)
-        {
-            sb.Append("│ ").Append(line);
-            int trail = Math.Max(0, 56 - line.Length - 2);
-            if (trail > 0) sb.Append(' ', trail);
-            sb.AppendLine(" │");
-        }
-        sb.Append("└").Append('─', 56).AppendLine("┘");
-        return sb.ToString();
-    }
-
     internal async Task ExecutePaletteItemAsync(CommandItem item, CancellationToken ct)
     {
         // A committed command starts from a closed palette; the command that
@@ -310,54 +246,15 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             return;
         }
 
-        // GoF Command: single catalog lookup; uncatalogued ids fall through
-        // to the slash-dispatcher fallback below. New command = new file +
-        // Register, no switch edits (OCP).
+        // GoF Command: single catalog lookup. New command = new file + Register,
+        // no switch edits (OCP).
         if (host._catalog.TryResolve(item.Id, out var cmd) && cmd is not null)
         {
             await cmd.ExecuteAsync(new TuiCommandContext(host, item.Id), ct).ConfigureAwait(false);
             return;
         }
 
-        string slash = '/' + item.Id;
-        try
-        {
-            SlashCommandOutcome outcome = await host.Slashes.DispatchAsync(
-                slash,
-                line => { host.Bridge.AppendSystemLine(line); host._wake.Writer.TryWrite(null); },
-                prompt =>
-                {
-                    host.Bridge.AppendSystemLine($"{prompt} — интерактивный ввод недоступен в consoleex, используйте legacy TUI (/exit)");
-                    host._wake.Writer.TryWrite(null);
-                    return Task.FromResult(string.Empty);
-                },
-                host.SessionModel).ConfigureAwait(false);
-
-            // #462: the slash palette now lists every registry entry, which
-            // includes /exit. Mirror the composer submit path (PromptPipeline)
-            // so committing it from the palette actually quits instead of
-            // silently doing nothing. RequestQuit is an explicit ITuiCommandSurface
-            // implementation, hence the interface-typed call.
-            if (outcome.ShouldQuit)
-            {
-                ((ITuiCommandSurface)host).RequestQuit(outcome.ExitCode);
-            }
-        }
-        catch (Exception ex)
-        {
-            ReplCommandHostLog.PaletteCommandFailed(host.Log, ex, item.Id);
-            host.Bridge.AppendSystemLine($"! {ex.Message}");
-            host._wake.Writer.TryWrite(null);
-        }
+        host.Bridge.AppendSystemLine($"Unknown: /{item.Id}. /help for commands.");
+        host._wake.Writer.TryWrite(null);
     }
-}
-
-/// <summary>
-///     SG9: BCL <c>[LoggerMessage]</c> delegates for <see cref="ReplCommandHost" />.
-///     Templates, levels and operands are 1-to-1 with the former <c>LogX</c> calls.
-/// </summary>
-internal static partial class ReplCommandHostLog
-{
-    [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "Palette command /{Id} failed")]
-    public static partial void PaletteCommandFailed(ILogger logger, Exception ex, string id);
 }

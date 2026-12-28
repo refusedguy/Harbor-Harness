@@ -25,6 +25,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Client;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.State;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -52,7 +53,11 @@ public class ThinAttachTests
         await Assert.That(services.GetService<IHarborClient>()).IsNotNull();
         await Assert.That(services.GetService<IConfigStore>()).IsNotNull();
         await Assert.That(services.GetService<AuthStore>()).IsNotNull();
+        await Assert.That(services.GetService<IClientPreferencesStore>()).IsNotNull();
         await Assert.That(services.GetService<HarborClientHost>()).IsNotNull();
+        await Assert.That(services.GetRequiredService<IHarborClient>()).IsTypeOf<ReconnectingHarborClient>();
+        await Assert.That(services.GetRequiredService<HarborClientHost>().Client)
+            .IsSameReferenceAs(services.GetRequiredService<IHarborClient>());
         await Assert.That(services.GetService<IEventBus>()).IsNotNull();
         await Assert.That(services.GetService<IApprovalCoordinator>()).IsNotNull();
         await Assert.That(services.GetService<ChatScreen>()).IsNotNull();

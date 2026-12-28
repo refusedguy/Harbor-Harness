@@ -259,27 +259,4 @@ internal sealed class ClientAgentRegistry : IAgentRegistry
             PermissionRuleset.Default);
     }
 }
-
-/// <summary>
-///     Empty tool registry for the attach client: tools execute on the daemon
-///     and this process has no tool implementations or safety declarations.
-/// </summary>
-internal sealed class ClientToolRegistry : IToolRegistry
-{
-    public IReadOnlyList<ToolDescriptor> GetAllTools() => Array.Empty<ToolDescriptor>();
-
-    public IReadOnlyList<ToolDescriptor> ResolveTools(
-        string agentName, PermissionRuleset? sessionPermission = null) => Array.Empty<ToolDescriptor>();
-
-    public Result<ITool> GetTool(ToolName name) =>
-        Result.Failure<ITool>($"Tool '{name.Value}' runs in the Harbor daemon, not in the attach client.");
-
-    public IReadOnlyList<IArgSafetyPolicy> SafetyPolicies => Array.Empty<IArgSafetyPolicy>();
-
-    public Result Register(ITool tool) =>
-        Result.Failure("Tools are not registered in the attach client.");
-
-    public Result Unregister(ToolName name) =>
-        Result.Failure($"Tool '{name.Value}' is not registered in the attach client.");
-}
 #endif

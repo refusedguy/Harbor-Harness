@@ -87,7 +87,6 @@ internal interface ITuiCommandSurface
 
     Task SwitchToSessionAsync(string sessionId, CancellationToken ct);
     Task ExecutePaletteItemAsync(CommandItem item, CancellationToken ct);
-    Task ExecuteInfoAsync(string text, CancellationToken ct);
     Task SyncSessionsToStoreAsync(CancellationToken ct);
     Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct);
 }

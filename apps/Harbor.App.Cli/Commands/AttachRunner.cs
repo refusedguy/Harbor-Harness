@@ -9,11 +9,8 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Hosting;
-using Harbor.App.Cli.Repl;
 using Harbor.Tui.CellForge.Host;
-using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
-using Harbor.Application.Permissions;
 using Harbor.Ipc;
 using Harbor.Terminal.Abstractions;
 using Harbor.Tui.CellForge.Input;
@@ -55,7 +52,6 @@ internal static class AttachRunner
         ILogger logger = loggerFactory.CreateLogger("Harbor.App.Cli.Attach");
         IConfigStore configStore = services.GetRequiredService<IConfigStore>();
         AuthStore authStore = services.GetRequiredService<AuthStore>();
-        IApprovalCoordinator coordinator = services.GetRequiredService<IApprovalCoordinator>();
 
         Result<HarborConfig> configResult = await configStore.LoadAsync(ct).ConfigureAwait(false);
         HarborConfig config = configResult.IsSuccess ? configResult.Value : HarborConfig.Default;
@@ -71,16 +67,10 @@ internal static class AttachRunner
 
         ModelRef modelRef = modelRefResult.Value;
         Session placeholderSession = BuildPlaceholderSession(config, modelRef);
-        HarborClientHost? registeredHost = services.GetService<HarborClientHost>();
-        bool ownsHost = registeredHost is null;
-        HarborClientHost clientHost = registeredHost ?? new HarborClientHost(
-            services.GetRequiredService<IHarborClient>(),
-            services.GetService<HarborUiStore>(),
-            loggerFactory);
+        HarborClientHost clientHost = services.GetRequiredService<HarborClientHost>();
         IHarborClient client = clientHost.Client;
         clientHost.Sessions.SetReady(false);
         CellForgeScreens? screens = null;
-        HarborClientHostAgent? attachAgent = null;
         Task<int>? runTask = null;
         Task? bootstrapTask = null;
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -89,45 +79,9 @@ internal static class AttachRunner
         {
             var clientAgents = new ClientAgentRegistry(placeholderSession, client);
             var clientProviders = new ClientProviderRegistry(client);
-            var clientTools = new ClientToolRegistry();
-            var sessionStore = new HarborClientHostSessionStore(clientHost);
 
             CellForgeScreens builtScreens = BuildScreens(services, clientHost);
             screens = builtScreens;
-            attachAgent = new HarborClientHostAgent(clientHost);
-            attachAgent.Initialize(placeholderSession, BuildPlaceholderAgent(placeholderSession, modelRef));
-
-            Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? userAsker = null;
-            if (CellForgeModule.IsApprovalPromptAvailable())
-            {
-                var asker = new CellForgePermissionAsker(() => builtScreens.Bridge, coordinator);
-                userAsker = asker.AskAsync;
-            }
-
-            var permissionService = new PermissionService(
-                clientAgents,
-                loggerFactory.CreateLogger<PermissionService>(),
-                userAsker,
-                workspaceRoot: Environment.CurrentDirectory,
-                configStore: new PermissionConfigStoreAdapter(configStore),
-                pathPolicies: null,
-                safetyPolicies: null,
-                overlay: new SessionPermissionOverlay());
-
-            var onboarding = new OnboardingWizard(
-                configStore,
-                authStore,
-                loggerFactory.CreateLogger<OnboardingWizard>(),
-                healthCheck: null,
-                providers: clientProviders,
-                agents: clientAgents);
-
-            SlashCommandDispatcher slashes = CliInfrastructure.CreateThinClientSlashDispatcher(
-                loggerFactory.CreateLogger<SlashCommandDispatcher>(),
-                clientTools,
-                sessionStore,
-                onboarding,
-                permissionService);
 
             ITerminalModeController modeController =
                 services.GetService<ITerminalModeController>()
@@ -139,8 +93,6 @@ internal static class AttachRunner
                 authStore,
                 clientProviders,
                 clientAgents,
-                attachAgent,
-                slashes,
                 loggerFactory.CreateLogger<CellForgeReplRunner>(),
                 services.GetService<IProviderHealthCheck>(),
                 services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
@@ -181,7 +133,6 @@ internal static class AttachRunner
                     config,
                     modelRef,
                     clientAgents,
-                    attachAgent,
                     runner,
                     builtScreens,
                     logger,
@@ -225,11 +176,6 @@ internal static class AttachRunner
             }
 
             screens?.Bridge.Dispose();
-            attachAgent?.Dispose();
-            if (ownsHost)
-            {
-                await clientHost.DisposeAsync().ConfigureAwait(false);
-            }
 
             StartupProbe.EndAttach();
         }
@@ -241,7 +187,6 @@ internal static class AttachRunner
         HarborConfig config,
         ModelRef modelRef,
         ClientAgentRegistry clientAgents,
-        HarborClientHostAgent attachAgent,
         CellForgeReplRunner runner,
         CellForgeScreens screens,
         ILogger logger,
@@ -290,12 +235,13 @@ internal static class AttachRunner
                     return;
                 }
 
+                clientHost.Run.SetActiveSession(session, agentDefinition);
+                clientHost.Sessions.SetActiveSession(session);
                 clientHost.Sessions.MarkReady();
                 clientHost.StartEventStream();
                 await runner.PostFrameActionAsync(async token =>
                 {
                     clientAgents.SetSession(session);
-                    attachAgent.Initialize(session, agentDefinition);
                     await runner.Sessions.SwitchToSessionAsync(session.Id, token).ConfigureAwait(false);
                     runner._status.Model = $"{session.ProviderId}/{session.Model}";
                     historyWatch.Stop();
@@ -352,19 +298,6 @@ internal static class AttachRunner
             createdAt: now,
             updatedAt: now,
             metadata: SessionMetadata.Empty);
-    }
-
-    private static AgentDefinition BuildPlaceholderAgent(Session session, ModelRef modelRef)
-    {
-        Result<AgentName> parsed = AgentName.TryCreate(session.Agent);
-        AgentName name = parsed.IsSuccess ? parsed.Value : AgentName.Create(IdentityConfig.FallbackAgent);
-        return new AgentDefinition(
-            name,
-            session.Agent,
-            "Attached session agent",
-            modelRef.ModelId,
-            modelRef.ProviderId.Value,
-            PermissionRuleset.Default);
     }
 
     private static AgentDefinition ResolveAgentDefinition(

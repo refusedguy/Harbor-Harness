@@ -104,7 +104,13 @@ public sealed class RunController
         ArgumentNullException.ThrowIfNull(agent);
         lock (_gate)
         {
-            if (_session is null || !string.Equals(_session.Id, session.Id, StringComparison.Ordinal))
+            bool bindingChanged = _session is null
+                || !string.Equals(_session.Id, session.Id, StringComparison.Ordinal)
+                || _agent is null
+                || !string.Equals(_agent.Name.Value, agent.Name.Value, StringComparison.Ordinal)
+                || !string.Equals(_agent.Model, agent.Model, StringComparison.Ordinal)
+                || !string.Equals(_agent.ProviderId, agent.ProviderId, StringComparison.Ordinal);
+            if (bindingChanged)
             {
                 _boundSessionId = null;
             }

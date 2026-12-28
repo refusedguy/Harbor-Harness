@@ -1,7 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using Harbor.App.Cli.Logging;
@@ -12,7 +10,7 @@ namespace Harbor.App.Cli.Hosting;
 
 internal static partial class HostBuilder
 {
-    private static ILoggerFactory ConfigureLogging(HostApplicationBuilder builder, string[] args)
+    private static ILoggerFactory ConfigureLogging(IServiceCollection services, string[] args)
     {
         var logLevel = Program.ResolveLogLevel(args);
 
@@ -28,7 +26,7 @@ internal static partial class HostBuilder
         {
             var panel = DiagnosticsSink.Initialize();
             providers.Add(new DiagnosticsPanelLoggerProvider(panel));
-            builder.Services.AddSingleton<IDiagnosticsPanel>(panel);
+            services.AddSingleton<IDiagnosticsPanel>(panel);
         }
         else if (logLevel <= LogLevel.Information)
         {
@@ -56,7 +54,8 @@ internal static partial class HostBuilder
             ? innerFactory
             : new DisposingHostLoggerFactory(innerFactory, consoleProvider);
 
-        builder.Services.AddSingleton<ILoggerFactory>(_ => hostFactory);
+        services.AddLogging();
+        services.AddSingleton<ILoggerFactory>(_ => hostFactory);
         return hostFactory;
     }
 

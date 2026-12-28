@@ -4,6 +4,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
@@ -12,12 +13,14 @@ using Harbor.Application.Configuration;
 using Harbor.Application.Diagnostics;
 using Harbor.Application.Models;
 using Harbor.Application.Observability;
+using Harbor.Application.Skills;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Configuration;
 using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Update;
 using Harbor.DesignSystem;
 using Harbor.Hosting;
+using Harbor.Hosting.Configuration;
 using Harbor.Hosting.Rendering;
 using Harbor.Hosting.Themes;
 using Harbor.Ipc;
@@ -32,6 +35,7 @@ using AppTurnChangeFile = Harbor.Ui.App.Client.TurnChangeFile;
 using Harbor.Ui.App.Commands;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.State;
 using Microsoft.Extensions.Logging;
@@ -115,8 +119,6 @@ internal sealed class CliReplHostPortsFactory(
     AuthStore authStore,
     IProviderRegistry providers,
     IAgentRegistry agents,
-    IAgent agent,
-    SlashCommandDispatcher slashes,
     ILogger logger,
     IProviderHealthCheck? healthCheck,
     IRendererPipeline? rendererPipeline,
@@ -130,6 +132,9 @@ internal sealed class CliReplHostPortsFactory(
     Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnosticsPanel,
     UpdateService? updateService,
     bool isAttach,
+    IPermissionService? permissions = null,
+    Func<IReadOnlyList<SkillFreshnessEntry>>? skillRefresh = null,
+    Func<IReadOnlyList<string>, Task<SkillUpdateReport>>? skillUpdate = null,
     Func<bool>? agentRunningProbe = null,
     Action<Session, AgentDefinition>? legacyAgentBind = null)
 {
@@ -140,7 +145,7 @@ internal sealed class CliReplHostPortsFactory(
             Logger: logger,
             ClientHost: clientHost,
             Config: new ConfigPort(configStore),
-            Catalog: new CatalogPort(providers, agents),
+            Catalog: new CatalogPort(clientHost.Client, providers, agents),
             Images: new ImagePort(providers, logger),
             SessionTitles: new SessionTitlePort(clientHost, providers),
             SetupChecklist: new SetupChecklistPort(new SetupChecklistDetector(configStore, authStore, healthCheck)),
@@ -155,7 +160,6 @@ internal sealed class CliReplHostPortsFactory(
             StartupProbe: new StartupProbePort(),
             TurnChanges: new CliTurnChangeSource(turnChanges),
             DiagnosticsSource: diagnostics is null ? null : new DiagnosticsSource(diagnostics),
-            Slashes: new SlashPort(slashes, agent, agents, configStore, authStore, providers),
             PromptHistory: promptHistoryStore,
             UrlLauncher: new SystemUrlLauncher(),
             PanelRegistry: panelRegistry,
@@ -165,6 +169,12 @@ internal sealed class CliReplHostPortsFactory(
             DiagnosticsPanel: diagnosticsPanel,
             IsAttach: isAttach,
             StarNagCardFactory: StarNagFileStore.CreateCard,
+            Skills: skillRefresh is null && skillUpdate is null
+                ? null
+                : new SkillsPort(skillRefresh, skillUpdate),
+            Permissions: permissions is null
+                ? null
+                : new PermissionsPort(permissions, agents, configStore),
             AgentRunningProbe: agentRunningProbe,
             LegacyAgentBind: legacyAgentBind);
     }
@@ -240,12 +250,13 @@ internal sealed class CliReplHostPortsFactory(
     }
 
     private sealed class CatalogPort(
+        IHarborCatalogClient client,
         IProviderRegistry providers,
         IAgentRegistry agents) : IReplCatalogPort
     {
         public IReadOnlyList<ReplProviderPreset> Presets { get; } = BuildPresets();
 
-        public IHarborCatalogClient Client { get; } = new ProviderRegistryCatalogClient(providers, agents);
+        public IHarborCatalogClient Client { get; } = client;
 
         private static IReadOnlyList<ReplProviderPreset> BuildPresets()
         {
@@ -765,24 +776,62 @@ internal sealed class CliReplHostPortsFactory(
             Changed?.Invoke(this, new Harbor.Tui.CellForge.Host.ReplDiagnosticsSnapshotEventArgs(args.Snapshot));
     }
 
-    private sealed class SlashPort(
-        SlashCommandDispatcher dispatcher,
-        IAgent agent,
-        IAgentRegistry agents,
-        IConfigStore config,
-        AuthStore auth,
-        IProviderRegistry providers) : IReplSlashDispatchPort
+    private sealed class SkillsPort(
+        Func<IReadOnlyList<SkillFreshnessEntry>>? refresh,
+        Func<IReadOnlyList<string>, Task<SkillUpdateReport>>? update) : IReplSkillsPort
     {
-        public CostAlertMonitor CostAlerts => dispatcher.CostAlerts;
+        public IReadOnlyList<ReplSkillFreshnessEntry>? Refresh()
+        {
+            if (refresh is null)
+            {
+                return null;
+            }
 
-        public Task<SlashCommandOutcome> DispatchAsync(
-            string input,
-            Action<string> writer,
-            Func<string, Task<string>> reader,
+            IReadOnlyList<SkillFreshnessEntry> entries = refresh();
+            var result = new List<ReplSkillFreshnessEntry>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                result.Add(new ReplSkillFreshnessEntry(entries[i].Name, entries[i].IsStale));
+            }
+
+            return result;
+        }
+
+        public async Task<ReplSkillUpdateResult?> UpdateAsync(
+            IReadOnlyList<string> names, CancellationToken ct = default)
+        {
+            if (update is null)
+            {
+                return null;
+            }
+
+            SkillUpdateReport report = await update(names).ConfigureAwait(false);
+            ReplSkillUpdateOutcome outcome = report.Outcome switch
+            {
+                SkillUpdateOutcome.Updated => ReplSkillUpdateOutcome.Updated,
+                SkillUpdateOutcome.Failed => ReplSkillUpdateOutcome.Failed,
+                _ => ReplSkillUpdateOutcome.NoOp,
+            };
+            return new ReplSkillUpdateResult(outcome, report.Message);
+        }
+    }
+
+    private sealed class PermissionsPort(
+        IPermissionService permissions,
+        IAgentRegistry agents,
+        IConfigStore configStore) : IReplPermissionsPort
+    {
+        public Task<Result> ExecuteAsync(
+            string? activeAgentName,
             Session session,
-            Action<string>? onAgentSwitched = null) =>
-            dispatcher.DispatchAsync(
-                input, writer, reader, agent, agents, config, auth, providers, session, onAgentSwitched);
+            IReadOnlyList<string> args,
+            Action<string> writer,
+            CancellationToken ct = default)
+        {
+            string agentName = activeAgentName ?? session.Agent;
+            return new PermissionsCommand(permissions, agents, configStore, writer, agentName)
+                .ExecuteForAgentAsync(agentName, args, ct);
+        }
     }
 
     private sealed class BuiltinPromptHistoryStore : IPromptHistoryStore

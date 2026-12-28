@@ -100,4 +100,17 @@ public class SlashPanelsCatalogTests
         await Assert.That(alias).IsNotNull();
         await Assert.That(alias!.Id).IsEqualTo("panels");
     }
+
+    [Test]
+    public async Task Catalog_ResolvesEverySlashCommandCatalogEntry()
+    {
+        var catalog = ReplCommandCatalog.CreateDefault();
+
+        foreach (Harbor.Ui.App.Commands.SlashCommandDefinition definition in Harbor.Ui.App.Commands.SlashCommandCatalog.All)
+        {
+            await Assert.That(catalog.TryResolve(definition.Name, out var command)).IsTrue()
+                .Because($"/{definition.Name} is advertised by the catalog and must resolve in the interactive host");
+            await Assert.That(command).IsNotNull();
+        }
+    }
 }

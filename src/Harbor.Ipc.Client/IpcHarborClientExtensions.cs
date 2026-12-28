@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 namespace Harbor.Ipc.Client;
 /// <summary>
@@ -8,7 +9,8 @@ namespace Harbor.Ipc.Client;
 public static class IpcHarborClientExtensions
 {
     /// <summary>
-    ///     Register <see cref="IpcHarborClient" /> as a singleton
+    ///     Register <see cref="IpcHarborClient" /> wrapped in
+    ///     <see cref="ReconnectingHarborClient" /> as a singleton
     ///     <see cref="IHarborClient" />. The caller must call
     ///     <see cref="IHarborClient.ConnectAsync" /> before using the client.
     /// </summary>
@@ -18,8 +20,16 @@ public static class IpcHarborClientExtensions
     public static IServiceCollection UseIpcHarborClient(this IServiceCollection services, string pipeName = "harbor-ipc")
     {
         services.AddSingleton<IHarborClient>(sp =>
-            new IpcHarborClient(pipeName, sp.GetService<ILoggerFactory>()?.CreateLogger<IpcHarborClient>()
-                                          ?? NullLogger<IpcHarborClient>.Instance));
+        {
+            ILoggerFactory? loggerFactory = sp.GetService<ILoggerFactory>();
+            var inner = new IpcHarborClient(
+                pipeName,
+                loggerFactory?.CreateLogger<IpcHarborClient>() ?? NullLogger<IpcHarborClient>.Instance);
+            return new ReconnectingHarborClient(
+                inner,
+                loggerFactory?.CreateLogger<ReconnectingHarborClient>()
+                    ?? NullLogger<ReconnectingHarborClient>.Instance);
+        });
         return services;
     }
 }

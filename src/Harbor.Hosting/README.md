@@ -11,6 +11,8 @@ The **composition root** for all Harbor applications. `Registration.AddHarbor(..
 | File | Purpose |
 |------|---------|
 | `Registration.cs` | `AddHarbor(...)` — the single entry point for wiring Harbor services. |
+| `Registration.Client.cs` | `AddHarborClient(...)` — shared client composition (`HarborClientHost`, shared store, event bridge, approval coordinator, preferences) over local `InProcessHarborClient` or remote `IpcHarborClient` + `ReconnectingHarborClient`. |
+| `Configuration/ConfigSettingsStore.cs` | `IClientPreferencesStore` over `IConfigStore`, shared by the full and thin hosts. |
 | `HarborComposeOptions.cs` | App-specific configuration passed into composition (storage backend, TUI renderer, event bus middleware, config paths). |
 | `HarborCompositionContext.cs` | Runtime bag holding resolved options, logger factory, common config, event bus, and registries. |
 | `HarborFeatureSet.cs` | Record capturing which optional feature flags are active. |
@@ -19,6 +21,7 @@ The **composition root** for all Harbor applications. `Registration.AddHarbor(..
 ## Public API summary
 
 - **`Registration.AddHarbor(IServiceCollection, HarborComposeOptions, ILoggerFactory?)`**: registers the full Harbor graph. Call order is fixed and architecture-tested.
+- **`Registration.AddHarborClient(IServiceCollection)` / `AddHarborClient(IServiceCollection, IHarborClient)`**: registers the renderer-neutral client host over the active `IHarborClient` role facade for both the full local host and thin remote/attach hosts; the local host keeps its `InProcessHarborClient` (or `IpcHarborClient` + `ReconnectingHarborClient` in `ipc-client` mode), while the thin host registers the remote pair when no client is present.
 - **`HarborComposeOptions`**: `HarborDir`, `DefaultStorageBackend`, `DefaultTuiRenderer`, `EventBusMiddlewares`, `EventBusScrollback`, `ConfigPath`, `AgentModelSource`, `ProviderFlavor`, `ToolSetKind`.
 - **`HarborCompositionContext`**: resolved options + `Common` config + `Harbor` config + `EventBus` + `Registries`. `EventBus` and `Registries` are assigned exactly once — by `AddHarborConfiguration` and `AddHarborRegistries` — and a module that reads one before its owner ran gets an `InvalidOperationException` naming the member and the module, not a null (#562). `HarborRegistries` takes its four registries as constructor arguments, so a half-built bundle cannot be represented.
 - **Feature flags**: controlled via MSBuild properties (`HarborWithPlugins`, `HarborWithSpectreTui`, `HarborWithAllProviders`, `HarborWithAllTools`) → `#if` constants inside modules.

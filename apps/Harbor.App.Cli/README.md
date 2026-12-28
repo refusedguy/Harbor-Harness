@@ -91,12 +91,14 @@ dotnet run --project apps/Harbor.App.Cli
 ```
 
 `harbor attach` drives the same CellForge shell against a running daemon:
-`HostBuilder.BuildClient` composes `IpcHarborClient` + `ReconnectingHarborClient`
-into the renderer-neutral `HarborClientHost` in `Harbor.Ui.App`, which owns the
-connection lifecycle, event subscription/resume, store projection and
-run/session/interaction controllers. The CellForge runner reaches those
-controllers through minimal `IAgent`/`ISessionStore`/`IEventBus` adapters until
-the TUI adapter extraction (ADR-088 H1-H2).
+`HostBuilder.BuildClient` composes the shared `Registration.AddHarborClient`
+recipe (`IpcHarborClient` + `ReconnectingHarborClient` when no client is
+supplied) into the renderer-neutral `HarborClientHost` in `Harbor.Ui.App`,
+which owns the connection lifecycle, event subscription/resume, store
+projection and run/session/interaction controllers. Local interactive mode
+uses the same helper over the full host's `InProcessHarborClient`; the TUI
+host consumes `HarborClientHost` through its explicit ports and the full slash
+catalog, with no `IAgent`/`ISessionStore` adapter layer.
 
 Overlay state (toast queue, context breakdown, file picker, setup checklist,
 which-key/leader chords, image viewer and the single overlay seat registry) lives
@@ -275,7 +277,7 @@ apps/Harbor.App.Cli/
 ├── Commands/                   # Top-level ICommand impls: daemon, status, logs, config, auth
 ├── Configuration/
 │   ├── CliConfig.cs            # ~/.harbor/cli.json (default renderer, disabled tools, ...)
-│   └── ConfigSettingsStore.cs  # IClientPreferencesStore adapter over IConfigStore
+│   └── ConfigValueSetter.cs    # /config set key table
 ├── Logging/                    # File + console logging managers
 └── Harbor.App.Cli.csproj
 ```

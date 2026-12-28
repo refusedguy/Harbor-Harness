@@ -74,7 +74,6 @@ public class SlashPanelsCommandTests
                 auth,
                 new FakeProviderRegistry(new ScriptedLlmClient()),
                 new FakeAgentRegistry(TestAgents.AllowAll()),
-                null!,
                 Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
                 session: session,
                 agentDefinition: TestAgents.AllowAll()).Ports;
@@ -106,7 +105,6 @@ public class SlashPanelsCommandTests
             return Task.CompletedTask;
         }
         public Task ExecutePaletteItemAsync(CommandItem item, CancellationToken ct) => Task.CompletedTask;
-        public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
         public string CurrentSessionId => SessionModel.Id;

@@ -122,30 +122,13 @@ internal static class CellForgeModule
             SidebarSide sidebarSide = SidebarSide.Left;
             int sidebarWidth = ShellChromeConfig.DefaultWidth;
             MascotMode? mascotMode = null;
-            if (sp.GetService<IConfigStore>() is { } configStore)
+            if (sp.GetService<IClientPreferencesStore>() is { } preferences)
             {
-                var loaded = configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult();
-                if (loaded.IsSuccess && loaded.Value.Settings is { } stored)
+                Result<UiSettings> loaded = preferences.Load();
+                if (loaded.IsSuccess)
                 {
-                    SidebarMode sidebar = UiSettings.ParseSidebar(stored.SidebarMode);
-                    if (!stored.ShowSidebar)
-                    {
-                        sidebar = SidebarMode.Hidden;
-                    }
-
-                    ShellSessionsStyle sessions = UiSettings.ShellSessionsStyleFor(
-                        sidebar,
-                        UiSettings.ParseSessionsStyle(stored.SessionsStyle));
-                    ShellChromeConfig candidate = new(
-                        sidebar,
-                        UiSettings.ParseSidebarSide(stored.SidebarSide),
-                        ShellChromeLayout.ClampWidth(stored.SidebarWidth),
-                        sessions,
-                        UiSettings.ParsePanelsPlacement(stored.PanelsPlacement))
-                    {
-                        ContextWidth = ShellChromeLayout.ClampWidth(stored.ContextSidebarWidth),
-                        ContextCollapsed = stored.ContextSidebarCollapsed,
-                    };
+                    UiSettings settings = loaded.Value;
+                    ShellChromeConfig candidate = settings.ToShellChrome();
                     if (candidate.UsesShellChrome)
                     {
                         shell = candidate;
@@ -155,11 +138,11 @@ internal static class CellForgeModule
                     else
                     {
                         shell = null;
-                        sidebarSide = UiSettings.ParseSidebarSide(stored.SidebarSide);
-                        sidebarWidth = SideBarLayout.ClampWidth(stored.SidebarWidth);
+                        sidebarSide = settings.SidebarSide;
+                        sidebarWidth = SideBarLayout.ClampWidth(settings.SidebarWidth);
                     }
 
-                    mascotMode = ResolveMascotMode(stored.Mascot);
+                    mascotMode = ResolveMascotMode(settings.Mascot);
                 }
             }
 
@@ -282,7 +265,7 @@ internal static class CellForgeModule
         && Environment.UserInteractive
         && !Console.IsInputRedirected;
 
-    private static MascotMode ResolveMascotMode(MascotDisplay configured)
+    private static MascotMode ResolveMascotMode(MascotMode configured)
     {
         string? envMascot = Environment.GetEnvironmentVariable("HARBOR_MASCOT");
         string? envMode = Environment.GetEnvironmentVariable("HARBOR_MASCOT_MODE");
@@ -293,10 +276,10 @@ internal static class CellForgeModule
 
         return configured switch
         {
-            MascotDisplay.Panel or MascotDisplay.ThreeD => MascotMode.Panel,
-            MascotDisplay.Kitty => MascotMode.Kitty,
-            MascotDisplay.Off => MascotMode.Off,
-            MascotDisplay.Footer or MascotDisplay.Compact => MascotMode.Footer,
+            MascotMode.Panel => MascotMode.Panel,
+            MascotMode.Kitty => MascotMode.Kitty,
+            MascotMode.Off => MascotMode.Off,
+            MascotMode.Footer or MascotMode.Compact => MascotMode.Footer,
             _ => MascotModeEnv.ResolveAuto(),
         };
     }

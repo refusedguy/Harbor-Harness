@@ -9,7 +9,7 @@ namespace Harbor.Hosting;
 ///     конфигурация → ядро → реестры (+плагины, Freeze до публикации) →
 ///     intelligence → http-clients → storage → TUI → IPC.
 /// </summary>
-public static class Registration
+public static partial class Registration
 {
     public static HarborCompositionContext AddHarbor(
         this IServiceCollection services,
@@ -34,7 +34,7 @@ public static class Registration
         services.AddHarborTui(ctx);
         options.StartupCheckpoint?.Invoke("tui");
         services.AddHarborIpc(ctx);
-        services.AddHarborClientHost();
+        services.AddHarborClient();
         options.StartupCheckpoint?.Invoke("ipc-module");
 
         // #562: the two state members a module owns (EventBus, Registries) refuse

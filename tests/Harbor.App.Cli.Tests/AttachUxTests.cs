@@ -211,10 +211,8 @@ public class AttachUxTests
         clientHost.Sessions.MarkReady();
         Session placeholder = ReplTestRig.MakeSession("placeholder", "Connecting");
         using var rig = ReplTestRig.Create(
-            sessionStore: new HarborClientHostSessionStore(clientHost),
             session: placeholder,
             eventBus: clientHost,
-            agent: new HarborClientHostAgent(clientHost),
             clientHost: clientHost);
 
         await rig.Runner.Sessions.SwitchToSessionAsync(target.Id, CancellationToken.None);
@@ -278,10 +276,8 @@ public class AttachUxTests
         clientHost.Sessions.SetActiveSession(session);
         return ReplTestRig.Create(
             inputStream: stream,
-            sessionStore: new HarborClientHostSessionStore(clientHost),
             session: session,
             eventBus: clientHost,
-            agent: new HarborClientHostAgent(clientHost),
             clientHost: clientHost);
     }
 

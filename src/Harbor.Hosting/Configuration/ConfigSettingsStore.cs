@@ -3,7 +3,7 @@ using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Settings;
 
-namespace Harbor.App.Cli.Configuration;
+namespace Harbor.Hosting.Configuration;
 
 /// <summary>
 ///     Settings adapter over the whole-config store: the presentation layer
@@ -11,7 +11,7 @@ namespace Harbor.App.Cli.Configuration;
 ///     the <c>settings</c> section of <c>HarborConfig</c> behind the async
 ///     <see cref="IConfigStore"/>.
 /// </summary>
-internal sealed class ConfigSettingsStore(IConfigStore configStore) : IClientPreferencesStore
+public sealed class ConfigSettingsStore(IConfigStore configStore) : IClientPreferencesStore
 {
     public Result<UiSettings> Load() =>
         configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult()
