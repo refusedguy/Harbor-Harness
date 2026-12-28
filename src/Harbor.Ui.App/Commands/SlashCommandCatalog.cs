@@ -27,6 +27,7 @@ namespace Harbor.Ui.App.Commands;
 /// <param name="Scope">Where the command is meaningful in the shell.</param>
 /// <param name="Surface">Which surface owns the command (slash or Ctrl+P palette).</param>
 /// <param name="Shortcut">Optional working shortcut hint shown in the command palette.</param>
+/// <param name="Availability">Which renderers can execute the command.</param>
 public sealed record SlashCommandDefinition(
     string Name,
     string Description,
@@ -38,7 +39,8 @@ public sealed record SlashCommandDefinition(
     string? Title = null,
     CommandScope Scope = CommandScope.App,
     CommandSurface Surface = CommandSurface.Slash,
-    string? Shortcut = null)
+    string? Shortcut = null,
+    CommandAvailability Availability = CommandAvailability.Any)
 {
     /// <summary>The command as the user types it, including the leading <c>/</c>.</summary>
     public string Invocation => "/" + Name;
@@ -48,6 +50,9 @@ public sealed record SlashCommandDefinition(
 
     /// <summary>The lowercase provenance label shown in help output.</summary>
     public string SourceLabel => Source.Label();
+
+    /// <summary>True when the command only runs in the interactive CellForge REPL.</summary>
+    public bool IsInteractiveOnly => Availability == CommandAvailability.InteractiveOnly;
 
     /// <summary>True when this record belongs on <paramref name="surface" />.</summary>
     public bool Allows(CommandSurface surface) =>
@@ -94,7 +99,8 @@ public static class SlashCommandCatalog
         new("agent", "switch active agent", ["a", "mode", "agents"], Group: "Session",
             Title: "Agent", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X a"),
         new("undo", "undo the last turn (rewind the session surface)", ["rewind"], Group: "Session",
-            Title: "Undo", Scope: CommandScope.Session, Surface: CommandSurface.Slash),
+            Title: "Undo", Scope: CommandScope.Session, Surface: CommandSurface.Slash,
+            Availability: CommandAvailability.InteractiveOnly),
         new("clear", "clear the chat and start from an empty welcome", [], Group: "Session",
             Title: "Clear Chat", Scope: CommandScope.Session, Surface: CommandSurface.Slash),
         new("tree", "show session fork / lineage tree", [], Group: "Session",
@@ -102,24 +108,31 @@ public static class SlashCommandCatalog
         new("fork", "Fork a session at a message", [], Group: "Session",
             Title: "Fork", Scope: CommandScope.Session, Surface: CommandSurface.Slash),
         new("cd", "change the session working directory", [], Group: "Session",
-            Title: "Change Directory", Scope: CommandScope.Session, Surface: CommandSurface.Slash),
+            Title: "Change Directory", Scope: CommandScope.Session, Surface: CommandSurface.Slash,
+            Availability: CommandAvailability.InteractiveOnly),
         new("jump", "jump to a worktree or session", [], Group: "Session",
-            Title: "Jump", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+J"),
+            Title: "Jump", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+J",
+            Availability: CommandAvailability.InteractiveOnly),
         new("close-other-tabs", "close every tab except the active one", ["close-others"], Group: "Session",
-            Title: "Close Other Tabs", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X o"),
+            Title: "Close Other Tabs", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X o",
+            Availability: CommandAvailability.InteractiveOnly),
         new("cost-alert", "warn when session spend exceeds a threshold", [],
             ["off", "1.00", "5.00", "10.00"], Group: "Session",
             Title: "Cost Alert", Scope: CommandScope.Session, Surface: CommandSurface.Slash),
         new("editor", "open $VISUAL or $EDITOR on the current session directory", ["edit"], Group: "Session",
-            Title: "External Editor", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X e"),
+            Title: "External Editor", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X e",
+            Availability: CommandAvailability.InteractiveOnly),
         new("auth", "manage provider API keys", ["key", "api-key"], Group: "Session",
             Title: "Auth", Scope: CommandScope.Session, Surface: CommandSurface.Slash),
         new("attach", "attach an image to the next message", ["image"], Group: "Prompt",
-            Title: "Attach image", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash),
+            Title: "Attach image", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash,
+            Availability: CommandAvailability.InteractiveOnly),
         new("queue", "edit, cancel or inject prompts queued while the agent runs", ["prompts"], Group: "Prompt",
-            Title: "Queued Prompts", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X q"),
+            Title: "Queued Prompts", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X q",
+            Availability: CommandAvailability.InteractiveOnly),
         new("context", "show the context-window breakdown", ["ctx"], Group: "Prompt",
-            Title: "Context", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash),
+            Title: "Context", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash,
+            Availability: CommandAvailability.InteractiveOnly),
         new("copy", "copy the last assistant answer to the clipboard", ["copy-last"], Group: "Prompt",
             Title: "Copy last answer", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash),
         new("expand-all", "expand all collapsible blocks in the feed", ["expand"], Group: "Prompt",
@@ -129,29 +142,37 @@ public static class SlashCommandCatalog
         new("skills", "Check skill freshness", ["skill"], ["refresh", "update"], Group: "Prompt",
             Title: "Skills", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash),
         new("boop", "boop the mascot", [], Group: "Prompt",
-            Title: "Boop", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash),
+            Title: "Boop", Scope: CommandScope.Prompt, Surface: CommandSurface.Slash,
+            Availability: CommandAvailability.InteractiveOnly),
         new("new", "start a fresh chat session", ["new-session"], Group: "Session",
             Title: "New Session", Scope: CommandScope.Session, Surface: CommandSurface.Slash, Shortcut: "Ctrl+X n"),
 
         // ── Palette surface: Workspace + App ──────────────────────────────
         new("panels", "list panels, toggle visible/hidden", ["panel"], Group: "Workspace",
-            Title: "Panels", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette),
+            Title: "Panels", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette,
+            Availability: CommandAvailability.InteractiveOnly),
         new("toggle-sidebar", "show or hide the sidebar", [], Group: "Workspace",
-            Title: "Toggle sidebar", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette, Shortcut: "Ctrl+B"),
+            Title: "Toggle sidebar", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette, Shortcut: "Ctrl+B",
+            Availability: CommandAvailability.InteractiveOnly),
         new("diagnostics", "open the diagnostics panel", ["diagnostics-view"], Group: "Workspace",
-            Title: "Diagnostics view", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette),
+            Title: "Diagnostics view", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette,
+            Availability: CommandAvailability.InteractiveOnly),
         new("plugins", "list installed plugins, toggle enable/disable", ["plugin"], Group: "Workspace",
             Title: "Plugins", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette),
         new("permissions", "Inspect or edit permission rules", [], Group: "Workspace",
             Title: "Permissions", Scope: CommandScope.Workspace, Surface: CommandSurface.Palette),
         new("settings", "open terminal UI settings", ["preferences"], Group: "App",
-            Title: "Settings", Scope: CommandScope.App, Surface: CommandSurface.Palette, Shortcut: "Ctrl+,"),
+            Title: "Settings", Scope: CommandScope.App, Surface: CommandSurface.Palette, Shortcut: "Ctrl+,",
+            Availability: CommandAvailability.InteractiveOnly),
         new("theme", "cycle the terminal theme", [], Group: "App",
-            Title: "Theme", Scope: CommandScope.App, Surface: CommandSurface.Palette),
+            Title: "Theme", Scope: CommandScope.App, Surface: CommandSurface.Palette,
+            Availability: CommandAvailability.InteractiveOnly),
         new("keybindings", "show keyboard shortcuts", [], Group: "App",
-            Title: "Keybindings", Scope: CommandScope.App, Surface: CommandSurface.Palette),
+            Title: "Keybindings", Scope: CommandScope.App, Surface: CommandSurface.Palette,
+            Availability: CommandAvailability.InteractiveOnly),
         new("about", "version, install info, and updates", ["updates"], Group: "App",
-            Title: "About", Scope: CommandScope.App, Surface: CommandSurface.Palette),
+            Title: "About", Scope: CommandScope.App, Surface: CommandSurface.Palette,
+            Availability: CommandAvailability.InteractiveOnly),
         new("help", "slash commands reference", ["h"], Group: "App",
             Title: "Help", Scope: CommandScope.App, Surface: CommandSurface.Palette, Shortcut: "Ctrl+X h"),
         new("config", "view or change runtime configuration", ["cfg"], Group: "App",
@@ -165,7 +186,8 @@ public static class SlashCommandCatalog
         new("storage", "set session storage backend", [], ["jsonl", "memory", "sqlite"], Group: "App",
             Title: "Storage", Scope: CommandScope.App, Surface: CommandSurface.Palette),
         new("vim", "normal/insert editing layer", [], Group: "App",
-            Title: "Toggle vim mode", Scope: CommandScope.App, Surface: CommandSurface.Palette),
+            Title: "Toggle vim mode", Scope: CommandScope.App, Surface: CommandSurface.Palette,
+            Availability: CommandAvailability.InteractiveOnly),
         new("exit", "exit Harbor", ["quit"], Group: "App", QuitsLoop: true,
             Title: "Quit Harbor", Scope: CommandScope.App, Surface: CommandSurface.Palette, Shortcut: "Ctrl+C ×2"),
     ];

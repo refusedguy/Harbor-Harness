@@ -165,6 +165,7 @@ using Harbor.Ui.App.Strings;
 
 SlashCommandDefinition? help = SlashCommandCatalog.Find("/help");
 bool onSlash = help?.Allows(CommandSurface.Slash) ?? false;
+bool interactiveOnly = help?.IsInteractiveOnly ?? false;
 string title = UiStrings.Get("Settings_Title", "en");
 ```
 

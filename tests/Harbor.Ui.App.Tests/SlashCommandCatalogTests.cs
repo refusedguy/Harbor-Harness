@@ -1,4 +1,6 @@
 using Harbor.Ui.App.Commands;
+using Harbor.Ui.App.Palette;
+using Harbor.Ui.App.State;
 
 namespace Harbor.Ui.App.Tests;
 
@@ -33,6 +35,62 @@ public class SlashCommandCatalogTests
             await Assert.That(def.Description.Length).IsGreaterThan(0);
             await Assert.That(def.Group.Length).IsGreaterThan(0);
             await Assert.That(def.Invocation).IsEqualTo("/" + def.Name);
+        }
+    }
+
+    /// <summary>
+    /// Renderer availability lives on the catalog entry so the CLI dispatcher no longer
+    /// keeps a second hand-maintained list of interactive-only commands.
+    /// </summary>
+    [Test]
+    public async Task InteractiveOnlyCommands_AreMarkedInTheCatalog()
+    {
+        string[] expected =
+        [
+            "undo", "cd", "jump", "close-other-tabs", "editor", "attach", "queue", "context",
+            "boop", "panels", "toggle-sidebar", "diagnostics", "settings", "theme",
+            "keybindings", "about", "vim",
+        ];
+
+        string[] actual =
+        [
+            .. SlashCommandCatalog.All
+                .Where(static def => def.Availability == CommandAvailability.InteractiveOnly)
+                .Select(static def => def.Name),
+        ];
+
+        await Assert.That(actual).IsEquivalentTo(expected);
+        foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
+        {
+            await Assert.That(def.IsInteractiveOnly)
+                .IsEqualTo(def.Availability == CommandAvailability.InteractiveOnly);
+        }
+
+        var defaulted = new SlashCommandDefinition("plain", "plain command", []);
+        await Assert.That(defaulted.Availability).IsEqualTo(CommandAvailability.Any);
+        await Assert.That(defaulted.IsInteractiveOnly).IsFalse();
+    }
+
+    /// <summary>
+    /// CellForge's autocomplete/help/palette surfaces still offer every catalog command,
+    /// including the ones the plain/ANSI line fallback cannot execute.
+    /// </summary>
+    [Test]
+    public async Task CellForgeSurfaces_StillOfferInteractiveOnlyCommands()
+    {
+        SlashCommandDefinition[] interactiveOnly =
+            [.. SlashCommandCatalog.All.Where(static def => def.IsInteractiveOnly)];
+        await Assert.That(interactiveOnly.Length).IsGreaterThan(0);
+
+        var slashRows = CommandPaletteCatalog.BuildSlashSurfaceItems();
+        foreach (SlashCommandDefinition def in interactiveOnly)
+        {
+            await Assert.That(ChatCommands.Slash).Contains(def.Invocation);
+            if (def.Surface == CommandSurface.Slash)
+            {
+                await Assert.That(slashRows.Any(row => row.Title == def.Invocation)).IsTrue()
+                    .Because($"/{def.Name} must stay in the CellForge slash palette.");
+            }
         }
     }
 

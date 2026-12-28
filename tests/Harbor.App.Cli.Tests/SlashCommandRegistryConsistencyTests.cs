@@ -153,18 +153,27 @@ public class SlashCommandRegistryConsistencyTests
             Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"),
             enforceSurface: false);
 
-        string help = string.Join(" ", written);
-        await Assert.That(help).Contains("Commands:");
+        string commandsLine = written.Single(line => line.StartsWith("Commands:", StringComparison.Ordinal));
+        string interactiveLine = written.Single(line =>
+            line.StartsWith("Interactive CellForge REPL only:", StringComparison.Ordinal));
+        string help = string.Join("\n", written);
         foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            if (def.Allows(CommandSurface.Slash))
-            {
-                await Assert.That(help).Contains(def.Invocation);
-            }
-            else
+            if (!def.Allows(CommandSurface.Slash))
             {
                 await Assert.That(help).DoesNotContain(def.Invocation)
                     .Because($"/{def.Name} is palette-only and must not be advertised by slash /help.");
+            }
+            else if (def.IsInteractiveOnly)
+            {
+                await Assert.That(commandsLine).DoesNotContain(def.Invocation)
+                    .Because($"/{def.Name} cannot run in plain/ANSI and must not be advertised as runnable.");
+                await Assert.That(interactiveLine).Contains(def.Invocation);
+            }
+            else
+            {
+                await Assert.That(commandsLine).Contains(def.Invocation);
+                await Assert.That(interactiveLine).DoesNotContain(def.Invocation);
             }
         }
     }
@@ -192,13 +201,45 @@ public class SlashCommandRegistryConsistencyTests
             Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"),
             enforceSurface: false);
 
-        string help = string.Join(" ", written);
+        string commandsLine = written.Single(line => line.StartsWith("Commands:", StringComparison.Ordinal));
         foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            if (def.Allows(CommandSurface.Slash))
+            if (def.Allows(CommandSurface.Slash) && !def.IsInteractiveOnly)
             {
-                await Assert.That(help).Contains($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
+                await Assert.That(commandsLine)
+                    .Contains($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
             }
+        }
+    }
+
+    [Test]
+    public async Task InteractiveOnlyCommands_PrintCellForgePointer()
+    {
+        var dispatcher = CreateDispatcher();
+        var session = Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model");
+        var agent = CreateAgent();
+        var agents = new FakeAgentRegistry();
+        var config = new JsonConfigStore();
+        var auth = new AuthStore(config);
+        var providers = new FakeProviderRegistry(new ScriptedLlmClient());
+
+        SlashCommandDefinition[] interactiveOnly =
+            [.. SlashCommandCatalog.All.Where(static def => def.IsInteractiveOnly)];
+        await Assert.That(interactiveOnly.Length).IsEqualTo(17);
+
+        foreach (SlashCommandDefinition def in interactiveOnly)
+        {
+            var written = new List<string>();
+            SlashCommandOutcome outcome = await dispatcher.DispatchAsync(
+                def.Invocation,
+                line => written.Add(line),
+                _ => Task.FromResult(string.Empty),
+                agent, agents, config, auth, providers, session,
+                enforceSurface: false);
+
+            await Assert.That(outcome.ShouldQuit).IsFalse();
+            await Assert.That(written)
+                .IsEquivalentTo(new[] { $"Use /{def.Name} in the interactive CellForge REPL." });
         }
     }
 

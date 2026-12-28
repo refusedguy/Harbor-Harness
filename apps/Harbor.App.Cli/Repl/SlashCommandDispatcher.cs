@@ -374,16 +374,33 @@ internal sealed class SlashCommandDispatcher
             // #2686 Q06: /help is derived from the one registry, and now says where
             // each command came from. A provider- or skill-sourced command is tagged
             // in the same line instead of being indistinguishable from a builtin.
+            // Renderer-only commands are named on a separate labeled line so plain/ANSI
+            // does not advertise them as runnable here.
             var advertised = new List<string>(SlashCommandCatalog.All.Count);
+            var interactiveOnly = new List<string>(SlashCommandCatalog.All.Count);
             foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
             {
-                if (def.Allows(CommandSurface.Slash))
+                if (!def.Allows(CommandSurface.Slash))
+                {
+                    continue;
+                }
+
+                if (def.IsInteractiveOnly)
+                {
+                    interactiveOnly.Add(def.Invocation);
+                }
+                else
                 {
                     advertised.Add($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
                 }
             }
 
             ctx.Writer("Commands: " + string.Join(" ", advertised));
+            if (interactiveOnly.Count > 0)
+            {
+                ctx.Writer("Interactive CellForge REPL only: " + string.Join(" ", interactiveOnly));
+            }
+
             return Task.FromResult(Result.Success());
         });
 
@@ -688,18 +705,16 @@ internal sealed class SlashCommandDispatcher
         });
     }
 
-    private static readonly string[] InteractiveOnlyCommands =
-    [
-        "undo", "cd", "jump", "close-other-tabs", "editor", "attach", "queue", "context",
-        "boop", "panels", "toggle-sidebar", "diagnostics", "settings", "theme",
-        "keybindings", "about", "vim",
-    ];
-
     private void RegisterInteractiveOnlyCommands(Dictionary<string, SlashCommandRegistration> dict)
     {
-        foreach (string name in InteractiveOnlyCommands)
+        foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            string captured = name;
+            if (!def.IsInteractiveOnly)
+            {
+                continue;
+            }
+
+            string captured = def.Name;
             Register(dict, captured, (ctx, _) =>
             {
                 ctx.Writer($"Use /{captured} in the interactive CellForge REPL.");
