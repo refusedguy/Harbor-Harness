@@ -151,6 +151,7 @@ public sealed class MascotHiResRenderer
             ArtStyle = scene.ArtStyle,
             CustomModel = scene.CustomModel,
             HideWater = _hideWater,
+            OutlineRgb = scene.OutlineRgb,
         };
         return RenderCore(input, null);
     }
@@ -186,6 +187,7 @@ public sealed class MascotHiResRenderer
             ArtStyle = input.ArtStyle,
             CustomModel = input.CustomModel,
             Derived = _derived,
+            OutlineRgb = input.OutlineRgb,
         };
         MascotScenes.Prepare(ref scene);
         scene.ArtStyle = input.ArtStyle;
@@ -285,6 +287,7 @@ public sealed class MascotHiResRenderer
             Height = height,
             SceneHeight = sceneRows,
             OutlineThickness = 1,
+            OutlineRgb = scene.OutlineRgb,
         };
         MascotStyleKernel.ApplySilhouette(
             scene.ArtStyle,

@@ -240,7 +240,7 @@ public sealed class ComposerPanel : Panel
                 // Single logical line: keep the legacy head-clipped view so a
                 // long pasted prompt shows its start, never a scrolled tail.
                 int shownChars = FitDisplayCells(snapshot, textWidth, out _);
-                buffer.SetText(textX, content.Y, snapshot[..shownChars], CellStyle.Plain);
+                buffer.SetText(textX, content.Y, snapshot[..shownChars], ChatPalette.BodyText);
                 if (caret <= shownChars)
                 {
                     caretCol = PromptBuffer.DisplayCells(snapshot[..Math.Clamp(caret, 0, shownChars)]);
@@ -415,7 +415,7 @@ public sealed class ComposerPanel : Panel
 
                 if (row >= scrollTop)
                 {
-                    buffer.SetText(x, y + (row - scrollTop), snapshot[segStart..pos], CellStyle.Plain);
+                    buffer.SetText(x, y + (row - scrollTop), snapshot[segStart..pos], ChatPalette.BodyText);
                 }
 
                 row++;

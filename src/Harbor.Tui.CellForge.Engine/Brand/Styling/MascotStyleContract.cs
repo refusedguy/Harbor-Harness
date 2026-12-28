@@ -150,6 +150,7 @@ internal struct MascotSilhouetteInput
     public int Height;
     public int SceneHeight;
     public int OutlineThickness;
+    public uint OutlineRgb;
 }
 
 /// <summary>

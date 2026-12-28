@@ -24,6 +24,7 @@ internal struct MascotRenderInput
     public bool SuppressMicroTags;
     public bool HideWater;
     public bool SuppressParticles;
+    public uint OutlineRgb;
 }
 
 /// <summary>
@@ -202,6 +203,7 @@ internal sealed class MascotSdfRenderer
             ArtStyle = input.ArtStyle,
             CustomModel = input.CustomModel,
             Derived = _derived,
+            OutlineRgb = input.OutlineRgb,
         };
         MascotScenes.Prepare(ref scene);
         scene.ArtStyle = input.ArtStyle;
@@ -344,6 +346,7 @@ internal sealed class MascotSdfRenderer
             Height = pixelH,
             SceneHeight = sceneH,
             OutlineThickness = scene.ArtStyle == MascotArtStyle.HarborMix ? 1 : 2,
+            OutlineRgb = scene.OutlineRgb,
         };
         MascotStyleKernel.ApplySilhouette(
             scene.ArtStyle,

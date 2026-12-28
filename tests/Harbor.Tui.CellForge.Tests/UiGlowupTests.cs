@@ -86,6 +86,9 @@ public class UiGlowupTests
         await Assert.That(ChatPalette.Dim.Attrs).IsEqualTo(StyleAttr.None);
         await Assert.That(ChatPalette.System.Fg).IsEqualTo(ChatPalette.Muted);
         await Assert.That(ChatPalette.System.Attrs).IsEqualTo(StyleAttr.Italic);
+        await Assert.That(ChatPalette.UserText.Fg.IsDefault).IsFalse();
+        await Assert.That(ChatPalette.UserText.Attrs).IsEqualTo(StyleAttr.Bold);
+        await Assert.That(ChatPalette.BodyText.Fg).IsEqualTo(ChatPalette.Text);
 
         RgbColor[] surfaces =
         [

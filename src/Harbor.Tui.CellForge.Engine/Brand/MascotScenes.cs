@@ -60,6 +60,7 @@ internal struct MascotSceneParams
     public MascotArtStyle ArtStyle;
     public MascotSdfModel? CustomModel;
     public MascotFrameDerived? Derived;
+    public uint OutlineRgb;
 }
 
 /// <summary>
