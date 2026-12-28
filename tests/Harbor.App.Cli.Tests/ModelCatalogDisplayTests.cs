@@ -1,5 +1,5 @@
 using Harbor.Abstractions.Models;
-using Harbor.Ui.App.ModelPicker;
+using Harbor.Application.Models;
 using TUnit.Assertions;
 using TUnit.Core;
 

@@ -79,7 +79,7 @@ public sealed class ConfigSetSingleTableTests
 
     /// <summary>Delegation to the table: a real call, not a mention in prose.</summary>
     private static readonly Regex DelegatesToTable = new(
-        @"\bConfigValueSetter\s*\.\s*(?:Decide|Keys)\b",
+        @"\b(?:ConfigValueSetter\s*\.\s*(?:Decide|Keys)|Config\s*\.\s*SetAsync)\b",
         RegexOptions.Compiled);
 
     /// <summary>

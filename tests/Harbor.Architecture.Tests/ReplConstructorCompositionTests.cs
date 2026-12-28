@@ -375,7 +375,7 @@ public sealed class ReplConstructorCompositionTests
         }
 
         string runnerText = SharedSourceTreeSnapshot.ReadText(Path.Combine(RepoPaths.RepoRoot, CellForgeRunnerRelative));
-        string aggregateText = SharedSourceTreeSnapshot.ReadText(Path.Combine(RepoPaths.RepoRoot, RunnerRelative));
+        string aggregateText = SharedSourceTreeSnapshot.ReadText(Path.Combine(RepoPaths.RepoRoot, "src", "Harbor.Tui.CellForge.Host", "ReplHostScreens.cs"));
 
         IReadOnlyList<string> parameters = ReadPrimaryConstructorParameters(runnerText, "CellForgeReplRunner");
         IReadOnlyList<string> parameterTypes = ReadPrimaryConstructorParameterTypes(runnerText, "CellForgeReplRunner");

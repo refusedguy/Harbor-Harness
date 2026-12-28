@@ -1,7 +1,7 @@
 using System.Globalization;
 using Harbor.Abstractions.Models;
 
-namespace Harbor.Ui.App.ModelPicker;
+namespace Harbor.Application.Models;
 
 /// <summary>Display projection of one catalogue model for pickers and tables.</summary>
 /// <param name="ModelId">Model id as served by the provider.</param>

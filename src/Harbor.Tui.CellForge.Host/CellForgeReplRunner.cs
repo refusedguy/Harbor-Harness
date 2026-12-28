@@ -423,7 +423,7 @@ internal sealed class CellForgeReplRunner(
     internal ChatScreenBridge Bridge => screens.Bridge;
     internal Harbor.Ui.App.Client.HarborClientHost HostClient => ports.ClientHost;
 
-    internal bool IsAgentRunning => ports.ClientHost.Run.IsRunning;
+    internal bool IsAgentRunning => ports.AgentRunningProbe?.Invoke() ?? ports.ClientHost.Run.IsRunning;
 
     internal IAgentRunner AbortRunner => _abortRunner ??= new ClientHostAgentRunner(ports.ClientHost);
 
@@ -431,6 +431,7 @@ internal sealed class CellForgeReplRunner(
     {
         ports.ClientHost.Run.SetActiveSession(session, agent);
         ports.ClientHost.Sessions.SetActiveSession(session);
+        ports.LegacyAgentBind?.Invoke(session, agent);
     }
     internal Session SessionModel
     {

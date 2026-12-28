@@ -48,9 +48,9 @@ public class ReplPanelCoordinatorTests
         await Assert.That(services.PanelRegistry).IsSameReferenceAs(coordinator.Registry);
         await Assert.That(services.PanelData).IsSameReferenceAs(loader);
         await Assert.That(services.Diagnostics).IsSameReferenceAs(diagnostics);
-        await Assert.That(services.SessionStore).IsSameReferenceAs(store);
+        await Assert.That(services.SessionStore).IsNull();
         await Assert.That(services.Sessions).IsSameReferenceAs(gateway);
-        await Assert.That(services.SessionClient).IsNull();
+        await Assert.That(services.SessionClient).IsSameReferenceAs(rig.Runner.ClientHost.Client);
 
         string[] ids = coordinator.Registry.All.Select(p => p.Id).ToArray();
         await Assert.That(ids).Contains("help");

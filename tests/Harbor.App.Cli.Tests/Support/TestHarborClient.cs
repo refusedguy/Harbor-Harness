@@ -33,6 +33,9 @@ internal sealed class TestHarborClient : IHarborClient
     private readonly IAgentRegistry _agents;
     private readonly Channel<HarborEvent> _events = Channel.CreateUnbounded<HarborEvent>();
     private readonly ProjectionState _projection = new();
+    private readonly IHarborSettingsClient? _settings;
+    private volatile bool _subscribed;
+    private int _pendingEvents;
 
     public TestHarborClient(
         IAgent agent,
@@ -41,7 +44,8 @@ internal sealed class TestHarborClient : IHarborClient
         IConfigStore config,
         AuthStore auth,
         IProviderRegistry providers,
-        IAgentRegistry agents)
+        IAgentRegistry agents,
+        IHarborSettingsClient? settings = null)
     {
         _agent = agent;
         _store = store;
@@ -50,11 +54,17 @@ internal sealed class TestHarborClient : IHarborClient
         _auth = auth;
         _providers = providers;
         _agents = agents;
+        _settings = settings;
         _ = bus.Subscribe((evt, _) =>
         {
             EventProjection projection = AgentEventProjector.Project(evt, _projection);
             if (projection.IsEmitted && projection.Event is not null)
             {
+                if (_subscribed)
+                {
+                    Interlocked.Increment(ref _pendingEvents);
+                }
+
                 _events.Writer.TryWrite(projection.Event);
             }
 
@@ -87,11 +97,27 @@ internal sealed class TestHarborClient : IHarborClient
         return Task.FromResult(Result.Success());
     }
 
-    public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default) =>
-        _agent.PromptAsync(prompt, ct);
+    public async Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default)
+    {
+        Result result = await _agent.PromptAsync(prompt, ct).ConfigureAwait(false);
+        await WaitForEventsProcessedAsync(ct).ConfigureAwait(false);
+        return result;
+    }
 
-    public Task<Result> SendPromptAsync(string sessionId, string prompt, CancellationToken ct = default) =>
-        _agent.PromptAsync(prompt, ct);
+    public async Task<Result> SendPromptAsync(string sessionId, string prompt, CancellationToken ct = default)
+    {
+        Result result = await _agent.PromptAsync(prompt, ct).ConfigureAwait(false);
+        await WaitForEventsProcessedAsync(ct).ConfigureAwait(false);
+        return result;
+    }
+
+    private async Task WaitForEventsProcessedAsync(CancellationToken ct)
+    {
+        for (int i = 0; i < 500 && Volatile.Read(ref _pendingEvents) > 0; i++)
+        {
+            await Task.Delay(1, ct).ConfigureAwait(false);
+        }
+    }
 
     public Task<Result<SessionBinding>> BindSessionAsync(
         string sessionId, string? agentName = null, CancellationToken ct = default) =>
@@ -181,16 +207,29 @@ internal sealed class TestHarborClient : IHarborClient
         Task.FromResult(Result.Success(new InteractionReplyResult(InteractionReplyOutcomes.Accepted)));
 
     public Task<Result<HarborSettings>> GetSettingsAsync(CancellationToken ct = default) =>
-        Task.FromResult(Result.Success(new HarborSettings("openai", "m1", "code", true, "memory")));
+        _settings is not null
+            ? _settings.GetSettingsAsync(ct)
+            : Task.FromResult(Result.Success(new HarborSettings("openai", "m1", "code", true, "memory")));
+
+    public Task<Result<HarborSettings>> UpdateSettingsAsync(HarborSettingsPatch patch, CancellationToken ct = default) =>
+        _settings is not null
+            ? _settings.UpdateSettingsAsync(patch, ct)
+            : Task.FromResult(Result.Success(new HarborSettings("openai", "m1", "code", true, "memory")));
 
     public async Task<Result<AuthStatusSnapshot>> GetAuthStatusAsync(CancellationToken ct = default)
     {
+        if (_settings is not null)
+        {
+            return await _settings.GetAuthStatusAsync(ct).ConfigureAwait(false);
+        }
+
         IReadOnlyDictionary<string, bool> keys = new Dictionary<string, bool>();
         var listed = await _auth.ListApiKeysAsync(ct).ConfigureAwait(false);
         if (listed.IsSuccess)
         {
             keys = listed.Value;
         }
+
         var providers = new List<ProviderAuthStatusInfo>();
         foreach (ProviderId provider in _providers.GetRegisteredProviderIds())
         {
@@ -201,6 +240,24 @@ internal sealed class TestHarborClient : IHarborClient
         return Result.Success(new AuthStatusSnapshot(providers));
     }
 
+    public Task<Result<ProviderAuthStatusInfo>> SetProviderApiKeyAsync(
+        string providerId, string apiKey, CancellationToken ct = default) =>
+        _settings is not null
+            ? _settings.SetProviderApiKeyAsync(providerId, apiKey, ct)
+            : HarborClientErrors.UnsupportedAsync<ProviderAuthStatusInfo>(nameof(SetProviderApiKeyAsync));
+
+    public Task<Result<ProviderAuthStatusInfo>> ClearProviderApiKeyAsync(
+        string providerId, CancellationToken ct = default) =>
+        _settings is not null
+            ? _settings.ClearProviderApiKeyAsync(providerId, ct)
+            : HarborClientErrors.UnsupportedAsync<ProviderAuthStatusInfo>(nameof(ClearProviderApiKeyAsync));
+
+    public Task<Result<ProviderTestResult>> TestProviderAsync(
+        string providerId, CancellationToken ct = default) =>
+        _settings is not null
+            ? _settings.TestProviderAsync(providerId, ct)
+            : HarborClientErrors.UnsupportedAsync<ProviderTestResult>(nameof(TestProviderAsync));
+
     public Task<Result<PanelDataResult>> QueryPanelDataAsync(PanelDataQuery query, CancellationToken ct = default) =>
         Task.FromResult(Result.Success(new PanelDataResult((int)query.Kind, "{}")));
 
@@ -208,9 +265,14 @@ internal sealed class TestHarborClient : IHarborClient
         [EnumeratorCancellation] CancellationToken ct = default,
         ulong? sinceSequence = null)
     {
+        _subscribed = true;
         await foreach (HarborEvent evt in _events.Reader.ReadAllAsync(ct).ConfigureAwait(false))
         {
             yield return evt;
+            if (Volatile.Read(ref _pendingEvents) > 0)
+            {
+                Interlocked.Decrement(ref _pendingEvents);
+            }
         }
     }
 
@@ -226,9 +288,10 @@ internal static class TestHarborClientHost
         IConfigStore config,
         AuthStore auth,
         IProviderRegistry providers,
-        IAgentRegistry agents)
+        IAgentRegistry agents,
+        IHarborSettingsClient? settings = null)
     {
-        var client = new TestHarborClient(agent, store, bus, config, auth, providers, agents);
+        var client = new TestHarborClient(agent, store, bus, config, auth, providers, agents, settings);
         var host = new Harbor.Ui.App.Client.HarborClientHost(client);
         host.Sessions.MarkReady();
         return host;
@@ -263,8 +326,9 @@ internal static class TestReplHostParts
         Harbor.Abstractions.Agents.AgentDefinition? agentDefinition = null)
     {
         bool attach = isAttach || clientHost is not null;
+        IHarborSettingsClient settings = new StoreBackedSettingsClient(config, auth, healthCheck);
         Harbor.Ui.App.Client.HarborClientHost host = clientHost
-            ?? TestHarborClientHost.Create(agent, store, bus, config, auth, providers, agents);
+            ?? TestHarborClientHost.Create(agent, store, bus, config, auth, providers, agents, settings);
         host.Sessions.MarkReady();
         if (session is not null && agentDefinition is not null)
         {
@@ -292,7 +356,9 @@ internal static class TestReplHostParts
             host.Client,
             diagnostics,
             updateService,
-            isAttach: attach).Create();
+            isAttach: attach,
+            AgentRunningProbe: () => agent.IsRunning(),
+            LegacyAgentBind: (session, agentDef) => agent.Initialize(session, agentDef)).Create();
         return new Parts(host, ports);
     }
 }

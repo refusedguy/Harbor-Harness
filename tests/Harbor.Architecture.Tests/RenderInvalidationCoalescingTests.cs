@@ -112,7 +112,7 @@ public sealed class RenderInvalidationCoalescingTests
     ///     The tree this gate governs: the composition root that owns the frame
     ///     loop and both of its channels.
     /// </summary>
-    private const string GuardedTree = "apps/Harbor.App.Cli";
+    private const string GuardedTree = "src/Harbor.Tui.CellForge.Host";
 
     /// <summary>
     ///     Files whose existence proves the scan still covers the perimeter it

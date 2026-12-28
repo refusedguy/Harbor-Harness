@@ -37,16 +37,17 @@ internal sealed class NewSessionCommand : ITuiCommand
             .LoadAsync(ct).ConfigureAwait(false);
         // #599: derived from IdentityConfig, never spelled here — a config that
         // failed to load must not become a second home for the default model id.
+        ReplConfigView fallback = host.Config.Default;
         string provider = configResult.IsSuccess
             ? configResult.Value.Provider
-            : ReplHostConstants.FallbackProvider;
+            : fallback.Provider;
         // A session records the BARE model id (the provider travels beside it), so
         // this is the model half of the same single source. Config stores the
         // canonical provider/model reference, so strip a same-provider prefix
         // before handing the pair to the session store.
         string configuredModel = configResult.IsSuccess
             ? configResult.Value.Model
-            : ReplHostConstants.FallbackModel;
+            : fallback.Model;
         string model = configuredModel;
         Result<ModelRef> qualified = ModelRef.Qualify(provider, configuredModel);
         if (qualified is { IsSuccess: true, Value: var reference })

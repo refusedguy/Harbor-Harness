@@ -224,7 +224,7 @@ public sealed class TokenTrackingRatchet
     private const int MeasuredMemberCount = 8;
 
     /// <summary>How many product files held it when this table was measured.</summary>
-    private const int MeasuredHolderCount = 16;
+    private const int MeasuredHolderCount = 15;
 
     /// <summary>
     ///     How many holders call at least one member: the six leaf consumers, plus the

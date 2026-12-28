@@ -85,6 +85,8 @@ internal sealed class ReplRunner
     private readonly Harbor.Hosting.PluginReloadService? _pluginReload;
     private readonly IProviderHealthCheck? _healthCheck;
     private readonly ITokenTracker? _tokens;
+
+    internal ITokenTracker? Tokens => _tokens;
     private readonly Func<CellForgeScreens> _cellForgeScreens;
 
     /// <summary>

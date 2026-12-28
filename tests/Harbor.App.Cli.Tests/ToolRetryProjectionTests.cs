@@ -107,8 +107,9 @@ public class ToolRetryProjectionTests
 
     private sealed class StubHost(StatusViewModel status, IAgent agent) : ITuiCommandSurface
     {
+        private readonly IAgent _agent = agent;
         public Harbor.Tui.CellForge.Host.ReplHostPorts Ports => null!;
-        public bool IsAgentRunning => false;
+        public bool IsAgentRunning => _agent.IsRunning();
         public void InitializeAgent(Harbor.Abstractions.Models.Session session, Harbor.Abstractions.Agents.AgentDefinition agent) { }
         public Harbor.Tui.CellForge.Host.IReplConfigPort Config => null!;
         public Harbor.Tui.CellForge.Host.IReplCatalogPort Catalog => null!;

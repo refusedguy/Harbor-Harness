@@ -191,7 +191,7 @@ internal sealed class ReplModelPickerController :
 
     ModelPickerModel IModelPickerCatalogProjector.Project(ModelInfo model, bool isLocalProvider)
     {
-        ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, isLocalProvider);
+        ReplModelDisplayRow row = _host.Catalog.ProjectModel(model, isLocalProvider);
         return new ModelPickerModel(
             row.ModelId,
             row.ProviderId,

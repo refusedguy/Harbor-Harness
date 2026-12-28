@@ -27,10 +27,22 @@ internal sealed record ReplConfigView(
     decimal CostLimit,
     bool Onboarded);
 
+/// <summary>Display projection of one catalogue model row.</summary>
+internal sealed record ReplModelDisplayRow(
+    string ModelId,
+    string ProviderId,
+    string DisplayName,
+    int ContextWindow,
+    string PriceText,
+    bool IsFree,
+    bool IsLocalProvider);
+
 /// <summary>Configuration and client-preference operations implemented at the CLI composition root.</summary>
 internal interface IReplConfigPort
 {
     string DefaultPath { get; }
+
+    ReplConfigView Default { get; }
 
     IClientPreferencesStore Preferences { get; }
 
@@ -73,6 +85,8 @@ internal interface IReplCatalogPort
     Task<Result<IReadOnlyList<ModelInfo>>> GetAllModelsAsync(CancellationToken ct = default);
 
     Task<Result<IReadOnlyList<ModelInfo>>> GetModelsCachedAsync(ProviderId providerId, CancellationToken ct = default);
+
+    ReplModelDisplayRow ProjectModel(ModelInfo model, bool isLocalProvider);
 }
 
 /// <summary>Image attachment validation and decoding.</summary>
@@ -357,4 +371,6 @@ internal sealed record ReplHostPorts(
     Harbor.Ipc.IHarborSessionClient? SessionClient,
     Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? DiagnosticsPanel,
     bool IsAttach = false,
-    Func<Harbor.Tui.CellForge.StarNag.StarNagCard?>? StarNagCardFactory = null);
+    Func<Harbor.Tui.CellForge.StarNag.StarNagCard?>? StarNagCardFactory = null,
+    Func<bool>? AgentRunningProbe = null,
+    Action<Harbor.Abstractions.Models.Session, Harbor.Abstractions.Agents.AgentDefinition>? LegacyAgentBind = null);

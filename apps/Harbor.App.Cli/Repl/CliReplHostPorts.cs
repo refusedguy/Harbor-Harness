@@ -10,6 +10,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Application.Attachments;
 using Harbor.Application.Configuration;
 using Harbor.Application.Diagnostics;
+using Harbor.Application.Models;
 using Harbor.Application.Observability;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Configuration;
@@ -168,6 +169,15 @@ internal sealed class CliReplHostPortsFactory(
     {
         public string DefaultPath => JsonConfigStore.GetDefaultPath();
 
+        public ReplConfigView Default
+        {
+            get
+            {
+                HarborConfig c = HarborConfig.Default;
+                return new ReplConfigView(c.Provider, c.Model, c.Agent, c.Tui, c.Storage, c.MaxSteps, c.CostLimit, c.Onboarded);
+            }
+        }
+
         public IClientPreferencesStore Preferences { get; } = new ConfigSettingsStore(store);
 
         public async Task<Result<ReplConfigView>> LoadAsync(CancellationToken ct = default)
@@ -222,6 +232,14 @@ internal sealed class CliReplHostPortsFactory(
                 c.Storage = storage;
                 return c;
             }, ct);
+
+        public ReplModelDisplayRow ProjectModel(ModelInfo model, bool isLocalProvider)
+        {
+            ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, isLocalProvider);
+            return new ReplModelDisplayRow(
+                row.ModelId, row.ProviderId, row.DisplayName, row.ContextWindow,
+                row.PriceText, row.IsFree, row.IsLocalProvider);
+        }
     }
 
     private sealed class CatalogPort(
@@ -286,9 +304,16 @@ internal sealed class CliReplHostPortsFactory(
                 return messages.ConvertFailure<string>();
             }
 
-            string? firstPrompt = messages.Value
-                .OfType<UserMessage>()
-                .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m.Content))?.Content;
+            string? firstPrompt = null;
+            foreach (AgentMessage message in messages.Value)
+            {
+                if (message is UserMessage user && !string.IsNullOrWhiteSpace(user.Content))
+                {
+                    firstPrompt = user.Content;
+                    break;
+                }
+            }
+
             if (firstPrompt is null)
             {
                 return Result.Failure<string>("No user prompt to name the session from.");
@@ -372,19 +397,15 @@ internal sealed class CliReplHostPortsFactory(
 
         public Task<bool> CheckProviderHealthAsync(string? providerId, CancellationToken ct = default)
         {
-            ProviderId? parsed = null;
-            if (!string.IsNullOrWhiteSpace(providerId))
+            if (string.IsNullOrWhiteSpace(providerId))
             {
-                Result<ProviderId> pid = ProviderId.TryCreate(providerId);
-                if (pid.IsSuccess)
-                {
-                    parsed = pid.Value;
-                }
+                return detector.CheckProviderHealthAsync(ct);
             }
 
-            return providerId is null
-                ? detector.CheckProviderHealthAsync(ct)
-                : detector.CheckProviderHealthAsync(ct, parsed);
+            Result<ProviderId> pid = ProviderId.TryCreate(providerId);
+            return pid.IsSuccess
+                ? detector.CheckProviderHealthAsync(ct, pid.Value)
+                : detector.CheckProviderHealthAsync(ct);
         }
     }
 

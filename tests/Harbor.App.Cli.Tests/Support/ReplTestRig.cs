@@ -95,9 +95,10 @@ internal sealed class ReplTestRig : IDisposable
         var authStore = new AuthStore(configStore);
         ISessionStore effectiveStore = SessionStore ?? new FakeSessionStore(sessionModel);
         bool attach = clientHost is not null;
+        IHarborSettingsClient settings = new StoreBackedSettingsClient(configStore, authStore, healthCheck);
         Harbor.Ui.App.Client.HarborClientHost host = clientHost
             ?? TestHarborClientHost.Create(
-                agent, effectiveStore, bus, configStore, authStore, providerRegistry, agentRegistry);
+                agent, effectiveStore, bus, configStore, authStore, providerRegistry, agentRegistry, settings);
         host.Sessions.MarkReady();
         host.Run.SetActiveSession(sessionModel, agentDef);
         host.Sessions.SetActiveSession(sessionModel);
@@ -121,7 +122,9 @@ internal sealed class ReplTestRig : IDisposable
             host.Client,
             diagnostics,
             updateService,
-            isAttach: attach).Create();
+            isAttach: attach,
+            AgentRunningProbe: () => agent.IsRunning(),
+            LegacyAgentBind: (session, definition) => agent.Initialize(session, definition)).Create();
         Runner = new CellForgeReplRunner(
             ports,
             new CellForgeScreens(
