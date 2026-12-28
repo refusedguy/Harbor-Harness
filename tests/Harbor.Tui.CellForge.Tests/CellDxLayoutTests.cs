@@ -1,6 +1,8 @@
 using System.Text;
 using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
