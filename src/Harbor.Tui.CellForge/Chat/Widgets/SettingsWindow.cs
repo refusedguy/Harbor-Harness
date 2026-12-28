@@ -338,6 +338,11 @@ public sealed class SettingsWindow
     {
         string heading = "SETTINGS › " + _editor.CategoryTitle;
         buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText(heading, innerW), PanelChrome.TitleStyle);
+        if (_editor.IsEditing)
+        {
+            return;
+        }
+
         int titleWidth = UnicodeWidth.Width(heading);
         int searchX = contentX + titleWidth + 2;
         string status = "● autosaved";

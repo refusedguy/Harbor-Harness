@@ -124,6 +124,7 @@ public class SettingsWindowEditingTests
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Edit Provider");
         await Assert.That(TestRender.Art(buffer)).Contains("Providers");
+        await Assert.That(TestRender.Art(buffer)).DoesNotContain("Search settings");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         await Assert.That(window.Editor.EditDraft).IsEqualTo("openai");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
