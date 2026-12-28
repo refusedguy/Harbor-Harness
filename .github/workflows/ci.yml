@@ -4959,6 +4959,77 @@ jobs:
         with:
           job-name: ui artifacts
 
+  # Full ui-debug gallery through real Ghostty windows (Kitty graphics enabled,
+  # no tmux). Four shards keep the wall time close to the single ui-artifacts
+  # job while covering every catalog scenario rather than an acceptance subset.
+  kitty-gallery:
+    name: kitty gallery (${{ matrix.shard }})
+    needs: [changes, build]
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (
+        (github.event_name == 'pull_request' && needs.changes.outputs.ui_artifacts == 'true' && needs.build.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.ui_artifacts == true && needs.build.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.101"
+          skip-lts-prepass: true
+
+      - name: Download built CLI slice (ui shard)
+        uses: actions/download-artifact@v8
+        with:
+          name: solution-binaries-ui
+          path: ${{ runner.temp }}/harbor-ui-cli
+
+      - name: Install interactive capture toolchain (Xvfb, pinned Ghostty)
+        run: sudo env DEBIAN_FRONTEND=noninteractive bash tools/ui-artifacts/install-ci-deps.sh
+
+      - name: Capture full real Ghostty Kitty gallery shard
+        env:
+          KITTY_GALLERY_OUT: ${{ runner.temp }}/kitty-gallery-shard-${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/ui-artifacts/kitty-gallery.py
+          python3 tools/ui-artifacts/kitty-gallery.py --self-test
+          cli="$RUNNER_TEMP/harbor-ui-cli/apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli.dll"
+          test -f "$cli"
+          tools/ui-artifacts/kitty-gallery.sh \
+            --cli "$cli" \
+            --out "$KITTY_GALLERY_OUT" \
+            --shard-index ${{ matrix.shard }} \
+            --shard-count 4 \
+            --linger-ms 1500 \
+            --verbose
+
+      - name: Upload kitty gallery shard
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kitty-gallery-shard-${{ matrix.shard }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/kitty-gallery-shard-${{ matrix.shard }}
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Queue-wait measurement (#1782 step 4)
+        if: always()
+        uses: ./.github/actions/queue-wait
+        with:
+          job-name: kitty gallery (${{ matrix.shard }})
+
   # Task: the one always-reported check for the whole ci lane.
   #
   # #1804: a required status check is satisfied only when a check run with
@@ -5012,7 +5083,7 @@ jobs:
   # the expression language reads as a subtraction.
   gate:
     name: gate
-    needs: [changes, build, test, aot-publish, test-packages, perf-gate, ui-artifacts]
+    needs: [changes, build, test, aot-publish, test-packages, perf-gate, ui-artifacts, kitty-gallery]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -5041,9 +5112,10 @@ jobs:
           package_gate="$(result 'test-packages')"
           perf="$(result 'perf-gate')"
           ui_artifacts="$(result 'ui-artifacts')"
+          kitty_gallery="$(result 'kitty-gallery')"
 
           echo "gate: changes.dotnet=$dotnet changes.packages=$packages changes.ui=$ui changes.ui_artifacts=$ui_artifacts_requested changes.aot=$aot_lane"
-          echo "gate: build=$build test=$shards aot-publish=$aot test/sample package set=$package_gate perf-gate=$perf ui-artifacts=$ui_artifacts"
+          echo "gate: build=$build test=$shards aot-publish=$aot test/sample package set=$package_gate perf-gate=$perf ui-artifacts=$ui_artifacts kitty-gallery=$kitty_gallery"
 
           # Cancellation accounting, before the lane assertions below. A
           # cancelled lane means the run was cancelled (a newer push
@@ -5053,7 +5125,7 @@ jobs:
           # cancellation, that failure is real, so fail and name it.
           cancelled_lanes=""
           failed_lanes=""
-          for spec in "changes=$changes_result" "build=$build" "test=$shards" "aot-publish=$aot" "test-packages=$package_gate" "perf-gate=$perf" "ui-artifacts=$ui_artifacts"; do
+          for spec in "changes=$changes_result" "build=$build" "test=$shards" "aot-publish=$aot" "test-packages=$package_gate" "perf-gate=$perf" "ui-artifacts=$ui_artifacts" "kitty-gallery=$kitty_gallery"; do
             lane_name="${spec%%=*}"
             lane_result="${spec#*=}"
             if [ "$lane_result" = "cancelled" ]; then
@@ -5113,6 +5185,7 @@ jobs:
           fi
           if [ "$ui_artifacts_required" = "true" ]; then
             [ "$ui_artifacts" = "success" ] || fail "UI artifact paths changed but 'ui-artifacts' finished as '$ui_artifacts'."
+            [ "$kitty_gallery" = "success" ] || fail "UI artifact paths changed but 'kitty-gallery' finished as '$kitty_gallery'."
           fi
 
           echo "gate: the lane outcomes agree with the path filter."

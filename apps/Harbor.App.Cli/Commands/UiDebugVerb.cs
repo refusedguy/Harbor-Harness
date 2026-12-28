@@ -275,6 +275,20 @@ internal static class CafUiDebugCommands
             return 1;
         }
 
+        if (present && string.IsNullOrWhiteSpace(outDir) && string.IsNullOrWhiteSpace(outputFile))
+        {
+            foreach (UiDebugGalleryScenario entry in selected)
+            {
+                int rc = await Present(entry.Scenario, null, hold, linger).ConfigureAwait(false);
+                if (rc != 0)
+                {
+                    return rc;
+                }
+            }
+
+            return 0;
+        }
+
         if (validateOnly || all)
         {
             IReadOnlyList<string> catalogErrors = UiDebugGallery.Validate(allScenarios);
@@ -564,6 +578,8 @@ internal static class CafUiDebugCommands
               harbor ui-debug --scenario ID|GLOB[,..] [--out DIR]
               harbor ui-debug --group NAME[,..] [--out DIR]
               harbor ui-debug --validate [--all|--scenario ID|--group NAME]
+              harbor ui-debug --scenario ID|GLOB[,..] [--present] [--hold MS] [--linger MS]
+              harbor ui-debug --all --present [--hold MS] [--linger MS]
               harbor ui-debug <scenario.json> [--output FILE] [--present] [--hold MS] [--linger MS]
               harbor ui --all --out DIR          # alias
               harbor ui debug --all --out DIR    # accepted historical spelling
