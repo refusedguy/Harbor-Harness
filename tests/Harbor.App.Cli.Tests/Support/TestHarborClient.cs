@@ -184,9 +184,12 @@ internal sealed class TestHarborClient : IHarborClient
 
     public async Task<Result<AuthStatusSnapshot>> GetAuthStatusAsync(CancellationToken ct = default)
     {
-        IReadOnlyDictionary<string, bool> keys = await _auth.ListApiKeysAsync(ct).ConfigureAwait(false) is { IsSuccess: true } listed
-            ? listed.Value
-            : new Dictionary<string, bool>();
+        IReadOnlyDictionary<string, bool> keys = new Dictionary<string, bool>();
+        var listed = await _auth.ListApiKeysAsync(ct).ConfigureAwait(false);
+        if (listed.IsSuccess)
+        {
+            keys = listed.Value;
+        }
         var providers = new List<ProviderAuthStatusInfo>();
         foreach (ProviderId provider in _providers.GetRegisteredProviderIds())
         {

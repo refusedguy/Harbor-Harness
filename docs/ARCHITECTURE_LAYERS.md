@@ -382,8 +382,9 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `CommandContext`/`ICommandPorts`/`IHarborCommand` seam and `SlashCommandOutcome`.
 > Renderer-neutral handlers (`Help`, `Exit`, `Vim`, `Theme`, `ToggleSidebar`,
 > `Boop`, `Queue`, `Context`, `Editor`, `CloseOtherTabs`, `Diagnostics`) moved from
-> `Harbor.App.Cli/Repl/Commands`; TUI-only commands stay in the CLI behind the
-> `ITuiCommandSurface` adapter seam. The legacy `IReplHost`/sub-host interfaces,
+> `Harbor.App.Cli/Repl/Commands`; TUI-only commands moved to the non-packable
+> `Harbor.Tui.CellForge.Host` adapter host (ADR-088 H1-H2) behind the
+> `ITuiCommandSurface` seam. The legacy `IReplHost`/sub-host interfaces,
 > `LegacySlashRunner`, `ReplCommandRegistry` and `InfoCommand` are deleted;
 > `SlashCommandDispatcher` keeps one renderer-free `DispatchAsync` entry point.
 
