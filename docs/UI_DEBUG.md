@@ -182,13 +182,11 @@ grid, so a Kitty scenario is visibly hi-res rather than cell fallback labeled
 Kitty. The path is deterministic (same scenario produces byte-identical
 placements and PNGs).
 
-tmux blocks Kitty graphics passthrough. The headless `kitty: true` scenarios
-remain the deterministic evidence for the internal compositor, while the
-`ui-artifacts` job adds `kitty-*` scenarios that run `ui-debug <scenario>
---present` directly in Ghostty under Xvfb (without tmux), assert the raw
-Kitty APC transmit stream, and capture the real Ghostty window PNG. See
-[UI_ARTIFACTS.md](./UI_ARTIFACTS.md) for the direct Kitty scenario list and
-artifact convention.
+tmux blocks Kitty graphics passthrough, and the Ghostty/Xvfb `ui-artifacts`
+capture runs inside tmux, so real-terminal artifacts cannot display Kitty
+placements; use the headless `kitty: true` scenarios for the deterministic
+Kitty gallery evidence and a direct non-multiplexer Ghostty/Kitty window for
+manual checks.
 
 ## Scenario JSON extensions
 
