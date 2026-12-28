@@ -2,7 +2,9 @@ using System.Collections.Immutable;
 using CSharpFunctionalExtensions;
 using System.Text;
 using Harbor.DesignSystem;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Layout;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Welcome;
@@ -1555,5 +1557,141 @@ public class CellDxLayoutTests
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         await Assert.That(allocated).IsEqualTo(0)
             .Because("steady status paint reuses the cached row layout and immutable segment snapshot");
+    }
+
+    [Test]
+    public async Task WelcomeSplashFooter_RepaintReusesLayout_UntilPropsOrWidthChanges()
+    {
+        var component = new WelcomeSplashFooterComponent();
+        var props = new WelcomeSplashFooterProps(
+            Banner: "Harbor — modular AI coding agent [cellforge]",
+            ModelLine: "model: mock/test",
+            Compact: false);
+        CellLayout<WelcomeSplashFooterAction> first = component.Layout(in props, 60);
+
+        await Assert.That(first.Height).IsEqualTo(WelcomeSplashFooterComponent.Height);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+        await Assert.That(ReferenceEquals(component.Layout(in props, 60), first)).IsTrue();
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+
+        props = props with { ModelLine = "model: next" };
+        _ = component.Layout(in props, 60);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
+        _ = component.Layout(in props, 60);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
+
+        props = props with { Banner = "next banner" };
+        _ = component.Layout(in props, 60);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(3);
+
+        props = props with { Compact = true };
+        _ = component.Layout(in props, 60);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(4);
+
+        _ = component.Layout(in props, 64);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(5);
+    }
+
+    [Test]
+    public async Task WelcomeSplashFooter_PaintsCenteredBannerAndCheatRows()
+    {
+        var component = new WelcomeSplashFooterComponent();
+        var props = new WelcomeSplashFooterProps(
+            Banner: "Harbor — modular AI coding agent [cellforge]",
+            ModelLine: "model: mock/test",
+            Compact: false);
+        const int width = 60;
+        var buffer = TestRender.Buffer(width, WelcomeSplashFooterComponent.Height);
+        component.Layout(in props, width).Paint(
+            buffer,
+            new Rect(0, 0, width, WelcomeSplashFooterComponent.Height));
+
+        string[] rows = TestRender.Art(buffer).Split('\n');
+        await Assert.That(rows[0].Trim()).IsEqualTo(props.Banner);
+        await Assert.That(rows[1].Trim()).IsEqualTo(props.ModelLine);
+        await Assert.That(rows[2].Trim()).IsEqualTo("@file attach · !cmd shell · Ctrl+P settings");
+        await Assert.That(rows[3].Trim()).IsEqualTo("/sessions switch · Ctrl+X commands · /undo rewind");
+        int bannerX = (width - UnicodeWidth.Width(props.Banner.AsSpan())) / 2;
+        await Assert.That(buffer.Get(bannerX, 0).Rune).IsEqualTo((int)'H');
+        await Assert.That(buffer.Get(bannerX - 1, 0).Rune).IsEqualTo((int)' ');
+
+        var compactProps = props with { Compact = true };
+        var compactBuffer = TestRender.Buffer(width, WelcomeSplashFooterComponent.Height);
+        component.Layout(in compactProps, width).Paint(
+            compactBuffer,
+            new Rect(0, 0, width, WelcomeSplashFooterComponent.Height));
+        string[] compactRows = TestRender.Art(compactBuffer).Split('\n');
+        await Assert.That(compactRows[2].Trim()).IsEqualTo("@file attach · !cmd shell · Ctrl+P settings");
+        await Assert.That(compactRows[3].Trim()).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    [NotInParallel("alloc-tripwire")]
+    public async Task WelcomeSplashFooter_SteadyPaint_IsAllocationFree()
+    {
+        var component = new WelcomeSplashFooterComponent();
+        var props = new WelcomeSplashFooterProps(
+            Banner: "Harbor — modular AI coding agent [cellforge]",
+            ModelLine: "model: mock/test",
+            Compact: false);
+        var buffer = TestRender.Buffer(60, WelcomeSplashFooterComponent.Height);
+        var rect = new Rect(0, 0, 60, WelcomeSplashFooterComponent.Height);
+
+        for (int i = 0; i < 16; i++)
+        {
+            component.Layout(in props, 60).Paint(buffer, rect);
+        }
+
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 100; i++)
+        {
+            component.Layout(in props, 60).Paint(buffer, rect);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        await Assert.That(allocated).IsEqualTo(0);
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task WelcomeSplashPanel_FooterPaintReusesLayout_UntilStaticPropsOrWidthChanges()
+    {
+        var panel = new WelcomeSplashPanel
+        {
+            Enabled = true,
+            Pack = MascotPack.BuiltIn,
+            Quips = MascotQuips.Disabled,
+            Backdrop = WelcomeBackdropMode.Off,
+            ColorModeOverride = MascotColorMode.TrueColor,
+            WindowFocused = true,
+            NowMs = 1000,
+        };
+        var buffer = TestRender.Buffer(140, 36);
+        panel.Paint(buffer, new Rect(0, 0, 140, 36), empty: true);
+        panel.Paint(buffer, new Rect(0, 0, 140, 36), empty: true);
+        await Assert.That(panel.FooterLayoutBuildsForTests).IsEqualTo(1);
+
+        panel.NowMs = 1100;
+        panel.Paint(buffer, new Rect(0, 0, 140, 36), empty: true);
+        await Assert.That(panel.FooterLayoutBuildsForTests).IsEqualTo(1);
+
+        panel.ModelLine = "model: next";
+        panel.Paint(buffer, new Rect(0, 0, 140, 36), empty: true);
+        await Assert.That(panel.FooterLayoutBuildsForTests).IsEqualTo(2);
+        panel.Paint(buffer, new Rect(0, 0, 140, 36), empty: true);
+        await Assert.That(panel.FooterLayoutBuildsForTests).IsEqualTo(2);
+
+        panel.Banner = "next banner";
+        panel.Paint(buffer, new Rect(0, 0, 140, 36), empty: true);
+        await Assert.That(panel.FooterLayoutBuildsForTests).IsEqualTo(3);
+
+        var narrow = TestRender.Buffer(70, 18);
+        panel.Paint(narrow, new Rect(0, 0, 70, 18), empty: true);
+        await Assert.That(panel.FooterLayoutBuildsForTests).IsEqualTo(4);
+        panel.Paint(narrow, new Rect(0, 0, 70, 18), empty: true);
+        await Assert.That(panel.FooterLayoutBuildsForTests).IsEqualTo(4);
     }
 }
