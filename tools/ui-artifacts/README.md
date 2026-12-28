@@ -4,7 +4,12 @@ Real-terminal UI artifact capture for Harbor pull requests.
 
 - `capture.sh`: entry point. Starts Xvfb when needed and runs `ui_artifacts.py`.
 - `ui_artifacts.py`: scenario runner, tmux/xdotool/ImageMagick capture,
-  assertions, gallery, sticky-comment and job-summary writer.
+  assertions, gallery, sticky-comment and job-summary writer. The
+  `kitty-*` scenarios run `harbor ui-debug <scenario> --present` directly in
+  Ghostty without tmux so real Kitty graphics protocol placements reach the
+  terminal and composite into the captured window PNG.
+- `scenarios/*.ui-debug.json`: deterministic `ui-debug --present` scenario
+  JSON files used by the direct Ghostty Kitty capture scenarios.
 - `ui-gallery.sh`: one-command wrapper for the headless
   `harbor ui-debug --all --out <dir>` gallery (deterministic PNG screenshots,
   contact sheets, `index.html`, `manifest.json`; no display or LLM needed).

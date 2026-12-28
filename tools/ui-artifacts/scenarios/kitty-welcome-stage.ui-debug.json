@@ -1,0 +1,28 @@
+{
+  "name": "kitty-welcome-stage",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "kitty",
+  "welcome": true,
+  "welcomeStage": true,
+  "quips": "en",
+  "quipLocale": "en",
+  "mascotCandidate": "portopus",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "mock/test-model",
+  "provider": "mock",
+  "shellPreset": "left",
+  "welcomeScene": "auto",
+  "welcomeBackdrop": "swirl",
+  "welcomeEffects": "full",
+  "reducedMotion": true,
+  "welcomeTimeMs": 1500,
+  "kitty": true,
+  "steps": [
+    { "op": "frame" }
+  ]
+}

@@ -46,12 +46,15 @@ from typing import Callable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MOCK_PROVIDER = Path(__file__).resolve().with_name("mock_provider.py")
+SCENARIO_DIR = Path(__file__).resolve().with_name("scenarios")
 MOCK_REPLY = "Harbor UI artifact ready."
 SCHEMA_VERSION = 1
 RETENTION_DAYS = 14
+DIRECT_KITTY_LINGER_MS = 8000
 LIMITATIONS = (
     "Visual taste is advisory; the job fails only when capture or a scripted assertion fails.",
     "Ghostty runs under Xvfb with tmux between the terminal and the app so skeleton assertions can read the visible grid.",
+    "Kitty scenarios run ui-debug --present directly in Ghostty without tmux (tmux blocks Kitty graphics passthrough) and assert the raw Kitty APC stream before compositing the real Ghostty window screenshot.",
     "The provider is a loopback-only mock started by this script; no external API key or network call is used.",
     "Fork pull requests get the artifact and job summary, but the sticky PR comment is skipped because the token is read-only.",
 )
@@ -903,6 +906,222 @@ class AppSession:
             return "(unreadable harbor log)"
 
 
+class DirectKittySession(AppSession):
+    """Runs a ui-debug --present scenario directly in Ghostty (no tmux)."""
+
+    def __init__(self, ctx: Context, spec: "ScenarioSpec", index: int) -> None:
+        super().__init__(ctx, spec, index)
+        self.present_script = self.base / "present-harbor.sh"
+        self.typescript_log = self.base / "typescript.log"
+        self.exit_code = self.base / "exit-code.txt"
+
+    def prepare(self) -> None:
+        self._write_config()
+        scenario_source = SCENARIO_DIR / self.spec.scenario_file
+        if not scenario_source.is_file():
+            raise RuntimeError(f"Kitty scenario file does not exist: {scenario_source}")
+        scenario_copy = self.base / "scenario.json"
+        scenario_copy.write_bytes(scenario_source.read_bytes())
+        command = self._child_command() + [
+            "ui-debug",
+            str(scenario_copy),
+            "--present",
+            "--linger",
+            str(DIRECT_KITTY_LINGER_MS),
+        ]
+        env_pairs = list(self._child_env().items())
+        lines = ["#!/bin/sh", f"cd {shlex.quote(str(self.ws))} || exit 1", "env -i \\"]
+        for key, value in env_pairs:
+            if key == "TERM":
+                lines.append('  TERM="${TERM:-xterm-256color}" \\')
+            else:
+                lines.append(f"  {key}={shlex.quote(value)} \\")
+        lines.append("  " + " ".join(shlex.quote(part) for part in command))
+        lines.append("rc=$?")
+        lines.append(f"printf '%s\\n' \"$rc\" > {shlex.quote(str(self.exit_code))}")
+        lines.append("exit $rc")
+        _write_text(self.present_script, "\n".join(lines) + "\n")
+        self.present_script.chmod(0o755)
+        run_lines = [
+            "#!/bin/sh",
+            f"cd {shlex.quote(str(self.base))} || exit 1",
+            "exec script -q -e -c "
+            + shlex.quote(str(self.present_script))
+            + " "
+            + shlex.quote(str(self.typescript_log)),
+        ]
+        _write_text(self.run_script, "\n".join(run_lines) + "\n")
+        self.run_script.chmod(0o755)
+
+    def start(self) -> None:
+        if not os.environ.get("DISPLAY"):
+            raise RuntimeError("DISPLAY is not set; run through tools/ui-artifacts/capture.sh")
+        self.prepare()
+        ghostty = shutil.which("ghostty")
+        if not ghostty:
+            raise RuntimeError("ghostty not found on PATH")
+        self.ghostty_fh = self.ghostty_log.open("wb")
+        cmd = [
+            ghostty,
+            "--gtk-single-instance=false",
+            "--window-decoration=false",
+            f"--window-width={self.spec.cols}",
+            f"--window-height={self.spec.rows}",
+            "--font-size=11",
+            "-e",
+            str(self.run_script),
+        ]
+        ghostty_config = self.base / "ghostty-config"
+        ghostty_config.mkdir(parents=True, exist_ok=True)
+        ghostty_env = os.environ.copy()
+        ghostty_env["HOME"] = str(self.home)
+        ghostty_env["XDG_CONFIG_HOME"] = str(ghostty_config)
+        self.ghostty_proc = subprocess.Popen(
+            cmd,
+            stdout=self.ghostty_fh,
+            stderr=subprocess.STDOUT,
+            env=ghostty_env,
+            start_new_session=True,
+        )
+        deadline = time.time() + 25
+        self.wid = ""
+        while time.time() < deadline:
+            if self.ghostty_proc.poll() is not None:
+                raise ScenarioFailure(
+                    f"ghostty exited with code {self.ghostty_proc.returncode}; log:\n{_tail(self.ghostty_log)}"
+                )
+            found = _run(["xdotool", "search", "--onlyvisible", "--class", "ghostty"], timeout=5)
+            ids = [line.strip() for line in found.stdout.splitlines() if line.strip().isdigit()]
+            if ids:
+                self.wid = ids[-1]
+                break
+            time.sleep(0.2)
+        if not self.wid:
+            raise ScenarioFailure(f"ghostty window did not appear within 25s; log:\n{_tail(self.ghostty_log)}")
+        _run(["xdotool", "windowfocus", self.wid], timeout=5)
+        _run(["xdotool", "windowmove", self.wid, "0", "0"], timeout=5)
+        time.sleep(0.4)
+
+    def stop(self) -> None:
+        try:
+            self._copy_harbor_logs()
+        except Exception:
+            pass
+        if self.ghostty_proc is not None:
+            try:
+                os.killpg(self.ghostty_proc.pid, signal.SIGTERM)
+            except OSError:
+                try:
+                    self.ghostty_proc.terminate()
+                except OSError:
+                    pass
+            try:
+                self.ghostty_proc.wait(timeout=2)
+            except Exception:
+                try:
+                    os.killpg(self.ghostty_proc.pid, signal.SIGKILL)
+                except OSError:
+                    try:
+                        self.ghostty_proc.kill()
+                    except OSError:
+                        pass
+                try:
+                    self.ghostty_proc.wait(timeout=2)
+                except Exception:
+                    pass
+            self.ghostty_proc = None
+        if self.ghostty_fh is not None:
+            try:
+                self.ghostty_fh.close()
+            except Exception:
+                pass
+            self.ghostty_fh = None
+        time.sleep(0.2)
+
+    def is_alive(self) -> bool:
+        return self.ghostty_proc is not None and self.ghostty_proc.poll() is None
+
+    def capture_pane(self) -> str:
+        return ""
+
+    def _snapshot_logs(self, note: str) -> None:
+        self._record_screen(note, "(direct Ghostty Kitty capture; no tmux grid)")
+
+    def _color_count(self, path: Path) -> int:
+        result = _run(["convert", str(path), "-format", "%k", "info:"], timeout=10)
+        raw = result.stdout.strip()
+        return int(raw) if result.returncode == 0 and raw.isdigit() else 0
+
+    def capture(self, slug: str, caption: str, *, settle: float = 0.45) -> None:
+        if not self.wid:
+            raise ScenarioFailure("no Ghostty window id for screenshot")
+        rel, path = self.ctx.next_shot_path(slug)
+        deadline = time.time() + 20
+        rendered = False
+        while time.time() < deadline:
+            result = _run(["import", "-window", self.wid, str(path)], timeout=15)
+            if result.returncode == 0 and path.is_file() and path.stat().st_size > 512:
+                if self._color_count(path) >= 12:
+                    rendered = True
+                    break
+            if not self.is_alive() and self.exit_code.is_file():
+                break
+            time.sleep(0.25)
+        if not rendered:
+            _run(["import", "-window", "root", str(path)], timeout=15)
+            if not path.is_file() or path.stat().st_size <= 512 or self._color_count(path) < 12:
+                raise ScenarioFailure(f"direct Ghostty capture did not paint a rendered frame for {slug}")
+        time.sleep(settle)
+        result = _run(["import", "-window", self.wid, str(path)], timeout=15)
+        if result.returncode != 0 or not path.is_file() or path.stat().st_size <= 512:
+            _run(["import", "-window", "root", str(path)], timeout=15)
+        head = path.read_bytes()[:8]
+        if head != b"\x89PNG\r\n\x1a\n":
+            raise ScenarioFailure(f"screenshot is not a PNG: {path}")
+        summary = "(direct Ghostty Kitty capture; no tmux grid)"
+        self._record_screen(f"shot {rel} — {caption}", summary)
+        self.assertions.append(
+            AssertionRecord(f"screenshot {path.name}", "passed", f"{path.stat().st_size} bytes")
+        )
+        self.shots.append(ShotRecord(rel, caption, summary))
+
+    def expect_exit_ok(self, label: str, timeout: float = 20.0) -> None:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self.exit_code.is_file():
+                raw = self.exit_code.read_text(encoding="utf-8", errors="replace").strip()
+                if raw == "0":
+                    self.assertions.append(AssertionRecord(label, "passed", "ui-debug --present exited 0"))
+                    return
+                detail = f"ui-debug --present exited {raw or 'unknown'}; log: {_tail(self.ghostty_log)}"
+                self.assertions.append(AssertionRecord(label, "failed", detail))
+                raise ScenarioFailure(f"{label}: {detail}")
+            if self.ghostty_proc is not None and self.ghostty_proc.poll() is not None:
+                break
+            time.sleep(0.15)
+        detail = "timed out waiting for ui-debug --present to finish"
+        self.assertions.append(AssertionRecord(label, "failed", detail))
+        raise ScenarioFailure(f"{label}: {detail}; log:\n{_tail(self.ghostty_log)}")
+
+    def expect_kitty_protocol(self, label: str) -> None:
+        raw = self.typescript_log.read_bytes() if self.typescript_log.is_file() else b""
+        transmits = raw.count(b"\x1b_Gf=100")
+        apc = raw.count(b"\x1b_G")
+        summary = (
+            f"raw Kitty APC sequences={apc}\n"
+            f"Kitty PNG transmit sequences (f=100)={transmits}\n"
+        )
+        _write_text(self.ctx.logs_dir / f"{self.spec.id}-kitty-protocol.log", summary)
+        if transmits > 0:
+            self.assertions.append(
+                AssertionRecord(label, "passed", f"{transmits} Kitty PNG transmit sequence(s) reached Ghostty")
+            )
+            return
+        detail = "no Kitty PNG transmit (ESC_G f=100) appeared in the Ghostty PTY stream"
+        self.assertions.append(AssertionRecord(label, "failed", detail))
+        raise ScenarioFailure(f"{label}: {detail}")
+
+
 @dataclasses.dataclass
 class ScenarioSpec:
     id: str
@@ -912,6 +1131,8 @@ class ScenarioSpec:
     rows: int
     settings: dict[str, object]
     fn: Callable[[AppSession], None]
+    direct: bool = False
+    scenario_file: str = ""
 
 
 # ── scenarios ───────────────────────────────────────────────────────────────
@@ -1176,6 +1397,49 @@ def _scenario_panel_dock(app: AppSession) -> None:
     app.capture("panel-closed-context-restored-140x40", "Panel closed; right context sidebar restored")
 
 
+def _run_direct_kitty_scenario(
+    app: AppSession,
+    shot_slug: str,
+    caption: str,
+    *,
+    protocol_label: str,
+    exit_label: str,
+) -> None:
+    app.capture(shot_slug, caption)
+    app.expect_exit_ok(exit_label)
+    app.expect_kitty_protocol(protocol_label)
+
+
+def _scenario_kitty_welcome_legacy(app: AppSession) -> None:
+    _run_direct_kitty_scenario(
+        app,
+        "kitty-welcome-legacy-140x40",
+        "Real Ghostty Kitty render: legacy welcome splash with the 3D Portopus mascot",
+        protocol_label="legacy welcome Kitty APC reached Ghostty",
+        exit_label="legacy welcome ui-debug present exited cleanly",
+    )
+
+
+def _scenario_kitty_welcome_stage(app: AppSession) -> None:
+    _run_direct_kitty_scenario(
+        app,
+        "kitty-welcome-stage-140x40",
+        "Real Ghostty Kitty render: full welcome stage scene tiles with the Kitty mascot",
+        protocol_label="welcome stage Kitty tiles APC reached Ghostty",
+        exit_label="welcome stage ui-debug present exited cleanly",
+    )
+
+
+def _scenario_kitty_workspace_mascot(app: AppSession) -> None:
+    _run_direct_kitty_scenario(
+        app,
+        "kitty-workspace-mascot-140x40",
+        "Real Ghostty Kitty render: workspace context sidebar mascot painted as a Kitty image",
+        protocol_label="workspace mascot Kitty APC reached Ghostty",
+        exit_label="workspace mascot ui-debug present exited cleanly",
+    )
+
+
 SCENARIOS: list[ScenarioSpec] = [
     ScenarioSpec(
         "workspace-left",
@@ -1293,6 +1557,39 @@ SCENARIOS: list[ScenarioSpec] = [
         40,
         {},
         _scenario_panel_dock,
+    ),
+    ScenarioSpec(
+        "kitty-welcome-legacy",
+        "Real Ghostty Kitty welcome mascot",
+        "Legacy welcome splash rendered directly in Ghostty without tmux so the Kitty 3D mascot placement is visible in the PNG.",
+        140,
+        40,
+        {},
+        _scenario_kitty_welcome_legacy,
+        direct=True,
+        scenario_file="kitty-welcome-legacy.ui-debug.json",
+    ),
+    ScenarioSpec(
+        "kitty-welcome-stage",
+        "Real Ghostty Kitty welcome stage",
+        "Full welcome stage scene tiles rendered directly in Ghostty without tmux so the Kitty bitmaps are visible in the PNG.",
+        140,
+        40,
+        {},
+        _scenario_kitty_welcome_stage,
+        direct=True,
+        scenario_file="kitty-welcome-stage.ui-debug.json",
+    ),
+    ScenarioSpec(
+        "kitty-workspace-mascot",
+        "Real Ghostty Kitty workspace mascot",
+        "Workspace context sidebar mascot rendered directly in Ghostty without tmux so the Kitty placement is visible in the PNG.",
+        140,
+        40,
+        {},
+        _scenario_kitty_workspace_mascot,
+        direct=True,
+        scenario_file="kitty-workspace-mascot.ui-debug.json",
     ),
 ]
 
@@ -1599,7 +1896,7 @@ def _tool_versions() -> dict[str, str]:
 def _missing_dependencies() -> list[str]:
     if not os.environ.get("DISPLAY"):
         return ["X display (run through tools/ui-artifacts/capture.sh / xvfb-run)"]
-    required = ["tmux", "ghostty", "xdotool", "import", "python3"]
+    required = ["tmux", "ghostty", "xdotool", "import", "convert", "script", "python3"]
     missing = [name for name in required if not shutil.which(name)]
     return missing
 
@@ -1642,12 +1939,18 @@ def _run_scenarios(args: argparse.Namespace) -> int:
             started = time.time()
             result = ScenarioResult(spec.id, spec.title, spec.description)
             print(f"ui-artifacts: [{index}/{len(selected)}] {spec.id} ({spec.cols}x{spec.rows})", flush=True)
-            app = AppSession(ctx, spec, ctx.next_scenario_index())
+            app = (
+                DirectKittySession(ctx, spec, ctx.next_scenario_index())
+                if spec.direct
+                else AppSession(ctx, spec, ctx.next_scenario_index())
+            )
             try:
                 app.start()
-                app.dismiss_welcome()
+                if not spec.direct:
+                    app.dismiss_welcome()
                 spec.fn(app)
-                app.expect_alive("app remains running at scenario end")
+                if not spec.direct:
+                    app.expect_alive("app remains running at scenario end")
                 result.status = "passed"
             except Exception as ex:  # noqa: BLE001
                 result.status = "failed"
@@ -1747,6 +2050,12 @@ def _run_scenarios(args: argparse.Namespace) -> int:
 
 
 def _self_test() -> int:
+    for spec in SCENARIOS:
+        if spec.direct:
+            assert spec.scenario_file, f"direct scenario {spec.id} has no scenario_file"
+            path = SCENARIO_DIR / spec.scenario_file
+            assert path.is_file(), f"missing direct scenario file: {path}"
+            json.loads(path.read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory(prefix="ui-artifacts-selftest-") as tmp:
         root = Path(tmp)
         out = root / "present"

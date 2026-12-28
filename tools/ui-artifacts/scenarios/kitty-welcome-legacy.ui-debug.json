@@ -1,0 +1,25 @@
+{
+  "name": "kitty-welcome-legacy",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "kitty",
+  "welcome": true,
+  "quips": "en",
+  "quipLocale": "en",
+  "mascotCandidate": "portopus",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "mock/test-model",
+  "provider": "mock",
+  "shellPreset": "left",
+  "welcomeBackdrop": "swirl",
+  "welcomeEffects": "full",
+  "welcomeTimeMs": 1000,
+  "kitty": true,
+  "steps": [
+    { "op": "frame" }
+  ]
+}

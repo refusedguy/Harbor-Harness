@@ -57,11 +57,19 @@ and loopback mock provider. No external API key is used.
 | `context-collapsed` | Right context sidebar collapsed to the `CTX` rail at 140x40 |
 | `settings-panels` | Settings modal, Panels category, dock/page placement cycling with live preview, panel side/width rows, first `Esc` returns to categories and second `Esc` closes |
 | `panel-dock` | Diagnostics in the right dock at 140x40, `Esc` closes it and restores the context sidebar |
+| `kitty-welcome-legacy` | Direct Ghostty (no tmux): legacy welcome splash with the Kitty 3D mascot placement visible in the window PNG |
+| `kitty-welcome-stage` | Direct Ghostty (no tmux): full welcome stage scene tiles emitted as real Kitty APC placements |
+| `kitty-workspace-mascot` | Direct Ghostty (no tmux): workspace context sidebar mascot painted through the Kitty graphics protocol |
 
 Assertions read the visible tmux grid (the app runs inside tmux inside the
 Ghostty PTY), check text and counts, verify the app process stays alive, and
-validate each PNG. Visual taste is advisory; capture and scripted assertion
-failures are real. The job does not perform pixel-perfect diffs.
+validate each PNG. The `kitty-*` scenarios cannot use tmux because tmux blocks
+Kitty graphics passthrough: they launch `harbor ui-debug <scenario.json>
+--present` directly in Ghostty under Xvfb, poll the real window screenshot
+until a rendered frame appears, assert the raw PTY stream contains the Kitty
+PNG transmit sequence (`ESC_G f=100`) in logs/`<id>-kitty-protocol.log`, and
+only then record the PNG. Visual taste is advisory; capture and scripted
+assertion failures are real. The job does not perform pixel-perfect diffs.
 
 ## Artifacts and notification
 
@@ -70,10 +78,11 @@ On success or failure the job uploads an artifact named
 `prdispatch`). Retention is 14 days. The artifact contains:
 
 - `shots/*.png`: Ghostty window screenshots for every scenario and any failure
+  (including real Kitty-rendered `kitty-*` window captures)
 - `index.html`: self-contained gallery with status, per-scenario assertions,
   screenshot captions, and captured terminal text
 - `logs/*`: tmux screen snapshots, Ghostty logs, Harbor logs, mock provider
-  request log
+  request log, and `<id>-kitty-protocol.log` with the raw Kitty APC counts
 - `results.json`: machine-readable verdict, scenario list, assertions, shots
 - `comment.md` and `summary.md`: the sticky PR comment and job summary bodies
 

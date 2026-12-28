@@ -1,0 +1,28 @@
+{
+  "name": "kitty-workspace-mascot",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "kitty",
+  "mascotCandidate": "portopus",
+  "mascotState": "idle",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "mock/test-model",
+  "provider": "mock",
+  "shellPreset": "left",
+  "welcome": false,
+  "kitty": true,
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "Inspect the parser and fix the failing tests.", "id": "u1" },
+        { "role": "assistant", "text": "Ready. I will keep the change focused and verify it.", "id": "a1" }
+      ]
+    },
+    { "op": "frame" }
+  ]
+}
