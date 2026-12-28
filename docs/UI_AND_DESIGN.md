@@ -113,8 +113,8 @@ screen solver stays free of shell branches. `ShellChromeLayout` owns the pure
 shell geometry math and `ChatShellLayout` owns the live per-screen geometry;
 `Harbor.Ui.App/Shell` owns the shell chrome state (`ShellUiState`), cached row
 projections (`ShellRowProjection`/`ShellProjectionCache`) and the context
-sidebar projection (`SideBarProjection`), while `ShellSidebarLayout` caches the
-paint/hit plan for the projected rows. `TabStripLayout` owns
+sidebar projection (`SideBarProjection`), while `ShellSidebarLayout` and
+`ShellSidebarComponent` cache the paint/hit layout for the projected rows. `TabStripLayout` owns
 the pure tab-strip fit and overflow plan while `SessionTabStripPanel` paints
 and hit-tests it; `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.
 `Harbor.Ui.App/Streaming` owns tool-call lifecycle/result state

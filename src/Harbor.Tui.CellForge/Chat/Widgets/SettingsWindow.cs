@@ -1,5 +1,6 @@
-using System.Text;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Ui.App.Settings;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -25,15 +26,16 @@ public sealed class SettingsWindow
     private const int LabelWidth = 22;
     private const int Padding = 1;
     private const int PreviewRows = 4;
-    private static CellStyle GroupHeaderStyle => new(ChatPalette.Muted, attrs: StyleAttr.Bold);
 
     private readonly SettingsUiState _editor;
+    private readonly SettingsWindowComponent _component = new();
+    private CellLayout<SettingsWindowAction>? _lastLayout;
+    private int _lastLayoutX;
+    private int _lastLayoutY;
+    private int _lastLayoutEpoch;
     private Rect _lastBox;
-    private Rect[] _categoryHits = [];
-    private Rect[] _controlHits = [];
-    private Rect _searchHit;
-    private Rect[] _suggestionHits = [];
-    private int _hitEpoch;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Creates the window over a controller.</summary>
     public SettingsWindow(SettingsController controller, SettingsContext? context = null)
@@ -85,18 +87,17 @@ public sealed class SettingsWindow
             return false;
         }
 
-        SyncHitEpoch();
-
-        for (int i = 0; i < _categoryHits.Length && i < SettingsCatalog.CategoryTitles.Count; i++)
+        bool staleHits = _lastLayoutEpoch != _editor.HitResetEpoch;
+        SettingsWindowAction action = default;
+        bool hasHit = _lastLayout is not null
+            && _lastLayout.TryHit(column - _lastLayoutX, row - _lastLayoutY, out action);
+        if (hasHit && action.Kind == SettingsWindowActionKind.Category)
         {
-            if (_categoryHits[i].Contains(column, row))
-            {
-                _editor.SelectCategoryFromMouse(i);
-                return true;
-            }
+            _editor.SelectCategoryFromMouse(action.Index);
+            return true;
         }
 
-        if (_searchHit.Width > 0 && _searchHit.Contains(column, row))
+        if (hasHit && action.Kind == SettingsWindowActionKind.Search)
         {
             _editor.FocusSearchFromMouse();
             return true;
@@ -104,14 +105,9 @@ public sealed class SettingsWindow
 
         if (_editor.IsEditing)
         {
-            for (int i = 0; i < _suggestionHits.Length && i < _editor.Suggestions.Count; i++)
+            if (hasHit && action.Kind == SettingsWindowActionKind.Suggestion && !staleHits)
             {
-                if (!_suggestionHits[i].Contains(column, row))
-                {
-                    continue;
-                }
-
-                _editor.ClickSuggestion(i);
+                _editor.ClickSuggestion(action.Index);
                 return true;
             }
 
@@ -119,32 +115,13 @@ public sealed class SettingsWindow
         }
 
         _editor.DismissSearchForControlClick();
-        SettingsControl[] controls = _editor.ActiveControls();
-        for (int i = 0; i < _controlHits.Length && i < controls.Length; i++)
+        if (hasHit && action.Kind == SettingsWindowActionKind.Control && !staleHits)
         {
-            if (!_controlHits[i].Contains(column, row))
-            {
-                continue;
-            }
-
-            int cycleDelta = column < _controlHits[i].X + (_controlHits[i].Width / 2) ? -1 : 1;
-            _editor.ClickControl(i, cycleDelta);
+            _editor.ClickControl(action.Index, action.Delta);
             return true;
         }
 
         return _lastBox.Contains(column, row);
-    }
-
-    private void SyncHitEpoch()
-    {
-        if (_hitEpoch == _editor.HitResetEpoch)
-        {
-            return;
-        }
-
-        _hitEpoch = _editor.HitResetEpoch;
-        _controlHits = [];
-        _suggestionHits = [];
     }
 
     /// <summary>Centered box for <paramref name="viewport"/>; promotes to a full page below 100 columns.</summary>
@@ -191,221 +168,220 @@ public sealed class SettingsWindow
         OverlayBackdrop.DimOutside(buffer, viewport, box);
         PanelChrome.PaintBorderBox(buffer, box);
         _lastBox = box;
-        _categoryHits = new Rect[SettingsCatalog.CategoryTitles.Count];
-        _controlHits = [];
-        _suggestionHits = [];
-        _searchHit = default;
-        _hitEpoch = _editor.HitResetEpoch;
 
-        int contentX = box.X + Padding + 1;
-        int contentY = box.Y + Padding;
-        int innerW = Math.Max(0, box.Width - (2 * (Padding + 1)));
-        int separatorX = contentX + LeftWidth;
+        SettingsWindowSnapshot snapshot = BuildSnapshot(box);
+        var props = new SettingsWindowProps(snapshot);
+        CellLayout<SettingsWindowAction> layout = _component.Layout(in props, box.Width);
+        layout.Paint(buffer, box);
+        _lastLayout = layout;
+        _lastLayoutX = box.X;
+        _lastLayoutY = box.Y;
+        _lastLayoutEpoch = _editor.HitResetEpoch;
+        PaintScrollbar(buffer, box, snapshot);
+    }
+
+    private SettingsWindowSnapshot BuildSnapshot(Rect box)
+    {
+        int height = box.Height;
+        bool isEditing = _editor.IsEditing;
+        SettingsControl? editingControl = _editor.EditingControl;
+        bool showEditor = editingControl is { } editing && editing.Kind != SettingsControlKind.Number;
+        int contentYLocal = Padding;
+        int contentBottomLocal = height - 2;
+        bool showPreview = false;
+        SettingsRow[] rows = Array.Empty<SettingsRow>();
+        string[] rowLabels = Array.Empty<string>();
+        string[] rowControlTexts = Array.Empty<string>();
+        string detailText = string.Empty;
+        int scrollOffset = _editor.ScrollOffset;
+        string footerHints = string.Empty;
+        string editingLabel = showEditor && editingControl is not null ? editingControl.Label : string.Empty;
+        string editDraft = showEditor ? _editor.EditDraft : string.Empty;
+        int draftCursor = showEditor ? _editor.DraftCursor : 0;
+        string editorHeader = string.Empty;
+        bool editorHasSuggestions = false;
+        string editorEmptyText = string.Empty;
+        string[] suggestions = Array.Empty<string>();
+        int suggestionIndex = showEditor ? _editor.SuggestionIndex : 0;
+        int editScrollOffset = showEditor ? _editor.EditScrollOffset : 0;
+
+        if (showEditor)
+        {
+            int listTop = contentYLocal + 3;
+            int listRows = Math.Max(0, contentBottomLocal - listTop);
+            _editor.UpdateSuggestionScroll(listRows);
+            editScrollOffset = _editor.EditScrollOffset;
+            suggestions = [.. _editor.Suggestions];
+            editorHasSuggestions = suggestions.Length > 0;
+            if (!editorHasSuggestions)
+            {
+                editorEmptyText = editingControl is not null && _editor.OptionsForValue(editingControl).Count == 0
+                    ? "Type a value and press Enter"
+                    : "(no matches)";
+            }
+
+            editorHeader = _editor.EditingId switch
+            {
+                "model" => "Models",
+                "provider" => "Providers",
+                "agent" => "Agents",
+                _ => "Values",
+            };
+            footerHints = _editor.Controller.Current.Hints ? SettingsCatalog.EditHints : string.Empty;
+        }
+        else
+        {
+            SettingsControl[] controls = _editor.ActiveControls();
+            _editor.ClampControlIndex(controls.Length);
+            rows = _editor.ActiveRows(controls);
+            showPreview = _editor.CategoryIndex == SettingsCatalog.PanelsCategoryIndex
+                && _editor.SearchQuery.Length == 0
+                && editingControl is null;
+            int listTop = contentYLocal + 2;
+            int detailY = height - 3;
+            int previewTop = detailY - (showPreview ? PreviewRows : 0);
+            int listRows = Math.Max(0, previewTop - listTop);
+            _editor.ScrollSelectedIntoView(rows, listRows);
+            scrollOffset = _editor.ScrollOffset;
+            if (detailY >= listTop && detailY < height - 1)
+            {
+                detailText = DetailText(_editor.SelectedControl());
+            }
+
+            rowLabels = new string[controls.Length];
+            rowControlTexts = new string[controls.Length];
+            UiSettings current = _editor.Controller.Current;
+            for (int i = 0; i < controls.Length; i++)
+            {
+                SettingsControl control = controls[i];
+                bool selected = _editor.FocusOnControls && i == _editor.ControlIndex;
+                rowLabels[i] = control.Label + (_editor.IsModified(control) ? "*" : string.Empty);
+                string value = _editor.ActiveValue(control);
+                string displayValue = control.Id switch
+                {
+                    "panelsPlacement" => UiSettings.PanelsPlacementLabel(value, current.PanelSide),
+                    "panelDockWidth" => value == "0" ? "auto" : value,
+                    "mascotCandidate" => MascotCandidateLabel(value),
+                    _ => value,
+                };
+                bool editingNumber = selected
+                    && _editor.EditingId == control.Id
+                    && control.Kind == SettingsControlKind.Number;
+                rowControlTexts[i] = control.Kind switch
+                {
+                    SettingsControlKind.Toggle => value == "1" ? "[x] On" : "[ ] Off",
+                    SettingsControlKind.Choice => "‹ " + displayValue + " ›",
+                    SettingsControlKind.Number => editingNumber
+                        ? "‹ " + _editor.EditDraft.Insert(Math.Clamp(_editor.DraftCursor, 0, _editor.EditDraft.Length), "▌") + " ›"
+                        : "‹ " + value + " ›",
+                    SettingsControlKind.Value => value + " ›",
+                    SettingsControlKind.Action => "Open ›",
+                    SettingsControlKind.Shortcut => ShortcutDisplay(control, value),
+                    _ => value,
+                };
+            }
+
+            footerHints = !current.Hints
+                ? string.Empty
+                : SettingsCatalog.FooterHints(
+                    _editor.IsSearching,
+                    _editor.IsCapturingShortcut,
+                    _editor.IsEditing,
+                    _editor.FocusOnControls);
+        }
+
+        string[] previewLines = Array.Empty<string>();
+        if (showPreview)
+        {
+            previewLines = [.. PanelLayoutPreview.Build(_editor.Controller.Current)];
+        }
+
+        return new SettingsWindowSnapshot
+        {
+            Height = height,
+            Heading = "SETTINGS › " + _editor.CategoryTitle,
+            IsEditing = isEditing,
+            IsSearching = _editor.IsSearching,
+            SearchQuery = _editor.SearchQuery,
+            ControllerHasError = !string.IsNullOrEmpty(_editor.Controller.LastError),
+            CategoryTitles = SettingsCatalog.CategoryTitles,
+            CategoryIndex = _editor.CategoryIndex,
+            FocusOnControls = _editor.FocusOnControls,
+            ControlIndex = _editor.ControlIndex,
+            ControlCount = rowLabels.Length,
+            RowLabels = rowLabels,
+            RowControlTexts = rowControlTexts,
+            Rows = rows,
+            ScrollOffset = scrollOffset,
+            ShowPreview = showPreview,
+            PreviewLines = previewLines,
+            DetailText = detailText,
+            IsResetPending = _editor.IsResetPending,
+            FooterHintsText = footerHints,
+            CurrentError = _editor.CurrentError,
+            ShowEditor = showEditor,
+            EditingLabel = editingLabel,
+            EditDraft = editDraft,
+            DraftCursor = draftCursor,
+            EditorHeader = editorHeader,
+            EditorHasSuggestions = editorHasSuggestions,
+            EditorEmptyText = editorEmptyText,
+            Suggestions = suggestions,
+            SuggestionIndex = suggestionIndex,
+            EditScrollOffset = editScrollOffset,
+        };
+    }
+
+    private static void PaintScrollbar(ScreenBuffer buffer, Rect box, SettingsWindowSnapshot s)
+    {
+        int innerW = box.Width - (2 * (Padding + 1));
         if (innerW < LeftWidth + 8)
         {
             return;
         }
 
-        int contentBottom = box.Bottom - 2;
-        var vertical = new CellStyle(ChatPalette.Border, ChatPalette.Panel);
-        for (int y = contentY + 1; y <= contentBottom; y++)
-        {
-            buffer.SetRune(separatorX, y, new Rune('│'), in vertical);
-        }
-
-        PaintHeader(buffer, box, contentX, contentY, innerW);
-
-        for (int i = 0; i < SettingsCatalog.CategoryTitles.Count && contentY + 1 + i <= contentBottom; i++)
-        {
-            bool active = i == _editor.CategoryIndex;
-            bool focused = active && !_editor.FocusOnControls && !_editor.IsSearching;
-            string text = (active ? "› " : "  ") + SettingsCatalog.CategoryTitles[i];
-            CellStyle style = focused
-                ? PanelChrome.FocusRingStyle
-                : active ? new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold) : ChatPalette.Dim;
-            buffer.SetText(contentX, contentY + 1 + i, PanelChrome.FitOverlayText(text, LeftWidth - 1), style);
-            _categoryHits[i] = new Rect(contentX, contentY + 1 + i, LeftWidth - 1, 1);
-        }
-
-        int scopeY = contentY + SettingsCatalog.CategoryTitles.Count + 3;
-        if (scopeY + 1 <= contentBottom)
-        {
-            buffer.SetText(contentX, scopeY, PanelChrome.FitOverlayText("Scope", LeftWidth - 1), ChatPalette.Dim);
-            buffer.SetText(contentX, scopeY + 1, PanelChrome.FitOverlayText("  User", LeftWidth - 1),
-                new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
-        }
-
-        int rightX = separatorX + 2;
-        int rightW = Math.Max(0, box.Right - Padding - 1 - rightX);
+        int rightX = box.X + Padding + 1 + LeftWidth + 2;
+        int rightW = box.Right - Padding - 1 - rightX;
         if (rightW <= 0)
         {
             return;
         }
 
-        if (_editor.EditingControl is { } editingControl && editingControl.Kind != SettingsControlKind.Number)
+        if (s.ShowEditor)
         {
-            PaintEditor(buffer, box, contentY, contentBottom, rightX, rightW);
-            PaintFooter(buffer, contentX, contentBottom, innerW, _editor.CurrentError,
-                _editor.Controller.Current.Hints ? SettingsCatalog.EditHints : string.Empty);
+            if (!s.EditorHasSuggestions)
+            {
+                return;
+            }
+
+            int listTop = box.Y + Padding + 3;
+            int listRows = Math.Max(0, (box.Bottom - 2) - listTop);
+            if (listRows > 0)
+            {
+                _ = Scrollbar.TryPaint(
+                    buffer,
+                    new Rect(box.Right - 1, listTop, 1, listRows),
+                    s.Suggestions.Length,
+                    s.EditScrollOffset,
+                    listRows);
+            }
+
             return;
         }
 
-        SettingsControl[] controls = _editor.ActiveControls();
-        _editor.ClampControlIndex(controls.Length);
-        SettingsRow[] rows = _editor.ActiveRows(controls);
-        int listTop = contentY + 2;
+        int controlsTop = box.Y + Padding + 2;
         int detailY = box.Bottom - 3;
-        bool showPreview = _editor.CategoryIndex == SettingsCatalog.PanelsCategoryIndex
-            && _editor.SearchQuery.Length == 0
-            && _editor.EditingControl is null;
-        int previewTop = detailY - (showPreview ? PreviewRows : 0);
-        int listRows = Math.Max(0, previewTop - listTop);
-        _editor.ScrollSelectedIntoView(rows, listRows);
-        _controlHits = new Rect[controls.Length];
-        for (int i = 0; i < listRows && _editor.ScrollOffset + i < rows.Length; i++)
+        int previewTop = detailY - (s.ShowPreview ? PreviewRows : 0);
+        int controlsRows = Math.Max(0, previewTop - controlsTop);
+        if (controlsRows > 0)
         {
-            SettingsRow row = rows[_editor.ScrollOffset + i];
-            int y = listTop + i;
-            if (row.Kind == SettingsRowKind.Spacer)
-            {
-                continue;
-            }
-
-            if (row.Kind == SettingsRowKind.Header)
-            {
-                buffer.SetText(rightX, y, PanelChrome.FitOverlayText(row.Title, rightW), GroupHeaderStyle);
-                continue;
-            }
-
-            int controlIndex = row.ControlIndex;
-            if (controlIndex < 0 || controlIndex >= controls.Length)
-            {
-                continue;
-            }
-
-            SettingsControl control = controls[controlIndex];
-            bool selected = _editor.FocusOnControls && controlIndex == _editor.ControlIndex;
-            bool editingThis = selected && _editor.EditingId == control.Id && control.Kind == SettingsControlKind.Number;
-            string text = FormatRow(control, selected, editingThis, rightW);
-            CellStyle style = selected ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
-            buffer.SetText(rightX, y, text, style);
-            _controlHits[controlIndex] = new Rect(rightX, y, rightW, 1);
+            _ = Scrollbar.TryPaint(
+                buffer,
+                new Rect(box.Right - 1, controlsTop, 1, controlsRows),
+                s.Rows.Length,
+                s.ScrollOffset,
+                controlsRows);
         }
-
-        if (listRows > 0)
-        {
-            _ = Scrollbar.TryPaint(buffer, new Rect(box.Right - 1, listTop, 1, listRows), rows.Length, _editor.ScrollOffset, listRows);
-        }
-
-        if (showPreview && previewTop >= listTop && previewTop < detailY)
-        {
-            buffer.SetText(rightX, previewTop, PanelChrome.FitOverlayText("Preview (active panel)", rightW), GroupHeaderStyle);
-            IReadOnlyList<string> preview = PanelLayoutPreview.Build(_editor.Controller.Current);
-            for (int i = 0; i < preview.Count && previewTop + 1 + i < detailY; i++)
-            {
-                buffer.SetText(
-                    rightX,
-                    previewTop + 1 + i,
-                    PanelChrome.FitOverlayText(preview[i], rightW),
-                    ChatPalette.ToolArgs);
-            }
-        }
-
-        if (detailY >= listTop && detailY < box.Bottom - 1)
-        {
-            SettingsControl? selectedControl = _editor.SelectedControl();
-            string detail = DetailText(selectedControl);
-            CellStyle detailStyle = _editor.IsResetPending
-                ? new CellStyle(ChatPalette.Warning)
-                : ChatPalette.Dim;
-            if (detail.Length > 0)
-            {
-                buffer.SetText(rightX, detailY, PanelChrome.FitOverlayText(detail, rightW), detailStyle);
-            }
-        }
-
-        string hints = !_editor.Controller.Current.Hints
-            ? string.Empty
-            : SettingsCatalog.FooterHints(
-                _editor.IsSearching,
-                _editor.IsCapturingShortcut,
-                _editor.IsEditing,
-                _editor.FocusOnControls);
-        PaintFooter(buffer, contentX, contentBottom, innerW, _editor.CurrentError, hints);
-    }
-
-    private void PaintHeader(ScreenBuffer buffer, Rect box, int contentX, int contentY, int innerW)
-    {
-        string heading = "SETTINGS › " + _editor.CategoryTitle;
-        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText(heading, innerW), PanelChrome.TitleStyle);
-        if (_editor.IsEditing)
-        {
-            return;
-        }
-
-        int titleWidth = UnicodeWidth.Width(heading);
-        int searchX = contentX + titleWidth + 2;
-        string status = "● autosaved";
-        int statusWidth = UnicodeWidth.Width(status);
-        int statusX = box.Right - Padding - 1 - statusWidth;
-        int searchBudget = Math.Max(0, statusX - searchX - 1);
-        if (searchBudget > 0)
-        {
-            string searchText = _editor.IsSearching
-                ? "Search: " + _editor.SearchQuery + "▌"
-                : _editor.SearchQuery.Length > 0
-                    ? "Search: " + _editor.SearchQuery
-                    : "Search settings…  /";
-            CellStyle searchStyle = _editor.IsSearching ? PanelChrome.FocusRingStyle : ChatPalette.Dim;
-            buffer.SetText(searchX, contentY, PanelChrome.FitOverlayText(searchText, searchBudget), searchStyle);
-            _searchHit = new Rect(searchX, contentY, searchBudget, 1);
-        }
-
-        if (string.IsNullOrEmpty(_editor.Controller.LastError))
-        {
-            if (statusX > contentX + titleWidth)
-            {
-                buffer.SetText(statusX, contentY, status, new CellStyle(ChatPalette.Success));
-            }
-        }
-        else
-        {
-            string error = "! save failed";
-            int errorWidth = UnicodeWidth.Width(error);
-            int errorX = box.Right - Padding - 1 - errorWidth;
-            if (errorX > contentX + titleWidth)
-            {
-                buffer.SetText(errorX, contentY, error, new CellStyle(ChatPalette.Error));
-            }
-        }
-    }
-
-    private string FormatRow(SettingsControl control, bool selected, bool editingNumber, int width)
-    {
-        string marker = selected ? "› " : "  ";
-        string label = control.Label + (_editor.IsModified(control) ? "*" : string.Empty);
-        string labelCell = PadRight(PanelChrome.FitOverlayText(label, LabelWidth, ellipsis: false), LabelWidth);
-        string value = _editor.ActiveValue(control);
-        string displayValue = control.Id switch
-        {
-            "panelsPlacement" => UiSettings.PanelsPlacementLabel(value, _editor.Controller.Current.PanelSide),
-            "panelDockWidth" => value == "0" ? "auto" : value,
-            "mascotCandidate" => MascotCandidateLabel(value),
-            _ => value,
-        };
-        string controlText = control.Kind switch
-        {
-            SettingsControlKind.Toggle => value == "1" ? "[x] On" : "[ ] Off",
-            SettingsControlKind.Choice => "‹ " + displayValue + " ›",
-            SettingsControlKind.Number => editingNumber
-                ? "‹ " + _editor.EditDraft.Insert(Math.Clamp(_editor.DraftCursor, 0, _editor.EditDraft.Length), "▌") + " ›"
-                : "‹ " + value + " ›",
-            SettingsControlKind.Value => value + " ›",
-            SettingsControlKind.Action => "Open ›",
-            SettingsControlKind.Shortcut => ShortcutDisplay(control, value),
-            _ => value,
-        };
-        return PanelChrome.FitOverlayText(marker + labelCell + controlText, width);
     }
 
     private static string MascotCandidateLabel(string value)
@@ -434,12 +410,6 @@ public sealed class SettingsWindow
         return _editor.Controller.Current.IsPanelEnabled(panelId) ? text : text + " (off)";
     }
 
-    private static string PadRight(string text, int width)
-    {
-        int current = UnicodeWidth.Width(text);
-        return current >= width ? text : text + new string(' ', width - current);
-    }
-
     private string DetailText(SettingsControl? control)
     {
         if (control is null)
@@ -464,102 +434,6 @@ public sealed class SettingsWindow
         }
 
         return control.Description;
-    }
-
-    private void PaintEditor(ScreenBuffer buffer, Rect box, int contentY, int contentBottom, int rightX, int rightW)
-    {
-        SettingsControl? control = _editor.EditingControl;
-        if (control is null)
-        {
-            return;
-        }
-
-        buffer.SetText(rightX, contentY, PanelChrome.FitOverlayText("Edit " + control.Label, rightW), PanelChrome.TitleStyle);
-        string draft = _editor.EditDraft;
-        int cursor = Math.Clamp(_editor.DraftCursor, 0, draft.Length);
-        string draftText = "> " + draft.Insert(cursor, "▌");
-        buffer.SetText(rightX, contentY + 1, PanelChrome.FitOverlayText(draftText, rightW), PanelChrome.FocusRingStyle);
-
-        string header = _editor.EditingId switch
-        {
-            "model" => "Models",
-            "provider" => "Providers",
-            "agent" => "Agents",
-            _ => "Values",
-        };
-        buffer.SetText(rightX, contentY + 2, PanelChrome.FitOverlayText(header, rightW), GroupHeaderStyle);
-
-        int listTop = contentY + 3;
-        int listRows = Math.Max(0, contentBottom - listTop);
-        if (_editor.Suggestions.Count == 0)
-        {
-            if (listRows > 0)
-            {
-                string empty = _editor.OptionsForValue(control).Count == 0 ? "Type a value and press Enter" : "(no matches)";
-                buffer.SetText(rightX, listTop, PanelChrome.FitOverlayText(empty, rightW), ChatPalette.Dim);
-            }
-
-            return;
-        }
-
-        _editor.UpdateSuggestionScroll(listRows);
-        _suggestionHits = new Rect[_editor.Suggestions.Count];
-        for (int i = 0; i < listRows && _editor.EditScrollOffset + i < _editor.Suggestions.Count; i++)
-        {
-            int index = _editor.EditScrollOffset + i;
-            int y = listTop + i;
-            bool selected = index == _editor.SuggestionIndex;
-            string text = PanelChrome.FitOverlayText((selected ? "› " : "  ") + _editor.Suggestions[index], rightW);
-            buffer.SetText(rightX, y, text, selected ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs);
-            _suggestionHits[index] = new Rect(rightX, y, rightW, 1);
-        }
-
-        if (listRows > 0)
-        {
-            _ = Scrollbar.TryPaint(buffer, new Rect(box.Right - 1, listTop, 1, listRows),
-                _editor.Suggestions.Count, _editor.EditScrollOffset, listRows);
-        }
-    }
-
-    private static void PaintFooter(ScreenBuffer buffer, int x, int y, int width, string error, string hints)
-    {
-        int hintsWidth = UnicodeWidth.Width(hints);
-        if (string.IsNullOrEmpty(error))
-        {
-            if (hintsWidth == 0)
-            {
-                return;
-            }
-
-            if (hintsWidth <= width)
-            {
-                buffer.SetText(x + width - hintsWidth, y, hints, ChatPalette.Dim);
-            }
-            else
-            {
-                buffer.SetText(x, y, PanelChrome.FitOverlayText(hints, width), ChatPalette.Dim);
-            }
-
-            return;
-        }
-
-        int errorWidth = width;
-        if (hintsWidth > 0 && width > hintsWidth + 4)
-        {
-            errorWidth = width - hintsWidth - 2;
-        }
-
-        if (UnicodeWidth.Width(error) > errorWidth)
-        {
-            buffer.SetText(x, y, PanelChrome.FitOverlayText(error, width), new CellStyle(ChatPalette.Error));
-            return;
-        }
-
-        buffer.SetText(x, y, PanelChrome.FitOverlayText(error, errorWidth), new CellStyle(ChatPalette.Error));
-        if (errorWidth + 2 + hintsWidth <= width)
-        {
-            buffer.SetText(x + width - hintsWidth, y, hints, ChatPalette.Dim);
-        }
     }
 }
 
