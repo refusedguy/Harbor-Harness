@@ -1,6 +1,5 @@
 using System.Text;
-using Harbor.Ui.Framework.Rendering.Input;
-using Harbor.Ui.Framework.Rendering;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Ui.App.State;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -11,46 +10,20 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// after a decision the hint row is replaced with a colored stamp so the
 /// history keeps an audit trail (height stays identical — layout never jumps).
 /// State lives in the renderer-neutral <see cref="ApprovalGateState" /> slice
-/// (ADR-088 S8); this widget is a paint/hit/key adapter over it.
+/// (ADR-088 S8); this widget is a layout/paint/hit/key adapter over it.
 /// </summary>
 public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 {
-    private const string HeaderLabel = "⚠ permission required";
-    private const string HintLine = "[y] approve   [n] deny   [a] always allow   [e] deny with reason";
-    private const int LeftPad = 2;
+    private readonly ApprovalComponent _component = new();
+    private readonly ApprovalStyleResolver _styleResolver = new();
+    private CellLayout<ApprovalAction>? _paintedLayout;
+    private Rect _paintedRect;
 
-    // #3432: opaque action ids, owned here. The KeyContext never names a
-    // decision. It only maps a gesture to one of these strings.
-    private const string ActionApprove = "approve";
-    private const string ActionDeny = "deny";
-    private const string ActionAlways = "always";
-    private const string ActionDenyWithReason = "deny-with-reason";
-
-    private readonly string _detailText;
-    private List<string> _wrapped = [];
-    private int _wrappedWidth = -1;
-    private (int Start, int End)[]? _hintSpans;
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     private readonly Func<ApprovalGateState>? _getState;
     private readonly Action<ApprovalGateState>? _setState;
     private ApprovalGateState _local;
-
-    // #3432: the gate's five gestures live in one declarative context. Uppercase
-    // runes keep the y/n/a bindings case-insensitive (the old switch upper-cased
-    // the pressed rune before deciding). Render-thread owned, like the primitive.
-    private readonly KeyContext _approvalContext = BuildApprovalContext();
-
-    private static KeyContext BuildApprovalContext()
-    {
-        var ctx = new KeyContext("approval");
-        ctx.Bind(KeyGesture.ForChar('Y'), ActionApprove);
-        ctx.Bind(KeyGesture.ForChar('N'), ActionDeny);
-        ctx.Bind(KeyGesture.ForChar('A'), ActionAlways);
-        ctx.Bind(KeyGesture.ForChar('E'), ActionDenyWithReason);
-        ctx.Bind(KeyGesture.ForKey(KeyCode.Enter), ActionApprove);
-        ctx.Bind(KeyGesture.ForKey(KeyCode.Escape), ActionDeny);
-        return ctx;
-    }
 
     private ApprovalGateState Current => _getState?.Invoke() ?? _local;
 
@@ -65,13 +38,6 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             Commit(current.WithFocused(focused));
         }
     }
-
-    /// <summary>
-    /// Screen-space clip rect from the most recent <see cref="Paint" /> pass.
-    /// Lets hosts hit-test mouse clicks against the card without a layout pass;
-    /// harmless staleness until the next frame.
-    /// </summary>
-    internal Rect? LastPaintRect { get; private set; }
 
     /// <summary>Standalone gate: the widget owns a private state snapshot.</summary>
     public ApprovalGateView(string toolName, string detail, string? invocationId = null, int generation = 1)
@@ -93,7 +59,6 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         _local = initialState;
         _getState = getState;
         _setState = setState;
-        _detailText = getState?.Invoke().Detail ?? initialState.Detail;
     }
 
     private void Commit(ApprovalGateState next)
@@ -112,7 +77,14 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
     public bool IsStreamContinuation => false;
 
-    public int BudgetBytes => 128 + ((ToolName.Length + _detailText.Length) * 2);
+    public int BudgetBytes
+    {
+        get
+        {
+            ApprovalGateState state = Current;
+            return 128 + ((state.ToolName.Length + state.Detail.Length) * 2);
+        }
+    }
 
     /// <summary>Tool requesting approval (header line and audit stamp).</summary>
     public string ToolName => Current.ToolName;
@@ -150,7 +122,6 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// <summary>Wall-clock birth of the warn pulse (-1 when not armed).</summary>
     internal long PulseBirthMs => _pulseBirthMs;
 
-    /// <summary>True while a pending gate carries an armed warn-glow pulse.</summary>
     private bool HasPulse => PulseBirthTick >= 0 || _pulseBirthMs >= 0;
 
     /// <summary>Starts the warn-glow pulse (first call wins); cleared on decision.</summary>
@@ -226,46 +197,36 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
     public IReadOnlyList<string> WrappedDetail(int width)
     {
-        EnsureWrapped(Math.Max(8, width));
-        return _wrapped;
+        CellLayout<ApprovalAction> layout = LayoutFor(width);
+        var lines = new List<string>(Math.Max(0, layout.Height - 2));
+        for (int i = 0; i < layout.Spans.Count; i++)
+        {
+            CellTextSpan span = layout.Spans[i];
+            if (span.X == ApprovalComponent.LeftPad && span.Y >= 1 && span.Y < layout.Height - 1)
+            {
+                lines.Add(span.Text);
+            }
+        }
+
+        return lines;
     }
 
     /// <summary>
     /// Height: header row + wrapped detail rows + hint/stamp row — identical
     /// pending and resolved so a repaint never shifts timeline slots.
     /// </summary>
-    public BlockMeasure Measure(int width)
-    {
-        int w = Math.Max(8, width);
-        EnsureWrapped(w);
-        return BlockMeasure.Exact(_wrapped.Count + 2);
-    }
+    public BlockMeasure Measure(int width) => BlockMeasure.Exact(LayoutFor(width).Height);
 
-    /// <summary>
-    /// Off-screen height estimate for the timeline layout cache. Must agree with
-    /// <see cref="Measure"/> at the same width, so the wrap cache is refreshed
-    /// through <see cref="EnsureWrapped"/> first (#481): reading <c>_wrapped</c>
-    /// bare returned the previous width's line count after a resize, which made
-    /// the cached slot height disagree with the painted body and overlap rows.
-    /// </summary>
-    public int CheapEstimate(int width)
-    {
-        int w = Math.Max(8, width);
-        EnsureWrapped(w);
-        return Math.Max(3, _wrapped.Count + 2);
-    }
+    /// <summary>Off-screen height estimate: layout-derived and width-keyed (#481).</summary>
+    public int CheapEstimate(int width) => LayoutFor(width).Height;
 
     public void Paint(in BlockPaintContext ctx)
     {
-        var buffer = ctx.Buffer;
-        int inner = Math.Max(0, ctx.Rect.Width - LeftPad);
+        int inner = Math.Max(0, ctx.Rect.Width - ApprovalComponent.LeftPad);
         if (inner == 0 || ctx.Rect.Height <= 0)
         {
             return;
         }
-
-        // Registered for click-to-decide hit-testing (mouse routing is host-side).
-        LastPaintRect = ctx.Rect;
 
         ApprovalGateState state = Current;
         bool pending = state.IsPending;
@@ -274,82 +235,24 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             ClearPulse();
         }
 
-        // Header — warning accent until decided, dim once stamped. While the
-        // pulse is active, glow amount oscillates the accent between full
-        // warning and a dimmed blend (HDS warn-glow), a pure function of time.
-        // The tone formula lives in PanelFx.WarnToneMs — shared with the
-        // post-render glow ledger so the bloom targets exactly this accent.
+        CellLayout<ApprovalAction> layout = _component.Layout(new ApprovalProps(state), ctx.Rect.Width);
+        _paintedLayout = layout;
+        _paintedRect = ctx.Rect;
+
         long nowMs = PanelFx.ResolveNowMs(ctx.NowMs, ctx.Tick);
-        CellStyle headerStyle = pending
-            ? PanelFx.WarnToneMs(_pulseBirthMs >= 0 ? _pulseBirthMs : PanelFx.TicksToMs(PulseBirthTick), nowMs)
-            : ChatPalette.Dim;
-
-        // Keyboard-focus rail (HDS §Accessibility): accent caret in column 0
-        // while this gate is the routed target — visible without a mouse.
-        string focusRail = state.Focused && pending ? "▸" : string.Empty;
-        buffer.SetText(ctx.Rect.X, ctx.Rect.Y,
-            Harbor.Abstractions.Extensions.StringTruncation.Truncate(focusRail + HeaderLabel + " · " + state.ToolName, ctx.Rect.Width, string.Empty), headerStyle);
-
-        // Detail body, wrapped to the clip rect, plain tool-args tone.
-        EnsureWrapped(inner);
-        for (int i = 0; i < _wrapped.Count && 1 + i < ctx.Rect.Height; i++)
-        {
-            buffer.SetText(ctx.Rect.X + LeftPad, ctx.Rect.Y + 1 + i, _wrapped[i], ChatPalette.ToolArgs);
-        }
-
-        // Hints while pending, decision stamp after — same slot either way.
-        int lastRow = ctx.Rect.Y + _wrapped.Count + 1;
-        if (!ctx.Rect.Contains(ctx.Rect.X, lastRow))
-        {
-            return;
-        }
-
-        if (pending)
-        {
-            string hint = state.EditingReason
-                ? "deny reason: " + state.ReasonInput + "_"
-                : HintLine;
-            CellStyle hintStyle = state.EditingReason ? new CellStyle(ChatPalette.Warning) : ChatPalette.Dim;
-            buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(hint, ctx.Rect.Width, string.Empty), hintStyle);
-            PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, headerStyle);
-            return;
-        }
-
-        (string stamp, CellStyle style) = state.Decision switch
-        {
-            ApprovalChoice.Approve => ("✓ approved", ChatPalette.ToolOk),
-            ApprovalChoice.Deny => (state.RejectReason.Length > 0 ? "✗ denied · " + state.RejectReason : "✗ denied", ChatPalette.ToolError),
-            _ => ("✓ approved (always)", new CellStyle(ChatPalette.SystemToken)),
-        };
-        buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(stamp, ctx.Rect.Width, string.Empty), style);
-        PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, style);
-    }
-
-    /// <summary>Warning/decision rail on the card's right edge — same height, no layout growth.</summary>
-    private static void PaintRail(ScreenBuffer buffer, Rect rect, int rows, CellStyle style)
-    {
-        if (rect.Width < 2 || rows <= 0)
-        {
-            return;
-        }
-
-        int x = rect.Right - 1;
-        int limit = Math.Min(rows, rect.Height);
-        var rail = new Rune('▎');
-        for (int y = 0; y < limit; y++)
-        {
-            buffer.SetRune(x, rect.Y + y, rail, in style);
-        }
+        long birthMs = _pulseBirthMs >= 0 ? _pulseBirthMs : PanelFx.TicksToMs(PulseBirthTick);
+        _styleResolver.Set(pending, birthMs, nowMs);
+        layout.Paint(ctx.Buffer, ctx.Rect, _styleResolver);
     }
 
     public string RawText()
     {
         ApprovalGateState state = Current;
-        var sb = new System.Text.StringBuilder(HeaderLabel.Length + state.ToolName.Length + _detailText.Length + 32);
-        sb.Append(HeaderLabel).Append(" · ").AppendLine(state.ToolName);
-        if (_detailText.Length > 0)
+        var sb = new System.Text.StringBuilder(ApprovalComponent.HeaderLabel.Length + state.ToolName.Length + state.Detail.Length + 32);
+        sb.Append(ApprovalComponent.HeaderLabel).Append(" · ").AppendLine(state.ToolName);
+        if (state.Detail.Length > 0)
         {
-            sb.AppendLine(_detailText);
+            sb.AppendLine(state.Detail);
         }
 
         sb.Append(!state.IsPending
@@ -359,17 +262,15 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
                 ApprovalChoice.Deny => state.RejectReason.Length > 0 ? "denied: " + state.RejectReason : "denied",
                 _ => "approved (always)",
             }
-            : state.EditingReason ? "deny reason: " + state.ReasonInput : HintLine);
+            : state.EditingReason ? "deny reason: " + state.ReasonInput : ApprovalComponent.HintLine);
         return sb.ToString();
     }
 
     /// <summary>
-    /// Route one key event. Handles press/repeat only, no modifiers, and only
-    /// while pending: y/Enter approve, n/Escape deny, a always-allow. The
-    /// gesture-to-decision map lives in the gate's <c>approval</c> KeyContext;
-    /// this method only matches, translates the opaque action id and records the
-    /// one-shot decision. Returns true when the key was consumed (the caller
-    /// suppresses composer routing).
+    /// Route one key event. Handles press/repeat only and only while pending:
+    /// y/Enter approve, n/Escape deny, a always-allow, e enters deny-reason
+    /// entry. Bindings are case-folded and modifier-exact; reason entry types
+    /// text until Enter submits or Escape cancels.
     /// </summary>
     public bool HandleKey(in KeyEvent key)
     {
@@ -389,171 +290,98 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             return false;
         }
 
-        // Bindings are case-exact; normalize the printable rune so the five
-        // gestures keep the old case-insensitive y/n/a behavior.
         KeyEvent matchKey = key.Key == KeyCode.Char
             ? KeyEvent.Char(Rune.ToUpperInvariant(key.Character))
             : key;
 
-        if (!_approvalContext.TryMatch(matchKey, out var hit) || hit.IsNoAction)
-        {
-            return false;
-        }
-
-        if (hit.ActionId == ActionDenyWithReason)
-        {
-            return BeginReasonEntry();
-        }
-
-        ApprovalChoice choice = hit.ActionId switch
-        {
-            ActionApprove => ApprovalChoice.Approve,
-            ActionDeny => ApprovalChoice.Deny,
-            ActionAlways => ApprovalChoice.AlwaysAllow,
-            _ => ApprovalChoice.None,
-        };
-
-        return choice != ApprovalChoice.None && TryDecide(choice);
+        return ApprovalComponent.PendingKeys.TryMatch(matchKey, out ApprovalAction action) && ApplyAction(action);
     }
+
+    private bool ApplyAction(ApprovalAction action) => action switch
+    {
+        ApprovalAction.Approve => TryDecide(ApprovalChoice.Approve),
+        ApprovalAction.Deny => TryDecide(ApprovalChoice.Deny),
+        ApprovalAction.AlwaysAllow => TryDecide(ApprovalChoice.AlwaysAllow),
+        ApprovalAction.BeginDenyReason => BeginReasonEntry(),
+        _ => false,
+    };
 
     private bool HandleReasonKey(in KeyEvent key)
     {
         ApprovalGateState state = Current;
-        switch (key.Key)
+        if (ApprovalComponent.ReasonKeys.TryMatch(key, out ApprovalAction action))
         {
-            case KeyCode.Escape:
-                Commit(state.CancelReasonEntry());
-                return true;
-
-            case KeyCode.Enter:
-                return TryDenyWithReason(state.ReasonInput);
-
-            case KeyCode.Backspace:
-                if (state.ReasonInput.Length > 0)
-                {
-                    Commit(state.BackspaceReason());
-                }
-
-                return true;
-
-            default:
-                if (key.Key == KeyCode.Char
-                    && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
-                    && !char.IsControl((char)key.Character.Value))
-                {
-                    Commit(state.AppendReason(key.Character.ToString()));
-                }
-
-                return true;
-        }
-    }
-
-    /// <summary>
-    /// Maps a mouse click to an approval choice: only the hint-row button
-    /// spans of a PENDING gate respond, and only while its last painted rect
-    /// is known. Returns null when the click lands outside any zone.
-    /// </summary>
-    public ApprovalChoice? TryHitDecision(int col, int row)
-    {
-        ApprovalGateState state = Current;
-        if (!state.IsPending || LastPaintRect is not { } rect)
-        {
-            return null;
-        }
-
-        int hintRow = rect.Y + _wrapped.Count + 1;
-        if (row != hintRow || !rect.Contains(rect.X, hintRow))
-        {
-            return null;
-        }
-
-        int relCol = col - rect.X;
-        EnsureHintSpans();
-        var spans = _hintSpans!;
-        for (int i = 0; i < 3 && i < spans.Length; i++)
-        {
-            if (relCol >= spans[i].Start && relCol < spans[i].End)
+            switch (action)
             {
-                return (ApprovalChoice)(i + 1); // enum order: Approve, Deny, AlwaysAllow
+                case ApprovalAction.CancelReason:
+                    Commit(state.CancelReasonEntry());
+                    return true;
+
+                case ApprovalAction.SubmitReason:
+                    return TryDenyWithReason(state.ReasonInput);
+
+                case ApprovalAction.BackspaceReason:
+                    if (state.ReasonInput.Length > 0)
+                    {
+                        Commit(state.BackspaceReason());
+                    }
+
+                    return true;
             }
         }
 
-        return null;
+        if (key.Key == KeyCode.Char
+            && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
+            && !char.IsControl((char)key.Character.Value))
+        {
+            Commit(state.AppendReason(key.Character.ToString()));
+        }
+
+        return true;
+    }
+
+    private CellLayout<ApprovalAction> LayoutFor(int width) =>
+        _component.Layout(new ApprovalProps(Current), Math.Max(8, width));
+
+    private bool TryHitAction(int col, int row, out ApprovalAction action)
+    {
+        action = default;
+        if (_paintedLayout is not { } layout)
+        {
+            return false;
+        }
+
+        return layout.TryHit(col - _paintedRect.X, row - _paintedRect.Y, out action);
+    }
+
+    /// <summary>
+    /// Maps a mouse click to an approval choice through the layout's hit
+    /// regions: only the hint-row button zones of a PENDING gate respond.
+    /// </summary>
+    public ApprovalChoice? TryHitDecision(int col, int row)
+    {
+        if (!Current.IsPending || !TryHitAction(col, row, out ApprovalAction action))
+        {
+            return null;
+        }
+
+        return action switch
+        {
+            ApprovalAction.Approve => ApprovalChoice.Approve,
+            ApprovalAction.Deny => ApprovalChoice.Deny,
+            ApprovalAction.AlwaysAllow => ApprovalChoice.AlwaysAllow,
+            _ => null,
+        };
     }
 
     /// <summary>True when the click lands on the <c>[e] deny with reason</c> zone.</summary>
     public bool TryHitDenyReason(int col, int row)
     {
-        ApprovalGateState state = Current;
-        if (!state.IsPending || LastPaintRect is not { } rect)
+        if (!Current.IsPending || !TryHitAction(col, row, out ApprovalAction action))
         {
             return false;
         }
 
-        int hintRow = rect.Y + _wrapped.Count + 1;
-        if (row != hintRow || !rect.Contains(rect.X, hintRow))
-        {
-            return false;
-        }
-
-        int relCol = col - rect.X;
-        if (relCol < 0 || relCol >= rect.Width)
-        {
-            return false;
-        }
-
-        EnsureHintSpans();
-        var spans = _hintSpans!;
-        return state.EditingReason || (spans.Length > 3 && relCol >= spans[3].Start && relCol < spans[3].End);
-    }
-
-    /// <summary>
-    /// Column spans of the "[y] …", "[n] …", "[a] …", "[e] …" zones inside
-    /// <see cref="HintLine" /> — located by the bracket markers so label edits
-    /// cannot desync the hit map. Zone i runs from its '[' to the next zone's
-    /// '[' (the separating gap belongs to no button).
-    /// </summary>
-    private void EnsureHintSpans()
-    {
-        if (_hintSpans != null)
-        {
-            return;
-        }
-
-        var starts = new int[4];
-        int found = 0;
-        for (int i = 0; i < HintLine.Length && found < 4; i++)
-        {
-            if (HintLine[i] == '[')
-            {
-                starts[found++] = i;
-            }
-        }
-
-        var spans = new (int Start, int End)[found];
-        for (int i = 0; i < found; i++)
-        {
-            int nextStart = i + 1 < found ? starts[i + 1] : HintLine.Length;
-            spans[i] = (starts[i], Math.Max(starts[i] + 1, nextStart));
-        }
-
-        _hintSpans = spans;
-    }
-
-    private void EnsureWrapped(int width)
-    {
-        if (_wrappedWidth == width)
-        {
-            return;
-        }
-
-        var lines = new List<string>(1);
-        if (_detailText.Length > 0)
-        {
-            TextWrap.WrapTo(_detailText, Math.Max(4, width - LeftPad), lines);
-        }
-
-        _wrapped = lines;
-        _wrappedWidth = width;
+        return action == ApprovalAction.BeginDenyReason;
     }
 }
