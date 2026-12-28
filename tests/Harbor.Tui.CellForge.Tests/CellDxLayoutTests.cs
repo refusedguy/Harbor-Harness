@@ -53,7 +53,7 @@ public class CellDxLayoutTests
         var card = new CellCard<SampleAction>(12);
         card.Text("hello world", ChatPalette.Dim);          // truncated to 12: "hello world"
         card.Wrapped("alpha beta gamma", 6, ChatPalette.ToolArgs, x: 2);
-        card.Input("reason: ", "abc", ChatPalette.Warning);
+        card.Input("reason: ", "abc", new CellStyle(ChatPalette.Warning));
         card.Separator(ChatPalette.Dim);
         card.Rail(new Rune('|'), ChatPalette.Dim, height: 2, x: 11);
 
@@ -94,12 +94,13 @@ public class CellDxLayoutTests
 
         CellLayout<SampleAction> layout = card.Build();
         var buffer = TestRender.Buffer(10, 2);
-        layout.Paint(buffer, new Rect(0, 0, 4, 1), new RoleResolver(7, ChatPalette.Warning));
+        var warning = new CellStyle(ChatPalette.Warning);
+        layout.Paint(buffer, new Rect(0, 0, 4, 1), new RoleResolver(7, warning));
 
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("abcd");
         await Assert.That(art).DoesNotContain("abcde");
-        await Assert.That(buffer.Get(0, 0).Style == ChatPalette.Warning).IsTrue();
+        await Assert.That(buffer.Get(0, 0).Style == warning).IsTrue();
     }
 
     [Test]
@@ -130,11 +131,12 @@ public class CellDxLayoutTests
     public async Task CellCard_Custom_ReceivesClippedCanvasAtLayoutOrigin()
     {
         var card = new CellCard<SampleAction>(6);
+        var warning = new CellStyle(ChatPalette.Warning);
         card.Custom(canvas =>
         {
             canvas.SetText(0, 0, "custom", ChatPalette.Dim);
             canvas.SetRune(5, 0, new Rune('*'), ChatPalette.Dim);
-            canvas.Fill(0, 1, 3, 1, ChatPalette.Warning);
+            canvas.Fill(0, 1, 3, 1, warning);
         }, rows: 2);
 
         CellLayout<SampleAction> layout = card.Build();
@@ -144,7 +146,7 @@ public class CellDxLayoutTests
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("custom");
         await Assert.That(buffer.Get(6, 1).Rune).IsEqualTo('*');
-        await Assert.That(buffer.Get(1, 2).Style == ChatPalette.Warning).IsTrue();
+        await Assert.That(buffer.Get(1, 2).Style == warning).IsTrue();
     }
 
     [Test]
