@@ -99,7 +99,7 @@ internal sealed class ReplTestRig : IDisposable
         IHarborSettingsClient settings = new StoreBackedSettingsClient(configStore, authStore, healthCheck);
         Harbor.Ui.App.Client.HarborClientHost host = clientHost
             ?? TestHarborClientHost.Create(
-                agent, effectiveStore, bus, configStore, authStore, providerRegistry, agentRegistry, settings, sharedStore);
+                agent, effectiveStore, bus, configStore, authStore, providerRegistry, agentRegistry, settings, composer.StateController.Store);
         host.Sessions.MarkReady();
         host.Run.SetActiveSession(sessionModel, agentDef);
         host.Sessions.SetActiveSession(sessionModel);
