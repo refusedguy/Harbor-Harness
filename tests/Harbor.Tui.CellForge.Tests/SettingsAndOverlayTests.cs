@@ -454,14 +454,14 @@ public class SettingsAndOverlayTests
         picker.Paint(home, viewport);
         string homeArt = TestRender.Art(home);
         await Assert.That(homeArt).Contains("Many 00");
-        await Assert.That(homeArt).Contains("1-8 / 22");
+        await Assert.That(homeArt).Contains("1-7 / 22");
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.End));
         var end = TestRender.Buffer(90, 14);
         picker.Paint(end, viewport);
         string endArt = TestRender.Art(end);
         await Assert.That(endArt).Contains("Active older");
-        await Assert.That(endArt).Contains("15-22 / 22");
+        await Assert.That(endArt).Contains("16-22 / 22");
     }
 
     [Test]

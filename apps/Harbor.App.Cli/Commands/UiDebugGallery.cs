@@ -1904,7 +1904,7 @@ internal static class UiDebugGallery
         string welcomeBackdrop = "swirl",
         string welcomeScene = "auto",
         string welcomeEffects = "full",
-        string mascot = "auto",
+        string mascot = "3d",
         string mascotCandidate = "portopus",
         string mascotState = "",
         string mascotStyle = "mix",
