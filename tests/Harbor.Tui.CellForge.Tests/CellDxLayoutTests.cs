@@ -5,6 +5,7 @@ using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge;
+using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Auth;
