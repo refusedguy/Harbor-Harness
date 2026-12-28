@@ -21,6 +21,15 @@ public interface ICellStyleResolver
     CellStyle Resolve(int styleRole, in CellStyle style);
 }
 
+internal enum CellPaintOpKind : byte
+{
+    Span = 0,
+    Rail = 1,
+    Custom = 2,
+}
+
+internal readonly record struct CellPaintOp(CellPaintOpKind Kind, int Index);
+
 /// <summary>
 /// Immutable, width-tuned layout of one cell component: text spans, rails,
 /// hit regions and custom paint hooks. Geometry is the single source for
@@ -34,6 +43,7 @@ public sealed class CellLayout<TAction>
     private readonly CellRail[] _rails;
     private readonly CellFill[] _fills;
     private readonly CellHitRegion<TAction>[] _hits;
+    private readonly CellPaintOp[] _ops;
     private readonly Action<CellCanvas>[]? _customs;
     private CellCanvas? _canvas;
 
@@ -44,6 +54,7 @@ public sealed class CellLayout<TAction>
         CellRail[] rails,
         CellFill[] fills,
         CellHitRegion<TAction>[] hits,
+        CellPaintOp[] ops,
         Action<CellCanvas>[]? customs)
     {
         Width = width;
@@ -52,6 +63,7 @@ public sealed class CellLayout<TAction>
         _rails = rails;
         _fills = fills;
         _hits = hits;
+        _ops = ops;
         _customs = customs;
     }
 
@@ -108,76 +120,101 @@ public sealed class CellLayout<TAction>
                 Cell.From(fill.Rune, fillStyle));
         }
 
-        for (int i = 0; i < _spans.Length; i++)
+        CellCanvas? canvas = null;
+        for (int i = 0; i < _ops.Length; i++)
         {
-            CellTextSpan span = _spans[i];
-            int row = span.Y - skipRows;
-            if ((uint)row >= (uint)target.Height || span.X >= target.Width)
+            CellPaintOp op = _ops[i];
+            switch (op.Kind)
             {
-                continue;
-            }
-
-            ReadOnlySpan<char> text = span.Text.AsSpan();
-            int maxWidth = target.Width - span.X;
-            if (text.Length > maxWidth)
-            {
-                text = text[..maxWidth];
-            }
-
-            if (text.IsEmpty)
-            {
-                continue;
-            }
-
-            CellStyle style = span.Style;
-            if (resolver is not null)
-            {
-                style = resolver.Resolve(span.StyleRole, in style);
-            }
-
-            buffer.SetText(target.X + span.X, target.Y + row, text, style);
-        }
-
-        for (int i = 0; i < _rails.Length; i++)
-        {
-            CellRail rail = _rails[i];
-            CellStyle style = rail.Style;
-            if (resolver is not null)
-            {
-                style = resolver.Resolve(rail.StyleRole, in style);
-            }
-
-            for (int y = 0; y < rail.Height; y++)
-            {
-                int row = rail.Y + y - skipRows;
-                if ((uint)row >= (uint)target.Height)
-                {
-                    continue;
-                }
-
-                for (int x = 0; x < rail.Width; x++)
-                {
-                    int col = rail.X + x;
-                    if (col < 0 || col >= target.Width)
+                case CellPaintOpKind.Span:
+                    PaintSpan(_spans[op.Index], buffer, target, skipRows, resolver);
+                    break;
+                case CellPaintOpKind.Rail:
+                    PaintRail(_rails[op.Index], buffer, target, skipRows, resolver);
+                    break;
+                case CellPaintOpKind.Custom:
+                    if (_customs is not null)
                     {
-                        continue;
+                        if (canvas is null)
+                        {
+                            _canvas ??= new CellCanvas();
+                            canvas = _canvas;
+                        }
+
+                        canvas.SetTarget(buffer, target, skipRows);
+                        _customs[op.Index](canvas);
                     }
 
-                    buffer.SetRune(target.X + col, target.Y + row, rail.Rune, in style);
-                }
+                    break;
             }
         }
+    }
 
-        if (_customs is null)
+    private static void PaintSpan(
+        CellTextSpan span,
+        ScreenBuffer buffer,
+        Rect target,
+        int skipRows,
+        ICellStyleResolver? resolver)
+    {
+        int row = span.Y - skipRows;
+        if ((uint)row >= (uint)target.Height || span.X >= target.Width)
         {
             return;
         }
 
-        CellCanvas canvas = _canvas ??= new CellCanvas();
-        canvas.SetTarget(buffer, target, skipRows);
-        for (int i = 0; i < _customs.Length; i++)
+        ReadOnlySpan<char> text = span.Text.AsSpan();
+        int maxWidth = target.Width - span.X;
+        if (text.Length > maxWidth)
         {
-            _customs[i](canvas);
+            text = text[..maxWidth];
+        }
+
+        if (text.IsEmpty)
+        {
+            return;
+        }
+
+        CellStyle style = span.Style;
+        if (resolver is not null)
+        {
+            style = resolver.Resolve(span.StyleRole, in style);
+        }
+
+        buffer.SetText(target.X + span.X, target.Y + row, text, style);
+    }
+
+    private static void PaintRail(
+        CellRail rail,
+        ScreenBuffer buffer,
+        Rect target,
+        int skipRows,
+        ICellStyleResolver? resolver)
+    {
+        CellStyle style = rail.Style;
+        if (resolver is not null)
+        {
+            style = resolver.Resolve(rail.StyleRole, in style);
+        }
+
+        for (int y = 0; y < rail.Height; y++)
+        {
+            int row = rail.Y + y - skipRows;
+            if ((uint)row >= (uint)target.Height)
+            {
+                continue;
+            }
+
+            for (int x = 0; x < rail.Width; x++)
+            {
+                int col = rail.X + x;
+                if (col < 0 || col >= target.Width)
+                {
+                    continue;
+                }
+
+                buffer.SetRune(target.X + col, target.Y + row, rail.Rune, in style);
+            }
         }
     }
 
