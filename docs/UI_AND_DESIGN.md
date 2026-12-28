@@ -119,7 +119,10 @@ sidebar projection (`SideBarProjection`), while `ShellSidebarLayout` and
 layout keyed by state, slot snapshot, theme and width. `StatusPanel` paints its
 row through a cached `StatusBarComponent` layout keyed by a value-equal segment
 snapshot, width, chrome/theme and mascot/hint reservation; tick-driven spinner
-and mascot glyphs plus Fx crossfades remain post-paint overlays in the panel. `TabStripLayout` owns
+and mascot glyphs plus Fx crossfades remain post-paint overlays in the panel.
+`WelcomeSplashPanel` paints its static banner/model and cheat-sheet footer rows
+through a cached `WelcomeSplashFooterComponent` layout, while the animated
+backdrop, mascot, bubble and Kitty sinks stay direct paints in the panel. `TabStripLayout` owns
 the pure tab-strip fit and overflow plan while `SessionTabStripPanel` and
 `SessionTabStripComponent` cache the paint/underline layout and hit regions
 (plan memo and settle drain stay in the panel); `ComposerCardPainter` keeps the live prompt wrap/caret path and paints the composer/welcome card chrome through cached `ComposerCardComponent`/`ComposerCardSurfaceComponent` layouts; `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.

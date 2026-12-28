@@ -1,5 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Welcome;
 
@@ -13,19 +14,14 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public sealed class WelcomeSplashPanel
 {
-    private const int BannerRows = 2;
-    private const int CheatRows = 2;
-
-    private static readonly string[] CheatLines =
-    [
-        "@file attach · !cmd shell · Ctrl+P settings",
-        "/sessions switch · Ctrl+X commands · /undo rewind",
-    ];
+    private const int BannerRows = WelcomeSplashFooterComponent.BannerRows;
+    private const int CheatRows = WelcomeSplashFooterComponent.CheatRows;
 
     private static readonly MascotCanvasFrame FallbackFrame = BuildFallbackFrame();
 
     private readonly SpeechBubble _bubble = new();
     private readonly MascotCanvas _canvas = new();
+    private readonly WelcomeSplashFooterComponent _footerComponent = new();
     private MascotSurface? _threeD;
     private string _lastBubbleText = string.Empty;
     private int _lastBubbleWidth = -1;
@@ -104,6 +100,8 @@ public sealed class WelcomeSplashPanel
 
     /// <summary>Bubble text painted on the last frame (empty when hidden).</summary>
     public string BubbleText { get; private set; } = string.Empty;
+
+    internal int FooterLayoutBuildsForTests => _footerComponent.LayoutBuilds;
 
     /// <summary>Routes a click on the splash mascot to the 3D engine; returns true on hit.</summary>
     public bool HandleClick(int column, int row, long nowMs) =>
@@ -234,8 +232,10 @@ public sealed class WelcomeSplashPanel
 
         BannerRect = Clip(new Rect(left, footerTop, contentWidth, BannerRows), area);
         CheatSheetRect = Clip(new Rect(left, footerTop + BannerRows, contentWidth, CheatRows), area);
-        PaintBanner(buffer);
-        PaintCheatSheet(buffer, compact);
+        var footerProps = new WelcomeSplashFooterProps(Banner, ModelLine, compact);
+        CellLayout<WelcomeSplashFooterAction> footer =
+            _footerComponent.Layout(in footerProps, contentWidth);
+        footer.Paint(buffer, new Rect(left, footerTop, contentWidth, WelcomeSplashFooterComponent.Height));
 
         Visible = true;
     }
@@ -367,43 +367,6 @@ public sealed class WelcomeSplashPanel
 
         _bubble.Paint(buffer, BubbleRect);
         BubbleText = text;
-    }
-
-    private void PaintBanner(ScreenBuffer buffer)
-    {
-        if (BannerRect.Width <= 0 || BannerRect.Height <= 0)
-        {
-            return;
-        }
-
-        var dim = ChatPalette.Dim;
-        string banner = PanelChrome.FitOverlayText(Banner, BannerRect.Width);
-        buffer.SetText(BannerRect.X + Math.Max(0, (BannerRect.Width - UnicodeWidth.Width(banner.AsSpan())) / 2),
-            BannerRect.Y, banner, dim);
-        if (ModelLine.Length > 0 && BannerRect.Height >= 2)
-        {
-            string model = PanelChrome.FitOverlayText(ModelLine, BannerRect.Width);
-            buffer.SetText(BannerRect.X + Math.Max(0, (BannerRect.Width - UnicodeWidth.Width(model.AsSpan())) / 2),
-                BannerRect.Y + 1, model, dim);
-        }
-    }
-
-    private void PaintCheatSheet(ScreenBuffer buffer, bool compact)
-    {
-        if (CheatSheetRect.Width <= 0 || CheatSheetRect.Height <= 0)
-        {
-            return;
-        }
-
-        var style = new CellStyle(ChatPalette.Text, attrs: StyleAttr.Dim);
-        int rows = compact ? 1 : Math.Min(CheatLines.Length, CheatSheetRect.Height);
-        for (int i = 0; i < rows; i++)
-        {
-            string line = i < CheatLines.Length ? CheatLines[i] : CheatLines[0];
-            string fitted = PanelChrome.FitOverlayText(line, CheatSheetRect.Width);
-            int x = CheatSheetRect.X + Math.Max(0, (CheatSheetRect.Width - UnicodeWidth.Width(fitted.AsSpan())) / 2);
-            buffer.SetText(x, CheatSheetRect.Y + i, fitted, style);
-        }
     }
 
     private static Rect Clip(Rect rect, Rect area) =>
