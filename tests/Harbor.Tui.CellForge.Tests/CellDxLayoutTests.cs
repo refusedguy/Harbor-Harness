@@ -1069,6 +1069,7 @@ public class CellDxLayoutTests
         layer.Paint(buffer, viewport);
         await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(3);
 
+        layer.Sync(new Rect(0, 0, 40, 20));
         layer.Paint(buffer, new Rect(0, 0, 40, 20));
         await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(4);
         layer.Paint(buffer, new Rect(0, 0, 40, 20));
