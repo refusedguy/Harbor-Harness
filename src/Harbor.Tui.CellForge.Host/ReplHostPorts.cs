@@ -302,11 +302,17 @@ internal interface IReplTurnChangeSource
 }
 
 /// <summary>Diagnostics snapshot push source.</summary>
+internal sealed class ReplDiagnosticsSnapshotEventArgs(
+    IReadOnlyList<Harbor.Abstractions.Models.DiagnosticIssue> snapshot) : EventArgs
+{
+    public IReadOnlyList<Harbor.Abstractions.Models.DiagnosticIssue> Snapshot { get; } = snapshot;
+}
+
 internal interface IReplDiagnosticsSource
 {
     IReadOnlyList<Harbor.Abstractions.Models.DiagnosticIssue> Snapshot { get; }
 
-    event EventHandler<IReadOnlyList<Harbor.Abstractions.Models.DiagnosticIssue>>? Changed;
+    event EventHandler<ReplDiagnosticsSnapshotEventArgs>? Changed;
 }
 
 /// <summary>Slash-command dispatch over the legacy dispatcher.</summary>

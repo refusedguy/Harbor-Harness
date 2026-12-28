@@ -47,7 +47,7 @@ internal sealed class DiagnosticsSync : IDisposable
         }
     }
 
-    private void OnChanged(object? sender, IReadOnlyList<DiagnosticIssue> snapshot) => Push(snapshot);
+    private void OnChanged(object? sender, ReplDiagnosticsSnapshotEventArgs args) => Push(args.Snapshot);
 
     private void Push(IReadOnlyList<DiagnosticIssue> snapshot)
     {
