@@ -1,7 +1,9 @@
+using System.Collections.Immutable;
 using System.Text;
 using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.State;
@@ -432,7 +434,7 @@ public class CellDxLayoutTests
     }
 
     [Test]
-    public async Task ToastOverlay_RepaintReusesLayout_UntilContentOrWidthChanges()
+    public async Task ToastOverlay_RepaintReusesLayout_UntilContentChanges()
     {
         var overlay = new ToastOverlay();
         overlay.Show("saved");
@@ -450,9 +452,21 @@ public class CellDxLayoutTests
         overlay.Paint(buffer, rect);
         await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
         await Assert.That(TestRender.Art(buffer)).Contains("second");
+    }
 
-        overlay.Paint(buffer, new Rect(0, 0, 30, 6));
-        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(3);
+    [Test]
+    public async Task ToastComponent_CachesLayoutByPropsAndWidth()
+    {
+        var component = new ToastComponent();
+        var props = new ToastProps(
+            ImmutableArray.Create(new ToastNotification("saved", ToastKind.Info)));
+        CellLayout<ToastAction> first = component.Layout(props, 31);
+        CellLayout<ToastAction> second = component.Layout(props, 31);
+        await Assert.That(ReferenceEquals(first, second)).IsTrue();
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+
+        _ = component.Layout(props, 30);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
     }
 
     [Test]

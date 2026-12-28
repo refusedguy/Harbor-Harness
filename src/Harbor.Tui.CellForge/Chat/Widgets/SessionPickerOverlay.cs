@@ -254,14 +254,16 @@ public sealed class SessionPickerOverlay
             {
                 SessionPickerRow row = rows[r];
                 hash = (hash * 31) + RuntimeHelpers.GetHashCode(row);
-                if (row.Group is not null)
+                string? group = row.Group;
+                if (group is not null)
                 {
-                    hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(row.Group);
+                    hash = (hash * 31) + StringComparer.Ordinal.GetHashCode(group);
                 }
 
-                if (row.Entry is not null)
+                SessionPickerEntry? entry = row.Entry;
+                if (entry is not null)
                 {
-                    hash = (hash * 31) + RuntimeHelpers.GetHashCode(row.Entry);
+                    hash = (hash * 31) + RuntimeHelpers.GetHashCode(entry);
                 }
             }
         }
