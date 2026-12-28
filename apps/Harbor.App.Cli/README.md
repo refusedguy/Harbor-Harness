@@ -161,7 +161,9 @@ commands. Palette-only commands typed as a slash line redirect to `Ctrl+P`.
 Renderer-neutral command handlers live in `Harbor.Ui.App.Commands.Handlers`;
 TUI-only commands register through the CLI's TUI adapter seam
 (`ITuiCommandSurface`/`TuiCommandContext`), while `SlashCommandDispatcher` keeps
-the non-CellForge line fallback for the classic verbs. `/model` dispatches to the
+the non-CellForge line fallback for the classic verbs. Catalog entries carry
+`Availability = InteractiveOnly` for commands the plain/ANSI line loop can only
+stub; its `/help` lists those separately from the runnable commands. `/model` dispatches to the
 app handler; `ReplModelPickerController` is the CLI host port over the shared
 store and `IHarborCatalogClient`, and `TuiModelPalette` keeps the fallback
 palette path for hosts without the unified picker.

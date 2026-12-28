@@ -31,3 +31,13 @@ public enum CommandSurface
     /// <summary>Both surfaces (only with an explicit allowlist entry).</summary>
     Both
 }
+
+/// <summary>Which renderers can execute a command.</summary>
+public enum CommandAvailability
+{
+    /// <summary>Runs in every renderer, including the plain/ANSI line fallback.</summary>
+    Any,
+
+    /// <summary>Runs only in the interactive CellForge REPL; plain/ANSI prints a pointer.</summary>
+    InteractiveOnly
+}
