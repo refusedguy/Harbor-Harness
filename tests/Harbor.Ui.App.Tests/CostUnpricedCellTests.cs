@@ -1,64 +1,61 @@
-// CostUnpricedCellTests.cs — #942: two live surfaces dropped the core's
-// "I could not price this session" bit and printed a false "$0.0000".
+// CostUnpricedCellTests.cs — #942: the core's "I could not price this session"
+// bit must reach every surface that paints the money cell.
 //
 // THE DEFECT
 // ----------
 // `Pricing.IsUnknown` (`src/Harbor.Abstractions.Contracts/Models/Session.cs`) is
 // true when a model publishes no rate table, and `SessionMetadata.AddUsage`
 // turns that into `IsCostKnown = false`, which the UI state carries as
-// `CostSnapshot.IsCostUnpriced`. Three surfaces read it and print "—":
+// `CostSnapshot.IsCostUnpriced`. The token-breakdown panel and the status bar
+// are two views of ONE session's money, so on an unpriced model both must print
+// `UsdCell.Unpriced` ("—") instead of a fabricated "$0.0000".
 //
-//   StatusBarFacts.cs        -> StatusBarText.CostCell(cost, IsCostUnpriced)
-//   CellForgeTuiRenderer.cs  -> svm.IsCostKnown = !IsCostUnpriced
-//   TuiViewModels.cs         -> IsCostKnown ? ToUsd(Cost) : UsdCell.Unpriced
-//
-// Two did not, and both are on the Alt+5 token-breakdown panel and the Avalonia
-// "token usage" overlay:
-//
-//   PanelRows.TokenRows       -> StatusBarText.CostToUsd(cost), unconditionally
-//   TokenUsageView.axaml      -> StringFormat='{}${0:F4}' on a bare decimal
-//
-// so on an unpriced model the SAME FRAME showed "$0.0000" in the panel and "—"
-// in the status bar next to it. 11 of the 13 shipped providers have no rates
-// (`ProviderConfig.ParseModel` hands every JSON-served model `Pricing.Unknown`),
-// so this was the normal case, not an edge one.
-//
-// WHY THE ANSWER BELONGS IN THE RENDERER, NOT THE CORE
-// ---------------------------------------------------
-// The core is right and is not changed here. `IsCostUnpriced` is exactly the bit
-// the product needs, and `IsCostUnpriced == true` at `CostUsd == 0` is CORRECT
-// and not a contradiction: a free model and an unpriced one are genuinely
-// indistinguishable from the numbers alone (all four rates zero), so the core
-// answers "unknown" for both rather than risk asserting a false zero. These
-// tests pin that reading so a future "fix" cannot quietly invert the polarity —
-// printing "$0.0000" for an unpriced model is the bug, not the correction.
-//
-// The glyph asserted below is `UsdCell.Unpriced`, the same constant the three
-// already-honest surfaces print, so the panel and the status bar cannot drift
-// apart again.
+// The legacy `PanelRows.TokenRows` string helper was removed with the
+// renderer-neutral token-breakdown panel; these tests pin the live
+// `HarborTokenBreakdownPanel` output against the same polarity rules.
 
-using Harbor.Ui.App.Projection;
-using TUnit.Assertions;
-
+using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.State;
+using TUnit.Assertions;
+using TUnit.Assertions.Extensions;
+
 namespace Harbor.Ui.App.Tests;
 
 /// <summary>
-///     Issue #942: the token-breakdown panel and the token-usage overlay must
-///     print the core's "price unknown" answer instead of a fabricated zero.
+///     Issue #942: the token-breakdown panel and the status bar must print the
+///     core's "price unknown" answer instead of a fabricated zero.
 /// </summary>
 public class CostUnpricedCellTests
 {
-    /// <summary>
-    ///     The money cell is the LAST row that carries a number — the one after
-    ///     the in/out bars and before the totals footnote.
-    /// </summary>
-    private static string TotalRow(IReadOnlyList<string> rows) => rows.First(r => r.StartsWith("total ", StringComparison.Ordinal));
+    private static List<string> TokenPanel(
+        long input,
+        long output,
+        decimal cost,
+        int width,
+        bool isCostUnpriced)
+    {
+        var state = new HarborUiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Cost = new CostSnapshot(input, output, cost, IsCostUnpriced: isCostUnpriced),
+            },
+        };
+
+        return new HarborTokenBreakdownPanel()
+            .BuildRows(new PanelContext(state, width, 24))
+            .Select(row => row.Text)
+            .ToList();
+    }
+
+    /// <summary>The money cell is the row carrying the total tokens and cost.</summary>
+    private static string TotalRow(IReadOnlyList<string> rows) =>
+        rows.First(r => r.StartsWith("total ", StringComparison.Ordinal));
 
     [Test]
-    public async Task TokenRows_WhenUnpriced_PrintsTheEmDashNotAZero()
+    public async Task TokenPanel_WhenUnpriced_PrintsTheEmDashNotAZero()
     {
-        List<string> rows = PanelRows.TokenRows(
+        List<string> rows = TokenPanel(
             input: 1500,
             output: 300,
             cost: 0m,
@@ -73,9 +70,9 @@ public class CostUnpricedCellTests
     }
 
     [Test]
-    public async Task TokenRows_WhenUnpriced_PrintsTheSameGlyphAsTheStatusBar()
+    public async Task TokenPanel_WhenUnpriced_PrintsTheSameGlyphAsTheStatusBar()
     {
-        List<string> rows = PanelRows.TokenRows(1500, 300, 0m, 60, isCostUnpriced: true);
+        List<string> rows = TokenPanel(1500, 300, 0m, 60, isCostUnpriced: true);
 
         // The whole point of the fix: the panel and the status bar are two views
         // of ONE session's money, so they must not answer differently.
@@ -89,49 +86,48 @@ public class CostUnpricedCellTests
     }
 
     [Test]
-    public async Task TokenRows_WhenPriced_StillPrintsTheAmount()
+    public async Task TokenPanel_WhenPriced_StillPrintsTheAmount()
     {
-        List<string> rows = PanelRows.TokenRows(1500, 300, 0.0042m, 60, isCostUnpriced: false);
+        List<string> rows = TokenPanel(1500, 300, 0.0042m, 60, isCostUnpriced: false);
 
         await Assert.That(TotalRow(rows)).Contains("$0.0042")
             .Because("a priced session must keep printing its bill — the fix must not blank every cost");
     }
 
     [Test]
-    public async Task TokenRows_WhenPricedAndZero_PrintsZero()
+    public async Task TokenPanel_WhenPricedAndZero_PrintsZero()
     {
         // A genuinely free model reports IsCostUnpriced = true, so this branch is
         // reachable only for a session that HAS a rate table and has genuinely
         // spent nothing. "$0.0000" is the correct claim there, and the guard
         // must not turn it into a dash.
-        List<string> rows = PanelRows.TokenRows(1500, 300, 0m, 60, isCostUnpriced: false);
+        List<string> rows = TokenPanel(1500, 300, 0m, 60, isCostUnpriced: false);
 
         await Assert.That(TotalRow(rows)).Contains("$0.0000")
             .Because("priced-and-zero is a real measurement; only an UNPRICED zero is a lie");
     }
 
     [Test]
-    public async Task TokenRows_DefaultParameter_BehavesAsPriced()
+    public async Task TokenPanel_WithPricedZero_DoesNotClaimUnpriced()
     {
-        // The new parameter defaults to false so the struct's zero value and every
-        // pre-existing call site keep rendering exactly as they did before the
-        // flag reached this panel (same reasoning as CostSnapshot.IsCostUnpriced).
-        List<string> withDefault = PanelRows.TokenRows(1500, 300, 0.0042m, 60);
-        List<string> explicitFalse = PanelRows.TokenRows(1500, 300, 0.0042m, 60, isCostUnpriced: false);
+        List<string> priced = TokenPanel(1500, 300, 0m, 60, isCostUnpriced: false);
+        List<string> unpriced = TokenPanel(1500, 300, 0m, 60, isCostUnpriced: true);
 
-        await Assert.That(TotalRow(withDefault)).IsEqualTo(TotalRow(explicitFalse))
-            .Because("a defaulted bit must not change a priced session's rendering");
+        await Assert.That(TotalRow(priced)).DoesNotContain("unpriced")
+            .Because("a priced zero is a measurement, not an unknown");
+        await Assert.That(TotalRow(unpriced)).Contains("unpriced")
+            .Because("an unpriced zero is a floor, and the panel says so");
     }
 
     [Test]
-    public async Task TokenRows_WhenUnpriced_StillDrawsTheTokenBars()
+    public async Task TokenPanel_WhenUnpriced_StillDrawsTheTokenBars()
     {
         // The fix must touch the MONEY cell only. The in/out bars are measured
         // token counts — the core always knows those, unpriced or not — so a
         // dash must not bleed into them.
-        List<string> rows = PanelRows.TokenRows(1500, 300, 0m, 60, isCostUnpriced: true);
+        List<string> rows = TokenPanel(1500, 300, 0m, 60, isCostUnpriced: true);
 
-        await Assert.That(rows.Any(r => r.Contains("█"))).IsTrue()
+        await Assert.That(rows.Any(r => r.Contains('█'))).IsTrue()
             .Because("tokens are measured regardless of whether the price is published");
     }
 
