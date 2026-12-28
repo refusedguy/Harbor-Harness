@@ -3,7 +3,6 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Panels;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Commands;
-using Microsoft.Extensions.Logging;
 
 using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Host;
