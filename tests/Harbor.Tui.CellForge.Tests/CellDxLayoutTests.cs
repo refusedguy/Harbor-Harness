@@ -1,0 +1,215 @@
+using System.Text;
+using Harbor.Tui.CellForge.Layout;
+using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Rendering;
+using Harbor.Ui.Framework.Rendering.Input;
+using Harbor.Ui.Framework.Rendering.Widgets;
+using TUnit.Core;
+
+namespace Harbor.Tui.CellForge.Tests;
+
+/// <summary>
+/// CellForge DX layer: CellLayout/CellCard geometry, hit regions, key bindings
+/// and layout caching over the shared ScreenBuffer primitives.
+/// </summary>
+public class CellDxLayoutTests
+{
+    private enum SampleAction : byte
+    {
+        None = 0,
+        Pick,
+        Other,
+    }
+
+    private readonly record struct SampleProps(int Count, string Text);
+
+    private sealed class SampleComponent : CellComponent<SampleProps, SampleAction>
+    {
+        public override CellLayout<SampleAction> Build(in SampleProps props, int width)
+        {
+            var card = new CellCard<SampleAction>(width);
+            card.Text(props.Text, ChatPalette.Dim);
+            card.ButtonRow(
+                [new CellButton<SampleAction>("p", "pick", SampleAction.Pick)],
+                ChatPalette.Dim);
+            for (int i = 0; i < props.Count; i++)
+            {
+                card.Text("row" + i, ChatPalette.Dim);
+            }
+
+            return card.Build();
+        }
+    }
+
+    private sealed class RoleResolver(int role, CellStyle style) : ICellStyleResolver
+    {
+        public CellStyle Resolve(int styleRole, in CellStyle baseStyle) =>
+            styleRole == role ? style : baseStyle;
+    }
+
+    [Test]
+    public async Task CellCard_WrapsText_TruncatesAndCommitsRowsAndShapes()
+    {
+        var card = new CellCard<SampleAction>(12);
+        card.Text("hello world", ChatPalette.Dim);          // truncated to 12: "hello world"
+        card.Wrapped("alpha beta gamma", 6, ChatPalette.ToolArgs, x: 2);
+        card.Input("reason: ", "abc", ChatPalette.Warning);
+        card.Separator(ChatPalette.Dim);
+        card.Rail(new Rune('|'), ChatPalette.Dim, height: 2, x: 11);
+
+        CellLayout<SampleAction> layout = card.Build();
+
+        await Assert.That(card.Width).IsEqualTo(12);
+        await Assert.That(layout.Width).IsEqualTo(12);
+        await Assert.That(layout.Height).IsEqualTo(1 + 3 + 1 + 1);
+        await Assert.That(layout.Spans[0].Text).IsEqualTo("hello world");
+        await Assert.That(layout.Spans[0].X).IsEqualTo(0);
+        await Assert.That(layout.Spans[1].X).IsEqualTo(2);
+        await Assert.That(layout.Spans[1].Text).IsEqualTo("alpha");
+        await Assert.That(layout.Spans[2].Text).IsEqualTo("beta");
+        await Assert.That(layout.Spans[3].Text).IsEqualTo("gamma");
+
+        bool sawInput = false;
+        for (int i = 0; i < layout.Spans.Count; i++)
+        {
+            if (layout.Spans[i].Text == "reason: abc_")
+            {
+                sawInput = true;
+            }
+        }
+
+        await Assert.That(sawInput).IsTrue();
+        await Assert.That(layout.Rails.Count).IsEqualTo(2);
+        await Assert.That(layout.Rails[0].Width).IsEqualTo(12);
+        await Assert.That(layout.Rails[0].Height).IsEqualTo(1);
+        await Assert.That(layout.Rails[1].X).IsEqualTo(11);
+        await Assert.That(layout.Rails[1].Height).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task CellLayout_Paint_ClipsToTarget_AndResolvesStyleRoles()
+    {
+        var card = new CellCard<SampleAction>(10);
+        card.Text("abcdefghij", ChatPalette.Dim, styleRole: 7);
+
+        CellLayout<SampleAction> layout = card.Build();
+        var buffer = TestRender.Buffer(10, 2);
+        layout.Paint(buffer, new Rect(0, 0, 4, 1), new RoleResolver(7, ChatPalette.Warning));
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("abcd");
+        await Assert.That(art).DoesNotContain("abcde");
+        await Assert.That(buffer.Get(0, 0).Style == ChatPalette.Warning).IsTrue();
+    }
+
+    [Test]
+    public async Task CellCard_ButtonRow_RegistersHitRegionsForEveryButton()
+    {
+        var card = new CellCard<SampleAction>(60);
+        card.ButtonRow(
+            [
+                new CellButton<SampleAction>("y", "approve", SampleAction.Pick),
+                new CellButton<SampleAction>("n", "deny", SampleAction.Other),
+            ],
+            ChatPalette.Dim);
+
+        CellLayout<SampleAction> layout = card.Build();
+        await Assert.That(layout.Spans[0].Text).IsEqualTo("[y] approve   [n] deny");
+        await Assert.That(layout.HitRegions.Count).IsEqualTo(2);
+
+        CellHitRegion<SampleAction> first = layout.HitRegions[0];
+        CellHitRegion<SampleAction> second = layout.HitRegions[1];
+        await Assert.That(layout.TryHit(first.Bounds.X, first.Bounds.Y, out SampleAction firstAction)).IsTrue();
+        await Assert.That(firstAction).IsEqualTo(SampleAction.Pick);
+        await Assert.That(layout.TryHit(second.Bounds.X + second.Bounds.Width - 1, second.Bounds.Y, out SampleAction secondAction)).IsTrue();
+        await Assert.That(secondAction).IsEqualTo(SampleAction.Other);
+        await Assert.That(layout.TryHit(second.Bounds.X, second.Bounds.Y + 1, out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task CellCard_Custom_ReceivesClippedCanvasAtLayoutOrigin()
+    {
+        var card = new CellCard<SampleAction>(6);
+        card.Custom(canvas =>
+        {
+            canvas.SetText(0, 0, "custom", ChatPalette.Dim);
+            canvas.SetRune(5, 0, new Rune('*'), ChatPalette.Dim);
+            canvas.Fill(0, 1, 3, 1, ChatPalette.Warning);
+        }, rows: 2);
+
+        CellLayout<SampleAction> layout = card.Build();
+        var buffer = TestRender.Buffer(8, 3);
+        layout.Paint(buffer, new Rect(1, 1, 6, 2));
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("custom");
+        await Assert.That(buffer.Get(6, 1).Rune).IsEqualTo('*');
+        await Assert.That(buffer.Get(1, 2).Style == ChatPalette.Warning).IsTrue();
+    }
+
+    [Test]
+    public async Task KeyBindings_RoutesGestures_AndDerivesHintRows()
+    {
+        var keys = new KeyBindings<SampleAction>();
+        keys.Bind(KeyGesture.ForChar('Y'), SampleAction.Pick, "y", "approve");
+        keys.Bind(KeyGesture.ForChar('N'), SampleAction.Other, "n", "deny");
+        keys.Bind(KeyGesture.ForKey(KeyCode.Enter), SampleAction.Pick);
+        keys.Bind(KeyGesture.ForChar('Y'), SampleAction.Other, "y", "approve");
+
+        await Assert.That(keys.Count).IsEqualTo(3);
+        await Assert.That(keys.Entries.Count).IsEqualTo(3);
+        await Assert.That(keys.HintLine()).IsEqualTo("[y] approve   [n] deny");
+
+        CellButton<SampleAction>[] buttons = keys.HintButtons();
+        await Assert.That(buttons.Length).IsEqualTo(2);
+        await Assert.That(buttons[0].Action).IsEqualTo(SampleAction.Other);
+
+        KeyEvent y = KeyEvent.Char(new Rune('Y'));
+        await Assert.That(keys.TryRoute(y, out SampleAction routed)).IsTrue();
+        await Assert.That(routed).IsEqualTo(SampleAction.Other);
+        await Assert.That(keys.TryRoute(KeyEvent.Simple(KeyCode.Enter), out SampleAction enter)).IsTrue();
+        await Assert.That(enter).IsEqualTo(SampleAction.Pick);
+
+        var release = new KeyEvent(
+            KeyCode.Char,
+            new Rune('Y'),
+            KeyModifiers.None,
+            KeyEventType.Release,
+            isKittyEncoded: false);
+        await Assert.That(keys.TryRoute(release, out _)).IsFalse();
+        await Assert.That(keys.TryRoute(KeyEvent.Char(new Rune('Y'), KeyModifiers.Ctrl), out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task CellComponent_CachesLayoutByPropsAndWidth()
+    {
+        var component = new SampleComponent();
+        var props = new SampleProps(2, "title");
+
+        CellLayout<SampleAction> first = component.Layout(props, 20);
+        CellLayout<SampleAction> second = component.Layout(props, 20);
+        await Assert.That(ReferenceEquals(first, second)).IsTrue();
+        await Assert.That(component.LayoutBuilds).IsEqualTo(1);
+        await Assert.That(component.MeasureHeight(props, 20)).IsEqualTo(first.Height);
+
+        _ = component.Layout(props, 30);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(2);
+
+        _ = component.Layout(props with { Count = 3 }, 30);
+        await Assert.That(component.LayoutBuilds).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task ApprovalGateView_RepaintReusesLayout_UntilStateChanges()
+    {
+        var gate = new ApprovalGateView("bash", "rm -rf build/");
+        var buffer = TestRender.Buffer(40, 4);
+        gate.Paint(TestRender.Ctx(buffer));
+        gate.Paint(TestRender.Ctx(buffer));
+        await Assert.That(gate.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = gate.BeginReasonEntry();
+        gate.Paint(TestRender.Ctx(buffer));
+        await Assert.That(gate.LayoutBuildsForTests).IsEqualTo(2);
+    }
+}
