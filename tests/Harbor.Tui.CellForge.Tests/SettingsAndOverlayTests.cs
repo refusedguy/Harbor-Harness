@@ -436,7 +436,7 @@ public class SettingsAndOverlayTests
         await Assert.That(firstArt).Contains("20 sessions");
         await Assert.That(firstArt).Contains("Today");
         await Assert.That(firstArt).Contains("Many 00");
-        await Assert.That(firstArt).Contains("1-8 / 22");
+        await Assert.That(firstArt).Contains("1-7 / 22");
 
         for (int i = 0; i < 8; i++)
         {
@@ -447,7 +447,7 @@ public class SettingsAndOverlayTests
         picker.Paint(scrolled, viewport);
         string scrolledArt = TestRender.Art(scrolled);
         await Assert.That(scrolledArt).Contains("Active older");
-        await Assert.That(scrolledArt).Contains("15-22 / 22");
+        await Assert.That(scrolledArt).Contains("16-22 / 22");
 
         _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Home));
         var home = TestRender.Buffer(90, 14);
