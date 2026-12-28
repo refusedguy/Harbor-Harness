@@ -32,6 +32,7 @@ public static class ChatPalette
             _tool = Project(theme.Tool);
             _systemToken = Project(theme.System);
             _text = Project(theme.Text);
+            _user = Project(theme.User);
             _muted = Project(theme.Muted);
             _bg = Project(theme.Background);
             _panel = Project(theme.Panel);
@@ -42,7 +43,12 @@ public static class ChatPalette
             bool lightSurface = Accessibility.RelativeLuminance(theme.Background) >= 0.5;
 
             UserPrefixStyle = new CellStyle(_accent, attrs: StyleAttr.Bold);
-            UserTextStyle = new CellStyle(attrs: StyleAttr.Bold);
+            // Light terminals may keep a white default foreground even when
+            // Harbor switches the background, so body copy names the token.
+            UserTextStyle = lightSurface
+                ? new CellStyle(_user, attrs: StyleAttr.Bold)
+                : new CellStyle(attrs: StyleAttr.Bold);
+            BodyTextStyle = lightSurface ? new CellStyle(_text) : CellStyle.Plain;
             // SGR dim over the terminal default foreground is not guaranteed
             // readable on light terminals; light themes use the AA-checked
             // Muted token explicitly, while dark goldens keep the SGR dim.
@@ -63,11 +69,11 @@ public static class ChatPalette
 
         private static PackedColor Project(RgbColor c) => TerminalColorOutput.Project(c, TerminalColorPalette.ColorMode);
 
-        public readonly PackedColor _accent, _success, _warning, _error, _tool, _systemToken, _text, _muted;
+        public readonly PackedColor _accent, _success, _warning, _error, _tool, _systemToken, _text, _user, _muted;
         public readonly PackedColor _bg, _panel, _surface, _surface2, _border;
 
         // Semantic cell styles (HDS v1 §1.3/§4.2 role map)
-        public readonly CellStyle UserPrefixStyle, UserTextStyle, SystemStyle, ToolNameStyle, ToolArgsStyle;
+        public readonly CellStyle UserPrefixStyle, UserTextStyle, BodyTextStyle, SystemStyle, ToolNameStyle, ToolArgsStyle;
         public readonly CellStyle ToolRunningStyle, ToolOkStyle, ToolErrorStyle, ToolBodyStyle;
         public readonly CellStyle ToolPillRunningStyle, ToolPillOkStyle, ToolPillErrorStyle, DimStyle;
     }
@@ -153,8 +159,11 @@ public static class ChatPalette
     /// <summary>User prompt prefix — accent + bold.</summary>
     public static CellStyle UserPrefix => C.UserPrefixStyle;
 
-    /// <summary>User message body — bold default foreground.</summary>
+    /// <summary>User message body — bold foreground; explicit on light themes.</summary>
     public static CellStyle UserText => C.UserTextStyle;
+
+    /// <summary>Default body copy — terminal foreground on dark themes, explicit Text token on light.</summary>
+    public static CellStyle BodyText => C.BodyTextStyle;
 
     /// <summary>System notices — muted, dim italic.</summary>
     public static CellStyle System => C.SystemStyle;

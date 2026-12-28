@@ -613,16 +613,16 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
     internal static CellStyle StyleFor(MdStyle style) => style switch
     {
-        MdStyle.Bold => new CellStyle(attrs: StyleAttr.Bold),
-        MdStyle.Italic => new CellStyle(attrs: StyleAttr.Italic),
-        MdStyle.BoldItalic => new CellStyle(attrs: StyleAttr.Bold | StyleAttr.Italic),
+        MdStyle.Bold => new CellStyle(ChatPalette.BodyText.Fg, attrs: StyleAttr.Bold),
+        MdStyle.Italic => new CellStyle(ChatPalette.BodyText.Fg, attrs: StyleAttr.Italic),
+        MdStyle.BoldItalic => new CellStyle(ChatPalette.BodyText.Fg, attrs: StyleAttr.Bold | StyleAttr.Italic),
         MdStyle.Heading => new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold | StyleAttr.Underline),
         MdStyle.Heading2 => new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold),
         MdStyle.Heading3 => new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold),
         MdStyle.Code => new CellStyle(ChatPalette.Tool, ChatPalette.Surface2),
         MdStyle.Fence => ChatPalette.Dim,
         MdStyle.Bullet => new CellStyle(ChatPalette.Accent),
-        _ => CellStyle.Plain,
+        _ => ChatPalette.BodyText,
     };
 
     /// <summary>

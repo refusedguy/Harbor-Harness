@@ -1298,16 +1298,16 @@ internal static class UiDebugGallery
             ]));
 
         Add(list, "overlay-dialog-select", "overlays", "Select dialog",
-            "Select dialog with real options, a highlighted selection row and OK/Cancel buttons.",
+            "Deployment target selector with labeled environments, a highlighted selection row and OK/Cancel buttons.",
             ["overlay:dialog", "dialog:select", "state:modal", "shell:left", "size:140x40"],
             Make(shell: "left", steps:
             [
                 History(),
                 new UiDebugStep(
                     "opendialog",
-                    Title: "Pick target",
-                    Message: "Choose an environment:",
-                    Options: ["local", "staging", "production"]),
+                    Title: "Select target environment",
+                    Message: "Where should the next session run? Choose a target:",
+                    Options: ["local · this machine", "staging · staging.example", "production · prod.example"]),
                 Frame(),
             ]));
 

@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Text;
+using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Brand;
+using Harbor.Ui.Framework.Projection;
 
 namespace Harbor.Tui.CellForge.Mascot;
 
@@ -36,9 +38,26 @@ internal sealed class MascotSurface
         MascotArtStyle artStyle = MascotArtStyles.Default)
     {
         MascotColorMode mode = colorMode ?? MascotEnvironment.DetectColorMode();
-        _engine = new MascotEngine(candidate, 28, 9, mode, reducedMotion, artStyle) { HideWater = true, SuppressParticles = true };
+        _engine = new MascotEngine(candidate, 28, 9, mode, reducedMotion, artStyle)
+        {
+            HideWater = true,
+            SuppressParticles = true,
+            OutlineRgb = ResolveOutlineRgb(),
+        };
         _images = images;
         _kittyMode = kittyMode;
+    }
+
+    private static uint ResolveOutlineRgb()
+    {
+        HarborTheme theme = TerminalColorPalette.Current;
+        if (Accessibility.RelativeLuminance(theme.Background) < 0.5)
+        {
+            return 0;
+        }
+
+        RgbColor text = theme.Text;
+        return ((uint)text.R << 16) | ((uint)text.G << 8) | text.B;
     }
 
     public MascotEngine Engine => _engine;
@@ -159,6 +178,8 @@ internal sealed class MascotSurface
         {
             _engine.ArtStyle = style;
         }
+
+        _engine.OutlineRgb = ResolveOutlineRgb();
 
         if (_engine.Cols != cols || _engine.Rows != rows)
         {

@@ -361,7 +361,7 @@ public class SessionPickerOverlayTests
         ]);
         _ = Paint(picker, 100, 24);
         Rect box = picker.ComputeBox(new Rect(0, 0, 100, 24));
-        await Assert.That(picker.TryHandleMouse(box.X + 8, box.Y + 5)).IsTrue();
+        await Assert.That(picker.TryHandleMouse(box.X + 8, box.Y + 6)).IsTrue();
         await Assert.That(picker.State.SelectedIndex).IsEqualTo(1);
     }
 }

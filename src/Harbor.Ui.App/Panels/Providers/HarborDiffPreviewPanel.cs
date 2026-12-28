@@ -200,7 +200,7 @@ public sealed class HarborDiffPreviewPanel : PanelProviderBase
 
             for (int i = start; i < end; i++)
             {
-                rows.Add(new PanelLine(body[i].Text, ClassifyDiffLine(body[i].Text)));
+                rows.Add(new PanelLine(body[i].Text, body[i].Kind));
             }
 
             if (end < body.Count)
@@ -225,8 +225,7 @@ public sealed class HarborDiffPreviewPanel : PanelProviderBase
         int shown = 0;
         for (int i = 0; i < body.Count && shown < MaxBodyRows; i++)
         {
-            rows.Add(new PanelLine("  " + body[i].Text,
-                shown == 0 && body[i].Kind == PanelLineKind.Error ? PanelLineKind.Error : PanelLineKind.Muted));
+            rows.Add(new PanelLine("  " + body[i].Text, body[i].Kind));
             shown++;
         }
 
@@ -294,15 +293,6 @@ public sealed class HarborDiffPreviewPanel : PanelProviderBase
         }
 
         return body;
-    }
-
-    private static PanelLineKind ClassifyDiffLine(string line)
-    {
-        string trimmed = line.TrimStart();
-        if (trimmed.StartsWith('+')) return PanelLineKind.Success;
-        if (trimmed.StartsWith('-')) return PanelLineKind.Error;
-        if (trimmed.StartsWith("@@")) return PanelLineKind.Label;
-        return PanelLineKind.Value;
     }
 
     private static string ShortenPath(string path, int max)

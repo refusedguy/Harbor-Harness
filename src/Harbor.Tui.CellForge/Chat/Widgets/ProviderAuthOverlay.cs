@@ -51,6 +51,8 @@ public sealed class ProviderAuthOverlay
     private Rect _cancelHit;
     private Rect _confirmReplaceHit;
     private Rect _confirmRemoveHit;
+    private Rect _addProviderHit;
+    private bool _showAddProvider;
 
     /// <summary>Creates the provider auth modal over the shared app controller.</summary>
     public ProviderAuthOverlay(ProviderAuthController controller)
@@ -86,12 +88,14 @@ public sealed class ProviderAuthOverlay
     {
         ArgumentNullException.ThrowIfNull(providers);
         _listScroll = 0;
+        _showAddProvider = false;
         _controller.Show(providers, initialProviderId);
     }
 
     /// <summary>Closes the modal and clears transient key state.</summary>
     public void Hide()
     {
+        _showAddProvider = false;
         _controller.Hide();
     }
 
@@ -106,6 +110,12 @@ public sealed class ProviderAuthOverlay
         if (IsCtrlO(key))
         {
             TryOpenKeyPage();
+            return true;
+        }
+
+        if (IsCtrlA(key))
+        {
+            _showAddProvider = true;
             return true;
         }
 
@@ -192,6 +202,7 @@ public sealed class ProviderAuthOverlay
         {
             if (_providerHits[i].Rect.Contains(column, row))
             {
+                _showAddProvider = false;
                 _controller.SetFocus(ProviderAuthFocusTarget.ProviderList);
                 _controller.SelectFiltered(_providerHits[i].ProviderIndex, focusKeyField: true, clearKey: true);
                 return true;
@@ -200,7 +211,14 @@ public sealed class ProviderAuthOverlay
 
         if (_searchHit.Contains(column, row))
         {
+            _showAddProvider = false;
             _controller.SetFocus(ProviderAuthFocusTarget.ProviderList);
+            return true;
+        }
+
+        if (_addProviderHit.Contains(column, row))
+        {
+            _showAddProvider = true;
             return true;
         }
 
@@ -355,6 +373,7 @@ public sealed class ProviderAuthOverlay
         _cancelHit = default;
         _confirmReplaceHit = default;
         _confirmRemoveHit = default;
+        _addProviderHit = default;
 
         int contentX = box.X + Padding + 1;
         int contentY = box.Y + Padding;
@@ -407,7 +426,8 @@ public sealed class ProviderAuthOverlay
         buffer.SetText(contentX, contentY + 2, new string('─', listWidth), PanelChrome.BorderStyle);
 
         int listTop = contentY + 3;
-        int listRows = Math.Max(0, contentBottom - listTop + 1);
+        int addRow = contentBottom;
+        int listRows = Math.Max(0, addRow - listTop);
         int selectedIndex = State.SelectedIndex;
         if (listRows <= 0 || filteredCount == 0)
         {
@@ -416,6 +436,7 @@ public sealed class ProviderAuthOverlay
                 buffer.SetText(contentX, listTop, PanelChrome.FitOverlayText("No matches", listWidth), MutedStyle);
             }
 
+            PaintAddProviderRow(buffer, contentX, addRow, listWidth);
             return;
         }
 
@@ -452,10 +473,33 @@ public sealed class ProviderAuthOverlay
 
             _providerHits.Add((new Rect(contentX, listTop + painted, listWidth, 1), i));
         }
+
+        PaintAddProviderRow(buffer, contentX, addRow, listWidth);
+    }
+
+    private void PaintAddProviderRow(ScreenBuffer buffer, int x, int y, int width)
+    {
+        if (y < 0 || width <= 0)
+        {
+            return;
+        }
+
+        string label = _showAddProvider ? "▸ + Add provider…" : "  + Add provider…";
+        CellStyle style = _showAddProvider
+            ? PanelChrome.FocusRingStyle
+            : new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        buffer.SetText(x, y, PanelChrome.FitOverlayText(label, width), style);
+        _addProviderHit = new Rect(x, y, width, 1);
     }
 
     private void PaintForm(ScreenBuffer buffer, int x, int contentY, int contentBottom, int width)
     {
+        if (_showAddProvider)
+        {
+            PaintAddProviderGuide(buffer, x, contentY, contentBottom, width);
+            return;
+        }
+
         ProviderAuthProvider? selected = State.SelectedProvider;
         if (selected is null)
         {
@@ -535,7 +579,55 @@ public sealed class ProviderAuthOverlay
             buffer.SetText(x, rowY + 1, PanelChrome.FitOverlayText(notice, width), MutedStyle);
         }
 
-        PaintFooter(buffer, x, contentBottom, width, "Tab actions · Enter open · Esc close · endpoint via host:port config");
+        PaintFooter(buffer, x, contentBottom, width, "Ctrl+A add provider · Tab actions · Enter open · Esc close");
+    }
+
+    private void PaintAddProviderGuide(ScreenBuffer buffer, int x, int y, int contentBottom, int width)
+    {
+        buffer.SetText(x, y, PanelChrome.FitOverlayText("Add a custom provider", width),
+            new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold));
+        buffer.SetText(x, y + 1, PanelChrome.FitOverlayText(
+            "Create a provider JSON file and reopen /providers:",
+            width), MutedStyle);
+        buffer.SetText(x, y + 2, PanelChrome.FitOverlayText("~/.harbor/providers/<id>.json", width),
+            new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
+
+        string[] template =
+        [
+            "{",
+            "  \"id\": \"my-endpoint\",",
+            "  \"displayName\": \"My endpoint\",",
+            "  \"description\": \"OpenAI-compatible server\",",
+            "  \"baseUrl\": \"http://127.0.0.1:8000/v1\",",
+            "  \"apiType\": \"openai-compatible\",",
+            "  \"defaultModel\": \"model-name\",",
+            "  \"authType\": \"none\",",
+            "  \"authEnvVar\": null,",
+            "  \"setupHint\": \"http://127.0.0.1:8000\"",
+            "}",
+        ];
+
+        int row = y + 4;
+        for (int i = 0; i < template.Length && row < contentBottom; i++, row++)
+        {
+            buffer.SetText(x, row, PanelChrome.FitOverlayText(template[i], width), ChatPalette.ToolArgs);
+        }
+
+        if (row < contentBottom)
+        {
+            buffer.SetText(x, row, PanelChrome.FitOverlayText(
+                "Use authType \"none\" for local servers; set authEnvVar for API keys.",
+                width), MutedStyle);
+        }
+
+        if (row + 1 < contentBottom)
+        {
+            buffer.SetText(x, row + 1, PanelChrome.FitOverlayText(
+                "Style guide: every field matches the bundled providers/*.json files.",
+                width), MutedStyle);
+        }
+
+        PaintFooter(buffer, x, contentBottom, width, "Esc back · Ctrl+A toggle add provider");
     }
 
     private void PaintEntry(ScreenBuffer buffer, ProviderAuthProvider selected, int x, int y, int contentBottom, int width)
@@ -789,8 +881,20 @@ public sealed class ProviderAuthOverlay
         buffer.SetText(x, contentBottom, PanelChrome.FitOverlayText(hints, width), MutedStyle);
     }
 
+    private static bool IsCtrlA(in KeyEvent key) =>
+        key.Key == KeyCode.Char
+        && (key.Modifiers & KeyModifiers.Ctrl) != 0
+        && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0
+        && char.ToLowerInvariant((char)key.Character.Value) == 'a';
+
     private void HandleEscape()
     {
+        if (_showAddProvider)
+        {
+            _showAddProvider = false;
+            return;
+        }
+
         if (State.State == ProviderAuthState.Error)
         {
             _controller.CancelError();

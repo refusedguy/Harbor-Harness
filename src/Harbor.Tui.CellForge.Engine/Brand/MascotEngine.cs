@@ -612,6 +612,9 @@ public sealed class MascotEngine
         }
     }
 
+    /// <summary>Optional theme outline RGB (0 keeps the style profile default).</summary>
+    public uint OutlineRgb { get; set; }
+
     internal MascotRenderInput BuildRenderInput() => new()
     {
         Candidate = _candidate,
@@ -633,6 +636,7 @@ public sealed class MascotEngine
         SuppressMicroTags = _suppressCellMicroTags,
         HideWater = _hideWater,
         SuppressParticles = _suppressParticles,
+        OutlineRgb = OutlineRgb,
     };
 
     private bool RenderCurrent()
