@@ -131,6 +131,8 @@ public class HeadlessAdapterProofTests
         };
         using var host = new HarborClientHost(client);
         await host.Connection.ConnectWithRetryAsync();
+        using var bus = host.Subscribe((evt, ct) => ValueTask.CompletedTask);
+        await WaitUntilAsync(() => client.Calls.Contains("subscribe:null", StringComparer.Ordinal), "event stream subscribed");
         client.Emit(new HarborEvent.InteractionRequested(
             InteractionRequest.ForApproval("s1", "ap9", "write", "x", "{}", [], "inv9", 2)));
         await WaitUntilAsync(
