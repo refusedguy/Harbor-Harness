@@ -1,3 +1,4 @@
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -28,10 +29,11 @@ public sealed class TabContextMenu
     /// <summary>Fixed menu height in rows (border plus three actions).</summary>
     public const int MenuHeight = 5;
 
-    private static readonly string[] Labels = ["Close", "Close others", "Close all"];
-
+    private readonly TabContextMenuComponent _component = new();
     private int _anchorCol;
     private int _anchorRow;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>True while the menu is shown.</summary>
     public bool Visible { get; private set; }
@@ -98,37 +100,33 @@ public sealed class TabContextMenu
         }
 
         PanelChrome.PaintBorderBox(buffer, box);
-        int innerX = box.X + 2;
-        int innerW = Math.Max(0, box.Width - 4);
-        for (int i = 0; i < Labels.Length && box.Y + 1 + i < box.Bottom - 1; i++)
-        {
-            bool selected = i == SelectedIndex;
-            string text = (selected ? "› " : "  ") + Labels[i];
-            CellStyle style = selected ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
-            buffer.SetText(innerX, box.Y + 1 + i, PanelChrome.FitOverlayText(text, innerW), style);
-        }
+        CellLayout<TabContextMenuRowAction> layout = _component.Layout(
+            new TabContextMenuProps(SelectedIndex, box.Height),
+            box.Width);
+        layout.Paint(buffer, box);
     }
 
     /// <summary>Routes one key while the menu owns focus; returns a chosen action or null.</summary>
     public TabContextAction? HandleKey(in KeyEvent key)
     {
-        if (!Visible || key.EventType == KeyEventType.Release)
+        if (!Visible || !TabContextMenuComponent.TryRoute(in key, out TabContextMenuCommand command))
         {
             return null;
         }
 
-        switch (key.Key)
+        int count = TabContextMenuComponent.RowLabels.Length;
+        switch (command)
         {
-            case KeyCode.Escape:
+            case TabContextMenuCommand.Dismiss:
                 Hide();
                 return null;
-            case KeyCode.Up:
-                SelectedIndex = (SelectedIndex + Labels.Length - 1) % Labels.Length;
+            case TabContextMenuCommand.Previous:
+                SelectedIndex = (SelectedIndex + count - 1) % count;
                 return null;
-            case KeyCode.Down:
-                SelectedIndex = (SelectedIndex + 1) % Labels.Length;
+            case TabContextMenuCommand.Next:
+                SelectedIndex = (SelectedIndex + 1) % count;
                 return null;
-            case KeyCode.Enter:
+            case TabContextMenuCommand.Activate:
                 var action = (TabContextAction)SelectedIndex;
                 Hide();
                 return action;
@@ -150,12 +148,20 @@ public sealed class TabContextMenu
 
         Rect box = ComputeBox(viewport);
         TabContextAction? action = null;
-        if (box.Width > 0 && box.Height > 0 && box.Contains(column, row))
+        if (box.Width > 0 && box.Height > 0)
         {
-            int index = row - (box.Y + 1);
-            if (index >= 0 && index < Labels.Length)
+            CellLayout<TabContextMenuRowAction> layout = _component.Layout(
+                new TabContextMenuProps(SelectedIndex, box.Height),
+                box.Width);
+            if (layout.TryHit(column - box.X, row - box.Y, out TabContextMenuRowAction hit))
             {
-                action = (TabContextAction)index;
+                action = hit switch
+                {
+                    TabContextMenuRowAction.Close => TabContextAction.Close,
+                    TabContextMenuRowAction.CloseOthers => TabContextAction.CloseOthers,
+                    TabContextMenuRowAction.CloseAll => TabContextAction.CloseAll,
+                    _ => null,
+                };
             }
         }
 
