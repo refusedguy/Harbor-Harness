@@ -129,7 +129,9 @@ internal sealed class CliReplHostPortsFactory(
     IHarborSessionClient? sessionClient,
     Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnosticsPanel,
     UpdateService? updateService,
-    bool isAttach)
+    bool isAttach,
+    Func<bool>? agentRunningProbe = null,
+    Action<Session, AgentDefinition>? legacyAgentBind = null)
 {
     public ReplHostPorts Create()
     {
@@ -162,7 +164,9 @@ internal sealed class CliReplHostPortsFactory(
             SessionClient: sessionClient,
             DiagnosticsPanel: diagnosticsPanel,
             IsAttach: isAttach,
-            StarNagCardFactory: StarNagFileStore.CreateCard);
+            StarNagCardFactory: StarNagFileStore.CreateCard,
+            AgentRunningProbe: agentRunningProbe,
+            LegacyAgentBind: legacyAgentBind);
     }
 
     private sealed class ConfigPort(IConfigStore store) : IReplConfigPort
