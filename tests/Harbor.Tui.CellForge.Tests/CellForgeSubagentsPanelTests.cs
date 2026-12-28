@@ -4,6 +4,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ipc;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Ui.App.Navigation;
 using Harbor.Ui.App.Panels;
@@ -255,6 +256,37 @@ public class HarborSubagentsPanelTests
         await Assert.That(text).Contains("▌ task(explore): dig  explore  working");
         await Assert.That(store.Appends).IsEqualTo(0);
         await Assert.That(store.Updates).IsEqualTo(0);
+    }
+
+    private sealed class UnsupportedPanelData : IPanelDataGateway
+    {
+        public int InFlightCount => 0;
+
+        public Task<Result<PanelDataResult>> QueryPanelDataAsync(PanelDataQuery query, CancellationToken ct = default) =>
+            HarborClientErrors.UnsupportedAsync<PanelDataResult>(nameof(QueryPanelDataAsync));
+
+        public void RequestFileTree(string panelId, string directory, HarborUiStore? store)
+        {
+        }
+
+        public void CancelPanelLoad(string panelId)
+        {
+        }
+    }
+
+    [Test]
+    public async Task Build_FallsBackToSessionStore_WhenPanelDataRoleUnsupported()
+    {
+        var stored = Sess("sub1", "task(explore): dig", "parent", SessionKind.Subagent, SessionStatus.Done, Now);
+        var store = new RecordingStore(new[] { stored });
+        var services = new PanelServices { SessionStore = store, PanelData = new UnsupportedPanelData() };
+        var panel = new HarborSubagentsPanel();
+
+        string text = Joined(panel.Build(Ctx(WidgetFixtures.StateWithActive("parent"), services)));
+
+        await Assert.That(text).Contains("Subagents (1)");
+        await Assert.That(text).Contains("task(explore): dig");
+        await Assert.That(text).DoesNotContain("UNSUPPORTED");
     }
 
     [Test]

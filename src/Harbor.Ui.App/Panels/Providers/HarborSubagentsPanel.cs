@@ -287,22 +287,29 @@ public sealed class HarborSubagentsPanel : PanelProviderBase
         }, TaskScheduler.Default);
     }
 
-    private static Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(PanelContext ctx, ISessionStore? store)
+    private static async Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(PanelContext ctx, ISessionStore? store)
     {
         if (ctx.Deps.SessionClient is { } client)
         {
-            return client.ListSessionsAsync();
-        }
-
-        if (ctx.Deps.PanelData is { } panelData)
-        {
-            return ListViaPanelDataAsync(panelData, ctx.State.Chat.ActiveSessionId?.Value);
+            return await client.ListSessionsAsync().ConfigureAwait(false);
         }
 
         store ??= ctx.Deps.SessionStore;
+        if (ctx.Deps.PanelData is { } panelData)
+        {
+            Result<IReadOnlyList<Session>> viaData =
+                await ListViaPanelDataAsync(panelData, ctx.State.Chat.ActiveSessionId?.Value).ConfigureAwait(false);
+            if (viaData.IsSuccess
+                || store is null
+                || !viaData.Error.Contains("UNSUPPORTED", StringComparison.OrdinalIgnoreCase))
+            {
+                return viaData;
+            }
+        }
+
         return store is not null
-            ? store.ListAsync()
-            : Task.FromResult(Result.Failure<IReadOnlyList<Session>>("session store unavailable"));
+            ? await store.ListAsync().ConfigureAwait(false)
+            : Result.Failure<IReadOnlyList<Session>>("session store unavailable");
     }
 
     private static async Task<Result<IReadOnlyList<Session>>> ListViaPanelDataAsync(
