@@ -10,7 +10,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public sealed class CompactionPillBlock : IChatBlock
 {
-    private static readonly CellStyle PillStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
+    private static CellStyle PillStyle => new(ChatPalette.Accent, attrs: StyleAttr.Bold);
 
     /// <summary>Creates a pill from the before/after context occupancy.</summary>
     public CompactionPillBlock(int tokensBefore, int tokensAfter)

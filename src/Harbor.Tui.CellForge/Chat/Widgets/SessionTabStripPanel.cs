@@ -87,18 +87,18 @@ public sealed class SessionTabStripPanel : Panel
     /// <summary>Focused-tab underline.</summary>
     private const char UnderlineGlyph = '▁';
 
-    private static readonly CellStyle ActiveStyle = new(attrs: StyleAttr.Reverse);
-    private static readonly CellStyle InactiveTitleStyle = ChatPalette.Dim;
+    private static CellStyle ActiveStyle => new(attrs: StyleAttr.Reverse);
+    private static CellStyle InactiveTitleStyle => ChatPalette.Dim;
     // Tab title priority (ordinary inactive → active) lives in StylePriority.
-    private static readonly StyleCatalog TitleCatalog = new(InactiveTitleStyle, Active: ActiveStyle);
-    private static readonly CellStyle PinnedStyle = new(ChatPalette.Accent);
-    private static readonly CellStyle DirtyStyle = new(ChatPalette.Warning);
-    private static readonly CellStyle ErrorMarkerStyle = new(ChatPalette.Error);
-    private static readonly CellStyle OverflowStyle = ChatPalette.Dim;
-    private static readonly CellStyle CloseStyle = new(ChatPalette.Muted);
-    private static readonly CellStyle HoverTitleStyle = new(ChatPalette.Text);
-    private static readonly CellStyle HoverCloseStyle = new(ChatPalette.Error, attrs: StyleAttr.Bold);
-    private static readonly CellStyle HoverNewSessionStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
+    private static StyleCatalog TitleCatalog => new(InactiveTitleStyle, Active: ActiveStyle);
+    private static CellStyle PinnedStyle => new(ChatPalette.Accent);
+    private static CellStyle DirtyStyle => new(ChatPalette.Warning);
+    private static CellStyle ErrorMarkerStyle => new(ChatPalette.Error);
+    private static CellStyle OverflowStyle => ChatPalette.Dim;
+    private static CellStyle CloseStyle => new(ChatPalette.Muted);
+    private static CellStyle HoverTitleStyle => new(ChatPalette.Text);
+    private static CellStyle HoverCloseStyle => new(ChatPalette.Error, attrs: StyleAttr.Bold);
+    private static CellStyle HoverNewSessionStyle => new(ChatPalette.Accent, attrs: StyleAttr.Bold);
 
     /// <summary>
     ///     Painted frames a just-cleared unread marker lingers for (#1173).

@@ -25,7 +25,7 @@ public sealed class SettingsWindow
     private const int LabelWidth = 22;
     private const int Padding = 1;
     private const int PreviewRows = 4;
-    private static readonly CellStyle GroupHeaderStyle = new(ChatPalette.Muted, attrs: StyleAttr.Bold);
+    private static CellStyle GroupHeaderStyle => new(ChatPalette.Muted, attrs: StyleAttr.Bold);
 
     private readonly SettingsUiState _editor;
     private Rect _lastBox;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.SessionPicker;
 using Harbor.Ui.App.Settings;
@@ -37,18 +38,18 @@ public sealed class ShellSidebarLayout
         new(ShellSidebarZone.Settings, "settings", ["█▄█", "▀█▀"]),
     ];
 
-    private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
-    private static readonly CellStyle DimStyle = new(ChatPalette.Muted, ChatPalette.Panel);
-    private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
-    private static readonly CellStyle ActiveRowStyle = new(ChatPalette.Text, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle RailActiveStyle = new(ChatPalette.Accent, ChatPalette.Surface2, StyleAttr.Bold);
-    private static readonly CellStyle RailSelectedStyle = new(ChatPalette.Text, ChatPalette.Surface2, StyleAttr.Bold);
-    private static readonly CellStyle RailFocusBorderStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle SelectedStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle UpdateStyle = new(ChatPalette.Warning, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle HeaderStyle = new(ChatPalette.Text, ChatPalette.Panel);
-    private static readonly CellStyle CloseStyle = new(ChatPalette.Muted, ChatPalette.Panel);
+    private static CellStyle BorderStyle => new(ChatPalette.Border, ChatPalette.Panel);
+    private static CellStyle DimStyle => new(ChatPalette.Muted, ChatPalette.Panel);
+    private static CellStyle TextStyle => new(ChatPalette.Text, ChatPalette.Panel);
+    private static CellStyle ActiveRowStyle => new(ChatPalette.Text, ChatPalette.Panel, StyleAttr.Bold);
+    private static CellStyle ActiveStyle => new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static CellStyle RailActiveStyle => new(ChatPalette.Accent, ChatPalette.Surface2, StyleAttr.Bold);
+    private static CellStyle RailSelectedStyle => new(ChatPalette.Text, ChatPalette.Surface2, StyleAttr.Bold);
+    private static CellStyle RailFocusBorderStyle => new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static CellStyle SelectedStyle => new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static CellStyle UpdateStyle => new(ChatPalette.Warning, ChatPalette.Panel, StyleAttr.Bold);
+    private static CellStyle HeaderStyle => new(ChatPalette.Text, ChatPalette.Panel);
+    private static CellStyle CloseStyle => new(ChatPalette.Muted, ChatPalette.Panel);
 
     private sealed record Row(
         int Y,
@@ -77,6 +78,7 @@ public sealed class ShellSidebarLayout
     private ShellSidebarState? _rowsState;
     private Rect _rowsRect;
     private bool _rowsShowHints;
+    private HarborTheme? _rowsTheme;
     private List<Row>? _rows;
 
     private ShellHeaderState? _headerState;
@@ -393,10 +395,12 @@ public sealed class ShellSidebarLayout
 
     private List<Row> GetExpandedRows(Rect rect, ShellSidebarState state, bool showHints)
     {
+        HarborTheme theme = TerminalColorPalette.Current;
         if (_rows is not null
             && ReferenceEquals(_rowsState, state)
             && _rowsRect == rect
-            && _rowsShowHints == showHints)
+            && _rowsShowHints == showHints
+            && ReferenceEquals(_rowsTheme, theme))
         {
             return _rows;
         }
@@ -405,6 +409,7 @@ public sealed class ShellSidebarLayout
         _rowsState = state;
         _rowsRect = rect;
         _rowsShowHints = showHints;
+        _rowsTheme = theme;
         return _rows;
     }
 

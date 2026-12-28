@@ -26,10 +26,10 @@ public sealed class ComposerPanel : Panel
     private const string DictationTranscribeBadge = " ◌ dictating ";
     private const string DictationErrorBadge = " ✗ dictation ";
 
-    private static readonly CellStyle CaretStyle = new(ChatPalette.Accent, ChatPalette.Surface, StyleAttr.Reverse);
-    private static readonly CellStyle PlaceholderStyle = ChatPalette.Dim;
+    private static CellStyle CaretStyle => new(ChatPalette.Accent, ChatPalette.Surface, StyleAttr.Reverse);
+    private static CellStyle PlaceholderStyle => ChatPalette.Dim;
     // O7 (#1482): queue depth dock, right-aligned on the prompt rail's top row.
-    private static readonly CellStyle QueuedCounterStyle = ChatPalette.ToolRunning;
+    private static CellStyle QueuedCounterStyle => ChatPalette.ToolRunning;
 
     private long _lastRevision = -1;
     private long _typingUntilMs = long.MinValue;
