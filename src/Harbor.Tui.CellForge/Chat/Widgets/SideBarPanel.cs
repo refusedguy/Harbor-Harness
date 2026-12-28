@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Shell;
 using Harbor.Ui.App.Settings;
@@ -17,7 +18,10 @@ public sealed class SideBarPanel : Panel
     public const string HeaderId = "chat.shell.header";
 
     private readonly ShellSidebarLayout _shellLayout = new();
+    private readonly ContextSidebarRailComponent _railComponent = new();
     private volatile SideBarState _state = SideBarState.Empty;
+
+    internal int RailLayoutBuildsForTests => _railComponent.LayoutBuilds;
 
     public SideBarPanel(string id, int minWidth = SideBarLayout.DefaultWidth, int priority = 5)
         : base(id, new Size(minWidth, 1), priority)
@@ -80,11 +84,24 @@ public sealed class SideBarPanel : Panel
 
         if (DisplayMode == ShellSidebarDisplayMode.ContextRail)
         {
-            ContextSidebarRailView.Paint(buffer, Rect, State);
+            PaintContextRail(buffer);
             return;
         }
 
         _shellLayout.Paint(buffer, Rect, DisplayMode, ShellState, HeaderState, Shell);
+    }
+
+    private void PaintContextRail(ScreenBuffer buffer)
+    {
+        if (Rect.X >= buffer.Cols || Rect.Y >= buffer.Rows)
+        {
+            return;
+        }
+
+        CellLayout<ContextSidebarRailAction> layout = _railComponent.Layout(
+            ContextSidebarRailView.PropsOf(State, Rect.Height),
+            Rect.Width);
+        layout.Paint(buffer, Rect);
     }
 
     private void PaintContextCollapseHandle(ScreenBuffer buffer)
