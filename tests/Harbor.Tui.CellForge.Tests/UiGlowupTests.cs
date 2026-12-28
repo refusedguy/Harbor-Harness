@@ -600,4 +600,38 @@ public class UiGlowupTests
         await Assert.That(rows[1] + rows[2]).DoesNotContain("abcdef");
         await Assert.That(rows[3]).IsEqualTo(new string('─', 18));
     }
+
+    [Test]
+    public async Task ThemeSwitch_RepaintsCachedShellSidebarStylesWithNewPalette()
+    {
+        TerminalColorPalette.Apply(HarborTheme.HarborLight);
+        ChatPalette.UnpinFrame();
+        PackedColor lightText = ChatPalette.Text;
+        PackedColor lightPanel = ChatPalette.Panel;
+
+        var state = new ShellSidebarState(
+            Sessions:
+            [
+                new ShellSessionRow("s1", "Light session", "now", IsActive: true),
+            ]);
+        var layout = new ShellSidebarLayout();
+        var rect = new Rect(0, 0, 30, 12);
+        var buffer = TestRender.Buffer(rect.Width, rect.Height);
+        ShellChromeConfig config = ShellChromeConfig.Default;
+        layout.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, state, ShellHeaderState.Empty, config);
+        Cell lightCell = buffer.Get(6, 4);
+        await Assert.That(lightCell.Style.Fg).IsEqualTo(lightText);
+        await Assert.That(lightCell.Style.Bg).IsEqualTo(lightPanel);
+
+        TerminalColorPalette.Apply(HarborTheme.HarborWarm);
+        ChatPalette.UnpinFrame();
+        PackedColor warmText = ChatPalette.Text;
+        PackedColor warmPanel = ChatPalette.Panel;
+        await Assert.That(warmText).IsNotEqualTo(lightText);
+        layout.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, state, ShellHeaderState.Empty, config);
+        Cell warmCell = buffer.Get(6, 4);
+        await Assert.That(warmCell.Style.Fg).IsEqualTo(warmText);
+        await Assert.That(warmCell.Style.Bg).IsEqualTo(warmPanel);
+    }
+
 }

@@ -453,11 +453,12 @@ internal sealed class UiDebugHost : IDisposable
         }
     }
 
-    internal void RecordStepFinishUsage(string sid, int input)
+    internal void RecordStepFinishUsage(string sid, int input, int cacheRead = 0, int cacheWrite = 0)
     {
         if (string.Equals(sid, _activeSessionId, StringComparison.Ordinal))
         {
-            _contextUsed = input;
+            long total = (long)input + cacheRead + cacheWrite;
+            _contextUsed = total > int.MaxValue ? int.MaxValue : (int)Math.Max(0, total);
             _hasContextUsage = true;
             if (_contextWindow > 0)
             {

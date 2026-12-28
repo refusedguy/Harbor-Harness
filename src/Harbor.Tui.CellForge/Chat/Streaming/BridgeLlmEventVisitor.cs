@@ -42,8 +42,12 @@ internal sealed class BridgeLlmEventVisitor(ChatScreenBridge bridge) : LlmEventV
 
         bridge.Streams.AddStepUsage(usage.InputTokens, usage.OutputTokens);
         // #623: prompt tokens of the request just sent = the context
-        // window's real occupancy.
-        bridge.Context.NoteRequestSize(usage.InputTokens);
+        // window's real occupancy. Cache reads/writes are part of the prompt
+        // the provider accepted, matching the reducer's ContextTokens sum.
+        long requestTokens = (long)usage.InputTokens
+            + (usage.CacheReadTokens ?? 0)
+            + (usage.CacheWriteTokens ?? 0);
+        bridge.Context.NoteRequestSize(requestTokens);
         if (bridge.Status.ContextWindow > 0
             && bridge.Status.TryGetContextTokens(out int usedTokens))
         {

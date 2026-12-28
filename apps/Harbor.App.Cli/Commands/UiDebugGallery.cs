@@ -499,7 +499,7 @@ internal static class UiDebugGallery
             Make(shell: "left", steps:
             [
                 new UiDebugStep("history", ContextWindow: 10_000, Messages: ConversationMessages()),
-                new UiDebugStep("stepfinish", InputTokens: 9_300, OutputTokens: 120, CacheRead: 4_100, CacheWrite: 900),
+                new UiDebugStep("stepfinish", InputTokens: 4_300, OutputTokens: 120, CacheRead: 4_100, CacheWrite: 900),
                 new UiDebugStep("stats", InputTokens: 12_400, OutputTokens: 5_200, CostUsd: 0.0042, CacheRead: 9_300, CacheWrite: 1_200),
                 Frame(),
             ]));
@@ -1227,7 +1227,7 @@ internal static class UiDebugGallery
             Make(shell: "left", steps: [new UiDebugStep("openproviderauth", Name: "error", Id: "anthropic", Text: "invalid API key (401)"), Frame()]));
 
         Add(list, "overlay-provider-auth-local", "overlays", "Provider auth local provider",
-            "Provider auth modal for a local provider needing no API key.",
+            "Provider auth modal for a local provider with its host/port endpoint guidance and no API key.",
             ["overlay:provider-auth", "state:local", "shell:left"],
             Make(shell: "left", steps: [new UiDebugStep("openproviderauth", Name: "entry", Id: "ollama"), Frame()]));
 

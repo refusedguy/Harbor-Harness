@@ -52,9 +52,9 @@ public sealed class WelcomeInputCard
     // Holds "model: mock/test-model" (22 cells) plus the text pill padding.
     private const int MinimumLineWidth = 24;
 
-    private static readonly CellStyle LogoStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
-    private static readonly CellStyle ModelStyle = new(ChatPalette.Text);
-    private static readonly CellStyle HintStyle = new(ChatPalette.Muted);
+    private static CellStyle LogoStyle => new(ChatPalette.Accent, attrs: StyleAttr.Bold);
+    private static CellStyle ModelStyle => new(ChatPalette.Text);
+    private static CellStyle HintStyle => new(ChatPalette.Muted);
 
     /// <summary>Layout from the last paint.</summary>
     public WelcomeOverlayLayout LastLayout { get; private set; }

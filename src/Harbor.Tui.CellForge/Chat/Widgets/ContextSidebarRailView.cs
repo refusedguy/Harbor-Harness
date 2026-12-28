@@ -9,11 +9,11 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public static class ContextSidebarRailView
 {
-    private static readonly CellStyle HandleStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle LabelStyle = new(ChatPalette.Muted, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle ValueStyle = new(ChatPalette.Text, ChatPalette.Panel);
-    private static readonly CellStyle WarnStyle = new(ChatPalette.Warning, ChatPalette.Panel);
-    private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
+    private static CellStyle HandleStyle => new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static CellStyle LabelStyle => new(ChatPalette.Muted, ChatPalette.Panel, StyleAttr.Bold);
+    private static CellStyle ValueStyle => new(ChatPalette.Text, ChatPalette.Panel);
+    private static CellStyle WarnStyle => new(ChatPalette.Warning, ChatPalette.Panel);
+    private static CellStyle BorderStyle => new(ChatPalette.Border, ChatPalette.Panel);
 
     /// <summary>Paints the compact rail into <paramref name="rect"/>.</summary>
     public static void Paint(ScreenBuffer buffer, Rect rect, SideBarState state)

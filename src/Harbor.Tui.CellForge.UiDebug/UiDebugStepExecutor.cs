@@ -307,7 +307,7 @@ internal sealed partial class UiDebugStepExecutor
                 string sid = string.IsNullOrWhiteSpace(step.SessionId) ? _host.ActiveSessionId : step.SessionId!;
                 AssistantMessage partial = AssistantMessage.Empty(sid, _host.Scenario.Model);
                 FeedSync(new MessageUpdateEvent(new StepFinishEvent(0, "stop", usage), partial) { Timestamp = _host.Clock.Now });
-                _host.RecordStepFinishUsage(sid, input);
+                _host.RecordStepFinishUsage(sid, input, cacheRead ?? 0, cacheWrite ?? 0);
                 return Result.Success();
             }
 
