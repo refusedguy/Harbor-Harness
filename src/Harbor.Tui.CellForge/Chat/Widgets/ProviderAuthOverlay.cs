@@ -22,11 +22,11 @@ public sealed class ProviderAuthOverlay
     private const int LeftWidth = 22;
     private const int Padding = 1;
 
-    private static readonly CellStyle ErrorStyle = new(ChatPalette.Error, attrs: StyleAttr.Bold);
-    private static readonly CellStyle SuccessStyle = new(ChatPalette.Success, attrs: StyleAttr.Bold);
-    private static readonly CellStyle WarningStyle = new(ChatPalette.Warning);
-    private static readonly CellStyle MutedStyle = ChatPalette.Dim;
-    private static readonly CellStyle TextStyle = new(ChatPalette.Text);
+    private static CellStyle ErrorStyle => new(ChatPalette.Error, attrs: StyleAttr.Bold);
+    private static CellStyle SuccessStyle => new(ChatPalette.Success, attrs: StyleAttr.Bold);
+    private static CellStyle WarningStyle => new(ChatPalette.Warning);
+    private static CellStyle MutedStyle => ChatPalette.Dim;
+    private static CellStyle TextStyle => new(ChatPalette.Text);
 
     private sealed class NoUrlLauncher : IUrlLauncher
     {
@@ -519,7 +519,15 @@ public sealed class ProviderAuthOverlay
             buffer.SetText(x, y + 1, PanelChrome.FitOverlayText(selected.SetupHint, width), ChatPalette.ToolArgs);
         }
 
-        int rowY = y + 3;
+        string endpoint = selected.Id switch
+        {
+            "ollama" => "Endpoint localhost:11434 · OLLAMA_HOST=http://<host>:<port>",
+            "vllm" => "Endpoint localhost:8000/v1 · pass --host/--port to vllm serve",
+            _ => "Endpoint configured in the provider base URL (host:port).",
+        };
+        buffer.SetText(x, y + 2, PanelChrome.FitOverlayText(endpoint, width), ChatPalette.ToolArgs);
+
+        int rowY = y + 4;
         PaintUrlRow(buffer, x, rowY, width);
         string notice = State.InlineNotice;
         if (contentBottom - 1 > rowY && notice.Length > 0)
@@ -527,7 +535,7 @@ public sealed class ProviderAuthOverlay
             buffer.SetText(x, rowY + 1, PanelChrome.FitOverlayText(notice, width), MutedStyle);
         }
 
-        PaintFooter(buffer, x, contentBottom, width, "Tab actions · Enter open · Esc close");
+        PaintFooter(buffer, x, contentBottom, width, "Tab actions · Enter open · Esc close · endpoint via host:port config");
     }
 
     private void PaintEntry(ScreenBuffer buffer, ProviderAuthProvider selected, int x, int y, int contentBottom, int width)
