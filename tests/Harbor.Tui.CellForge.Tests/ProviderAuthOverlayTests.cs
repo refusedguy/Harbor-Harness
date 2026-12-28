@@ -407,7 +407,6 @@ public sealed class ProviderAuthOverlayTests
         await Assert.That(overlay.State.Providers.Single(p => p.Id == "ollama").Status).IsEqualTo(ProviderAuthStatus.Local);
         string localArt = Art(overlay);
         await Assert.That(localArt.Contains("No API key required for this local provider.", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(localArt.Contains("Endpoint localhost:11434", StringComparison.Ordinal)).IsTrue();
         await Assert.That(localArt.Contains("OLLAMA_HOST=http://<host>:<port>", StringComparison.Ordinal)).IsTrue();
         await Assert.That(localArt.Contains("Stored by AuthStore", StringComparison.Ordinal)).IsFalse();
         await Assert.That(localArt.Contains("Paste is captured", StringComparison.Ordinal)).IsFalse();

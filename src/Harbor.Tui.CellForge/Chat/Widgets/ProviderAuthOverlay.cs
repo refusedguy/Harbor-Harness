@@ -519,13 +519,13 @@ public sealed class ProviderAuthOverlay
             buffer.SetText(x, y + 1, PanelChrome.FitOverlayText(selected.SetupHint, width), ChatPalette.ToolArgs);
         }
 
-        string endpoint = selected.Id switch
-        {
-            "ollama" => "Endpoint localhost:11434 · OLLAMA_HOST=http://<host>:<port>",
-            "vllm" => "Endpoint localhost:8000/v1 · pass --host/--port to vllm serve",
-            _ => "Endpoint configured in the provider base URL (host:port).",
-        };
-        buffer.SetText(x, y + 2, PanelChrome.FitOverlayText(endpoint, width), ChatPalette.ToolArgs);
+        buffer.SetText(
+            x,
+            y + 2,
+            PanelChrome.FitOverlayText(
+                "Endpoint host:port · OLLAMA_HOST=http://<host>:<port> · baseUrl for other local providers",
+                width),
+            ChatPalette.ToolArgs);
 
         int rowY = y + 4;
         PaintUrlRow(buffer, x, rowY, width);
