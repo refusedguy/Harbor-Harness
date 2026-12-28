@@ -3,6 +3,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Host;
 using Harbor.Ipc;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Palette;
 using Harbor.Ui.App.Panels;
