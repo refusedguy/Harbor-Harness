@@ -115,8 +115,9 @@ shell geometry math and `ChatShellLayout` owns the live per-screen geometry;
 projections (`ShellRowProjection`/`ShellProjectionCache`) and the context
 sidebar projection (`SideBarProjection`), while `ShellSidebarLayout` and
 `ShellSidebarComponent` cache the paint/hit layout for the projected rows. `TabStripLayout` owns
-the pure tab-strip fit and overflow plan while `SessionTabStripPanel` paints
-and hit-tests it; `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.
+the pure tab-strip fit and overflow plan while `SessionTabStripPanel` and
+`SessionTabStripComponent` cache the paint/underline layout and hit regions
+(plan memo and settle drain stay in the panel); `Harbor.Ui.App.Palette.CommandPaletteUiState`/`CommandPaletteReducer`/`CommandPaletteController` own palette frames, filtering, policies, aliases and staged commit effects while `CommandPaletteView` paints and forwards key input to the controller.
 `Harbor.Ui.App/Streaming` owns tool-call lifecycle/result state
 (`ToolCallCardState`, `ToolCallInfo`, `ToolResultBody`), task child runs
 (`TaskCardState`), read-group coalescing and collapse (`ReadGroupState`),

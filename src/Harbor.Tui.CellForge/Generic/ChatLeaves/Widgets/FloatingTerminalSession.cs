@@ -45,6 +45,9 @@ public sealed class FloatingTerminalSession : ITerminalPanelSession
     /// <summary>Rendered scrollback (oldest first). The last line is the live input line.</summary>
     public IReadOnlyList<string> Lines => _lines;
 
+    /// <summary>Monotonic scrollback revision, bumped whenever <see cref="Lines" /> changes.</summary>
+    public int Revision { get; private set; }
+
     /// <summary>Total lines ever rendered — a cheap identity signal for attach/detach tests.</summary>
     public int LineCount => _lines.Count;
 
@@ -69,6 +72,7 @@ public sealed class FloatingTerminalSession : ITerminalPanelSession
             _lines.Add(_current.ToString());
             _current.Clear();
             _lines.Add(Prompt);
+            Revision++;
             return;
         }
 
@@ -104,6 +108,8 @@ public sealed class FloatingTerminalSession : ITerminalPanelSession
         {
             _lines.Add(part);
         }
+
+        Revision++;
     }
 
     /// <summary>Marks the session closed. The owning controller drops it on close.</summary>
