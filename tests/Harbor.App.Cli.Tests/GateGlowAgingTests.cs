@@ -418,7 +418,8 @@ public sealed class GateGlowAgingTests
                 screen, chatScreen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         return (runner, new ApprovalGateView("bash", "ls -la /tmp"));

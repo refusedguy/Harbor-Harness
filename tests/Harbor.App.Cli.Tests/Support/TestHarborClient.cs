@@ -14,6 +14,7 @@ using Harbor.Ipc;
 using Harbor.Ipc.Protocol;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
+using Harbor.Ui.App.State;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -285,10 +286,11 @@ internal static class TestHarborClientHost
         AuthStore auth,
         IProviderRegistry providers,
         IAgentRegistry agents,
-        IHarborSettingsClient? settings = null)
+        IHarborSettingsClient? settings = null,
+        HarborUiStore? sharedStore = null)
     {
         var client = new TestHarborClient(agent, store, bus, config, auth, providers, agents, settings);
-        var host = new Harbor.Ui.App.Client.HarborClientHost(client);
+        var host = new Harbor.Ui.App.Client.HarborClientHost(client, sharedStore);
         host.Sessions.MarkReady();
         return host;
     }

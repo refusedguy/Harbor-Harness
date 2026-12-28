@@ -99,7 +99,8 @@ public class CellForgeReplSmokeTests
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -195,7 +196,8 @@ public class CellForgeReplSmokeTests
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -282,7 +284,8 @@ public class CellForgeReplSmokeTests
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));

@@ -206,7 +206,8 @@ public class CopyCollapseCommandTests
                 screenSession, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         return (runner, backend);
