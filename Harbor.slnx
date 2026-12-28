@@ -186,6 +186,7 @@
         <Project Path="tests/Harbor.Telemetry.Tests/Harbor.Telemetry.Tests.csproj"/>
         <Project Path="tests/Harbor.Ui.Framework.Tests/Harbor.Ui.Framework.Tests.csproj"/>
         <Project Path="tests/Harbor.Ui.App.Tests/Harbor.Ui.App.Tests.csproj"/>
+        <Project Path="tests/Harbor.Ui.App.Headless.Tests/Harbor.Ui.App.Headless.Tests.csproj"/>
     </Folder>
 
     <Folder Name="/tests/Benchmarks/">

@@ -54,8 +54,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    ViewModels/, Rendering/, Services/; shell csproj is a meta-  │
 │    package)                                                     │
 │    State/      (UiStore<TState,TMsg,TEffect>, FrameworkUiState, │
-│                generic reducer/effect contracts — TEA engine;   │
-│                generic TuiPanel layout vocabulary)               │
+│                IStateSource<TState>, generic reducer/effect     │
+│                contracts — TEA engine; TuiPanel vocabulary)     │
 │    ViewModels/ (generic StoreSubscriberViewModel<TState>, diff, │
 │                query history, command-palette policies)         │
 │    Rendering/  (generic cell/screen/input/diff/markdown/cell   │
@@ -365,6 +365,15 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `State` alone for `IDispatcherAdapter<TState>`, and `Harbor.Tui.CellForge`
 > dropped its declared-but-unbound `ViewModels` reference. No friend seam or
 > Harbor type was added; the framework pollution ledger stays empty.
+>
+> **ADR-088 Phase 5 headless replacement proof (2026-12-28).**
+> `tests/Harbor.Ui.App.Headless.Tests` drives the renderer-neutral
+> `HarborClientHost`/`HarborUiStore`/`DefaultUiProjector` over a fake
+> `IHarborClient` role client (bind, prompt, stream, steer, abort, approvals,
+> questions, paging, reconnect, masked auth/settings and panel data) and renders
+> plain text without any CellForge, TUI or GUI assembly. `UiAppLayerBoundaryRules`
+> pins that project's csproj closure to `Harbor.Ui.App`, Domain contracts, generic
+> `Ui.Framework` modules and `Harbor.Ipc.Abstractions`.
 
 > **ADR-088 S1 command registry (2026-12-27).** `Harbor.Ui.App.Commands` owns the
 > single command metadata catalog (`SlashCommandCatalog` with title, scope, surface,

@@ -130,6 +130,19 @@ internal static class UiAppBoundaryProbe
         || projectName.StartsWith("Microsoft.Maui", StringComparison.Ordinal)
         || projectName.StartsWith("Microsoft.AspNetCore.Components", StringComparison.Ordinal);
 
+    /// <summary>
+    ///     ADR-088 Phase 5 headless replacement proof: the only accepted home
+    ///     for a renderer-free adapter test. Its closure is Harbor.Ui.App,
+    ///     Domain contracts and the generic Ui.Framework modules.
+    /// </summary>
+    internal const string HeadlessProofProject = "Harbor.Ui.App.Headless.Tests";
+
+    internal static bool IsAllowedHeadlessProofClosure(string projectName) =>
+        string.Equals(projectName, HeadlessProofProject, StringComparison.Ordinal)
+        || string.Equals(projectName, "Harbor.Ui.App", StringComparison.Ordinal)
+        || AllowedDomainProjectReferences.Contains(projectName, StringComparer.Ordinal)
+        || projectName.StartsWith("Harbor.Ui.Framework", StringComparison.Ordinal);
+
     internal static List<UiBoundaryViolation> CheckProject(UiProjectFact project)
     {
         var findings = new List<UiBoundaryViolation>();
@@ -256,6 +269,61 @@ public sealed class UiAppLayerBoundaryRules
         await Assert.That(UiArchitectureProjectFacts.IsUiAppProjectName("Harbor.Ui.App.Client")).IsTrue();
         await Assert.That(UiArchitectureProjectFacts.IsUiAppProjectName("Harbor.Ui.Apple")).IsFalse();
         await Assert.That(UiArchitectureProjectFacts.IsUiAppProjectName("Harbor.Ui.Framework")).IsFalse();
+    }
+
+    [Test]
+    public async Task HeadlessProofTests_Closure_IsRendererFreeAndMinimal()
+    {
+        string root = RequireRoot();
+        string csproj = Path.Combine(
+            root, "tests", UiAppBoundaryProbe.HeadlessProofProject,
+            UiAppBoundaryProbe.HeadlessProofProject + ".csproj");
+        await Assert.That(File.Exists(csproj)).IsTrue()
+            .Because("the ADR-088 Phase 5 headless proof project must stay on disk");
+
+        Dictionary<string, string[]> edges = BuildSrcEdges();
+        UiProjectFact headless = UiArchitectureProjectFacts.Read(csproj);
+        edges[headless.Name] = headless.ProjectReferences;
+
+        var findings = new List<string>();
+        findings.AddRange(UiAppBoundaryProbe.CheckClosure(headless.Name, edges)
+            .Select(v => $"{v.Rule}: {v.Detail}"));
+        foreach (string reached in UiArchitectureProjectFacts.ClosureNames(headless.Name, edges)
+                     .Where(n => !UiAppBoundaryProbe.IsAllowedHeadlessProofClosure(n)))
+        {
+            findings.Add($"UI-HEADLESS-CLOSURE: unexpected project '{reached}'");
+        }
+
+        string projectDir = Path.Combine(root, "tests", headless.Name);
+        foreach (string file in Directory.GetFiles(projectDir, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string? source = SourceScan.TryReadAllText(file);
+            if (source is not null)
+            {
+                findings.AddRange(UiAppBoundaryProbe.CheckSourceFile(SourceScan.Relative(file), source)
+                    .Select(v => $"{v.Rule}: {v.Detail}"));
+            }
+        }
+
+        await Assert.That(findings).IsEmpty()
+            .Because("the headless proof test closure must stay on Ui.App + generic framework/Domain/Ipc.Abstractions "
+                + "and never reach CellForge/TUI/GUI types: " + string.Join(" | ", findings));
+
+        var polluted = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            [UiAppBoundaryProbe.HeadlessProofProject] = ["Harbor.Ui.App"],
+            ["Harbor.Ui.App"] = ["Harbor.Tui.CellForge"],
+            ["Harbor.Tui.CellForge"] = [],
+        };
+        await Assert.That(UiArchitectureProjectFacts.ClosureNames(UiAppBoundaryProbe.HeadlessProofProject, polluted)
+                .Any(n => !UiAppBoundaryProbe.IsAllowedHeadlessProofClosure(n))).IsTrue()
+            .Because("a planted transitive CellForge edge must fail the headless closure proof");
     }
 
     [Test]

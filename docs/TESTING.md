@@ -121,7 +121,11 @@ Generic, renderer-independent framework tests live in `tests/Harbor.Ui.Framework
 (its closure holds only the generic `Harbor.Ui.Framework*` modules and the
 contract-only TestKit support, never `Harbor.Ui.App`, CellForge/TUI or Terminal).
 Harbor product UI layer tests live in `tests/Harbor.Ui.App.Tests`; both run in the
-e2e shard.
+e2e shard. The ADR-088 Phase 5 replacement proof lives in
+`tests/Harbor.Ui.App.Headless.Tests`: it drives `HarborClientHost` and
+`DefaultUiProjector` with a fake `IHarborClient` role client and pins a closure
+restricted to `Harbor.Ui.App`, Domain contracts and generic `Ui.Framework`
+modules, with no CellForge/TUI/GUI assembly.
 
 Normalized commands, one per surface:
 
