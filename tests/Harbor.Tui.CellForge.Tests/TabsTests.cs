@@ -210,4 +210,18 @@ public class TabsTests
         await Assert.That(tabs.FirstVisible).IsGreaterThan(0);
         await Assert.That(TestRender.Art(buffer)).Contains("Delta");
     }
+
+    [Test]
+    public async Task Paint_SkipRows_One_PaintsOnlyUnderlineRow()
+    {
+        var tabs = Sample();
+        _ = tabs.Select(1);
+        var buffer = TestRender.Buffer(40, 1);
+        tabs.Paint(new BlockPaintContext(buffer, new Rect(0, 0, 40, 1), 0, skipRows: 1));
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("─");
+        await Assert.That(art).DoesNotContain("Chat");
+        await Assert.That(art).DoesNotContain("Files");
+    }
 }
