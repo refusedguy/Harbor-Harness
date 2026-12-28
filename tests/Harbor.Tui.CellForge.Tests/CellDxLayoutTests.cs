@@ -134,7 +134,7 @@ public class CellDxLayoutTests
         var warning = new CellStyle(ChatPalette.Warning);
         card.Custom(canvas =>
         {
-            canvas.SetText(0, 0, "custom", ChatPalette.Dim);
+            canvas.SetText(0, 0, "cust", ChatPalette.Dim);
             canvas.SetRune(5, 0, new Rune('*'), ChatPalette.Dim);
             canvas.Fill(0, 1, 3, 1, warning);
         }, rows: 2);
@@ -144,7 +144,7 @@ public class CellDxLayoutTests
         layout.Paint(buffer, new Rect(1, 1, 6, 2));
 
         string art = TestRender.Art(buffer);
-        await Assert.That(art).Contains("custom");
+        await Assert.That(art).Contains("cust");
         await Assert.That(buffer.Get(6, 1).Rune).IsEqualTo('*');
         await Assert.That(buffer.Get(1, 2).Style == warning).IsTrue();
     }
@@ -156,7 +156,6 @@ public class CellDxLayoutTests
         keys.Bind(KeyGesture.ForChar('Y'), SampleAction.Pick, "y", "approve");
         keys.Bind(KeyGesture.ForChar('N'), SampleAction.Other, "n", "deny");
         keys.Bind(KeyGesture.ForKey(KeyCode.Enter), SampleAction.Pick);
-        keys.Bind(KeyGesture.ForChar('Y'), SampleAction.Other, "y", "approve");
 
         await Assert.That(keys.Count).IsEqualTo(3);
         await Assert.That(keys.Entries.Count).IsEqualTo(3);
@@ -164,7 +163,12 @@ public class CellDxLayoutTests
 
         CellButton<SampleAction>[] buttons = keys.HintButtons();
         await Assert.That(buttons.Length).IsEqualTo(2);
-        await Assert.That(buttons[0].Action).IsEqualTo(SampleAction.Other);
+        await Assert.That(buttons[0].Action).IsEqualTo(SampleAction.Pick);
+        await Assert.That(buttons[1].Action).IsEqualTo(SampleAction.Other);
+
+        keys.Bind(KeyGesture.ForChar('Y'), SampleAction.Other, "y", "approve");
+        await Assert.That(keys.Count).IsEqualTo(3);
+        await Assert.That(keys.HintLine()).IsEqualTo("[n] deny   [y] approve");
 
         KeyEvent y = KeyEvent.Char(new Rune('Y'));
         await Assert.That(keys.TryRoute(y, out SampleAction routed)).IsTrue();
