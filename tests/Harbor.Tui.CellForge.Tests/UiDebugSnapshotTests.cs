@@ -413,6 +413,43 @@ public sealed class UiDebugSnapshotTests
         await Assert.That(breakdown.CostUsd).IsEqualTo(0.0021);
     }
 
+
+    [Test]
+    public async Task CachedStepFinish_FooterAndSidebarContextAgree()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 140,
+            Rows: 40,
+            Chrome: true,
+            IncludeSidebar: true,
+            Steps:
+            [
+                new UiDebugStep(
+                    "history",
+                    ContextWindow: 10000,
+                    Messages:
+                    [
+                        new UiDebugMessage("user", "hello", "u1"),
+                        new UiDebugMessage("assistant", "ok", "a1"),
+                    ]),
+                new UiDebugStep(
+                    "stepFinish",
+                    InputTokens: 4300,
+                    OutputTokens: 120,
+                    CacheRead: 4100,
+                    CacheWrite: 900),
+                new UiDebugStep("stats", InputTokens: 12400, OutputTokens: 5200, CostUsd: 0.0042, CacheRead: 9300, CacheWrite: 1200),
+                new UiDebugStep("frame"),
+            ]);
+
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        UiDebugSnapshot snapshot = frames[0];
+        await Assert.That(snapshot.Status.ContextPercent).IsEqualTo(93);
+        await Assert.That(snapshot.Sidebar.ContextPercent).IsEqualTo(93);
+        string[] statusTexts = snapshot.Status.Segments.Select(s => s.Text).ToArray();
+        await Assert.That(statusTexts.Any(text => text.Contains("ctx 93%"))).IsTrue();
+    }
+
     [Test]
     public async Task Scroll_UpdatesTimelineOffsetAndScrollbarState()
     {

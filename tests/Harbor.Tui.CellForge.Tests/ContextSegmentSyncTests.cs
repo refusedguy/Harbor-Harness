@@ -112,6 +112,23 @@ public class ContextSegmentSyncTests
         await Assert.That(status.Tokens).IsEqualTo("150k↑ 500↓");
     }
 
+
+    [Test]
+    public async Task CachedRequest_OccupancyMatchesReducerContextTotal()
+    {
+        var bus = new FakeEventBus();
+        var panel = new ChatTimelinePanel("chat", 20, 4);
+        var status = new StatusViewModel();
+        using var bridge = new ChatScreenBridge(bus, panel, status);
+
+        await bus.PublishAsync(TestEvents.AgentStart(model: Model));
+        await bus.PublishAsync(TestEvents.StepFinishUpdate(
+            usage: new Usage(4_300, 120, null, CacheReadTokens: 4_100, CacheWriteTokens: 900)));
+
+        await Assert.That(status.TryGetContextTokens(out var used)).IsTrue();
+        await Assert.That(used).IsEqualTo(9_300);
+    }
+
     /// <summary>The ctx bar is the first segment when no model string is set.</summary>
     private static StatusSeg CtxSegment(StatusViewModel status)
     {
