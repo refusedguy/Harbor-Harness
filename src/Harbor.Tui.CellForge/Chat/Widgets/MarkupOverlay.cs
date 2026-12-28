@@ -1,6 +1,7 @@
 using System.Text;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
@@ -36,10 +37,10 @@ public sealed class MarkupOverlay
     /// <summary>Keyboard nudge step in unit space (arrows move / resize).</summary>
     public const double KeyStep = 0.05;
 
-    /// <summary>Rows the header + footer chrome costs inside the box.</summary>
-    private const int ChromeRows = 5;
-
+    private readonly MarkupOverlayComponent _component = new();
     private MarkupOverlayState _snapshot = MarkupOverlayState.Closed;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Store snapshot adopted on the last <see cref="Sync" /> (closed until the first open).</summary>
     public MarkupOverlayState Snapshot => _snapshot;
@@ -168,33 +169,14 @@ public sealed class MarkupOverlay
     /// </summary>
     public Rect ComputeImageRect(Rect box)
     {
-        int availW = box.Width - 2;
-        int bodyH = Math.Max(0, box.Height - ChromeRows);
-        if (availW <= 0 || bodyH <= 0)
-        {
-            return default;
-        }
-
-        int cols = availW;
-        int rows = bodyH;
-        if (_snapshot.SourceWidth > 0 && _snapshot.SourceHeight > 0)
-        {
-            double want = cols * ((double)_snapshot.SourceHeight / _snapshot.SourceWidth) / ImageBlock.CellAspect;
-            rows = (int)Math.Round(want, MidpointRounding.AwayFromZero);
-            if (rows > bodyH)
-            {
-                rows = bodyH;
-                cols = Math.Max(1, (int)Math.Round(rows * ((double)_snapshot.SourceWidth / _snapshot.SourceHeight) * ImageBlock.CellAspect, MidpointRounding.AwayFromZero));
-                cols = Math.Min(cols, availW);
-            }
-
-            rows = Math.Clamp(rows, 1, bodyH);
-            cols = Math.Clamp(cols, 1, availW);
-        }
-
-        int x = box.X + 1 + ((availW - cols) / 2);
-        int y = box.Y + 2 + ((bodyH - rows) / 2);
-        return new Rect(x, y, cols, rows);
+        Rect local = MarkupOverlayComponent.ComputeLocalImageRect(
+            _snapshot.SourceWidth,
+            _snapshot.SourceHeight,
+            box.Width,
+            box.Height);
+        return local.Width <= 0 || local.Height <= 0
+            ? local
+            : new Rect(box.X + local.X, box.Y + local.Y, local.Width, local.Height);
     }
 
     /// <summary>Paints the wireframe overlay: frame, image box, annotations, cursor, footer.</summary>
@@ -217,50 +199,12 @@ public sealed class MarkupOverlay
             return;
         }
 
-        var markup = _snapshot;
-        int innerW = box.Width - 2;
-
         buffer.Fill(box, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
         PanelChrome.PaintBorderBox(buffer, box, BoxStyle.SquareFrame);
-
-        string dims = markup.SourceWidth > 0 ? $"{markup.SourceWidth}×{markup.SourceHeight}" : "no dims";
-        string header = $"{markup.SourceName}  {dims}  [{ToolName(markup.ActiveTool)}] {markup.Model.Items.Length} ann";
-        buffer.SetText(box.X + 1, box.Y + 1, UnicodeTruncation.Truncate(header, innerW, UnicodeTruncation.Ellipsis),
-            PanelChrome.TitleStyle);
-
-        var image = ComputeImageRect(box);
-        if (image.Width > 0 && image.Height > 0)
-        {
-            PaintImageFrame(buffer, image);
-            PaintCursor(buffer, image, markup.Cursor);
-            foreach (MarkupAnnotation item in markup.Model.Items)
-            {
-                PaintAnnotation(buffer, image, item, selected: item.Id == markup.Model.SelectedId);
-            }
-
-            if (markup.Draft is { } draft)
-            {
-                PaintDraft(buffer, image, markup.ActiveTool, draft);
-            }
-        }
-
-        int footerY = box.Bottom - 2;
-        if (!string.IsNullOrEmpty(markup.Error))
-        {
-            buffer.SetText(box.X + 1, footerY - 2, UnicodeTruncation.Truncate("! " + markup.Error, innerW, string.Empty), ChatPalette.ToolError);
-        }
-        else if (!string.IsNullOrEmpty(markup.SavedPath))
-        {
-            buffer.SetText(box.X + 1, footerY - 2, UnicodeTruncation.Truncate("saved: " + SavedName(markup.SavedPath), innerW, string.Empty), ChatPalette.ToolOk);
-        }
-
-        if (markup.ActiveTool == MarkupKind.Text)
-        {
-            buffer.SetText(box.X + 1, footerY - 1, UnicodeTruncation.Truncate("Text: " + markup.PendingText + "|", innerW, string.Empty), ChatPalette.ToolArgs);
-        }
-
-        const string Hints = "1/2/3|space|arrows|S+arrs|u undo|^R redo|del|^S save|^Enter send|esc close";
-        buffer.SetText(box.X + 1, footerY, UnicodeTruncation.Truncate(Hints, innerW, string.Empty), ChatPalette.Dim);
+        CellLayout<MarkupOverlayAction> layout = _component.Layout(
+            new MarkupOverlayProps(_snapshot, box.Height),
+            box.Width);
+        layout.Paint(buffer, box);
     }
 
     private HarborAppMsg? HandleChar(in KeyEvent key, MarkupOverlayState markup)
@@ -324,188 +268,4 @@ public sealed class MarkupOverlay
         return value != 0x7F && (value < 0x80 || value >= 0xA0);
     }
 
-    private static string ToolName(MarkupKind tool) => tool switch
-    {
-        MarkupKind.Arrow => "arrow",
-        MarkupKind.Rectangle => "rect",
-        _ => "text",
-    };
-
-    private static string SavedName(string path)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            return "?";
-        }
-
-        int slash = Math.Max(path.LastIndexOf('/'), path.LastIndexOf('\\'));
-        return slash < 0 ? path : path[(slash + 1)..];
-    }
-
-    private static void PaintImageFrame(ScreenBuffer buffer, Rect image)
-    {
-        // Faint ASCII frame so the fitted box reads as "the picture goes
-        // here" even on terminals without a graphics protocol.
-        for (int x = image.X; x < image.Right; x++)
-        {
-            Plot(buffer, image, x, image.Y, '-', PanelChrome.BorderStyle);
-            Plot(buffer, image, x, image.Bottom - 1, '-', PanelChrome.BorderStyle);
-        }
-
-        for (int y = image.Y; y < image.Bottom; y++)
-        {
-            Plot(buffer, image, image.X, y, '|', PanelChrome.BorderStyle);
-            Plot(buffer, image, image.Right - 1, y, '|', PanelChrome.BorderStyle);
-        }
-
-        Plot(buffer, image, image.X, image.Y, '+', PanelChrome.BorderStyle);
-        Plot(buffer, image, image.Right - 1, image.Y, '+', PanelChrome.BorderStyle);
-        Plot(buffer, image, image.X, image.Bottom - 1, '+', PanelChrome.BorderStyle);
-        Plot(buffer, image, image.Right - 1, image.Bottom - 1, '+', PanelChrome.BorderStyle);
-    }
-
-    private static void PaintAnnotation(ScreenBuffer buffer, Rect image, MarkupAnnotation item, bool selected)
-    {
-        var painter = MarkupPainters.For(item.Kind);
-        // Annotation priority (ordinary unselected → selected) lives in
-        // StylePriority, shared with every other state-driven widget.
-        var catalog = new StyleCatalog(
-            painter.UnselectedStyle,
-            Selected: new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
-        var style = StylePriority.Resolve(catalog, selected ? VisualState.Selected : VisualState.None, disabled: false);
-        painter.PaintOverlay(buffer, image, item.From, item.To, item.Text, style);
-    }
-
-    private static void PaintDraft(ScreenBuffer buffer, Rect image, MarkupKind tool, MarkupDraft draft)
-    {
-        MarkupPainters.For(tool).PaintOverlay(buffer, image, draft.Anchor, draft.Current, string.Empty, ChatPalette.Dim);
-    }
-
-    internal static void PaintRect(ScreenBuffer buffer, Rect image, NormalizedPoint a, NormalizedPoint b, CellStyle style)
-    {
-        var (x0, y0) = MarkupAnnotationModel.ProjectToCells(a, image.X, image.Y, image.Width, image.Height);
-        var (x1, y1) = MarkupAnnotationModel.ProjectToCells(b, image.X, image.Y, image.Width, image.Height);
-        int left = Math.Min(x0, x1);
-        int right = Math.Max(x0, x1);
-        int top = Math.Min(y0, y1);
-        int bottom = Math.Max(y0, y1);
-
-        for (int x = left; x <= right; x++)
-        {
-            Plot(buffer, image, x, top, '─', style);
-            Plot(buffer, image, x, bottom, '─', style);
-        }
-
-        for (int y = top; y <= bottom; y++)
-        {
-            Plot(buffer, image, left, y, '│', style);
-            Plot(buffer, image, right, y, '│', style);
-        }
-
-        // Corners come from the single spelling (PanelChrome.CornersFor), so
-        // the one-file rule on box-drawing corners keeps holding.
-        ReadOnlySpan<char> corners = PanelChrome.CornersFor(BoxStyle.SquareFrame);
-        Plot(buffer, image, left, top, corners[0], style);
-        Plot(buffer, image, right, top, corners[1], style);
-        Plot(buffer, image, left, bottom, corners[2], style);
-        Plot(buffer, image, right, bottom, corners[3], style);
-    }
-
-    internal static void PaintArrow(ScreenBuffer buffer, Rect image, NormalizedPoint a, NormalizedPoint b, CellStyle style)
-    {
-        var (x0, y0) = MarkupAnnotationModel.ProjectToCells(a, image.X, image.Y, image.Width, image.Height);
-        var (x1, y1) = MarkupAnnotationModel.ProjectToCells(b, image.X, image.Y, image.Width, image.Height);
-        if (x0 == x1 && y0 == y1)
-        {
-            Plot(buffer, image, x0, y0, 'o', style);
-            return;
-        }
-
-        int dx = x1 - x0;
-        int dy = y1 - y0;
-        int steps = Math.Max(Math.Abs(dx), Math.Abs(dy));
-        for (int i = 0; i <= steps; i++)
-        {
-            int x = x0 + ((dx * i) / steps);
-            int y = y0 + ((dy * i) / steps);
-            if (x == x1 && y == y1)
-            {
-                continue;
-            }
-
-            Plot(buffer, image, x, y, ShaftFor(dx, dy), style);
-        }
-
-        Plot(buffer, image, x1, y1, HeadFor(dx, dy), style);
-    }
-
-    private static char ShaftFor(int dx, int dy)
-    {
-        int ax = Math.Abs(dx);
-        int ay = Math.Abs(dy);
-        if (ax > ay * 2)
-        {
-            return '─';
-        }
-
-        if (ay > ax * 2)
-        {
-            return '│';
-        }
-
-        return (dx < 0) == (dy < 0) ? '╲' : '╱';
-    }
-
-    private static char HeadFor(int dx, int dy)
-    {
-        int ax = Math.Abs(dx);
-        int ay = Math.Abs(dy);
-        if (ax > ay * 2)
-        {
-            return dx > 0 ? '▶' : '◀';
-        }
-
-        if (ay > ax * 2)
-        {
-            return dy > 0 ? '▼' : '▲';
-        }
-
-        if (dx > 0)
-        {
-            return dy > 0 ? '↘' : '↗';
-        }
-
-        return dy > 0 ? '↙' : '↖';
-    }
-
-    internal static void PaintText(ScreenBuffer buffer, Rect image, NormalizedPoint anchor, string text, CellStyle style)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return;
-        }
-
-        var (x, y) = MarkupAnnotationModel.ProjectToCells(anchor, image.X, image.Y, image.Width, image.Height);
-        int max = Math.Min(text.Length, image.Right - x);
-        for (int i = 0; i < max; i++)
-        {
-            Plot(buffer, image, x + i, y, text[i], style);
-        }
-    }
-
-    private static void PaintCursor(ScreenBuffer buffer, Rect image, NormalizedPoint cursor)
-    {
-        var (x, y) = MarkupAnnotationModel.ProjectToCells(cursor, image.X, image.Y, image.Width, image.Height);
-        Plot(buffer, image, x, y, '+', new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold));
-    }
-
-    private static void Plot(ScreenBuffer buffer, Rect image, int x, int y, char glyph, CellStyle style)
-    {
-        if (!image.Contains(x, y) || x < 0 || y < 0 || x >= buffer.Cols || y >= buffer.Rows)
-        {
-            return;
-        }
-
-        buffer.SetRune(x, y, new Rune(glyph), style);
-    }
 }

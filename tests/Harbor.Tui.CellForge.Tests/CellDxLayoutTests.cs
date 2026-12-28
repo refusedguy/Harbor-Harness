@@ -562,4 +562,123 @@ public class CellDxLayoutTests
         palette.Paint(buffer, new Rect(0, 0, 30, 10));
         await Assert.That(palette.LayoutBuildsForTests).IsEqualTo(3);
     }
+
+    [Test]
+    public async Task CellCard_Custom_PaintsInBuildOrderBetweenSpans()
+    {
+        var card = new CellCard<SampleAction>(4);
+        card.TextAt("AAAA", ChatPalette.Dim, 0, 0, truncate: false);
+        card.Custom(canvas => canvas.SetText(0, 0, "BB", ChatPalette.ToolArgs), rows: 0);
+        card.TextAt("CC", ChatPalette.Dim, 0, 0, truncate: false);
+
+        CellLayout<SampleAction> layout = card.Build(height: 1);
+        var buffer = TestRender.Buffer(4, 1);
+        layout.Paint(buffer, new Rect(0, 0, 4, 1));
+
+        await Assert.That(TestRender.Art(buffer)).Contains("CCAA");
+    }
+
+    [Test]
+    public async Task MarkupOverlay_RepaintReusesLayout_UntilSnapshotOrWidthChanges()
+    {
+        var overlay = new MarkupOverlay();
+        overlay.Sync(MarkupOverlayState.Open("/tmp/a.png", "a.png", 800, 600, 0));
+        var buffer = TestRender.Buffer(80, 24);
+        var viewport = new Rect(0, 0, 80, 24);
+
+        overlay.Paint(buffer, viewport);
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(1);
+
+        MarkupOverlayState state = overlay.Snapshot with
+        {
+            Model = overlay.Snapshot.Model.Add(
+                MarkupKind.Rectangle,
+                NormalizedPoint.Create(0.2, 0.2),
+                NormalizedPoint.Create(0.4, 0.4)),
+        };
+        overlay.Sync(state);
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+
+        overlay.Paint(buffer, new Rect(0, 0, 60, 24));
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task ImageViewerOverlay_RepaintReusesLayout_UntilZoomOrWidthChanges()
+    {
+        var viewer = new ImageViewerOverlay();
+        viewer.Show(new ImageBlock("shot.png", "image/png", 10, new byte[] { 1, 2, 3 }), null);
+        var buffer = TestRender.Buffer(60, 20);
+        var viewport = new Rect(0, 0, 60, 20);
+
+        viewer.Paint(buffer, viewport);
+        viewer.Paint(buffer, viewport);
+        await Assert.That(viewer.LayoutBuildsForTests).IsEqualTo(1);
+
+        viewer.ZoomIn();
+        viewer.Paint(buffer, viewport);
+        await Assert.That(viewer.LayoutBuildsForTests).IsEqualTo(2);
+        viewer.Paint(buffer, viewport);
+        await Assert.That(viewer.LayoutBuildsForTests).IsEqualTo(2);
+
+        viewer.Paint(buffer, new Rect(0, 0, 50, 20));
+        await Assert.That(viewer.LayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task TabContextMenu_RepaintReusesLayout_UntilSelectionOrWidthChanges()
+    {
+        var menu = new TabContextMenu();
+        menu.Show("s1", 2, 2);
+        var buffer = TestRender.Buffer(40, 12);
+        var viewport = new Rect(0, 0, 40, 12);
+
+        menu.Paint(buffer, viewport);
+        menu.Paint(buffer, viewport);
+        await Assert.That(menu.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = menu.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        menu.Paint(buffer, viewport);
+        await Assert.That(menu.LayoutBuildsForTests).IsEqualTo(2);
+        menu.Paint(buffer, viewport);
+        await Assert.That(menu.LayoutBuildsForTests).IsEqualTo(2);
+
+        menu.Paint(buffer, new Rect(0, 0, 14, 12));
+        await Assert.That(menu.LayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task TabContextMenu_HitRegion_ResolvesActionFromCachedLayout()
+    {
+        var menu = new TabContextMenu();
+        menu.Show("s1", 2, 2);
+        var viewport = new Rect(0, 0, 40, 12);
+        Rect box = menu.ComputeBox(viewport);
+
+        TabContextAction? hit = menu.HandleMousePress(box.X + 1, box.Y + 2, viewport);
+
+        await Assert.That(hit.HasValue).IsTrue();
+        await Assert.That(hit!.Value).IsEqualTo(TabContextAction.CloseOthers);
+        await Assert.That(menu.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task TabContextMenu_KeyBindings_NavigateAndActivate()
+    {
+        var menu = new TabContextMenu();
+        menu.Show("s1", 2, 2);
+
+        _ = menu.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = menu.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        await Assert.That(menu.SelectedIndex).IsEqualTo(2);
+
+        TabContextAction? action = menu.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(action.HasValue).IsTrue();
+        await Assert.That(action!.Value).IsEqualTo(TabContextAction.CloseAll);
+        await Assert.That(menu.Visible).IsFalse();
+    }
 }

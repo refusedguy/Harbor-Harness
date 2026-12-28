@@ -109,6 +109,7 @@ public sealed class CellCard<TAction>
     private readonly List<CellRail> _rails = [];
     private readonly List<CellFill> _fills = [];
     private readonly List<CellHitRegion<TAction>> _hits = [];
+    private readonly List<CellPaintOp> _ops = [];
     private List<Action<CellCanvas>>? _customs;
     private readonly int _width;
     private int _row;
@@ -122,6 +123,18 @@ public sealed class CellCard<TAction>
 
     public int Height => _row;
 
+    private void AddSpan(CellTextSpan span)
+    {
+        _ops.Add(new CellPaintOp(CellPaintOpKind.Span, _spans.Count));
+        _spans.Add(span);
+    }
+
+    private void AddRail(CellRail rail)
+    {
+        _ops.Add(new CellPaintOp(CellPaintOpKind.Rail, _rails.Count));
+        _rails.Add(rail);
+    }
+
     /// <summary>Adds one line at the current row and advances it.</summary>
     public CellCard<TAction> Text(
         string text,
@@ -134,7 +147,7 @@ public sealed class CellCard<TAction>
         string line = truncate
             ? StringTruncation.Truncate(text, Math.Max(0, _width - x), string.Empty)
             : text;
-        _spans.Add(new CellTextSpan(x, _row, line, style, styleRole));
+        AddSpan(new CellTextSpan(x, _row, line, style, styleRole));
         if (advance)
         {
             _row++;
@@ -155,7 +168,7 @@ public sealed class CellCard<TAction>
         string line = truncate
             ? StringTruncation.Truncate(text, Math.Max(0, _width - x), string.Empty)
             : text;
-        _spans.Add(new CellTextSpan(x, y, line, style, styleRole));
+        AddSpan(new CellTextSpan(x, y, line, style, styleRole));
         if (y >= _row)
         {
             _row = y + 1;
@@ -181,7 +194,7 @@ public sealed class CellCard<TAction>
         TextWrap.WrapTo(text, Math.Max(4, wrapWidth), lines);
         for (int i = 0; i < lines.Count; i++)
         {
-            _spans.Add(new CellTextSpan(x, _row, lines[i], style, styleRole));
+            AddSpan(new CellTextSpan(x, _row, lines[i], style, styleRole));
             _row++;
         }
 
@@ -219,7 +232,7 @@ public sealed class CellCard<TAction>
         }
 
         string line = string.Join(separator, parts);
-        _spans.Add(new CellTextSpan(
+        AddSpan(new CellTextSpan(
             x,
             _row,
             StringTruncation.Truncate(line, Math.Max(0, _width - x), string.Empty),
@@ -266,7 +279,7 @@ public sealed class CellCard<TAction>
         int len = length > 0 ? Math.Min(length, _width - x) : _width - x;
         if (len > 0)
         {
-            _rails.Add(new CellRail(x, _row, len, 1, rune ?? new Rune('─'), style, styleRole));
+            AddRail(new CellRail(x, _row, len, 1, rune ?? new Rune('─'), style, styleRole));
         }
 
         _row++;
@@ -295,7 +308,7 @@ public sealed class CellCard<TAction>
     {
         if (height > 0 && x >= 0 && x < _width)
         {
-            _rails.Add(new CellRail(x, y, 1, height, rune, style, styleRole));
+            AddRail(new CellRail(x, y, 1, height, rune, style, styleRole));
         }
 
         return this;
@@ -333,7 +346,9 @@ public sealed class CellCard<TAction>
     /// <summary>Escape hatch for custom paint (markdown, tables, images, mascot).</summary>
     public CellCard<TAction> Custom(Action<CellCanvas> paint, int rows = 1)
     {
-        (_customs ??= []).Add(paint);
+        _customs ??= [];
+        _ops.Add(new CellPaintOp(CellPaintOpKind.Custom, _customs.Count));
+        _customs.Add(paint);
         _row += Math.Max(0, rows);
         return this;
     }
@@ -346,5 +361,6 @@ public sealed class CellCard<TAction>
             _rails.ToArray(),
             _fills.ToArray(),
             _hits.ToArray(),
+            _ops.ToArray(),
             _customs?.ToArray());
 }

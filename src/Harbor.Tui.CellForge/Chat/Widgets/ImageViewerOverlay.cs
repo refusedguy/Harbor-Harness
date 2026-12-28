@@ -1,3 +1,4 @@
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.State;
@@ -55,9 +56,12 @@ public sealed class ImageViewerOverlay
     private const int ChromeRows = 4;
 
     private readonly HarborUiStore? _store;
+    private readonly ImageViewerOverlayComponent _component = new();
     private ImageViewerUiState _state = ImageViewerUiState.Empty;
     private ImageBlock? _block;
     private IInlineImageSink? _sink;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     public ImageViewerOverlay()
     {
@@ -239,18 +243,13 @@ public sealed class ImageViewerOverlay
         buffer.Fill(box, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
         PanelChrome.PaintBorderBox(buffer, box, BoxStyle.SquareFrame);
 
-        string header = $"{block.Name}  {block.Dimensions ?? block.MimeType}  zoom {Zoom}%";
-        buffer.SetText(box.X + 1, box.Y + 1, UnicodeTruncation.Truncate(header, innerW, UnicodeTruncation.Ellipsis),
-            PanelChrome.TitleStyle);
-
         var imageRect = ComputeImageRect(block, box, bodyH);
-        if (!PlaceImage(block, imageRect))
-        {
-            PaintTextFallback(buffer, block, box, innerW);
-        }
-
-        const string Hints = "+/- zoom | m markup | esc close";
-        buffer.SetText(box.X + 1, box.Bottom - 2, UnicodeTruncation.Truncate(Hints, innerW, string.Empty), ChatPalette.Dim);
+        bool placed = PlaceImage(block, imageRect);
+        int innerH = box.Height - 2;
+        CellLayout<ImageViewerOverlayAction> layout = _component.Layout(
+            new ImageViewerOverlayProps(block, Zoom, placed, innerH),
+            innerW);
+        layout.Paint(buffer, new Rect(box.X + 1, box.Y + 1, innerW, innerH));
     }
 
     /// <summary>
@@ -317,12 +316,4 @@ public sealed class ImageViewerOverlay
         return true;
     }
 
-    /// <summary>Degraded body: the same two-line card the timeline shows.</summary>
-    private static void PaintTextFallback(ScreenBuffer buffer, ImageBlock block, Rect box, int innerW)
-    {
-        var head = block.Name.AsSpan();
-        buffer.SetText(box.X + 1, box.Y + 2, head[..Math.Min(innerW, head.Length)], ChatPalette.ToolOk);
-        var summary = block.SummaryLine().AsSpan();
-        buffer.SetText(box.X + 1, box.Y + 3, summary[..Math.Min(innerW, summary.Length)], ChatPalette.Dim);
-    }
 }
