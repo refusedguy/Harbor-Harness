@@ -32,6 +32,10 @@ public sealed class DialogSelectList : IStatefulGenericWidget<GenericNavState>
     private ListPromptState<string> _state = ListPromptState<string>.FromValues([]);
     private readonly ScrollableViewport _viewport = new();
     private readonly GenericNavState _navState = new();
+    private readonly DialogSelectListComponent _component = new();
+    private int _revision;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Options in host order (defensive copy).</summary>
     public IReadOnlyList<string> Items => _values;
@@ -75,6 +79,7 @@ public sealed class DialogSelectList : IStatefulGenericWidget<GenericNavState>
         _viewport.SetTotal(_values.Count);
         _viewport.SetOffset(0);
         _navState.SetContent(_values.Count);
+        _revision++;
     }
 
     /// <summary>Selects an index (clamped). No-op when empty.</summary>
@@ -173,18 +178,8 @@ public sealed class DialogSelectList : IStatefulGenericWidget<GenericNavState>
             useExternal = false;
         }
 
-        var selectedStyle = PanelChrome.FocusRingStyle;
-        // Item priority (ordinary text → picked) lives in StylePriority.
-        var itemCatalog = new StyleCatalog(ChatPalette.ToolArgs, Selected: selectedStyle);
-        int painted = 0;
-        for (int i = firstVis; i < _values.Count && painted < rect.Height; i++)
-        {
-            bool isPicked = i == selIdx;
-            string text = PanelChrome.FitOverlayText((isPicked ? "› " : "  ") + _values[i], rect.Width);
-            buffer.SetText(rect.X, rect.Y + painted, text,
-                StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
-            painted++;
-        }
+        var props = new DialogSelectListProps(_values, _revision, selIdx, firstVis, rect.Height);
+        _component.Layout(in props, rect.Width).Paint(buffer, rect);
         if (_values.Count > rect.Height)
         {
             // Scrollbar overlay on the last column of the list rows only —
