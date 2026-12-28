@@ -33,6 +33,33 @@ using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Repl;
 
+internal sealed class CliTuiBackends : IReplTuiBackendsPort
+{
+    public IReadOnlyList<string> AvailableIds()
+    {
+        IReadOnlyDictionary<string, ITuiRendererFactory> registry = TuiBackendRegistry.Build();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var ids = new List<string>();
+        foreach (ITuiRendererFactory factory in registry.Values)
+        {
+            if (seen.Add(factory.BackendId))
+            {
+                ids.Add(factory.BackendId);
+            }
+        }
+
+        ids.Sort(StringComparer.Ordinal);
+        return ids;
+    }
+
+    public string ResolveCanonicalId(string rawId)
+    {
+        IReadOnlyDictionary<string, ITuiRendererFactory> registry = TuiBackendRegistry.Build();
+        string trimmed = rawId.Trim();
+        return registry.ContainsKey(trimmed) ? registry[trimmed].BackendId : trimmed;
+    }
+}
+
 internal sealed class CliReplHostPortsFactory(
     HarborClientHost clientHost,
     IConfigStore configStore,
@@ -69,7 +96,7 @@ internal sealed class CliReplHostPortsFactory(
             Update: new UpdatePort(updateService ?? UpdateService.Inert),
             Plugins: new PluginsPort(pluginReload),
             Renderer: rendererPipeline is null ? null : new RendererPort(rendererPipeline),
-            TuiBackends: new TuiBackendsPort(),
+            TuiBackends: new CliTuiBackends(),
             Theme: new ThemePort(),
             Mascot: new MascotPort(),
             Files: new FileIoPort(logger),
@@ -429,33 +456,6 @@ internal sealed class CliReplHostPortsFactory(
 
         public Task<bool> SwapRendererAsync(string backendId, CancellationToken ct = default) =>
             pipeline.SwapRendererAsync(backendId, ct);
-    }
-
-    private sealed class TuiBackendsPort : IReplTuiBackendsPort
-    {
-        public IReadOnlyList<string> AvailableIds()
-        {
-            IReadOnlyDictionary<string, ITuiRendererFactory> registry = TuiBackendRegistry.Build();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var ids = new List<string>();
-            foreach (ITuiRendererFactory factory in registry.Values)
-            {
-                if (seen.Add(factory.BackendId))
-                {
-                    ids.Add(factory.BackendId);
-                }
-            }
-
-            ids.Sort(StringComparer.Ordinal);
-            return ids;
-        }
-
-        public string ResolveCanonicalId(string rawId)
-        {
-            IReadOnlyDictionary<string, ITuiRendererFactory> registry = TuiBackendRegistry.Build();
-            string trimmed = rawId.Trim();
-            return registry.ContainsKey(trimmed) ? registry[trimmed].BackendId : trimmed;
-        }
     }
 
     private sealed class ThemePort : IReplThemePort

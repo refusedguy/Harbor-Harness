@@ -103,7 +103,7 @@ public class SessionDirectoryAndTabsTests
         Directory.CreateDirectory(child);
         try
         {
-            bool resolved = CdCommand.TryResolveDirectory(root, "nested", out string fullPath, out string error);
+            bool resolved = CdCommand.TryResolveDirectory(root, "nested", Directory.Exists, out string fullPath, out string error);
 
             await Assert.That(resolved).IsTrue();
             await Assert.That(error).IsEmpty();
