@@ -90,6 +90,33 @@ the verdict is `missing` with the failed scenario and reason. On a fork PR the
 token is read-only, so the artifact and job summary are published and the
 sticky PR comment is skipped.
 
+## Real Ghostty Kitty gallery (full matrix)
+
+The `kitty-gallery` CI job (four shards) runs every scenario from
+`harbor ui-debug --list` directly in Ghostty under Xvfb, without tmux so Kitty
+APC graphics are not stripped, and screenshots the real window. Each shard
+uploads `kitty-gallery-shard-<n>-<run_id>` with deterministic
+`screenshots/<id>.png` names, `manifest.json`, `index.html`, and
+`logs/<id>-kitty.log` recording the raw Kitty transmit count. The job triggers
+with the same `ui_artifacts` path filter and `workflow_dispatch` input as the
+interactive capture.
+
+Run one shard locally (or a single scenario) with a built CLI:
+
+```bash
+tools/ui-artifacts/kitty-gallery.sh \
+  --cli /path/to/Harbor.App.Cli \
+  --out /tmp/harbor-kitty-gallery \
+  --shard-index 0 --shard-count 4
+tools/ui-artifacts/kitty-gallery.sh --cli /path/to/Harbor.App.Cli \
+  --out /tmp/harbor-kitty-one --scenario welcome-kitty-stage
+```
+
+This is the real-terminal evidence for the Kitty-capable welcome mascot,
+welcome stage tiles, workspace mascot and every other gallery scenario. The
+headless `harbor ui-debug --all --out ...` bundle remains the fast deterministic
+text/PNG matrix.
+
 ## Headless scenario gallery
 
 Before or alongside the Ghostty capture, render the comprehensive deterministic

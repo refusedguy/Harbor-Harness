@@ -182,11 +182,16 @@ grid, so a Kitty scenario is visibly hi-res rather than cell fallback labeled
 Kitty. The path is deterministic (same scenario produces byte-identical
 placements and PNGs).
 
-tmux blocks Kitty graphics passthrough, and the Ghostty/Xvfb `ui-artifacts`
-capture runs inside tmux, so real-terminal artifacts cannot display Kitty
-placements; use the headless `kitty: true` scenarios for the deterministic
-Kitty gallery evidence and a direct non-multiplexer Ghostty/Kitty window for
-manual checks.
+tmux blocks Kitty graphics passthrough, so the real-terminal Kitty evidence
+does not go through tmux. The CI `kitty-gallery` job runs
+`harbor ui-debug --scenario <id> --present` directly in Ghostty under Xvfb
+for every gallery scenario (four shards), screenshots the real window, and
+uploads `kitty-gallery-shard-<n>-<run_id>` artifacts with deterministic
+`screenshots/<id>.png` names. Use `--scenario ID|GLOB --present` or
+`--all --present` for manual Ghostty checks; see
+[UI_ARTIFACTS.md](./UI_ARTIFACTS.md) for the capture tooling. The headless
+`kitty: true` scenarios remain the deterministic internal compositor tests,
+not real-terminal Kitty captures.
 
 ## Scenario JSON extensions
 
@@ -202,7 +207,7 @@ Scenario files accept the original fields plus:
 | `panel` | open and focus a registered panel id at startup |
 | `overlay` | open an overlay at startup: `settings`, `modelpicker`, `sessionpicker`, `providerauth`, `context`, `filepicker`, `palette` |
 | `welcomeStage` | paint the full W15/W16 welcome stage instead of the legacy splash |
-| `kitty` | force the real Kitty inline-image protocol with deterministic PNG capture/compositing for kitty scenarios |
+| `kitty` | force the real Kitty inline-image protocol with deterministic PNG capture/compositing for kitty scenarios (headless compositor evidence; real Ghostty captures come from the CI `kitty-gallery` job) |
 
 New scripted ops include `openpanel`, `closepanel`, `resizepanel`,
 `paneldir`, `demosessions`, `diagnostics`, `settingscategory`, `settingssearch`,

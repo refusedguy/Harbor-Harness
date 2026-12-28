@@ -5,6 +5,11 @@ Real-terminal UI artifact capture for Harbor pull requests.
 - `capture.sh`: entry point. Starts Xvfb when needed and runs `ui_artifacts.py`.
 - `ui_artifacts.py`: scenario runner, tmux/xdotool/ImageMagick capture,
   assertions, gallery, sticky-comment and job-summary writer.
+- `kitty-gallery.py` / `kitty-gallery.sh`: capture the full `harbor ui-debug`
+  catalog in real Ghostty windows under Xvfb (no tmux), with Kitty enabled;
+  writes deterministic `screenshots/<id>.png`, `manifest.json`, `index.html`
+  and `logs/<id>-kitty.log` per shard. The CI `kitty-gallery` job runs four
+  shards and uploads `kitty-gallery-shard-<n>-<run_id>` artifacts.
 - `ui-gallery.sh`: one-command wrapper for the headless
   `harbor ui-debug --all --out <dir>` gallery (deterministic PNG screenshots,
   contact sheets, `index.html`, `manifest.json`; no display or LLM needed).
@@ -21,6 +26,8 @@ Usage:
 
 ```bash
 tools/ui-artifacts/capture.sh --cli <Harbor.App.Cli or .dll> --out <dir>
+tools/ui-artifacts/kitty-gallery.sh --cli <Harbor.App.Cli or .dll> --out <dir> [--shard-index N --shard-count M]
+tools/ui-artifacts/kitty-gallery.py --self-test
 tools/ui-artifacts/ui-gallery.sh --cli <Harbor.App.Cli> --out <dir>
 python3 tools/ui-artifacts/gallery_diff.py \
   --baseline <gallery-dir> --candidate <gallery-dir> [--json] [--max N]
