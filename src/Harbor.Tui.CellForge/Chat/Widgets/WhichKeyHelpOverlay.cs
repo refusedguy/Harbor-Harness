@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CSharpFunctionalExtensions;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Panels;
@@ -34,6 +35,8 @@ public sealed class WhichKeyHelpOverlay
     // renderer-neutral WhichKeyUiState (ADR-088 S10); this overlay keeps only
     // the renderer-local legend binding and paint.
     private WhichKeyUiState _state = WhichKeyUiState.Empty;
+    private readonly WhichKeyHelpComponent _paintComponent = new();
+    private readonly WhichKeyHelpComponent _measureComponent = new();
 
     // #2325: the hotkey rows and the dismiss hint can come from the bindings
     // registry instead of HelpKeymap's curated strings. Null keeps the legacy
@@ -120,6 +123,12 @@ public sealed class WhichKeyHelpOverlay
     /// <summary>The registry-derived legend in use; None on the legacy path (#592).</summary>
     public Maybe<KeyLegendInput.KeyLegend> Legend => _legend;
 
+    private KeyLegendInput.KeyLegend? LegendValue => _legend.HasValue ? _legend.Value : null;
+
+    internal int LayoutBuildsForTests => _paintComponent.LayoutBuilds;
+
+    internal int MeasureBuildsForTests => _measureComponent.LayoutBuilds;
+
     /// <summary>
     /// Stages the in-flight chord for the pending preview (the router is
     /// armed and waiting for this chord). Null clears — no preview.
@@ -176,13 +185,12 @@ public sealed class WhichKeyHelpOverlay
             return false;
         }
 
-        if (key.Key == KeyCode.Escape)
+        if (!WhichKeyHelpComponent.TryRoute(in key, out WhichKeyAction action))
         {
-            Hide();
-            return true;
+            return false;
         }
 
-        if (key.Key == KeyCode.Char && key.Character.Value == '?' && !key.Modifiers.IsCommandModifier())
+        if (action == WhichKeyAction.Dismiss)
         {
             Hide();
             return true;
@@ -203,10 +211,13 @@ public sealed class WhichKeyHelpOverlay
             return default;
         }
 
+        CellLayout<WhichKeyAction> measure = _measureComponent.Layout(
+            new WhichKeyProps(_state, LegendValue, int.MaxValue),
+            int.MaxValue);
         int longest = 0;
-        foreach (string line in BuildLines(int.MaxValue))
+        for (int i = 0; i < measure.Spans.Count; i++)
         {
-            int cells = UnicodeWidth.Width(line);
+            int cells = UnicodeWidth.Width(measure.Spans[i].Text);
             if (cells > longest)
             {
                 longest = cells;
@@ -217,7 +228,7 @@ public sealed class WhichKeyHelpOverlay
         int availH = Math.Max(0, viewport.Height - 2);
         int width = Math.Min(Math.Clamp(longest + Chrome, MinWidth, MaxWidth), Math.Max(1, availW));
         int innerW = Math.Max(0, width - Chrome);
-        int count = BuildLines(innerW).Count;
+        int count = measure.Height;
 
         int height = Math.Min(Math.Clamp(count + 2, MinHeight, MaxHeight), Math.Max(1, availH));
         int x = viewport.X + Math.Max(0, (viewport.Width - width) / 2);
@@ -252,181 +263,14 @@ public sealed class WhichKeyHelpOverlay
         PanelChrome.PaintBorderBox(buffer, box);
 
         int innerW = box.Width - Chrome;
-        var lines = BuildLines(innerW);
-        int rows = Math.Min(lines.Count, box.Height - 2);
-        List<string> visible = lines;
-        if (lines.Count > rows)
+        CellLayout<WhichKeyAction> layout = _paintComponent.Layout(
+            new WhichKeyProps(_state, LegendValue, box.Height - 2),
+            innerW);
+        if (layout.Height <= 0)
         {
-            // O6 (#1175) added grouped leader rows below the hotkey table, so a
-            // populated overlay no longer fits an 80x24 frame: the old head-cut
-            // dropped the trailing "Press ? to close." first. The dismiss hint
-            // and the leader/context/pending tail are the overlay's point; the
-            // truncatable middle is the hotkey table (BuildLines order: title,
-            // separator, "Hotkeys", hotkey rows, then the tail). Drop hotkey
-            // rows first and pin the tail.
-            const int HotStart = 3;
-            int hotEnd = HotStart;
-            while (hotEnd < lines.Count && lines[hotEnd].Length > 0)
-            {
-                hotEnd++;
-            }
-
-            int tailCount = lines.Count - hotEnd;
-            int keepHot = rows - HotStart - tailCount;
-            if (hotEnd < lines.Count && keepHot >= 0)
-            {
-                visible = new List<string>(rows);
-                for (int i = 0; i < HotStart + keepHot; i++)
-                {
-                    visible.Add(lines[i]);
-                }
-
-                for (int i = hotEnd; i < lines.Count; i++)
-                {
-                    visible.Add(lines[i]);
-                }
-            }
-            else
-            {
-                // Even the tail does not fit: pin the footer, show the head.
-                visible = new List<string>(rows);
-                for (int i = 0; i < rows - 1; i++)
-                {
-                    visible.Add(lines[i]);
-                }
-
-                visible.Add(lines[^1]);
-            }
+            return;
         }
 
-        for (int i = 0; i < visible.Count; i++)
-        {
-            buffer.SetText(box.X + 2, box.Y + 1 + i, visible[i], StyleFor(i, visible[i]));
-        }
-
-        if (lines.Count > rows && rows > 0)
-        {
-            // The box is capped at MaxHeight, so a long hotkey table plus leader
-            // rows can overflow it — and the clipped line is the dismiss footer,
-            // the one line that must stay reachable. It takes the last row.
-            buffer.SetText(box.X + 2, box.Y + 1 + rows - 1, lines[^1], StyleFor(rows - 1, lines[^1]));
-        }
-    }
-
-    internal List<string> BuildLines(int innerWidth)
-    {
-        var lines = new List<string>((_legend.HasValue ? _legend.Value.Rows.Count : HelpKeymap.Rows.Count) + 8);
-        lines.Add("Which-key — hotkeys");
-        lines.Add(new string('─', Math.Clamp(innerWidth == int.MaxValue ? 48 : innerWidth, 8, 48)));
-        lines.Add("Hotkeys");
-        if (_legend.HasValue)
-        {
-            // #2325: rows come from the bindings registry, so a rebind or a
-            // hidden binding changes this table without editing this file.
-            foreach (KeyLegendInput.KeyLegendRow row in _legend.Value.Rows)
-            {
-                lines.Add($"  {row.Key,-12} {row.Description}");
-            }
-        }
-        else
-        {
-            foreach (HelpKeymap.Entry hotkey in HelpKeymap.Rows)
-            {
-                lines.Add($"  {hotkey.Gesture,-12} {hotkey.Description}");
-            }
-        }
-
-        // Read through Context, not the backing field: the render path and the public
-        // surface now look at one value, so a future state change cannot leave them
-        // disagreeing about whether a context exists.
-        Maybe<WhichKeyContext> context = Context;
-        if (context.HasValue)
-        {
-            WhichKeyContext value = context.Value;
-            bool hasFocus = !string.IsNullOrEmpty(value.FocusedPanelId);
-            bool hasOverlay = !string.IsNullOrEmpty(value.ActiveOverlayId);
-            if (hasFocus || hasOverlay)
-            {
-                lines.Add(string.Empty);
-                lines.Add("Context");
-                if (hasFocus)
-                {
-                    lines.Add($"  focus   {value.FocusedPanelId}");
-                }
-
-                if (hasOverlay)
-                {
-                    lines.Add($"  overlay {value.ActiveOverlayId}");
-                }
-            }
-        }
-
-        if (_state.LeaderBindings.Length > 0)
-        {
-            lines.Add(string.Empty);
-            lines.Add("Leader");
-            string? currentGroup = null;
-            foreach (LeaderEntry entry in _state.LeaderBindings)
-            {
-                if (!string.Equals(currentGroup, entry.Group, StringComparison.Ordinal))
-                {
-                    currentGroup = entry.Group;
-                    lines.Add($"  {currentGroup}");
-                }
-
-                lines.Add($"    ctrl+x {entry.Chord}  {entry.Description}");
-            }
-        }
-
-        if (PendingChord.HasValue)
-        {
-            lines.Add(string.Empty);
-            lines.Add($"  pending ctrl+x {PendingChord.Value} …");
-        }
-
-        if (_legend.HasNoValue)
-        {
-            // Legacy path: unchanged so goldens and no-legend hosts stay exact.
-            lines.Add(string.Empty);
-            lines.Add("Press ? to close.");
-        }
-        else if (_legend.Value.Hint.Length > 0)
-        {
-            // Registry-derived footer. The key AND the label come from the
-            // help binding; an unbound help action prints no footer at all
-            // rather than inventing one here.
-            lines.Add(string.Empty);
-            lines.Add(_legend.Value.Hint);
-        }
-
-        if (innerWidth != int.MaxValue)
-        {
-            for (int i = 0; i < lines.Count; i++)
-            {
-                lines[i] = UnicodeTruncation.Truncate(lines[i], innerWidth, UnicodeTruncation.Ellipsis);
-            }
-        }
-
-        return lines;
-    }
-
-    private static CellStyle StyleFor(int index, string line)
-    {
-        if (index == 0)
-        {
-            return PanelChrome.TitleStyle;
-        }
-
-        if (line is "Hotkeys" or "Context" or "Leader")
-        {
-            return new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold);
-        }
-
-        if (line.Length == 0 || line[0] == '─')
-        {
-            return ChatPalette.Dim;
-        }
-
-        return new CellStyle(ChatPalette.Text);
+        layout.Paint(buffer, new Rect(box.X + 2, box.Y + 1, innerW, layout.Height));
     }
 }

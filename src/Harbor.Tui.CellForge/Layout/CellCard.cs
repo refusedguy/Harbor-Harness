@@ -142,6 +142,27 @@ public sealed class CellCard<TAction>
         return this;
     }
 
+    /// <summary>Adds one line at an explicit row (multi-column layouts) and raises the card height.</summary>
+    public CellCard<TAction> TextAt(
+        string text,
+        CellStyle style,
+        int x,
+        int y,
+        int styleRole = 0,
+        bool truncate = true)
+    {
+        string line = truncate
+            ? StringTruncation.Truncate(text, Math.Max(0, _width - x), string.Empty)
+            : text;
+        _spans.Add(new CellTextSpan(x, y, line, style, styleRole));
+        if (y >= _row)
+        {
+            _row = y + 1;
+        }
+
+        return this;
+    }
+
     /// <summary>Word-wraps text at <paramref name="wrapWidth" />, one row per line.</summary>
     public CellCard<TAction> Wrapped(
         string text,

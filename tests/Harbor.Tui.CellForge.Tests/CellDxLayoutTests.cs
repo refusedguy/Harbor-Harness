@@ -90,6 +90,88 @@ public class CellDxLayoutTests
     }
 
     [Test]
+    public async Task CellCard_TextAt_PlacesMultiColumnRowsAtExplicitY()
+    {
+        var card = new CellCard<SampleAction>(20);
+        card.TextAt("left", ChatPalette.Dim, 0, 2, truncate: false);
+        card.TextAt("right", ChatPalette.ToolArgs, 10, 2, truncate: false);
+        card.TextAt("footer", ChatPalette.Dim, 0, 0, truncate: false);
+
+        CellLayout<SampleAction> layout = card.Build();
+
+        await Assert.That(layout.Height).IsEqualTo(3);
+        await Assert.That(layout.Spans[0].Y).IsEqualTo(2);
+        await Assert.That(layout.Spans[1].Y).IsEqualTo(2);
+        await Assert.That(layout.Spans[1].X).IsEqualTo(10);
+        await Assert.That(layout.Spans[2].Y).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task WhichKeyHelpOverlay_RepaintReusesLayout_UntilContextChanges()
+    {
+        var overlay = new WhichKeyHelpOverlay();
+        overlay.Show();
+        var buffer = TestRender.Buffer(80, 24);
+        var viewport = new Rect(0, 0, 80, 24);
+
+        overlay.Paint(buffer, viewport);
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(1);
+        await Assert.That(overlay.MeasureBuildsForTests).IsEqualTo(1);
+
+        _ = overlay.ComputeBox(viewport);
+        await Assert.That(overlay.MeasureBuildsForTests).IsEqualTo(1);
+
+        overlay.Show(new WhichKeyContext("timeline", null));
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+        await Assert.That(overlay.MeasureBuildsForTests).IsEqualTo(2);
+        overlay.Paint(buffer, viewport);
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task WhichKeyHelpComponent_RoutesShiftedQuestionAndRefusesCommandChord()
+    {
+        await Assert.That(WhichKeyHelpComponent.TryRoute(
+            KeyEvent.Char(new Rune('?'), KeyModifiers.Shift),
+            out WhichKeyAction shifted)).IsTrue();
+        await Assert.That(shifted).IsEqualTo(WhichKeyAction.Dismiss);
+        await Assert.That(WhichKeyHelpComponent.TryRoute(
+            KeyEvent.Char(new Rune('?'), KeyModifiers.Ctrl),
+            out _)).IsFalse();
+        await Assert.That(WhichKeyHelpComponent.TryRoute(
+            KeyEvent.Simple(KeyCode.Escape),
+            out WhichKeyAction escape)).IsTrue();
+        await Assert.That(escape).IsEqualTo(WhichKeyAction.Dismiss);
+    }
+
+    [Test]
+    public async Task FilePickerView_RepaintReusesLayout_UntilSelectionOrWidthChanges()
+    {
+        var picker = new FilePickerView();
+        picker.Show([
+            new FilePickerItem("src/a.cs", "1 line", PreviewLines: ["class A"]),
+            new FilePickerItem("README.md", "docs"),
+        ]);
+        var buffer = TestRender.Buffer(70, 10);
+        var rect = new Rect(2, 1, 66, 8);
+
+        picker.Paint(buffer, rect);
+        picker.Paint(buffer, rect);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        picker.Paint(buffer, rect);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(2);
+        picker.Paint(buffer, rect);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(2);
+
+        picker.Paint(buffer, new Rect(2, 1, 50, 8));
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
     public async Task CellLayout_Paint_ClipsToTarget_AndResolvesStyleRoles()
     {
         var card = new CellCard<SampleAction>(10);

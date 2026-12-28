@@ -1,6 +1,4 @@
-using System.Globalization;
-using System.Text;
-using Harbor.Tui.CellForge.Generic.Widgets;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.ModelPicker;
 
@@ -28,17 +26,19 @@ public sealed class ModelPickerOverlay
     private static readonly string[] SpinnerFrames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
     private readonly ModelPickerController _controller;
-    private readonly List<(Rect Rect, int Index)> _railHits = [];
-    private readonly List<(Rect Rect, int Index)> _rowHits = [];
-
+    private readonly ModelPickerComponent _component = new();
     private Rect _lastBox;
-    private Rect _freeToggleHit;
+    private CellLayout<ModelPickerAction>? _lastLayout;
+    private int _lastOriginX;
+    private int _lastOriginY;
 
     /// <summary>Wrap a renderer-neutral model picker controller.</summary>
     public ModelPickerOverlay(ModelPickerController controller)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
     }
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Current picker state from the shared store, owned by the controller.</summary>
     public ModelPickerUiState State => _controller.State;
@@ -60,40 +60,29 @@ public sealed class ModelPickerOverlay
             return false;
         }
 
-        if (_freeToggleHit.Width > 0 && _freeToggleHit.Contains(column, row))
+        if (_lastLayout is not null
+            && _lastLayout.TryHit(column - _lastOriginX, row - _lastOriginY, out ModelPickerAction hit))
         {
-            _controller.ActivateFreeToggle();
-            return true;
-        }
-
-        for (int i = 0; i < _railHits.Count; i++)
-        {
-            if (_railHits[i].Rect.Contains(column, row))
+            switch (hit.Kind)
             {
-                int index = _railHits[i].Index;
-                if (index >= 0 && index < State.RailCount)
-                {
-                    _controller.ActivateRail(index);
-                }
+                case ModelPickerActionKind.FreeToggle:
+                    _controller.ActivateFreeToggle();
+                    break;
+                case ModelPickerActionKind.Rail:
+                    if (hit.Index >= 0 && hit.Index < State.RailCount)
+                    {
+                        _controller.ActivateRail(hit.Index);
+                    }
 
-                return true;
-            }
-        }
-
-        for (int i = 0; i < _rowHits.Count; i++)
-        {
-            if (_rowHits[i].Rect.Contains(column, row))
-            {
-                _controller.ActivateRow(_rowHits[i].Index);
-                return true;
+                    break;
+                case ModelPickerActionKind.Row:
+                    _controller.ActivateRow(hit.Index);
+                    break;
             }
         }
 
         return true;
     }
-
-    /// <summary>Current state read from the controller/store.</summary>
-    private ModelPickerUiState Current => _controller.State;
 
     /// <summary>Centered modal box, or the full viewport on narrow terminals.</summary>
     public Rect ComputeBox(Rect viewport)
@@ -133,9 +122,7 @@ public sealed class ModelPickerOverlay
         OverlayBackdrop.DimOutside(buffer, viewport, box);
         PanelChrome.PaintBorderBox(buffer, box);
         _lastBox = box;
-        _railHits.Clear();
-        _rowHits.Clear();
-        _freeToggleHit = default;
+        _lastLayout = null;
 
         int innerX = box.X + Padding + 1;
         int innerW = box.Width - (2 * (Padding + 1));
@@ -153,283 +140,45 @@ public sealed class ModelPickerOverlay
         }
 
         int railW = innerW >= 40 ? Math.Clamp(innerW / 4, 14, 22) : 0;
-        int separatorX = innerX + railW;
-        int tableX = railW > 0 ? separatorX + 2 : innerX;
-        int tableW = Math.Max(0, innerX + innerW - tableX);
+        int tableX = railW > 0 ? railW + 2 : 0;
+        int tableW = Math.Max(0, innerW - tableX);
         if (tableW < 12)
         {
             return;
         }
 
-        PaintRail(buffer, innerX, contentTop, railW, separatorX, footerY);
-        PaintHeader(buffer, tableX, contentTop, tableW);
-        PaintTable(buffer, tableX, contentTop + 4, tableW, footerRuleY - (contentTop + 4));
-        PaintFooter(buffer, tableX, footerRuleY, footerY, tableW);
-    }
-
-    private void PaintRail(ScreenBuffer buffer, int x, int top, int width, int separatorX, int footerY)
-    {
-        if (width <= 0)
+        int railRows = Math.Max(0, footerY - 1 - (contentTop + 1));
+        if (railW > 0 && railRows > 0 && _controller.State.RailCount > 0)
         {
-            return;
+            _controller.EnsureRailVisible(railRows);
         }
 
-        var separatorStyle = PanelChrome.BorderStyle;
-        for (int y = top; y < footerY; y++)
-        {
-            buffer.SetRune(separatorX, y, new Rune('│'), in separatorStyle);
-        }
-
-        buffer.SetText(x, top, PanelChrome.FitOverlayText("PROVIDERS", width), new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Bold));
-        int rows = Math.Max(0, footerY - 1 - (top + 1));
-        if (rows <= 0 || Current.RailCount == 0)
-        {
-            return;
-        }
-
-        _controller.EnsureRailVisible(rows);
-        int railOffset = Current.RailOffset;
-        for (int i = 0; i < rows && railOffset + i < Current.RailCount; i++)
-        {
-            int railIndex = railOffset + i;
-            ModelPickerRailItem item = Current.Rail[railIndex];
-            int y = top + 1 + i;
-            bool active = railIndex == Current.ActiveRailIndex;
-            string marker = active ? "▌ " : "  ";
-            string count = item.Count.ToString(CultureInfo.InvariantCulture);
-            int countWidth = Math.Min(4, Math.Max(1, UnicodeWidth.Width(count)));
-            int labelWidth = Math.Max(1, width - 2 - countWidth - 1);
-            string label = PanelChrome.FitOverlayText(item.Label, labelWidth);
-            CellStyle style = active ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
-            buffer.SetText(x, y, PanelChrome.FitOverlayText(marker + label, width - countWidth - 1), style);
-            if (width > countWidth + 1)
-            {
-                string countText = new string(' ', Math.Max(0, countWidth - UnicodeWidth.Width(count))) + count;
-                buffer.SetText(x + width - countWidth, y, countText, ChatPalette.Dim);
-            }
-
-            _railHits.Add((new Rect(x, y, width, 1), railIndex));
-        }
-    }
-
-    private void PaintHeader(ScreenBuffer buffer, int x, int top, int tableW)
-    {
-        string searchText = Current.Query.Length == 0
-            ? "Search models  ❯ ▌"
-            : "Search models  ❯ " + Current.Query + "▌";
-        CellStyle searchStyle = Current.Query.Length == 0
-            ? ChatPalette.Dim
-            : new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        buffer.SetText(x, top, PanelChrome.FitOverlayText(searchText, tableW), searchStyle);
-
-        string summary = Current.SummaryText;
-        int summaryWidth = UnicodeWidth.Width(summary);
-        int searchWidth = UnicodeWidth.Width(PanelChrome.FitOverlayText(searchText, tableW));
-        if (summaryWidth > 0 && summaryWidth + 2 < tableW && searchWidth + 2 + summaryWidth <= tableW)
-        {
-            buffer.SetText(x + tableW - summaryWidth, top, summary, ChatPalette.Dim);
-        }
-
-        int filterY = top + 1;
-        const string filterPrefix = "Filter  ";
-        const string toggleChecked = "[x] Free only";
-        const string toggleUnchecked = "[ ] Free only";
-        string toggle = Current.FreeOnly ? toggleChecked : toggleUnchecked;
-        CellStyle prefixStyle = ChatPalette.Dim;
-        buffer.SetText(x, filterY, PanelChrome.FitOverlayText(filterPrefix, tableW), prefixStyle);
-        int prefixWidth = UnicodeWidth.Width(filterPrefix);
-        int toggleWidth = Math.Min(UnicodeWidth.Width(toggle), Math.Max(0, tableW - prefixWidth));
-        if (toggleWidth > 0)
-        {
-            CellStyle toggleStyle = Current.FreeOnly ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
-            buffer.SetText(x + prefixWidth, filterY, PanelChrome.FitOverlayText(toggle, toggleWidth), toggleStyle);
-            _freeToggleHit = new Rect(x + prefixWidth, filterY, toggleWidth, 1);
-        }
-
-        int metaX = x + prefixWidth + UnicodeWidth.Width(toggle) + 3;
-        if (metaX < x + tableW)
-        {
-            string meta = "· click or F  · Provider: " + Current.ScopeLabel;
-            buffer.SetText(metaX, filterY, PanelChrome.FitOverlayText(meta, x + tableW - metaX), ChatPalette.Dim);
-        }
-    }
-
-    private void PaintTable(ScreenBuffer buffer, int x, int top, int tableW, int listRows)
-    {
-        int columnsTop = top - 2;
-        int ruleY = top - 1;
-        ColumnLayout layout = ComputeColumns(tableW);
-
-        var headerStyle = new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Bold);
-        buffer.SetText(x + layout.NameX, columnsTop, PanelChrome.FitOverlayText("MODEL", layout.NameW), headerStyle);
-        buffer.SetText(x + layout.ProviderX, columnsTop, PanelChrome.FitOverlayText("PROVIDER", layout.ProviderW), headerStyle);
-        buffer.SetText(x + layout.CtxX, columnsTop, PanelChrome.FitOverlayText(RightAlign("CTX", layout.CtxW), layout.CtxW), headerStyle);
-        buffer.SetText(x + layout.PriceX, columnsTop, PanelChrome.FitOverlayText(RightAlign("PRICE/1M", layout.PriceW), layout.PriceW), headerStyle);
-        buffer.SetText(x + layout.AccessX, columnsTop, PanelChrome.FitOverlayText("ACCESS", layout.AccessW), headerStyle);
-        buffer.SetText(x, ruleY, new string('─', tableW), PanelChrome.BorderStyle);
-
-        int visibleRows = Math.Max(0, listRows);
+        int visibleRows = Math.Max(0, footerRuleY - (contentTop + 4));
         _controller.SetViewportRows(visibleRows);
         _controller.EnsureVisible();
-        if (Current.VisibleCount == 0)
-        {
-            PaintEmptyState(buffer, x, top, tableW, Math.Max(1, visibleRows));
-            return;
-        }
+        ModelPickerUiState state = _controller.State;
+        string loadingFrame = state.Phase == ModelPickerPhase.Loading
+            ? SpinnerFrames[(int)((Environment.TickCount64 / 120) % SpinnerFrames.Length)]
+            : string.Empty;
+        int layoutHeight = box.Height - 2;
+        CellLayout<ModelPickerAction> layout = _component.Layout(
+            new ModelPickerProps(state, layoutHeight, ShowHints, loadingFrame),
+            innerW);
+        layout.Paint(buffer, new Rect(innerX, contentTop, innerW, layoutHeight));
 
-        int offset = Current.Offset;
-        int selectedIndex = Current.SelectedIndex;
-        IReadOnlyList<ModelPickerEntry> visible = Current.VisibleEntries;
-        string currentProviderId = Current.CurrentProviderId;
-        string currentModelId = Current.CurrentModelId;
-        int painted = 0;
-        for (int i = offset; i < visible.Count && painted < visibleRows; i++, painted++)
-        {
-            int rowY = top + painted;
-            ModelPickerEntry entry = visible[i];
-            bool focused = i == selectedIndex;
-            bool current = !string.IsNullOrEmpty(currentProviderId)
-                && string.Equals(entry.Model.ProviderId, currentProviderId, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(entry.Model.ModelId, currentModelId, StringComparison.OrdinalIgnoreCase);
-            CellStyle primary = focused ? PanelChrome.FocusRingStyle : ChatPalette.ToolArgs;
-            CellStyle dim = ChatPalette.Dim;
-
-            buffer.SetText(x, rowY, focused ? "▌" : " ", focused ? PanelChrome.FocusRingStyle : dim);
-            buffer.SetText(x + 1, rowY, current ? "●" : " ", current ? new CellStyle(ChatPalette.Success, attrs: StyleAttr.Bold) : dim);
-            buffer.SetText(x + layout.NameX, rowY,
-                PanelChrome.FitOverlayText(entry.DisplayName, layout.NameW), primary);
-            buffer.SetText(x + layout.ProviderX, rowY,
-                PanelChrome.FitOverlayText(entry.Model.ProviderId, layout.ProviderW), dim);
-            buffer.SetText(x + layout.CtxX, rowY,
-                PanelChrome.FitOverlayText(RightAlign(entry.ContextText, layout.CtxW), layout.CtxW), dim);
-            buffer.SetText(x + layout.PriceX, rowY,
-                PanelChrome.FitOverlayText(RightAlign(entry.PriceText, layout.PriceW), layout.PriceW), dim);
-            buffer.SetText(x + layout.AccessX, rowY,
-                PanelChrome.FitOverlayText(entry.AccessText, layout.AccessW),
-                entry.IsFree ? new CellStyle(ChatPalette.Success, attrs: StyleAttr.Bold) : dim);
-
-            _rowHits.Add((new Rect(x, rowY, tableW, 1), i));
-        }
-
-        if (visibleRows > 0)
+        if (state.VisibleCount > 0 && visibleRows > 0)
         {
             _ = Scrollbar.TryPaint(
                 buffer,
-                new Rect(x + tableW - 1, top, 1, visibleRows),
-                visible.Count,
-                offset,
+                new Rect(innerX + tableX + tableW - 1, contentTop + 4, 1, visibleRows),
+                state.VisibleCount,
+                state.Offset,
                 visibleRows);
         }
-    }
 
-    private void PaintEmptyState(ScreenBuffer buffer, int x, int top, int tableW, int rows)
-    {
-        string title = Current.EmptyTitle;
-        string hint = Current.EmptyHint;
-        int y = top + Math.Max(0, Math.Min(2, (rows - 2) / 2));
-        CellStyle titleStyle = Current.Phase == ModelPickerPhase.Error
-            ? new CellStyle(ChatPalette.Error, attrs: StyleAttr.Bold)
-            : ChatPalette.ToolArgs;
-        if (Current.Phase == ModelPickerPhase.Loading)
-        {
-            string frame = SpinnerFrames[(int)((Environment.TickCount64 / 120) % SpinnerFrames.Length)];
-            title = frame + " " + title;
-        }
-
-        buffer.SetText(x + 1, y, PanelChrome.FitOverlayText(title, Math.Max(0, tableW - 2)), titleStyle);
-        if (hint.Length > 0 && y + 1 < top + rows)
-        {
-            buffer.SetText(x + 1, y + 1, PanelChrome.FitOverlayText(hint, Math.Max(0, tableW - 2)), ChatPalette.Dim);
-        }
-    }
-
-    private void PaintFooter(ScreenBuffer buffer, int x, int ruleY, int hintsY, int tableW)
-    {
-        string position = Current.PositionText;
-        int visibleCount = Current.VisibleCount;
-        int offset = Current.Offset;
-        int lastVisibleRows = Current.LastVisibleRows;
-        if (visibleCount > 0)
-        {
-            string arrows = (offset > 0 ? "↑ " : "  ") + position + (offset + Math.Max(1, lastVisibleRows) < visibleCount ? " ↓" : "  ");
-            int arrowsWidth = UnicodeWidth.Width(arrows);
-            if (arrowsWidth + 2 < tableW)
-            {
-                buffer.SetText(x + tableW - arrowsWidth, ruleY, arrows, ChatPalette.Dim);
-                int ruleWidth = Math.Max(0, tableW - arrowsWidth - 1);
-                if (ruleWidth > 0)
-                {
-                    buffer.SetText(x, ruleY, new string('─', ruleWidth), PanelChrome.BorderStyle);
-                }
-            }
-            else
-            {
-                buffer.SetText(x, ruleY, new string('─', tableW), PanelChrome.BorderStyle);
-            }
-        }
-        else
-        {
-            buffer.SetText(x, ruleY, new string('─', tableW), PanelChrome.BorderStyle);
-        }
-
-        if (ShowHints)
-        {
-            string hints = Current.Phase == ModelPickerPhase.Loading
-                ? "Esc close"
-                : Current.Phase == ModelPickerPhase.Error
-                    ? "Enter or R retry · Esc close"
-                    : "↑↓ move · ←→ provider · F free-only · Enter pick · Esc back";
-            buffer.SetText(x, hintsY, PanelChrome.FitOverlayText(hints, tableW), ChatPalette.Dim);
-        }
-    }
-
-    private readonly record struct ColumnLayout(
-        int NameX,
-        int NameW,
-        int ProviderX,
-        int ProviderW,
-        int CtxX,
-        int CtxW,
-        int PriceX,
-        int PriceW,
-        int AccessX,
-        int AccessW);
-
-    private static ColumnLayout ComputeColumns(int tableW)
-    {
-        int providerW = Math.Clamp(tableW / 7, 8, 11);
-        int ctxW = 5;
-        int priceW = tableW >= 55 ? 15 : 13;
-        int accessW = 6;
-        int fixedW = 3 + 1 + providerW + 1 + ctxW + 2 + priceW + 2 + accessW;
-        if (fixedW + 6 > tableW)
-        {
-            providerW = 8;
-            ctxW = 4;
-            priceW = 13;
-            accessW = 4;
-            fixedW = 3 + 1 + providerW + 1 + ctxW + 2 + priceW + 2 + accessW;
-        }
-
-        int nameW = Math.Max(4, tableW - fixedW);
-        int nameX = 3;
-        int providerX = nameX + nameW + 1;
-        int ctxX = providerX + providerW + 1;
-        int priceX = ctxX + ctxW + 2;
-        int accessX = priceX + priceW + 2;
-        return new ColumnLayout(nameX, nameW, providerX, providerW, ctxX, ctxW, priceX, priceW, accessX, accessW);
-    }
-
-    private static string RightAlign(string text, int width)
-    {
-        if (width <= 0)
-        {
-            return string.Empty;
-        }
-
-        string fitted = PanelChrome.FitOverlayText(text, width, ellipsis: false);
-        int cells = UnicodeWidth.Width(fitted);
-        return cells >= width ? fitted : new string(' ', width - cells) + fitted;
+        _lastLayout = layout;
+        _lastOriginX = innerX;
+        _lastOriginY = contentTop;
     }
 }
 
