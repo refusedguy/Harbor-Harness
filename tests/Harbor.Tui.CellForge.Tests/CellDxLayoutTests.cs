@@ -150,6 +150,29 @@ public class CellDxLayoutTests
     }
 
     [Test]
+    public async Task CellLayout_Paint_SkipRows_ShiftsSpansRailsAndCustomCanvas()
+    {
+        var card = new CellCard<SampleAction>(8);
+        card.Text("top", ChatPalette.Dim);
+        card.Text("mid", ChatPalette.Dim);
+        card.Rail(new Rune('|'), ChatPalette.Dim, height: 2, x: 7);
+        int customRow = card.Height;
+        card.Custom(canvas => canvas.SetText(0, customRow, "custom", ChatPalette.Dim), rows: 1);
+        card.Text("bottom", ChatPalette.Dim);
+
+        CellLayout<SampleAction> layout = card.Build();
+        var buffer = TestRender.Buffer(8, 3);
+        layout.Paint(buffer, new Rect(0, 0, 8, 3), skipRows: 1);
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("mid");
+        await Assert.That(art).DoesNotContain("top");
+        await Assert.That(art).Contains("custom");
+        await Assert.That(buffer.Get(7, 1).Rune).IsEqualTo('|');
+        await Assert.That(art).Contains("bottom");
+    }
+
+    [Test]
     public async Task KeyBindings_RoutesGestures_AndDerivesHintRows()
     {
         var keys = new KeyBindings<SampleAction>();
@@ -203,6 +226,39 @@ public class CellDxLayoutTests
 
         _ = component.Layout(props with { Count = 3 }, 30);
         await Assert.That(component.LayoutBuilds).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task KeyBindings_HintNote_AppearsBetweenBindings()
+    {
+        var keys = new KeyBindings<SampleAction>();
+        keys.Bind(KeyGesture.ForChar('a'), SampleAction.Pick, "a", "pick");
+        keys.Hint("type freely");
+        keys.Bind(KeyGesture.ForKey(KeyCode.Enter), SampleAction.Other, "enter", "submit");
+
+        await Assert.That(keys.HintLine(" · ")).IsEqualTo("[a] pick · type freely · [enter] submit");
+        await Assert.That(keys.HintButtons().Length).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task QuestionFormView_RepaintReusesLayout_UntilStateChanges()
+    {
+        var form = new QuestionFormView(
+        [
+            new QuestionItem("scope", "What to change?", [new("code"), new("tests")]),
+        ]);
+        var buffer = TestRender.Buffer(40, 8);
+        form.Paint(TestRender.Ctx(buffer));
+        form.Paint(TestRender.Ctx(buffer));
+        await Assert.That(form.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = form.MoveCursor(1);
+        form.Paint(TestRender.Ctx(buffer));
+        await Assert.That(form.LayoutBuildsForTests).IsEqualTo(2);
+
+        _ = form.SelectQuestion(0);
+        form.Paint(TestRender.Ctx(buffer));
+        await Assert.That(form.LayoutBuildsForTests).IsEqualTo(2);
     }
 
     [Test]

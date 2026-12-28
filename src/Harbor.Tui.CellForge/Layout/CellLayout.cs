@@ -60,7 +60,14 @@ public sealed class CellLayout<TAction>
     public IReadOnlyList<CellHitRegion<TAction>> HitRegions => _hits;
 
     /// <summary>Paints the layout into <paramref name="target" /> (origin and clip).</summary>
-    public void Paint(ScreenBuffer buffer, Rect target, ICellStyleResolver? resolver = null)
+    public void Paint(ScreenBuffer buffer, Rect target, ICellStyleResolver? resolver = null) =>
+        Paint(buffer, target, 0, resolver);
+
+    /// <summary>
+    /// Paints the layout into <paramref name="target" /> starting at layout row
+    /// <paramref name="skipRows" /> (viewport scrolling in one cached layout).
+    /// </summary>
+    public void Paint(ScreenBuffer buffer, Rect target, int skipRows, ICellStyleResolver? resolver = null)
     {
         if (target.Width <= 0 || target.Height <= 0)
         {
@@ -70,7 +77,8 @@ public sealed class CellLayout<TAction>
         for (int i = 0; i < _spans.Length; i++)
         {
             CellTextSpan span = _spans[i];
-            if ((uint)span.Y >= (uint)target.Height || span.X >= target.Width)
+            int row = span.Y - skipRows;
+            if ((uint)row >= (uint)target.Height || span.X >= target.Width)
             {
                 continue;
             }
@@ -93,7 +101,7 @@ public sealed class CellLayout<TAction>
                 style = resolver.Resolve(span.StyleRole, in style);
             }
 
-            buffer.SetText(target.X + span.X, target.Y + span.Y, text, style);
+            buffer.SetText(target.X + span.X, target.Y + row, text, style);
         }
 
         for (int i = 0; i < _rails.Length; i++)
@@ -107,7 +115,7 @@ public sealed class CellLayout<TAction>
 
             for (int y = 0; y < rail.Height; y++)
             {
-                int row = rail.Y + y;
+                int row = rail.Y + y - skipRows;
                 if ((uint)row >= (uint)target.Height)
                 {
                     continue;
@@ -132,7 +140,7 @@ public sealed class CellLayout<TAction>
         }
 
         CellCanvas canvas = _canvas ??= new CellCanvas();
-        canvas.SetTarget(buffer, target);
+        canvas.SetTarget(buffer, target, skipRows);
         for (int i = 0; i < _customs.Length; i++)
         {
             _customs[i](canvas);
