@@ -7,6 +7,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.Ipc;
+using Harbor.Ipc.Protocol;
 using Microsoft.Extensions.Logging;
 
 namespace Harbor.Ui.App.Headless.Tests;
@@ -152,36 +153,38 @@ internal sealed class HeadlessRoleClient : IHarborClient
         return Task.FromResult(Result.Success());
     }
 
+    private IReadOnlyList<AgentMessage> HistoryOf(string sessionId) =>
+        Histories.TryGetValue(sessionId, out List<AgentMessage>? messages) ? messages : [];
+
+    private static Task<Result<IReadOnlyList<T>>> EmptyListAsync<T>() =>
+        Task.FromResult(Result.Success<IReadOnlyList<T>>([]));
+
     public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
         string sessionId, CancellationToken ct = default)
     {
         Calls.Add($"messages:{sessionId}");
-        return Task.FromResult(Result.Success<IReadOnlyList<AgentMessage>>(
-            Histories.TryGetValue(sessionId, out List<AgentMessage>? history) ? history : []));
+        return Task.FromResult(Result.Success(HistoryOf(sessionId)));
     }
 
     public Task<Result<SessionMessagePage>> GetMessagesPageAsync(
         string sessionId, int limit, string? beforeMessageId = null, CancellationToken ct = default)
     {
         Calls.Add($"page:{sessionId}:{limit}:{beforeMessageId ?? "tail"}");
-        IReadOnlyList<AgentMessage> history = Histories.TryGetValue(sessionId, out List<AgentMessage>? found)
-            ? found
-            : [];
-        return Task.FromResult(MessagePageSlicer.Slice(history, limit, beforeMessageId));
+        return Task.FromResult(MessagePageSlicer.Slice(HistoryOf(sessionId), limit, beforeMessageId));
     }
 
     public Task<Result<IReadOnlyList<AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default) =>
-        Task.FromResult(Result.Success<IReadOnlyList<AgentDefinition>>([]));
+        EmptyListAsync<AgentDefinition>();
 
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
         Task.FromResult(Result.Success<IReadOnlyList<ProviderId>>([ProviderId.Create("openai")]));
 
     public Task<Result<IReadOnlyList<ModelInfo>>> ListModelsAsync(
         string? providerId = null, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>([]));
+        EmptyListAsync<ModelInfo>();
 
     public Task<Result<IReadOnlyList<ToolDescriptor>>> ListToolsAsync(CancellationToken ct = default) =>
-        Task.FromResult(Result.Success<IReadOnlyList<ToolDescriptor>>([]));
+        EmptyListAsync<ToolDescriptor>();
 
     public Task<Result<InteractionReplyResult>> RespondApprovalAsync(
         ApprovalReply reply, CancellationToken ct = default)
