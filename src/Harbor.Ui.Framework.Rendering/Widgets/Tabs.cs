@@ -93,9 +93,6 @@ public sealed class Tabs : IChatBlock, IFocusTarget
     /// <summary>First visible tab in the scroll window (0 until overflow).</summary>
     public int FirstVisible => _start;
 
-    /// <summary>Screen-space clip rect from the last <see cref="Paint"/> pass.</summary>
-    internal Rect? LastPaintRect { get; private set; }
-
     /// <summary>Raised on selection changes so the host can mark the slot dirty.</summary>
     public event EventHandler? Changed;
 
@@ -178,8 +175,6 @@ public sealed class Tabs : IChatBlock, IFocusTarget
         {
             return;
         }
-
-        LastPaintRect = ctx.Rect;
 
         if (_titles.Count == 0)
         {

@@ -113,9 +113,6 @@ public sealed class TreeView : IChatBlock, IFocusTarget
     /// </summary>
     private bool _forwardingNodeMutation;
 
-    /// <summary>Screen-space clip rect from the last <see cref="Paint" /> pass.</summary>
-    internal Rect? LastPaintRect { get; private set; }
-
     public TreeView(IEnumerable<TreeNode>? roots = null)
     {
         _roots = roots is null ? [] : [.. roots];
@@ -202,7 +199,6 @@ public sealed class TreeView : IChatBlock, IFocusTarget
         }
 
         EnsureVisible();
-        LastPaintRect = ctx.Rect;
         _lastHeight = height;
 
         int total = Math.Max(1, _visible.Count);

@@ -438,7 +438,7 @@ public class ChatScreenBridgeTests
         _ = bridge.BeginApprovalGate("bash", "rm -rf build/");
         var tl = panel.Timeline;
         tl.PrepareFrame(40, 8);
-        tl.Paint(TestRender.Buffer(40, 8), new Rect(0, 0, 40, 8)); // registers LastPaintRect
+        tl.Paint(TestRender.Buffer(40, 8), new Rect(0, 0, 40, 8)); // registers painted hit regions
 
         // Outside any hint zone → no consumption.
         await Assert.That(bridge.TryRouteApprovalClick(

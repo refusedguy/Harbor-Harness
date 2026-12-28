@@ -2,6 +2,7 @@ using System.Text;
 using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
+using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
@@ -272,6 +273,45 @@ public class CellDxLayoutTests
         overlay.Paint(buffer, new Rect(0, 0, 80, 24));
         overlay.Paint(buffer, new Rect(0, 0, 80, 24));
         await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task SetupChecklistOverlay_RepaintReusesContentLayout_UntilModelChanges()
+    {
+        var overlay = new SetupChecklistOverlay();
+        overlay.Show(SetupChecklistModel.Empty);
+        var buffer = TestRender.Buffer(80, 24);
+        overlay.Paint(buffer, new Rect(0, 0, 80, 24));
+        overlay.Paint(buffer, new Rect(0, 0, 80, 24));
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(1);
+
+        overlay.SetModel(SetupChecklistModel.Empty.WithCompletion(
+            new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+            {
+                [SetupTaskIds.ConfigFile] = true,
+            }));
+        overlay.Paint(buffer, new Rect(0, 0, 80, 24));
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+        overlay.Paint(buffer, new Rect(0, 0, 80, 24));
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task CompactionPillBlock_RepaintReusesLayout_UntilWidthChanges()
+    {
+        var pill = new CompactionPillBlock(12_000, 3_400);
+        var buffer = TestRender.Buffer(50, 1);
+        pill.Paint(TestRender.Ctx(buffer));
+        pill.Paint(TestRender.Ctx(buffer));
+        await Assert.That(pill.LayoutBuildsForTests).IsEqualTo(1);
+        await Assert.That(pill.Measure(50).MinLines).IsEqualTo(1);
+        await Assert.That(pill.CheapEstimate(50)).IsEqualTo(1);
+        await Assert.That(pill.LayoutBuildsForTests).IsEqualTo(1);
+
+        var narrow = TestRender.Buffer(12, 1);
+        pill.Paint(TestRender.Ctx(narrow));
+        await Assert.That(pill.LayoutBuildsForTests).IsEqualTo(2);
+        await Assert.That(TestRender.Art(narrow)).DoesNotContain("tokens");
     }
 
     [Test]

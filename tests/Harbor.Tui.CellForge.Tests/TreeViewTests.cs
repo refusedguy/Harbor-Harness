@@ -200,7 +200,19 @@ public class TreeViewTests
         await Assert.That(art).Contains("  · app.cs");
         await Assert.That(art).Contains("  ▸ lib");
         await Assert.That(art).Contains("· README.md");
-        await Assert.That(tree.LastPaintRect is not null).IsTrue();
+    }
+
+    [Test]
+    public async Task Paint_SkipRows_ClipsToRequestedWindow()
+    {
+        var tree = Sample();
+        var buffer = TestRender.Buffer(40, 2);
+        tree.Paint(new BlockPaintContext(buffer, new Rect(0, 0, 40, 2), 0, skipRows: 2));
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("▸ lib");
+        await Assert.That(art).Contains("README.md");
+        await Assert.That(art).DoesNotContain("app.cs");
     }
 
     [Test]
