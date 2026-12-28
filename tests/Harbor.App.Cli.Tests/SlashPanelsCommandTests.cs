@@ -51,8 +51,8 @@ public class SlashPanelsCommandTests
         public Harbor.Tui.CellForge.Host.ReplHostPorts Ports => _ports;
         public bool IsAgentRunning => false;
         public void InitializeAgent(Harbor.Abstractions.Models.Session session, Harbor.Abstractions.Agents.AgentDefinition agent) { }
-        public Harbor.Tui.CellForge.Host.IReplConfigPort Config => null!;
-        public Harbor.Tui.CellForge.Host.IReplCatalogPort Catalog => null!;
+        public Harbor.Tui.CellForge.Host.IReplConfigPort Config => _ports.Config;
+        public Harbor.Tui.CellForge.Host.IReplCatalogPort Catalog => _ports.Catalog;
         public Harbor.Tui.CellForge.Host.IReplRendererPort? Renderer => null;
         public Harbor.Tui.CellForge.Host.IReplPluginsPort Plugins => null!;
         public Harbor.Tui.CellForge.Host.IReplUpdatePort Update => TestUpdatePort.Inert;

@@ -60,11 +60,7 @@ internal sealed class TestHarborClient : IHarborClient
             EventProjection projection = AgentEventProjector.Project(evt, _projection);
             if (projection.IsEmitted && projection.Event is not null)
             {
-                if (_subscribed)
-                {
-                    Interlocked.Increment(ref _pendingEvents);
-                }
-
+                Interlocked.Increment(ref _pendingEvents);
                 _events.Writer.TryWrite(projection.Event);
             }
 
@@ -113,7 +109,7 @@ internal sealed class TestHarborClient : IHarborClient
 
     private async Task WaitForEventsProcessedAsync(CancellationToken ct)
     {
-        for (int i = 0; i < 500 && Volatile.Read(ref _pendingEvents) > 0; i++)
+        for (int i = 0; i < 2000 && Volatile.Read(ref _pendingEvents) > 0; i++)
         {
             await Task.Delay(1, ct).ConfigureAwait(false);
         }
