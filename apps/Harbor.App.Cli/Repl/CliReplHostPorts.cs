@@ -233,13 +233,6 @@ internal sealed class CliReplHostPortsFactory(
                 return c;
             }, ct);
 
-        public ReplModelDisplayRow ProjectModel(ModelInfo model, bool isLocalProvider)
-        {
-            ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, isLocalProvider);
-            return new ReplModelDisplayRow(
-                row.ModelId, row.ProviderId, row.DisplayName, row.ContextWindow,
-                row.PriceText, row.IsFree, row.IsLocalProvider);
-        }
     }
 
     private sealed class CatalogPort(
@@ -276,6 +269,13 @@ internal sealed class CliReplHostPortsFactory(
 
         public Task<Result<IReadOnlyList<ModelInfo>>> GetModelsCachedAsync(ProviderId providerId, CancellationToken ct = default) =>
             providers.GetModelsCachedAsync(providerId, ct);
+        public ReplModelDisplayRow ProjectModel(ModelInfo model, bool isLocalProvider)
+        {
+            ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, isLocalProvider);
+            return new ReplModelDisplayRow(
+                row.ModelId, row.ProviderId, row.DisplayName, row.ContextWindow,
+                row.PriceText, row.IsFree, row.IsLocalProvider);
+        }
     }
 
     private sealed class ImagePort(IProviderRegistry providers, ILogger logger) : IReplImagePort
