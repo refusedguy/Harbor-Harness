@@ -126,13 +126,7 @@ internal static class CellForgeModule
             if (sp.GetService<IClientPreferencesStore>() is { } preferences)
             {
                 Result<UiSettings> loaded = preferences.Load();
-                if (loaded.IsFailure)
-                {
-                    sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()
-                        ?.CreateLogger("Harbor.App.Cli.CellForge")
-                        .LogWarning("Failed to load UI settings, using defaults: {Error}", loaded.Error);
-                }
-                else
+                if (loaded.IsSuccess)
                 {
                     UiSettings settings = loaded.Value;
                     ShellChromeConfig candidate = settings.ToShellChrome();
@@ -150,6 +144,12 @@ internal static class CellForgeModule
                     }
 
                     mascotMode = ResolveMascotMode(settings.Mascot);
+                }
+                else
+                {
+                    sp.GetService<ILoggerFactory>()
+                        ?.CreateLogger("Harbor.App.Cli.CellForge")
+                        .LogWarning("Failed to load UI settings, using defaults: {Error}", loaded.Error);
                 }
             }
 
