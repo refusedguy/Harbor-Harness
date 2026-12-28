@@ -748,4 +748,26 @@ public class CellDxLayoutTests
         await Assert.That(TestRender.Art(buffer)).Contains("Add a custom provider");
         await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(3);
     }
+
+    [Test]
+    public async Task DialogOverlay_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var dialog = new DialogOverlay();
+        dialog.ShowAlert("Hello", "worldbody");
+        var buffer = TestRender.Buffer(48, 14);
+        var viewport = new Rect(0, 0, 48, 14);
+
+        dialog.Paint(buffer, viewport);
+        dialog.Paint(buffer, viewport);
+        await Assert.That(dialog.LayoutBuildsForTests).IsEqualTo(1);
+
+        dialog.ShowPrompt("Auth", "Key:", string.Empty, "Next", "Cancel");
+        dialog.Paint(buffer, viewport);
+        await Assert.That(dialog.LayoutBuildsForTests).IsEqualTo(2);
+        dialog.Paint(buffer, viewport);
+        await Assert.That(dialog.LayoutBuildsForTests).IsEqualTo(2);
+
+        dialog.Paint(buffer, new Rect(0, 0, 40, 12));
+        await Assert.That(dialog.LayoutBuildsForTests).IsEqualTo(3);
+    }
 }
