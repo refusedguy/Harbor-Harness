@@ -18,10 +18,14 @@ public sealed class FloatingTerminalOverlayLayer : OverlayLayerBase<FloatingTerm
     /// <summary>Stable layer id (push replaces by id, moving to top).</summary>
     public const string LayerId = "floating-terminal";
 
+    private readonly FloatingTerminalPaneComponent _component = new();
+
     public FloatingTerminalOverlayLayer(FloatingTerminalController controller)
         : base(controller, LayerId, opaque: true, hitTransparent: false, isModal: true)
     {
     }
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Forwards a decoded key to the attached session; false while detached.</summary>
     public override bool OnKey(in KeyEvent key) => Overlay.FeedKey(key);
@@ -33,8 +37,13 @@ public sealed class FloatingTerminalOverlayLayer : OverlayLayerBase<FloatingTerm
     protected override bool IsShownCore =>
         Overlay.IsAttached && Overlay.Session is { IsAlive: true };
 
-    protected override void PaintCore(ScreenBuffer buffer, Rect box) =>
-        FloatingTerminalPanePainter.Paint(buffer, box, Overlay.Session!);
+    protected override void PaintCore(ScreenBuffer buffer, Rect box)
+    {
+        PanelChrome.PaintBorderBox(buffer, box, BoxStyle.RoundedPanel);
+        FloatingTerminalSession session = Overlay.Session!;
+        var props = new FloatingTerminalPaneProps(session, session.Revision, box.Height);
+        _component.Layout(in props, box.Width).Paint(buffer, box);
+    }
 }
 
 /// <summary>
@@ -45,8 +54,6 @@ internal static class FloatingTerminalPanePainter
 {
     internal const int MinWidth = 24;
     internal const int MinHeight = 7;
-
-    private const string Header = " Floating terminal  [ctrl+x t detach] ";
 
     /// <summary>
     ///     A centred floating box at ~75%×70% of the viewport, clamped to a
@@ -65,41 +72,5 @@ internal static class FloatingTerminalPanePainter
         int x = viewport.X + ((viewport.Width - w) / 2);
         int y = viewport.Y + ((viewport.Height - h) / 2);
         return new Rect(x, y, w, h);
-    }
-
-    /// <summary>Paints a bordered box and the newest scrollback lines.</summary>
-    internal static void Paint(ScreenBuffer buffer, Rect box, FloatingTerminalSession session)
-    {
-        // Single owner of the dialog frame (#553): PanelChrome blanks the
-        // interior and draws the rounded box. Spelling corners here would
-        // create a second box painter (PanelChromeTests).
-        PanelChrome.PaintBorderBox(buffer, box, BoxStyle.RoundedPanel);
-
-        int innerW = Math.Max(0, box.Width - 2);
-        if (innerW > 0)
-        {
-            buffer.SetText(box.X + 1, box.Y, UnicodeTruncation.Truncate(Header, innerW, UnicodeTruncation.Ellipsis), CellStyle.Plain);
-        }
-
-        // Newest lines at the bottom, like a terminal viewport.
-        IReadOnlyList<string> lines = session.Lines;
-        int bodyTop = box.Y + 1;
-        int bodyRows = Math.Max(0, box.Height - 2);
-        for (int row = 0; row < bodyRows; row++)
-        {
-            int index = lines.Count - bodyRows + row;
-            if (index < 0 || index >= lines.Count)
-            {
-                continue;
-            }
-
-            string line = lines[index];
-            if (line.Length > innerW)
-            {
-                line = line[^innerW..];
-            }
-
-            buffer.SetText(box.X + 1, bodyTop + row, line, CellStyle.Plain);
-        }
     }
 }

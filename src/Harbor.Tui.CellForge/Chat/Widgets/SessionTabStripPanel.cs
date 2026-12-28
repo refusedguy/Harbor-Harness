@@ -1,6 +1,6 @@
-using System.Text;
-using Harbor.Tui.CellForge;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge;
 using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -54,53 +54,6 @@ public sealed class SessionTabStripPanel : Panel
     public const int PreferredRows = 2;
 
     /// <summary>
-    ///     Longest run of cells the underline may cover when it is written from
-    ///     a stack buffer. A tab is at most a few dozen cells wide, so this is
-    ///     a formality: past it the string form is used instead, so the
-    ///     painted run is identical either way.
-    /// </summary>
-    private const int MaxStackRun = 512;
-
-    /// <summary>
-    ///     Status dot — width 1 in <c>UnicodeWidth</c>, so cells never drift.
-    ///     A string, not a char: the strip paints every frame, and a
-    ///     <c>char.ToString()</c> per glyph is an allocation the runtime only
-    ///     happens to cache.
-    /// </summary>
-    private const string StatusGlyph = "●";
-
-    /// <summary>Pinned marker.</summary>
-    private const string PinGlyph = "▪";
-
-    /// <summary>Dirty marker (uncommitted work in the session).</summary>
-    private const string DirtyGlyph = "•";
-
-    /// <summary>"tabs hidden on the left" hint.</summary>
-    private const string MoreLeftGlyph = "<";
-
-    /// <summary>Per-tab close glyph (hit-tested inside the tab's own span).</summary>
-    private const string CloseGlyph = "×";
-
-    /// <summary>Trailing new-session button.</summary>
-    private const string NewSessionGlyph = "+";
-
-    /// <summary>Focused-tab underline.</summary>
-    private const char UnderlineGlyph = '▁';
-
-    private static CellStyle ActiveStyle => new(attrs: StyleAttr.Reverse);
-    private static CellStyle InactiveTitleStyle => ChatPalette.Dim;
-    // Tab title priority (ordinary inactive → active) lives in StylePriority.
-    private static StyleCatalog TitleCatalog => new(InactiveTitleStyle, Active: ActiveStyle);
-    private static CellStyle PinnedStyle => new(ChatPalette.Accent);
-    private static CellStyle DirtyStyle => new(ChatPalette.Warning);
-    private static CellStyle ErrorMarkerStyle => new(ChatPalette.Error);
-    private static CellStyle OverflowStyle => ChatPalette.Dim;
-    private static CellStyle CloseStyle => new(ChatPalette.Muted);
-    private static CellStyle HoverTitleStyle => new(ChatPalette.Text);
-    private static CellStyle HoverCloseStyle => new(ChatPalette.Error, attrs: StyleAttr.Bold);
-    private static CellStyle HoverNewSessionStyle => new(ChatPalette.Accent, attrs: StyleAttr.Bold);
-
-    /// <summary>
     ///     Painted frames a just-cleared unread marker lingers for (#1173).
     ///     The fade is frame-counted, not clocked: each <see cref="Paint" />
     ///     drains one tick through <see cref="GlowEffect.TabMarkerFade" />.
@@ -134,6 +87,16 @@ public sealed class SessionTabStripPanel : Panel
 
     /// <summary>Pure geometry owner holding the memoised plan (#1140).</summary>
     private readonly TabStripLayout _layout = new();
+    private readonly SessionTabStripComponent _component = new();
+    private CellLayout<TabStripAction>? _hitLayout;
+    private TabStripPlan _lastPaintPlan = TabStripPlan.Hidden;
+    private int _planSerial;
+    private int _settleVersion;
+    private double[]? _settleLevels;
+    private int _settleLevelsVersion = -1;
+    private int _settleLevelsPlanSerial = -1;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Latest tab-strip snapshot, projected by the renderer (never mutated here).</summary>
     public TabStripState Strip { get; set; } = TabStripState.Empty;
@@ -186,50 +149,47 @@ public sealed class SessionTabStripPanel : Panel
         var plan = _layout.Plan(Strip, rect.Width);
         LastPlan = plan;
         if (!plan.IsVisible)
+        {
+            _hitLayout = null;
             return;
-
-        // The back buffer persists across frames, so a strip that shrinks must
-        // erase the row it no longer uses before anything is drawn.
-        buffer.Fill(rect, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        }
 
         TrackSettle();
 
-        for (int i = 0; i < plan.Cells.Length; i++)
+        if (_lastPaintPlan != plan)
         {
-            var cell = plan.Cells[i];
-            double settle = cell.HasDirtyMarker ? 1.0 : SettleLevel(cell.Index);
-            PaintCell(buffer, rect, cell, settle);
+            _lastPaintPlan = plan;
+            _planSerial++;
         }
 
-        if (plan.MoreLeft)
-            buffer.SetText(rect.X, rect.Y, MoreLeftGlyph, OverflowStyle);
-
-        if (plan.OverflowX >= 0)
+        if (_settleLevels is null
+            || _settleLevels.Length != plan.Cells.Length
+            || _settleLevelsVersion != _settleVersion
+            || _settleLevelsPlanSerial != _planSerial)
         {
-            // The "+N" summary, written into a stack buffer: the string form
-            // was two allocations (the number and the concatenation) on every
-            // painted frame that hides tabs.
-            Span<char> label = stackalloc char[TabStripLayout.OverflowLabelMaxChars];
-            int labelLen = TabStripLayout.FormatOverflowLabel(plan.HiddenRight, label);
-            buffer.SetText(
-                rect.X + plan.OverflowX,
-                rect.Y,
-                label[..labelLen],
-                OverflowStyle);
+            var levels = new double[plan.Cells.Length];
+            for (int i = 0; i < plan.Cells.Length; i++)
+            {
+                levels[i] = SettleLevel(plan.Cells[i].Index);
+            }
+
+            _settleLevels = levels;
+            _settleLevelsVersion = _settleVersion;
+            _settleLevelsPlanSerial = _planSerial;
         }
 
-        if (plan.NewSessionX >= 0)
-        {
-            bool hovered = _hoverNewSession && !MotionPreference.ReducedMotion;
-            buffer.SetText(
-                rect.X + plan.NewSessionX,
-                rect.Y,
-                NewSessionGlyph,
-                hovered ? HoverNewSessionStyle : OverflowStyle);
-        }
-
-        if (rect.Height >= PreferredRows)
-            PaintUnderline(buffer, rect, plan);
+        var props = new SessionTabStripProps(
+            plan,
+            _planSerial,
+            rect.Height,
+            _hoverTab,
+            _hoverClose,
+            _hoverNewSession,
+            MotionPreference.ReducedMotion,
+            _settleLevels);
+        CellLayout<TabStripAction> layout = _component.Layout(in props, rect.Width);
+        layout.Paint(buffer, rect);
+        _hitLayout = layout;
     }
 
     // ── hover seam: static state, no timers or transitions ──────────────────
@@ -244,25 +204,24 @@ public sealed class SessionTabStripPanel : Panel
     {
         ClearHover();
         TabStripPlan plan = LastPlan;
-        if (!plan.IsVisible)
+        if (!plan.IsVisible || _hitLayout is null || !_hitLayout.TryHit(x, 0, out TabStripAction action))
             return false;
 
-        if (plan.NewSessionX >= 0 && x == plan.NewSessionX)
+        if (action.Kind == TabStripActionKind.NewSession)
         {
             _hoverNewSession = true;
             return true;
         }
 
-        int index = HitTest(x);
-        if (index < 0)
+        if (action.Kind != TabStripActionKind.Tab)
             return false;
 
-        _hoverTab = index;
+        _hoverTab = action.Index;
         var cells = plan.Cells;
         for (int i = 0; i < cells.Length; i++)
         {
             var cell = cells[i];
-            if (cell.Index == index)
+            if (cell.Index == action.Index)
             {
                 _hoverClose = cell.HasCloseGlyph && x == cell.CloseX;
                 break;
@@ -288,15 +247,9 @@ public sealed class SessionTabStripPanel : Panel
     /// </summary>
     public int HitTest(int x)
     {
-        var cells = LastPlan.Cells;
-        for (int i = 0; i < cells.Length; i++)
-        {
-            var cell = cells[i];
-            if (x >= cell.X && x < cell.X + cell.Width)
-                return cell.Index;
-        }
-
-        return -1;
+        if (!LastPlan.IsVisible || _hitLayout is null || !_hitLayout.TryHit(x, 0, out TabStripAction action))
+            return -1;
+        return action.Kind == TabStripActionKind.Tab ? action.Index : -1;
     }
 
     /// <summary>Dispatch <c>ActivateTab</c> for the tab under <paramref name="x" />. False when nothing was hit.</summary>
@@ -379,6 +332,7 @@ public sealed class SessionTabStripPanel : Panel
     private void TrackSettle()
     {
         var tabs = Strip.Tabs;
+        bool changed = false;
         // The unread set of THIS frame, in the scratch set that is reused
         // across frames: the strip paints every frame, and a fresh HashSet
         // per frame was an allocation per frame for a set that never
@@ -393,7 +347,7 @@ public sealed class SessionTabStripPanel : Panel
 
         // A re-marked tab shows the full marker again — its drain is over.
         foreach (var id in unread)
-            _settle.Remove(id);
+            changed |= _settle.Remove(id);
 
         if (_settle.Count > 0)
         {
@@ -415,14 +369,21 @@ public sealed class SessionTabStripPanel : Panel
                     _settle.Remove(_settleDrain[i]);
                 else
                     _settle[_settleDrain[i]] = left;
+                changed = true;
             }
         }
 
         foreach (var id in _lastUnread)
         {
             if (!unread.Contains(id) && !_settle.ContainsKey(id))
+            {
                 _settle[id] = MarkerFadeTicks;
+                changed = true;
+            }
         }
+
+        if (changed)
+            _settleVersion++;
 
         // This frame's unread set becomes the next frame's "last unread" set,
         // and the old one becomes the scratch — a swap, so neither frame ever
@@ -430,118 +391,4 @@ public sealed class SessionTabStripPanel : Panel
         (_lastUnread, _unreadScratch) = (_unreadScratch, _lastUnread);
     }
 
-    private void PaintCell(ScreenBuffer buffer, in Rect rect, in TabCell cell, double settleLevel)
-    {
-        int y = rect.Y;
-
-        if (cell.HasPinMarker)
-            buffer.SetText(rect.X + cell.X, y, PinGlyph, PinnedStyle);
-
-        buffer.SetText(
-            rect.X + cell.X + (cell.HasPinMarker ? TabStripLayout.PinWidth : 0),
-            y,
-            StatusGlyph,
-            StatusStyle(cell.Status));
-
-        bool hoverEnabled = !MotionPreference.ReducedMotion;
-        bool hoverTab = hoverEnabled && _hoverTab == cell.Index;
-        bool hoverClose = hoverTab && _hoverClose;
-
-        CellStyle titleStyle = cell.IsActive
-            ? StylePriority.Resolve(TitleCatalog, VisualState.Active, disabled: false)
-            : hoverTab && !hoverClose
-                ? HoverTitleStyle
-                : StylePriority.Resolve(TitleCatalog, VisualState.None, disabled: false);
-        buffer.SetText(
-            rect.X + cell.TitleX,
-            y,
-            cell.Title.AsSpan(),
-            titleStyle);
-
-        // The marker: full colour while unread (error-red wins over amber),
-        // a dimming linger for a few frames after the signal clears. A
-        // settling tab reserved no marker cell, so it draws over its own
-        // right-pad cell — one cell, always inside the tab's span.
-        bool showMarker = cell.HasDirtyMarker || settleLevel > 0;
-        if (showMarker)
-        {
-            var style = cell.HasDirtyMarker
-                ? (cell.HasErrorMarker ? ErrorMarkerStyle : DirtyStyle)
-                : (settleLevel >= 0.5 ? DirtyStyle : InactiveTitleStyle);
-            buffer.SetText(
-                rect.X + cell.TitleX + cell.TitleCells,
-                y,
-                DirtyGlyph,
-                style);
-        }
-
-        int markerCell = rect.X + cell.TitleX + cell.TitleCells;
-        if (cell.HasCloseGlyph
-            && (!showMarker || rect.X + cell.CloseX != markerCell))
-        {
-            buffer.SetText(
-                rect.X + cell.CloseX,
-                y,
-                CloseGlyph,
-                hoverClose ? HoverCloseStyle : CloseStyle);
-        }
-    }
-
-    private void PaintUnderline(ScreenBuffer buffer, in Rect rect, in TabStripPlan plan)
-    {
-        int y = rect.Y + 1;
-        var cells = plan.Cells;
-        for (int i = 0; i < cells.Length; i++)
-        {
-            if (!cells[i].IsActive)
-                continue;
-
-            var cell = cells[i];
-            // Leading cell plus the rest of the tab: one continuous run reads as
-            // an underline, a bare glyph would look like a stray cursor.
-            // The run is written from a stack buffer: a fresh string per frame
-            // for a run of cells the strip paints every frame. The buffer is
-            // sized by the tab's own width, which the solver bounds by the
-            // viewport; the string form stays as the fallback for an absurd
-            // width, so the painted run is identical either way.
-            int run = cell.Width;
-            if (run <= 0)
-            {
-                return;
-            }
-
-            if (run <= MaxStackRun)
-            {
-                Span<char> underline = stackalloc char[run];
-                underline.Fill(UnderlineGlyph);
-                buffer.SetText(rect.X + cell.X, y, underline, PinnedStyle);
-            }
-            else
-            {
-                buffer.SetText(rect.X + cell.X, y, new string(UnderlineGlyph, run), PinnedStyle);
-            }
-
-            return;
-        }
-    }
-
-    /// <summary>
-    ///     Status dot colour: running → accent, error → error slot, anything
-    ///     else → the muted tone. Unknown statuses degrade to muted rather than
-    ///     picking an arbitrary palette entry, so a new
-    ///     <see cref="SessionTab.ShortStatus" /> value can never repaint the
-    ///     strip in a colour that means something else elsewhere.
-    /// </summary>
-    private static CellStyle StatusStyle(string? status)
-    {
-        if (string.Equals(status, "run", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(status, "running", StringComparison.Ordinal))
-            return new CellStyle(ChatPalette.Accent);
-
-        if (string.Equals(status, "err", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(status, "error", StringComparison.Ordinal))
-            return new CellStyle(ChatPalette.Error);
-
-        return new CellStyle(ChatPalette.Muted);
-    }
 }

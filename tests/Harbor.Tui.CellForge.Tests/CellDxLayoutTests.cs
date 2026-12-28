@@ -3,6 +3,8 @@ using CSharpFunctionalExtensions;
 using System.Text;
 using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Layout;
+using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Auth;
@@ -1035,5 +1037,130 @@ public class CellDxLayoutTests
         await Assert.That(right.Kind).IsEqualTo(SettingsWindowActionKind.Control);
         await Assert.That(right.Index).IsEqualTo(0);
         await Assert.That(right.Delta).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task FloatingTerminalPane_RepaintReusesLayout_UntilLinesOrBoxChanges()
+    {
+        var controller = new FloatingTerminalController();
+        var layer = new FloatingTerminalOverlayLayer(controller);
+        var viewport = new Rect(0, 0, 60, 20);
+        layer.Sync(viewport);
+        controller.Attach();
+
+        FloatingTerminalSession session = controller.Session!;
+        session.AppendOutput("hello from pane");
+        var buffer = TestRender.Buffer(60, 20);
+        layer.Paint(buffer, viewport);
+        layer.Paint(buffer, viewport);
+        await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(1);
+
+        int revision = session.Revision;
+        session.AppendOutput("next line");
+        await Assert.That(session.Revision).IsEqualTo(revision + 1);
+        layer.Paint(buffer, viewport);
+        await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(2);
+        layer.Paint(buffer, viewport);
+        await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(2);
+
+        int beforeEnter = session.Revision;
+        await Assert.That(controller.FeedKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+        await Assert.That(session.Revision).IsGreaterThan(beforeEnter);
+        layer.Paint(buffer, viewport);
+        await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(3);
+
+        layer.Paint(buffer, new Rect(0, 0, 40, 20));
+        await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(4);
+        layer.Paint(buffer, new Rect(0, 0, 40, 20));
+        await Assert.That(layer.LayoutBuildsForTests).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task SessionTabStrip_RepaintReusesLayout_UntilPlanHoverOrWidthChanges()
+    {
+        MotionPreference.SetOverrideForTests(false);
+        try
+        {
+            var sidA = Harbor.Abstractions.Models.Identifiers.SessionId.Create("a");
+            var sidB = Harbor.Abstractions.Models.Identifiers.SessionId.Create("b");
+            var strip = new TabStripState
+            {
+                Tabs = ImmutableArray.Create(
+                    new SessionTab(sidA, "alpha"),
+                    new SessionTab(sidB, "beta")),
+                ActiveTabId = sidA,
+            };
+            var panel = WidgetFixtures.StripPanel(strip);
+            var buffer = TestRender.Buffer(60, 2);
+            var tree = new LayoutTree();
+            tree.AddRoot(panel);
+            tree.Solve(60, 2);
+
+            panel.Paint(buffer);
+            panel.Paint(buffer);
+            await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(1);
+
+            await Assert.That(panel.HoverAt(panel.LastPlan.Cells[0].X)).IsTrue();
+            panel.Paint(buffer);
+            await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(2);
+            panel.Paint(buffer);
+            await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(2);
+
+            panel.Strip = strip with { ActiveTabId = sidB };
+            panel.Paint(buffer);
+            await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(3);
+            panel.Paint(buffer);
+            await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(3);
+
+            tree.Solve(40, 2);
+            panel.Paint(buffer);
+            await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(4);
+            panel.Paint(buffer);
+            await Assert.That(panel.LayoutBuildsForTests).IsEqualTo(4);
+        }
+        finally
+        {
+            MotionPreference.SetOverrideForTests(null);
+        }
+    }
+
+    [Test]
+    public async Task SessionTabStrip_HitRegions_ResolveTabsAndNewSession()
+    {
+        var sidA = Harbor.Abstractions.Models.Identifiers.SessionId.Create("a");
+        var sidB = Harbor.Abstractions.Models.Identifiers.SessionId.Create("b");
+        var strip = new TabStripState
+        {
+            Tabs = ImmutableArray.Create(
+                new SessionTab(sidA, "alpha"),
+                new SessionTab(sidB, "beta")),
+            ActiveTabId = sidA,
+        };
+        TabStripPlan plan = new TabStripLayout().Plan(strip, 60);
+        var component = new SessionTabStripComponent();
+        var props = new SessionTabStripProps(
+            plan,
+            LayoutSerial: 1,
+            Height: 2,
+            HoverTab: -1,
+            HoverClose: false,
+            HoverNewSession: false,
+            ReducedMotion: false,
+            SettleLevels: new double[plan.Cells.Length]);
+        CellLayout<TabStripAction> layout = component.Layout(in props, 60);
+
+        TabCell second = plan.Cells[1];
+        await Assert.That(layout.TryHit(second.X + 1, 0, out TabStripAction tab)).IsTrue();
+        await Assert.That(tab.Kind).IsEqualTo(TabStripActionKind.Tab);
+        await Assert.That(tab.Index).IsEqualTo(1);
+        await Assert.That(layout.TryHit(second.CloseX, 0, out TabStripAction close)).IsTrue();
+        await Assert.That(close.Kind).IsEqualTo(TabStripActionKind.Tab);
+        await Assert.That(close.Index).IsEqualTo(1);
+        await Assert.That(layout.TryHit(plan.NewSessionX, 0, out TabStripAction plus)).IsTrue();
+        await Assert.That(plus.Kind).IsEqualTo(TabStripActionKind.NewSession);
+        await Assert.That(layout.TryHit(plan.Cells[1].X + plan.Cells[1].Width, 0, out _)).IsFalse();
+        await Assert.That(layout.Rails.Count).IsEqualTo(1);
+        await Assert.That(layout.Rails[0].Y).IsEqualTo(1);
+        await Assert.That(layout.Rails[0].Width).IsEqualTo(plan.Cells[0].Width);
     }
 }
