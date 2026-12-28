@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 
@@ -14,15 +15,6 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public static class ComposerCardPainter
 {
-    private static readonly Rune Space = new(' ');
-    private static readonly Rune TopLeft = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[0]);
-    private static readonly Rune TopRight = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[1]);
-    private static readonly Rune BottomLeft = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[2]);
-    private static readonly Rune BottomRight = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[3]);
-    private static readonly Rune Horizontal = new('─');
-    private static readonly Rune Vertical = new('│');
-    private static readonly Rune AccentBar = new('▌');
-
     /// <summary>Card surface background (theme Surface slot).</summary>
     public static PackedColor Surface => ChatPalette.Surface;
 
@@ -39,8 +31,6 @@ public static class ComposerCardPainter
     public static CellStyle BlurredCaretStyle => new(ChatPalette.Muted, ChatPalette.Surface, StyleAttr.Reverse);
 
     public static CellStyle BorderStyle => new(ChatPalette.Border, ChatPalette.Surface);
-
-    private static CellStyle AccentStyle => new(ChatPalette.Accent, ChatPalette.Surface, StyleAttr.Bold);
 
     /// <summary>
     /// Content area inside the card border and padding: one border row top and
@@ -64,7 +54,14 @@ public static class ComposerCardPainter
     /// The accent rail is always present (accent when focused, hairline when
     /// not) so focused and blurred cards keep identical text geometry.
     /// </summary>
-    public static void PaintSurface(ScreenBuffer buffer, Rect card, bool focused)
+    public static void PaintSurface(ScreenBuffer buffer, Rect card, bool focused) =>
+        PaintSurface(buffer, card, focused, new ComposerCardSurfaceComponent());
+
+    internal static void PaintSurface(
+        ScreenBuffer buffer,
+        Rect card,
+        bool focused,
+        ComposerCardSurfaceComponent component)
     {
         ArgumentNullException.ThrowIfNull(buffer);
         if (card.Width <= 0 || card.Height <= 0)
@@ -72,41 +69,10 @@ public static class ComposerCardPainter
             return;
         }
 
-        var surface = Cell.From(Space, new CellStyle(bg: ChatPalette.Surface));
-        buffer.Fill(card, surface);
-        var border = BorderStyle;
-        var accent = focused ? AccentStyle : border;
-
-        for (int x = card.X; x < card.Right; x++)
-        {
-            buffer.SetRune(x, card.Y, Horizontal, in border);
-            if (card.Height > 1)
-            {
-                buffer.SetRune(x, card.Bottom - 1, Horizontal, in border);
-            }
-        }
-
-        for (int y = card.Y; y < card.Bottom; y++)
-        {
-            buffer.SetRune(card.X, y, Vertical, in border);
-            buffer.SetRune(card.Right - 1, y, Vertical, in border);
-        }
-
-        buffer.SetRune(card.X, card.Y, TopLeft, in border);
-        buffer.SetRune(card.Right - 1, card.Y, TopRight, in border);
-        if (card.Height > 1)
-        {
-            buffer.SetRune(card.X, card.Bottom - 1, BottomLeft, in border);
-            buffer.SetRune(card.Right - 1, card.Bottom - 1, BottomRight, in border);
-        }
-
-        // Keep the rounded border intact and seat the focus rail one cell
-        // inside it, matching the workspace composer card.
-        int railX = Math.Min(card.Right - 2, card.X + 1);
-        for (int y = card.Y + 1; y < card.Bottom - 1; y++)
-        {
-            buffer.SetRune(railX, y, AccentBar, in accent);
-        }
+        CellLayout<ComposerCardAction> layout = component.Layout(
+            new ComposerCardSurfaceProps(focused, card.Height),
+            card.Width);
+        layout.Paint(buffer, card);
     }
 
     /// <summary>
@@ -403,86 +369,43 @@ public static class ComposerCardPainter
         string? badge = null,
         CellStyle? badgeStyle = null,
         string? queuedText = null,
-        CellStyle? queuedStyle = null)
+        CellStyle? queuedStyle = null) =>
+        Paint(
+            buffer,
+            area,
+            focused,
+            title,
+            badge,
+            badgeStyle,
+            queuedText,
+            queuedStyle,
+            new ComposerCardComponent());
+
+    internal static Rect Paint(
+        ScreenBuffer buffer,
+        Rect area,
+        bool focused,
+        string title,
+        string? badge,
+        CellStyle? badgeStyle,
+        string? queuedText,
+        CellStyle? queuedStyle,
+        ComposerCardComponent component)
     {
-        buffer.Fill(area, Cell.From(new Rune(' '), CanvasStyle));
-        if (!Fits(area))
-        {
-            return area;
-        }
-
-        Rect card = CardRect(area);
-        buffer.Fill(card, Cell.From(new Rune(' '), SurfaceStyle));
-
-        if (card.Width < 2 || card.Height < 2)
-        {
-            return ContentRect(area);
-        }
-
-        var border = BorderStyle;
-        int x1 = card.X;
-        int y1 = card.Y;
-        int x2 = card.Right - 1;
-        int y2 = card.Bottom - 1;
-        buffer.SetRune(x1, y1, TopLeft, in border);
-        buffer.SetRune(x2, y1, TopRight, in border);
-        buffer.SetRune(x1, y2, BottomLeft, in border);
-        buffer.SetRune(x2, y2, BottomRight, in border);
-
-        var rule = new Rune(PanelChrome.RuleGlyph);
-        for (int x = x1 + 1; x < x2; x++)
-        {
-            buffer.SetRune(x, y1, rule, border);
-            buffer.SetRune(x, y2, rule, border);
-        }
-
-        var side = new Rune(PanelChrome.SideGlyph);
-        for (int y = y1 + 1; y < y2; y++)
-        {
-            buffer.SetRune(x1, y, side, border);
-            buffer.SetRune(x2, y, side, border);
-        }
-
-        int titleX = x1 + 2;
-        int titleAvail = Math.Max(0, x2 - 1 - titleX);
-        if (titleAvail > 0 && !string.IsNullOrEmpty(title))
-        {
-            int titleLen = Math.Min(title.Length, titleAvail);
-            buffer.SetText(titleX, y1, title.AsSpan(0, titleLen), TitleStyle);
-        }
-
-        if (!string.IsNullOrEmpty(badge) && badgeStyle is { } style)
-        {
-            int badgeX = titleX + title.Length + 1;
-            int avail = x2 - badgeX;
-            if (avail > 0)
-            {
-                buffer.SetText(badgeX, y1, badge.AsSpan(0, Math.Min(avail, badge.Length)), style);
-            }
-        }
-
-        if (!string.IsNullOrEmpty(queuedText))
-        {
-            int width = PromptBuffer.DisplayCells(queuedText.AsSpan());
-            int qx = Math.Max(x1 + 1, x2 - width);
-            if (qx > x1 + 1)
-            {
-                buffer.SetText(qx, y1, queuedText, queuedStyle ?? ChatPalette.ToolRunning);
-            }
-        }
-
-        Rect content = ContentRect(area);
-        if (content.Width > 0 && content.Height > 0)
-        {
-            var railStyle = focused ? AccentRailStyle : BlurRailStyle;
-            var railGlyph = new Rune(focused ? PanelChrome.FocusBarGlyph : PanelChrome.SideGlyph);
-            for (int y = content.Y; y < content.Bottom; y++)
-            {
-                buffer.SetRune(content.X, y, railGlyph, railStyle);
-            }
-        }
-
-        return content;
+        CellLayout<ComposerCardAction> layout = component.Layout(
+            new ComposerCardProps(
+                area.Height,
+                focused,
+                title,
+                badge,
+                badgeStyle.HasValue,
+                badgeStyle ?? default,
+                queuedText,
+                queuedStyle.HasValue,
+                queuedStyle ?? default),
+            area.Width);
+        layout.Paint(buffer, area);
+        return Fits(area) ? ContentRect(area) : area;
     }
 
 }
