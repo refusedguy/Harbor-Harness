@@ -1,3 +1,4 @@
+using CSharpFunctionalExtensions;
 using System.Text;
 using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
