@@ -1,4 +1,5 @@
 using System.Globalization;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -10,7 +11,9 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public sealed class CompactionPillBlock : IChatBlock
 {
-    private static CellStyle PillStyle => new(ChatPalette.Accent, attrs: StyleAttr.Bold);
+    private readonly CompactionPillComponent _component = new();
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>Creates a pill from the before/after context occupancy.</summary>
     public CompactionPillBlock(int tokensBefore, int tokensAfter)
@@ -41,10 +44,10 @@ public sealed class CompactionPillBlock : IChatBlock
     public int BudgetBytes => 32 + (Text.Length * 2);
 
     /// <inheritdoc />
-    public BlockMeasure Measure(int width) => BlockMeasure.Exact(1);
+    public BlockMeasure Measure(int width) => BlockMeasure.Exact(LayoutFor(width).Height);
 
     /// <inheritdoc />
-    public int CheapEstimate(int width) => 1;
+    public int CheapEstimate(int width) => LayoutFor(width).Height;
 
     /// <inheritdoc />
     public void Paint(in BlockPaintContext ctx)
@@ -54,10 +57,12 @@ public sealed class CompactionPillBlock : IChatBlock
             return;
         }
 
-        int take = Math.Min(Text.Length, ctx.Rect.Width);
-        ctx.Buffer.SetText(ctx.Rect.X, ctx.Rect.Y, Text.AsSpan(0, take), PillStyle);
+        LayoutFor(ctx.Rect.Width).Paint(ctx.Buffer, ctx.Rect);
     }
 
     /// <summary>Plain-text mirror of the pill.</summary>
     public string RawText() => Text;
+
+    private CellLayout<CompactionPillAction> LayoutFor(int width) =>
+        _component.Layout(new CompactionPillProps(Text), width);
 }

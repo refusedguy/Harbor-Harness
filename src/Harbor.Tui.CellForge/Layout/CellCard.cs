@@ -251,6 +251,17 @@ public sealed class CellCard<TAction>
         return this;
     }
 
+    /// <summary>Advances the cursor to at least <paramref name="row" /> (bottom-anchored rows).</summary>
+    public CellCard<TAction> PadTo(int row)
+    {
+        if (row > _row)
+        {
+            _row = row;
+        }
+
+        return this;
+    }
+
     /// <summary>Adds a vertical rail starting at <paramref name="y" />.</summary>
     public CellCard<TAction> Rail(
         Rune rune,

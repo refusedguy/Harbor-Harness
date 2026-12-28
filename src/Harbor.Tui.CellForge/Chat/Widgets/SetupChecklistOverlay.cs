@@ -1,4 +1,4 @@
-using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.Framework.Strings;
@@ -41,6 +41,9 @@ public sealed class SetupChecklistOverlay
 
     private readonly IUiStrings _strings;
     private readonly SetupChecklistController _controller;
+    private readonly SetupChecklistComponent _component = new();
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     /// <summary>
     ///     Creates the overlay. The catalogue is injectable so a test can pin a
@@ -199,35 +202,18 @@ public sealed class SetupChecklistOverlay
 
         SetupChecklistModel model = Model;
         int innerW = box.Width - Chrome;
+        int innerRows = box.Height - 2;
+        if (innerW <= 0 || innerRows <= 0)
+        {
+            return;
+        }
+
         int x = box.X + 1 + Padding;
         int y = box.Y + 1;
-
-        buffer.SetText(x, y, UnicodeTruncation.Truncate(Title, innerW, UnicodeTruncation.Ellipsis), PanelChrome.TitleStyle);
-        y++;
-
-        // Progress indicator: the shared GaugeBar primitive, labeled `done/total`
-        // and filled from the same model's ratio — the ring equivalent in cells.
-        GaugeBar.Paint(
-            buffer,
-            new Rect(x, y, innerW, 1),
-            new GaugeState(model.Ratio, model.ProgressText, ShowLabel: true));
-        y += 2;
-
-        for (int i = 0; i < model.Tasks.Count && y < box.Bottom - 1; i++)
-        {
-            SetupTaskState task = model.Tasks[i];
-            CellStyle markerStyle = task.IsDone
-                ? new CellStyle(ChatPalette.Success, attrs: StyleAttr.Bold)
-                : ChatPalette.Dim;
-            buffer.SetText(x, y, UnicodeTruncation.Truncate(task.Marker, innerW, string.Empty), markerStyle);
-            buffer.SetText(x + 2, y, UnicodeTruncation.Truncate(task.Label, Math.Max(0, innerW - 2), UnicodeTruncation.Ellipsis), new CellStyle(ChatPalette.Text));
-            y++;
-        }
-
-        if (y + 1 < box.Bottom)
-        {
-            buffer.SetText(x, box.Bottom - 2, UnicodeTruncation.Truncate(FooterHint, innerW, UnicodeTruncation.Ellipsis), ChatPalette.Dim);
-        }
+        CellLayout<SetupChecklistAction> layout = _component.Layout(
+            new SetupChecklistProps(model, Title, FooterHint, innerRows),
+            innerW);
+        layout.Paint(buffer, new Rect(x, y, innerW, innerRows));
     }
 
     /// <summary>Total content rows: title, gauge, one blank, tasks, footer.</summary>

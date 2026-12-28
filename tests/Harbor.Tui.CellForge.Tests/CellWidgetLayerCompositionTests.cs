@@ -81,6 +81,18 @@ public class CellWidgetLayerCompositionTests
     }
 
     [Test]
+    public async Task CompactionPillBlock_ComposesAsGenericChatBlockOverScreenBuffer()
+    {
+        IChatBlock block = new CompactionPillBlock(12_000, 3_400);
+        await Assert.That(block.Kind).IsEqualTo("compaction");
+        await Assert.That(block.RawText()).IsEqualTo("⟳ compacted 12000 → 3400 tokens");
+
+        var buffer = TestRender.Buffer(50, 1);
+        block.Paint(TestRender.Ctx(buffer));
+        await Assert.That(ScreenFixtures.Art(buffer)).Contains("compacted 12000");
+    }
+
+    [Test]
     public async Task MascotPhases_ComposeWithStatusViewModelSignals()
     {
         var vm = new StatusViewModel { Mode = StatusBarMode.AwaitingApproval, Phase = AgentPhase.ToolCall };
