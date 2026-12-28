@@ -729,9 +729,10 @@ internal sealed class CliReplHostPortsFactory(
 
         public IReadOnlyList<DiagnosticIssue> Snapshot => _aggregator.Snapshot;
 
-        public event Action<IReadOnlyList<DiagnosticIssue>>? Changed;
+        public event EventHandler<Harbor.Tui.CellForge.Host.ReplDiagnosticsSnapshotEventArgs>? Changed;
 
-        private void OnChanged(object? sender, DiagnosticsSnapshotEventArgs args) => Changed?.Invoke(args.Snapshot);
+        private void OnChanged(object? sender, DiagnosticsSnapshotEventArgs args) =>
+            Changed?.Invoke(this, new Harbor.Tui.CellForge.Host.ReplDiagnosticsSnapshotEventArgs(args.Snapshot));
     }
 
     private sealed class SlashPort(
