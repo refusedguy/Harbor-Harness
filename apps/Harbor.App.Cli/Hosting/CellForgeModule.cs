@@ -15,6 +15,7 @@ using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Harbor.Ui.App.Composer;
 using Harbor.Ui.App.Settings;
 using Harbor.Ui.App.State;
@@ -125,7 +126,13 @@ internal static class CellForgeModule
             if (sp.GetService<IClientPreferencesStore>() is { } preferences)
             {
                 Result<UiSettings> loaded = preferences.Load();
-                if (loaded.IsSuccess)
+                if (loaded.IsFailure)
+                {
+                    sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()
+                        ?.CreateLogger("Harbor.App.Cli.CellForge")
+                        .LogWarning("Failed to load UI settings, using defaults: {Error}", loaded.Error);
+                }
+                else
                 {
                     UiSettings settings = loaded.Value;
                     ShellChromeConfig candidate = settings.ToShellChrome();

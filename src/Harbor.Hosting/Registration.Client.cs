@@ -55,7 +55,14 @@ public static partial class Registration
         services.TryAddSingleton(sp => new AuthStore(
             sp.GetRequiredService<IConfigStore>(),
             sp.GetService<ILogger<AuthStore>>()));
-        services.TryAddSingleton(_ => HarborAppReducer.CreateStore());
+        bool serverMode = string.Equals(
+            HarborEnv.Get(HarborEnv.Mode)?.Trim(),
+            "ipc-server",
+            StringComparison.OrdinalIgnoreCase);
+        if (!serverMode)
+        {
+            services.TryAddSingleton(_ => HarborAppReducer.CreateStore());
+        }
         services.AddHarborClientHost(sp => CreateClientHost(sp));
         services.TryAddSingleton<IEventBus>(sp => sp.GetRequiredService<HarborClientHost>());
         services.TryAddSingleton<IApprovalCoordinator>(sp => new ApprovalCoordinator(
@@ -73,7 +80,7 @@ public static partial class Registration
         {
             return new HarborClientHost(
                 client,
-                sp.GetRequiredService<HarborUiStore>(),
+                sp.GetService<HarborUiStore>(),
                 sp.GetService<ILoggerFactory>(),
                 cachedHistory: reconnecting.GetCachedHistory,
                 historyGeneration: () => reconnecting.HistoryGeneration,
@@ -82,7 +89,7 @@ public static partial class Registration
 #endif
         return new HarborClientHost(
             client,
-            sp.GetRequiredService<HarborUiStore>(),
+            sp.GetService<HarborUiStore>(),
             sp.GetService<ILoggerFactory>(),
             localFileTreeFallback: sp.GetService<IFileTreeLoader>());
     }
