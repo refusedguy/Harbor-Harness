@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Welcome;
 

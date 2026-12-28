@@ -296,7 +296,7 @@ public class KeyGateFamilyRules
         // Enter commits) — a buffer site, with Shift typing through the same
         // Char path as the composer. Detach/attach keeps the buffer alive.
         new("FloatingTerminalSession", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Generic/ChatLeaves/Widgets/FloatingTerminalSession.cs"),
-        new("ReplInputLoop(slash)", KeyGateFamily.Buffer, "apps/Harbor.App.Cli/Repl/ReplInputLoop.cs"),
+        new("ReplInputLoop(slash)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Host/ReplInputLoop.cs"),
         // Headless debug driver: feeds the same key stream as ReplInputLoop
         // into the real composer/palette/tab-strip widgets.
         new("UiDebugInputRouter", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.UiDebug/UiDebugInputRouter.cs"),
@@ -393,7 +393,7 @@ public class KeyGateFamilyRules
         // Per-panel shortcut chords and capture: exact modifier match, no text
         // buffer; the key press is a vote on a remappable command chord.
         new("PanelShortcuts", KeyGateFamily.Command, "src/Harbor.Ui.App/Settings/PanelShortcuts.cs"),
-        new("ReplPanelCoordinator(panel shortcuts)", KeyGateFamily.Command, "apps/Harbor.App.Cli/Repl/ReplPanelCoordinator.cs"),
+        new("ReplPanelCoordinator(panel shortcuts)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Host/ReplPanelCoordinator.cs"),
 
         // KeyBindings capture table (TR4, #1223, epic #1195): the page-level
         // gesture-to-action map behind InputRouting's capture phase. No buffer
@@ -436,8 +436,8 @@ public class KeyGateFamilyRules
         // both-families assertion above counts the named three by name rather
         // than over the whole table; this row is the declaration the coverage
         // check cannot make for a file that already has one.
-        new("ReplInputLoop(ctrl+p palette)", KeyGateFamily.Command, "apps/Harbor.App.Cli/Repl/ReplInputLoop.cs"),
-        new("ReplInputLoop(ctrl+j jump, #857)", KeyGateFamily.Command, "apps/Harbor.App.Cli/Repl/ReplInputLoop.cs"),
+        new("ReplInputLoop(ctrl+p palette)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Host/ReplInputLoop.cs"),
+        new("ReplInputLoop(ctrl+j jump, #857)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Host/ReplInputLoop.cs"),
 
         // #2541: Ctrl+D toggles dictation. It is an EXACT Ctrl chord on a press,
         // never text — the same command gate as the palette chords above — inside

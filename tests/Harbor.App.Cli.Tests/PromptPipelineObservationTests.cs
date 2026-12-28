@@ -37,13 +37,16 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Hosting.Rendering;
 using Harbor.Registries.Agents;
+using Harbor.Registries.Events;
 using Harbor.Registries.Providers;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
@@ -175,12 +178,41 @@ public sealed class PromptPipelineObservationTests
     ///     reports a prompt failure on the timeline, and that report is what
     ///     makes the fault escape the runner's own catch-all.
     /// </summary>
-    private sealed class StubHost(IAgent agent) : ITuiCommandSurface
+    private sealed class StubHost : ITuiCommandSurface
     {
+        private readonly Harbor.Tui.CellForge.Host.ReplHostPorts _ports;
+
+        public StubHost(IAgent agent)
+        {
+            var config = new TestConfigStore();
+            var auth = new AuthStore(config);
+            var agentDef = new AgentDefinition(
+                AgentName.Create("code"), "Code", "stub", "mock-model", "mock",
+                Harbor.Abstractions.Permissions.PermissionRuleset.Default);
+            _ports = TestReplHostParts.Build(
+                agent,
+                new FakeSessionStore(),
+                new InMemoryEventBus(),
+                config,
+                auth,
+                new FakeProviderRegistry(new ScriptedLlmClient()),
+                new FakeAgentRegistry(agentDef),
+                null!,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance).Ports;
+        }
+
+        public Harbor.Tui.CellForge.Host.ReplHostPorts Ports => _ports;
+        public bool IsAgentRunning => false;
+        public void InitializeAgent(Harbor.Abstractions.Models.Session session, Harbor.Abstractions.Agents.AgentDefinition agent) { }
+        public Harbor.Tui.CellForge.Host.IReplConfigPort Config => null!;
+        public Harbor.Tui.CellForge.Host.IReplCatalogPort Catalog => null!;
+        public Harbor.Tui.CellForge.Host.IReplRendererPort? Renderer => null;
+        public Harbor.Tui.CellForge.Host.IReplPluginsPort Plugins => null!;
+        public Harbor.Tui.CellForge.Host.IReplUpdatePort Update => TestUpdatePort.Inert;
+
         private readonly ComposerController _composer = new();
         private readonly VirtualizedChatTimeline _timeline = new();
 
-        public IAgent Agent { get; } = agent;
         public Session SessionModel { get; set; } = null!;
         public ChatScreenBridge Bridge => null!;
         public HarborUiStore Store => null!;
@@ -190,14 +222,6 @@ public sealed class PromptPipelineObservationTests
         public SelectionEngine Selection => null!;
         public VirtualizedChatTimeline Timeline => _timeline;
         public ComposerController Composer => _composer;
-        public IConfigStore ConfigStore => null!;
-        public IProviderRegistry ProviderRegistry => null!;
-        public IAgentRegistry AgentRegistry => null!;
-        public AuthStore AuthStore => null!;
-        public ISessionStore? SessionStore => null;
-        public IRendererPipeline? RendererPipeline => null;
-        public Harbor.Hosting.PluginReloadService? PluginReload => null;
-        public IProviderHealthCheck? HealthCheck => null;
         public Harbor.Ipc.IHarborPanelDataClient? PanelData => null;
         public IPanelRegistry? PanelRegistry => null;
         public ImageAttachmentStash? Attachments => null;
@@ -235,7 +259,6 @@ public sealed class PromptPipelineObservationTests
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) =>
             Task.FromResult(0);
 
-        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
         public bool HasProviderAuthModal => false;
         public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
         public bool HasSettingsOverlay => false;

@@ -15,18 +15,18 @@
   },
   "config_fingerprint": "5453beebc0b3bed7",
   "census": {
-    "files": 1971,
-    "lines": 412683,
-    "tokens": 2030205
+    "files": 3256,
+    "lines": 739647,
+    "tokens": 4087935
   },
   "metrics": {
-    "clones": 286,
-    "duplicated_lines": 8353,
-    "duplicated_tokens": 48651,
-    "percentage": 2.02
+    "clones": 387,
+    "duplicated_lines": 8478,
+    "duplicated_tokens": 56650,
+    "percentage": 1.15
   },
   "floors": {
     "files": 1700,
-    "duplicated_lines": 8353
+    "duplicated_lines": 8478
   }
 }

@@ -9,6 +9,7 @@ using Harbor.Abstractions.Providers;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Events;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Permissions;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Input;
@@ -79,15 +80,27 @@ public class CellForgeReplSmokeTests
                 new OnboardingWizard(configStore, authStore),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var healthCheck = new CountingHealthCheck();
+        var parts = TestReplHostParts.Build(
+            agent,
+            new FakeSessionStore(sessionModel),
+            bus,
+            configStore,
+            authStore,
+            providerRegistry,
+            agentRegistry,
+            slashes,
+            NullLogger<CellForgeReplRunner>.Instance,
+            healthCheck: healthCheck,
+            session: sessionModel,
+            agentDefinition: agentDef);
         var runner = new CellForgeReplRunner(
-            new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, healthCheck, null, null),
+            parts.Ports,
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -165,15 +178,26 @@ public class CellForgeReplSmokeTests
                 store,
                 new OnboardingWizard(configStore, authStore),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
+        var parts = TestReplHostParts.Build(
+            agent,
+            store,
+            bus,
+            configStore,
+            authStore,
+            providerRegistry,
+            agentRegistry,
+            slashes,
+            NullLogger<CellForgeReplRunner>.Instance,
+            session: sessionModel,
+            agentDefinition: agentDef);
         var runner = new CellForgeReplRunner(
-            new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(store, null, null, null, null, null, null),
+            parts.Ports,
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -242,15 +266,26 @@ public class CellForgeReplSmokeTests
                 new FakeSessionStore(),
                 new OnboardingWizard(configStore, authStore),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
+        var parts = TestReplHostParts.Build(
+            agent,
+            new FakeSessionStore(sessionModel),
+            bus,
+            configStore,
+            authStore,
+            providerRegistry,
+            agentRegistry,
+            slashes,
+            NullLogger<CellForgeReplRunner>.Instance,
+            session: sessionModel,
+            agentDefinition: agentDef);
         var runner = new CellForgeReplRunner(
-            new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, null, null, null),
+            parts.Ports,
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));

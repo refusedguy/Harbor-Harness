@@ -105,7 +105,7 @@ public sealed class CellForgeMascotMoveOutRules
     /// </summary>
     private static readonly string[] DeclaredProductConsumers =
     [
-        "apps/Harbor.App.Cli/Repl/ReplFrameRenderer.cs",
+        "src/Harbor.Tui.CellForge.Host/ReplFrameRenderer.cs",
         "src/Harbor.Tui.CellForge/Chat/Widgets/ChatScreen.cs",
         "src/Harbor.Tui.CellForge/Chat/Widgets/ChatShellLayout.cs",
         "src/Harbor.Tui.CellForge/Chat/Widgets/StatusPanel.cs",

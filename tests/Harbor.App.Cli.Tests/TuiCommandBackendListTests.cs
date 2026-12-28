@@ -1,6 +1,7 @@
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Configuration;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Hosting;
 
@@ -22,7 +23,7 @@ public class TuiCommandBackendListTests
             .OrderBy(static id => id, StringComparer.Ordinal)
             .ToArray();
 
-        IReadOnlyList<string> actual = TuiCommand.AvailableBackendIds();
+        IReadOnlyList<string> actual = new CliTuiBackends().AvailableIds();
 
         await Assert.That(actual.ToArray()).IsEquivalentTo(expected);
         await Assert.That(actual.Contains("cellforge")).IsTrue();
@@ -35,8 +36,8 @@ public class TuiCommandBackendListTests
     [Test]
     public async Task ConsoleexAlias_ResolvesToCanonicalCellForge()
     {
-        await Assert.That(TuiCommand.ResolveCanonicalBackendId("consoleex")).IsEqualTo("cellforge");
-        await Assert.That(TuiCommand.ResolveCanonicalBackendId("cellforge")).IsEqualTo("cellforge");
+        await Assert.That(new CliTuiBackends().ResolveCanonicalId("consoleex")).IsEqualTo("cellforge");
+        await Assert.That(new CliTuiBackends().ResolveCanonicalId("cellforge")).IsEqualTo("cellforge");
     }
 
     [Test]
@@ -69,7 +70,7 @@ public class TuiCommandBackendListTests
         }
 
         string output = writer.ToString();
-        foreach (string id in TuiCommand.AvailableBackendIds())
+        foreach (string id in new CliTuiBackends().AvailableIds())
         {
             await Assert.That(output).Contains(id);
         }

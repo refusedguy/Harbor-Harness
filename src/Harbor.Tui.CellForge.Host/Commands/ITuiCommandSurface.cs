@@ -1,0 +1,93 @@
+using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Ipc;
+using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Streaming;
+using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.App.Palette;
+using Harbor.Ui.App.Panels;
+using Harbor.Ui.App.State;
+
+namespace Harbor.Tui.CellForge.Host.Commands;
+
+/// <summary>
+///     TUI adapter seam for interactive CellForge commands (ADR-088 S1): the
+///     renderer-owned palette, screen and overlay capabilities a TUI-only command
+///     may use. Renderer-neutral commands live in <c>Harbor.Ui.App.Commands</c>
+///     and use <see cref="Harbor.Ui.App.Commands.CommandContext" /> + ports instead.
+/// </summary>
+internal interface ITuiCommandSurface
+{
+    ReplHostPorts Ports { get; }
+    Session SessionModel { get; set; }
+    bool IsAgentRunning { get; }
+    void InitializeAgent(Session session, AgentDefinition agent);
+    ChatScreenBridge Bridge { get; }
+    HarborUiStore Store { get; }
+    CommandPaletteController Palette { get; }
+    StatusViewModel Status { get; }
+    ChatScreen Screen { get; }
+    SelectionEngine Selection { get; }
+    VirtualizedChatTimeline Timeline { get; }
+    ComposerController Composer { get; }
+
+    IReplConfigPort Config { get; }
+    IReplCatalogPort Catalog { get; }
+    IReplRendererPort? Renderer { get; }
+    IReplPluginsPort Plugins { get; }
+    IReplUpdatePort Update { get; }
+
+    /// <summary>Panel registry for the <c>/panels</c> picker (list + toggle).</summary>
+    IPanelRegistry? PanelRegistry { get; }
+
+    /// <summary>Images staged by <c>/attach</c> for the next user turn (issue #386).</summary>
+    ImageAttachmentStash? Attachments { get; }
+
+    /// <summary>Panel-data role for read-only panel queries such as the <c>/jump</c> worktree column (#857).</summary>
+    IHarborPanelDataClient? PanelData { get; }
+
+    /// <summary>True when this host owns the provider auth modal.</summary>
+    bool HasProviderAuthModal { get; }
+
+    /// <summary>Loads provider statuses and opens the master-detail auth modal.</summary>
+    Task OpenProviderAuthAsync(string? providerId, CancellationToken ct);
+
+    /// <summary>True when this host owns the settings window.</summary>
+    bool HasSettingsOverlay { get; }
+
+    /// <summary>Opens the settings window (hides any palette first).</summary>
+    void OpenSettings();
+
+    /// <summary>Toggles the settings window open or closed.</summary>
+    void ToggleSettings();
+
+    /// <summary>True when this host owns the unified model picker.</summary>
+    bool HasModelPicker { get; }
+
+    /// <summary>Loads the catalogue and opens the model picker in the global view.</summary>
+    Task OpenModelPickerAsync(CancellationToken ct);
+
+    /// <summary>Id of the session currently open in this host.</summary>
+    string CurrentSessionId { get; }
+
+    /// <summary>Loads sessions and opens the grouped picker overlay.</summary>
+    Task<bool> TryOpenSessionPickerAsync(CancellationToken ct);
+
+    void WakeUp();
+    void OpenSlashPalette();
+    void ToggleVimMode();
+    void ScrollTimelineToEnd();
+
+    /// <summary>Writes <paramref name="text" /> to the terminal clipboard via OSC 52.</summary>
+    Task CopyToClipboardAsync(string text, CancellationToken ct);
+
+    /// <summary>Slash <c>/exit</c> path: quit the loop with an exit code.</summary>
+    void RequestQuit(int exitCode);
+
+    Task SwitchToSessionAsync(string sessionId, CancellationToken ct);
+    Task ExecutePaletteItemAsync(CommandItem item, CancellationToken ct);
+    Task ExecuteInfoAsync(string text, CancellationToken ct);
+    Task SyncSessionsToStoreAsync(CancellationToken ct);
+    Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct);
+}

@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
@@ -45,15 +46,15 @@ public sealed class ReplAnnotateControllerTests
         string source = temp.Combine("shot.png");
         await File.WriteAllBytesAsync(source, OnePixelPng);
 
-        string first = ReplAnnotateController.UniqueAnnotatedPath(source, "shot.png");
+        string first = ReplAnnotateController.UniqueAnnotatedPath(source, "shot.png", Directory.Exists, File.Exists);
         await Assert.That(first).IsEqualTo(temp.Combine("shot.annotated.png"));
         await File.WriteAllBytesAsync(first, [1]);
 
-        string second = ReplAnnotateController.UniqueAnnotatedPath(source, "shot.png");
+        string second = ReplAnnotateController.UniqueAnnotatedPath(source, "shot.png", Directory.Exists, File.Exists);
         await Assert.That(second).IsEqualTo(temp.Combine("shot.annotated-2.png"));
         await File.WriteAllBytesAsync(second, [1]);
 
-        string third = ReplAnnotateController.UniqueAnnotatedPath(source, "shot.png");
+        string third = ReplAnnotateController.UniqueAnnotatedPath(source, "shot.png", Directory.Exists, File.Exists);
         await Assert.That(third).IsEqualTo(temp.Combine("shot.annotated-3.png"));
     }
 
@@ -64,9 +65,9 @@ public sealed class ReplAnnotateControllerTests
         string missingDirSource = temp.Combine("missing", "shot.png");
         string expected = Path.Combine(Environment.CurrentDirectory, "annotated.annotated.png");
 
-        await Assert.That(ReplAnnotateController.UniqueAnnotatedPath(missingDirSource, "?"))
+        await Assert.That(ReplAnnotateController.UniqueAnnotatedPath(missingDirSource, "?", Directory.Exists, File.Exists))
             .IsEqualTo(expected);
-        await Assert.That(ReplAnnotateController.UniqueAnnotatedPath(missingDirSource, "   "))
+        await Assert.That(ReplAnnotateController.UniqueAnnotatedPath(missingDirSource, "   ", Directory.Exists, File.Exists))
             .IsEqualTo(expected);
     }
 

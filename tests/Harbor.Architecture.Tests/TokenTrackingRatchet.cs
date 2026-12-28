@@ -224,7 +224,7 @@ public sealed class TokenTrackingRatchet
     private const int MeasuredMemberCount = 8;
 
     /// <summary>How many product files held it when this table was measured.</summary>
-    private const int MeasuredHolderCount = 16;
+    private const int MeasuredHolderCount = 15;
 
     /// <summary>
     ///     How many holders call at least one member: the six leaf consumers, plus the
@@ -266,10 +266,6 @@ public sealed class TokenTrackingRatchet
     [
         new("apps/Harbor.App.Cli/Commands/CliInfrastructure.cs", [],
             "resolves it once out of the container and hands it to the REPL",
-            true),
-        new("apps/Harbor.App.Cli/Repl/CellForgeServiceBundles.cs", [],
-            "carries it inside the core bundle the split introduced (#486 finding 3); "
-            + "calls nothing itself",
             true),
         new("apps/Harbor.App.Cli/Repl/ReplRunner.cs", [],
             "holds it to pass down to the behaviours; calls nothing itself",

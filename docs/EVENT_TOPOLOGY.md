@@ -60,7 +60,7 @@ subscribers (all in-process, each owns its IDisposable — see §6)
   DiagnosticsAggregator (tool/agent errors) . src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs::DiagnosticsAggregator
   EventBroadcaster → IPC clients ............ src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs::Start
   InProcessHarborClient ..................... src/Harbor.Ipc.InProcess/InProcessHarborClient.cs::InProcessHarborClient
-  CellForge REPL event pump ................. apps/Harbor.App.Cli/Repl/ReplLifecycle.cs::RunAsync
+  CellForge REPL event pump ................. src/Harbor.Tui.CellForge.Host/ReplLifecycle.cs::RunAsync
   ReplRunner renderer #1 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs::RunInteractiveAsync
   ReplRunner renderer #2 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs::RunAskAsync
   DemoCommand renderer (demo scene) ......... apps/Harbor.App.Cli/Commands/DemoCommand.cs::RunScenesAsync
@@ -138,7 +138,7 @@ the list is now complete because there is nothing left off it.
 | Per-client outbound queue, bounded 4096, `SingleReader = true` | `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs::ClientRegistration` | replay-before-live per client; writer never silently drops |
 | RPC client frame queue, bounded 4096, `DropOldest` | `src/Harbor.Ipc.Client/Protocol/MessagePackRpcClient.cs::BoundedChannelOptions` | wire frames arriving from the server; not a bus subscriber |
 | In-process client queue, bounded 1024, `DropOldest` | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs::IsConnected` | latest-events-visible TUI semantics |
-| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs::UnboundedChannelOptions`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs::RunAsync`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs::LoopAsync` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
+| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `src/Harbor.Tui.CellForge.Host/CellForgeReplRunner.cs::UnboundedChannelOptions`, written `src/Harbor.Tui.CellForge.Host/ReplLifecycle.cs::RunAsync`, drained `src/Harbor.Tui.CellForge.Host/ReplLifecycle.cs::LoopAsync` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
 | Steering queues (agent control, **not** events) | `src/Harbor.AgentRuntime/Agents/AgentSteeringQueue.cs::AgentSteeringQueue` (held by `DefaultAgent.cs::AgentSteeringQueue`), `src/Harbor.AgentRuntime/Agents/SubAgentRunner.cs::SubAgentRunner` | agent steering messages, unrelated to the bus |
 | Provider LLM stream channels | `src/Harbor.Providers.*/…LlmClient.cs` | raw LLM deltas before they become `MessageUpdateEvent`s |
 

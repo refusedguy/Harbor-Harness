@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using ConsoleAppFramework;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;

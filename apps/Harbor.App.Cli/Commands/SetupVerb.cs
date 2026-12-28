@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Terminal.Abstractions;
 using Microsoft.Extensions.DependencyInjection;

@@ -13,6 +13,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Ipc;
 using Harbor.Ipc.Protocol;
 using Harbor.TestKit;

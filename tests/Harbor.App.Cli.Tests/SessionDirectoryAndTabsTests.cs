@@ -3,7 +3,8 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
@@ -102,7 +103,7 @@ public class SessionDirectoryAndTabsTests
         Directory.CreateDirectory(child);
         try
         {
-            bool resolved = CdCommand.TryResolveDirectory(root, "nested", out string fullPath, out string error);
+            bool resolved = CdCommand.TryResolveDirectory(root, "nested", Directory.Exists, out string fullPath, out string error);
 
             await Assert.That(resolved).IsTrue();
             await Assert.That(error).IsEmpty();

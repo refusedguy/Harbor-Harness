@@ -12,7 +12,7 @@
 // THE MEASURED ANSWER: THE COALESCING ALREADY EXISTS, AND THERE IS NO QUEUE TO
 // LANE.
 // -----------------------------------------------------------------------
-// The frame loop (`apps/Harbor.App.Cli/Repl/ReplLifecycle.cs` `LoopAsync`) has
+// The frame loop (`src/Harbor.Tui.CellForge.Host/ReplLifecycle.cs` `LoopAsync`) has
 // TWO channels and they are deliberately different kinds of thing:
 //
 //   `_events`  Channel<AgentEvent>   LOSSLESS. Every bus event, in arrival
@@ -112,7 +112,7 @@ public sealed class RenderInvalidationCoalescingTests
     ///     The tree this gate governs: the composition root that owns the frame
     ///     loop and both of its channels.
     /// </summary>
-    private const string GuardedTree = "apps/Harbor.App.Cli";
+    private const string GuardedTree = "src/Harbor.Tui.CellForge.Host";
 
     /// <summary>
     ///     Files whose existence proves the scan still covers the perimeter it
@@ -125,10 +125,10 @@ public sealed class RenderInvalidationCoalescingTests
     /// </summary>
     private static readonly string[] ScopeMarkerFiles =
     [
-        Path.Combine("apps", "Harbor.App.Cli", "Repl", "CellForgeReplRunner.cs"),
-        Path.Combine("apps", "Harbor.App.Cli", "Repl", "ReplLifecycle.cs"),
-        Path.Combine("apps", "Harbor.App.Cli", "Repl", "SetupChecklistController.cs"),
-        Path.Combine("apps", "Harbor.App.Cli", "Repl", "ReplInputLoop.cs"),
+        Path.Combine("src", "Harbor.Tui.CellForge.Host", "CellForgeReplRunner.cs"),
+        Path.Combine("src", "Harbor.Tui.CellForge.Host", "ReplLifecycle.cs"),
+        Path.Combine("src", "Harbor.Tui.CellForge.Host", "SetupChecklistController.cs"),
+        Path.Combine("src", "Harbor.Tui.CellForge.Host", "ReplInputLoop.cs"),
     ];
 
     /// <summary>The two channel fields. Symbols, not line numbers: a rename

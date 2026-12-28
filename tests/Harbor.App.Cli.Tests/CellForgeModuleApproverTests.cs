@@ -38,7 +38,7 @@ public class CellForgeModuleApproverTests
             var services = new ServiceCollection();
             services.AddCellForge(CellForgeUiConfig.Default);
             using var provider = services.BuildServiceProvider();
-            await Assert.That(provider.GetService<Repl.CellForgePermissionAsker>()).IsNull();
+            await Assert.That(provider.GetService<Harbor.Tui.CellForge.Host.CellForgePermissionAsker>()).IsNull();
             await Assert.That(provider.GetService<Repl.PlainPermissionAsker>()).IsNull();
         }
         finally

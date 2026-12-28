@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;

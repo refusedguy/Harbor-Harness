@@ -569,6 +569,7 @@ jobs:
               - 'src/Harbor.Tui.CellForge.CodeGen/**'
               - 'src/Harbor.Tui.CellForge.Effects/**'
               - 'src/Harbor.Tui.CellForge.Engine/**'
+              - 'src/Harbor.Tui.CellForge.Host/**'
               - 'src/Harbor.Tui.CellForge.Primitives/**'
               - 'src/Harbor.Tui.CellForge.Prompts/**'
               - 'src/Harbor.Tui.CellForge.Raster/**'

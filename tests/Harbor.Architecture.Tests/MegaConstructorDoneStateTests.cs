@@ -23,7 +23,7 @@ namespace Harbor.Architecture.Tests;
 /// </summary>
 public sealed class MegaConstructorDoneStateTests
 {
-    private const string CellForgeRunnerRelative = "apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs";
+    private const string CellForgeRunnerRelative = "src/Harbor.Tui.CellForge.Host/CellForgeReplRunner.cs";
     private const string CellForgeRunnerType = "CellForgeReplRunner";
 
     private const string LifecycleRelative = "src/Harbor.Ui.App/Sessions/SessionLifecycleService.cs";

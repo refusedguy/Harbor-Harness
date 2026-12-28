@@ -64,6 +64,7 @@ using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Registries.Events;
@@ -399,15 +400,26 @@ public sealed class GateGlowAgingTests
                 new OnboardingWizard(configStore, authStore),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
 
+        var parts = TestReplHostParts.Build(
+            agent,
+            new FakeSessionStore(sessionModel),
+            bus,
+            configStore,
+            authStore,
+            providerRegistry,
+            agentRegistry,
+            slashes,
+            NullLogger<CellForgeReplRunner>.Instance,
+            session: sessionModel,
+            agentDefinition: agentDef);
         var runner = new CellForgeReplRunner(
-            new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, bus, agent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, null, null, null),
+            parts.Ports,
             new CellForgeScreens(
                 screen, chatScreen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
-            new NullModeController());
+            new NullModeController(),
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         return (runner, new ApprovalGateView("bash", "ls -la /tmp"));

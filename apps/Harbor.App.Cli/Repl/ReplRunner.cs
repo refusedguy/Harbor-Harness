@@ -18,6 +18,7 @@ using Harbor.Ui.Framework.Projection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Harbor.Ui.App.Commands;
+using Harbor.Tui.CellForge.Host;
 
 namespace Harbor.App.Cli.Repl;
 /// <summary>
@@ -84,6 +85,8 @@ internal sealed class ReplRunner
     private readonly Harbor.Hosting.PluginReloadService? _pluginReload;
     private readonly IProviderHealthCheck? _healthCheck;
     private readonly ITokenTracker? _tokens;
+
+    internal ITokenTracker? Tokens => _tokens;
     private readonly Func<CellForgeScreens> _cellForgeScreens;
 
     /// <summary>
@@ -377,53 +380,41 @@ internal sealed class ReplRunner
 
         _agent.Initialize(sessionResult.Value, defaultAgent);
 
+        Harbor.Ui.App.Client.HarborClientHost clientHost =
+            _rendererHost.GetRequiredService<Harbor.Ui.App.Client.HarborClientHost>();
+        clientHost.Run.SetActiveSession(sessionResult.Value, defaultAgent);
+        clientHost.Sessions.SetActiveSession(sessionResult.Value);
+        clientHost.Sessions.MarkReady();
+        clientHost.StartEventStream();
+
+        ReplHostPorts ports = new CliReplHostPortsFactory(
+            clientHost,
+            _configStore,
+            _authStore,
+            _providers,
+            _agentRegistry,
+            _agent,
+            _slashes,
+            _cellForgeLogger,
+            _healthCheck,
+            _rendererPipeline,
+            _pluginReload,
+            _rendererHost.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>(),
+            _rendererHost.GetService<TurnChangeOracle>(),
+            _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelRegistry>(),
+            _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelDataGateway>() ?? clientHost.PanelData,
+            _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
+            _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
+            _rendererHost.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
+            Harbor.App.Cli.Update.UpdateService.CreateDefault(),
+            isAttach: false).Create();
+
         var runner = new CellForgeReplRunner(
-            new CellForgeCoreServices(
-                _configStore,
-                _providers,
-                _agentRegistry,
-                _authStore,
-                _eventBus,
-                _agent,
-                // #486: the adapter the root built beside the dispatcher. It used to be
-                // `new LegacySlashRunner(_slashes, _agentRegistry, _configStore,
-                // _authStore, _providers)` written out right here — composition in a
-                // consumer, of a type whose five collaborators this class already
-                // holds. Built once, where the container is.
-                _slashes,
-                _cellForgeLogger),
-            new CellForgeOptionalServices(
-                _sessionStore,
-                _rendererPipeline,
-                _tokens,
-                _pluginReload,
-                _healthCheck,
-                _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelRegistry>(),
-                // #674: the headless core owns diagnostic classification; the REPL is
-                // only the pipe that carries its snapshot to the store. Null in a host
-                // that registers no aggregator, which leaves the panel honestly empty.
-                _rendererHost.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>())
-            {
-                // #1745: the harness-side change oracle. Resolved HERE, at the
-                // composition root, because the oracle subscribes to the bus in
-                // its constructor: a host that resolved it after the first turn
-                // would have missed that turn's changes.
-                TurnChanges = _rendererHost.GetService<TurnChangeOracle>(),
-                UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
-                PanelData = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelDataGateway>()
-                    ?? _rendererHost.GetService<Harbor.Ui.App.Client.HarborClientHost>()?.PanelData,
-                SessionClient = _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
-                Diagnostics = _rendererHost.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
-                PanelSessions = _rendererHost.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
-                SettingsClient = _rendererHost.GetService<Harbor.Ipc.IHarborSettingsClient>()
-                    ?? _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
-                CatalogClient = (IHarborCatalogClient?)_rendererHost.GetService<IHarborClient>()
-                    ?? new ProviderRegistryCatalogClient(_providers, _agentRegistry),
-            },
+            ports,
             screens,
             sessionResult.Value,
             modeController,
-            _rendererHost.GetService<Harbor.Ui.App.State.HarborUiStore>());
+            clientHost.Store);
         int exitCode = await runner.RunAsync(ct).ConfigureAwait(false);
         return Result.Success(exitCode);
     }
@@ -555,7 +546,7 @@ internal sealed class ReplRunner
         // #1745: the oracle is resolved BEFORE the prompt, because it
         // subscribes to the bus in its constructor — an oracle resolved after
         // the run would have missed every turn of that run.
-        var changes = new TurnChangeSummary(_rendererHost.GetService<TurnChangeOracle>());
+        var changes = new TurnChangeSummary(new CliTurnChangeSource(_rendererHost.GetService<TurnChangeOracle>()));
         var result = await _agent.PromptAsync(prompt).ConfigureAwait(false);
 
         // What the run changed in the workspace, as the harness saw it. One
@@ -671,19 +662,6 @@ internal sealed class ReplRunner
         return 0;
     }
 }
-
-/// <summary>
-///     Deferred CellForge screen graph (#63): the composition root supplies
-///     this as a <c>Func</c> so stdin/screens resolve only when CellForge mode
-///     is actually entered — the legacy/ask paths never touch them.
-/// </summary>
-internal sealed record CellForgeScreens(
-    ScreenSession Session,
-    ChatScreen Screen,
-    ChatScreenBridge Bridge,
-    TerminalInputSource Input,
-    ITerminalBackend Backend,
-    IApprovalCoordinator Coordinator);
 
 /// <summary>
 ///     SG9: BCL <c>[LoggerMessage]</c> delegates for <see cref="ReplRunner" />.

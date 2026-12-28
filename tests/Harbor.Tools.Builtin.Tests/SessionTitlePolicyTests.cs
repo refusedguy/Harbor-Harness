@@ -2,7 +2,7 @@
 // title is due, how the retry cap bites and how the bounded naming prompt is
 // built. Nothing here reads a store, asks a model or touches product wiring.
 
-using Harbor.Tools.Builtin;
+using Harbor.Ui.App.Sessions;
 
 namespace Harbor.Tools.Builtin.Tests;
 

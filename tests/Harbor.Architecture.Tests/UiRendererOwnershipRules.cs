@@ -65,6 +65,7 @@ public sealed class UiRendererOwnershipRules
         "Harbor.App.Cli.Tests",
         "Harbor.Tui.CellForge.Tests",
         "Harbor.Tui.CellForge.UiDebug",
+        "Harbor.Tui.CellForge.Host",
     ];
 
     internal const string CellForgeIvTReason =

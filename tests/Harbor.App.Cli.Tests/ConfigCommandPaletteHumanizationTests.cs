@@ -3,7 +3,7 @@ using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Hosting.Rendering;
 using Harbor.Tui.CellForge.Rendering;
@@ -30,6 +30,15 @@ public class ConfigCommandPaletteHumanizationTests
 {
     private sealed class FakeHost : ITuiCommandSurface
     {
+        public Harbor.Tui.CellForge.Host.ReplHostPorts Ports => null!;
+        public bool IsAgentRunning => false;
+        public void InitializeAgent(Harbor.Abstractions.Models.Session session, Harbor.Abstractions.Agents.AgentDefinition agent) { }
+        public Harbor.Tui.CellForge.Host.IReplConfigPort Config => null!;
+        public Harbor.Tui.CellForge.Host.IReplCatalogPort Catalog => null!;
+        public Harbor.Tui.CellForge.Host.IReplRendererPort? Renderer => null;
+        public Harbor.Tui.CellForge.Host.IReplPluginsPort Plugins => null!;
+        public Harbor.Tui.CellForge.Host.IReplUpdatePort Update => TestUpdatePort.Inert;
+
         public int OpenSettingsCalls { get; private set; }
         public int ToggleSettingsCalls { get; private set; }
 
@@ -38,7 +47,6 @@ public class ConfigCommandPaletteHumanizationTests
 
         public void ToggleSettings() => ToggleSettingsCalls++;
 
-        public IAgent Agent => null!;
         public Session SessionModel { get => null!; set { } }
         public ChatScreenBridge Bridge => null!;
         public HarborUiStore Store => null!;
@@ -48,16 +56,8 @@ public class ConfigCommandPaletteHumanizationTests
         public SelectionEngine Selection => null!;
         public VirtualizedChatTimeline Timeline => null!;
         public ComposerController Composer => null!;
-        public IConfigStore ConfigStore => null!;
-        public IProviderRegistry ProviderRegistry => null!;
-        public IAgentRegistry AgentRegistry => null!;
-        public AuthStore AuthStore => null!;
-        public ISessionStore? SessionStore => null;
-        public IRendererPipeline? RendererPipeline => null;
         public IPanelRegistry? PanelRegistry => null;
-        public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
-        public Harbor.Hosting.PluginReloadService? PluginReload => null;
-        public IProviderHealthCheck? HealthCheck => null;
+        public Harbor.Tui.CellForge.Host.ImageAttachmentStash? Attachments => null;
         public Harbor.Ipc.IHarborPanelDataClient? PanelData => null;
         public void WakeUp() { }
         public void OpenSlashPalette() { }
@@ -70,7 +70,6 @@ public class ConfigCommandPaletteHumanizationTests
         public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
-        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
         public bool HasProviderAuthModal => false;
         public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
         public bool HasModelPicker => false;

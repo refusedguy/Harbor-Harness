@@ -8,7 +8,8 @@ using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using FakeAgentBase = Harbor.TestKit.Generated.FakeAgent; // #1769: generated double
 
@@ -106,7 +107,16 @@ public class ToolRetryProjectionTests
 
     private sealed class StubHost(StatusViewModel status, IAgent agent) : ITuiCommandSurface
     {
-        public IAgent Agent { get; } = agent;
+        private readonly IAgent _agent = agent;
+        public Harbor.Tui.CellForge.Host.ReplHostPorts Ports => null!;
+        public bool IsAgentRunning => _agent.IsRunning();
+        public void InitializeAgent(Harbor.Abstractions.Models.Session session, Harbor.Abstractions.Agents.AgentDefinition agent) { }
+        public Harbor.Tui.CellForge.Host.IReplConfigPort Config => null!;
+        public Harbor.Tui.CellForge.Host.IReplCatalogPort Catalog => null!;
+        public Harbor.Tui.CellForge.Host.IReplRendererPort? Renderer => null;
+        public Harbor.Tui.CellForge.Host.IReplPluginsPort Plugins => null!;
+        public Harbor.Tui.CellForge.Host.IReplUpdatePort Update => TestUpdatePort.Inert;
+
         public Session SessionModel { get; set; } = null!;
         public ChatScreenBridge Bridge => null!;
         public HarborUiStore Store => null!;
@@ -116,17 +126,9 @@ public class ToolRetryProjectionTests
         public SelectionEngine Selection => null!;
         public VirtualizedChatTimeline Timeline => null!;
         public ComposerController Composer => null!;
-        public IConfigStore ConfigStore => null!;
-        public IProviderRegistry ProviderRegistry => null!;
-        public IAgentRegistry AgentRegistry => null!;
-        public AuthStore AuthStore => null!;
-        public ISessionStore? SessionStore => null;
-        public IRendererPipeline? RendererPipeline => null;
-        public Harbor.Hosting.PluginReloadService? PluginReload => null;
-        public IProviderHealthCheck? HealthCheck => null;
         public Harbor.Ipc.IHarborPanelDataClient? PanelData => null;
         public Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry => null;
-        public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
+        public Harbor.Tui.CellForge.Host.ImageAttachmentStash? Attachments => null;
         public void WakeUp() { }
         public void OpenSlashPalette() { }
         public void ToggleVimMode() { }
@@ -138,7 +140,6 @@ public class ToolRetryProjectionTests
         public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
-        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
         public bool HasProviderAuthModal => false;
         public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
         public bool HasSettingsOverlay => false;

@@ -1,6 +1,7 @@
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Ui.App.Commands;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.App.Cli.Update;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;

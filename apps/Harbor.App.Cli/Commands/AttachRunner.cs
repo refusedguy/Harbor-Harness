@@ -10,6 +10,8 @@ using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Ipc;
@@ -34,7 +36,7 @@ namespace Harbor.App.Cli.Commands;
 internal static class AttachRunner
 {
     /// <summary>Placeholder session id used only while the first attach connects.</summary>
-    internal const string PlaceholderSessionId = "connecting";
+    internal const string PlaceholderSessionId = ReplHostConstants.PlaceholderSessionId;
 
     internal static async Task<int> RunAsync(
         TextWriter output,
@@ -131,24 +133,30 @@ internal static class AttachRunner
                 services.GetService<ITerminalModeController>()
                 ?? TerminalModeControllers.CreateForCurrentPlatform();
 
-            CellForgeOptionalServices optional =
-                CliInfrastructure.CreateCellForgeOptionalServices(services, sessionStore) with
-                {
-                    ClientHost = clientHost,
-                    SettingsClient = clientHost.Client,
-                    CatalogClient = clientHost.Client,
-                };
+            ReplHostPorts ports = new CliReplHostPortsFactory(
+                clientHost,
+                configStore,
+                authStore,
+                clientProviders,
+                clientAgents,
+                attachAgent,
+                slashes,
+                loggerFactory.CreateLogger<CellForgeReplRunner>(),
+                services.GetService<IProviderHealthCheck>(),
+                services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
+                services.GetService<Harbor.Hosting.PluginReloadService>(),
+                services.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>(),
+                services.GetService<Harbor.Application.Observability.TurnChangeOracle>(),
+                services.GetService<Harbor.Ui.App.Panels.IPanelRegistry>(),
+                services.GetService<Harbor.Ui.App.Panels.IPanelDataGateway>() ?? clientHost.PanelData,
+                services.GetService<Harbor.Ui.App.Panels.IPanelSessionGateway>(),
+                clientHost.Client,
+                services.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
+                Harbor.App.Cli.Update.UpdateService.CreateDefault(),
+                isAttach: true).Create();
+
             var runner = new CellForgeReplRunner(
-                new CellForgeCoreServices(
-                    configStore,
-                    clientProviders,
-                    clientAgents,
-                    authStore,
-                    clientHost,
-                    attachAgent,
-                    slashes,
-                    loggerFactory.CreateLogger<CellForgeReplRunner>()),
-                optional,
+                ports,
                 builtScreens,
                 placeholderSession,
                 modeController,

@@ -695,7 +695,7 @@ public sealed class GateGlowConsumerReachabilityRule
     /// </summary>
     private static readonly string[] MeasuredConsumers =
     [
-        "ArmGateGlow (apps/Harbor.App.Cli/Repl/ReplFrameRenderer.cs, arm=1 disarm=1)",
+        "ArmGateGlow (src/Harbor.Tui.CellForge.Host/ReplFrameRenderer.cs, arm=1 disarm=1)",
     ];
 
     /// <summary>

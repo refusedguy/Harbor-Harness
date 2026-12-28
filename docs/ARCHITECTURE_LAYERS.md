@@ -34,7 +34,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
 │    .Primitives) / Harbor.Tui.CellForge.Effects /                │
-│    Harbor.Tui.CellForge.Raster / Harbor.Tui.CellForge.UiDebug   │
+│    Harbor.Tui.CellForge.Raster / Harbor.Tui.CellForge.Host /    │
+│    Harbor.Tui.CellForge.UiDebug                                 │
 │  - Optional contrib/tui renderers: Spectre / .Fullscreen /      │
 │    SpectreTui / TerminalGui / Termina / RazorConsole / Sixel /  │
 │    Tui.NickConsoleEx (SharpConsoleUI — moved out of the         │
@@ -381,8 +382,9 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `CommandContext`/`ICommandPorts`/`IHarborCommand` seam and `SlashCommandOutcome`.
 > Renderer-neutral handlers (`Help`, `Exit`, `Vim`, `Theme`, `ToggleSidebar`,
 > `Boop`, `Queue`, `Context`, `Editor`, `CloseOtherTabs`, `Diagnostics`) moved from
-> `Harbor.App.Cli/Repl/Commands`; TUI-only commands stay in the CLI behind the
-> `ITuiCommandSurface` adapter seam. The legacy `IReplHost`/sub-host interfaces,
+> `Harbor.App.Cli/Repl/Commands`; TUI-only commands moved to the non-packable
+> `Harbor.Tui.CellForge.Host` adapter host (ADR-088 H1-H2) behind the
+> `ITuiCommandSurface` seam. The legacy `IReplHost`/sub-host interfaces,
 > `LegacySlashRunner`, `ReplCommandRegistry` and `InfoCommand` are deleted;
 > `SlashCommandDispatcher` keeps one renderer-free `DispatchAsync` entry point.
 

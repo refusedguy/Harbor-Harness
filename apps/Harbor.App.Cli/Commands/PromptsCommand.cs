@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Filesystem;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.App.Cli.Commands;
