@@ -393,7 +393,16 @@ public static class ComposerCardPainter
         ComposerCardComponent component)
     {
         CellLayout<ComposerCardAction> layout = component.Layout(
-            new ComposerCardProps(area.Height, focused, title, badge, badgeStyle, queuedText, queuedStyle),
+            new ComposerCardProps(
+                area.Height,
+                focused,
+                title,
+                badge,
+                badgeStyle.HasValue,
+                badgeStyle ?? default,
+                queuedText,
+                queuedStyle.HasValue,
+                queuedStyle ?? default),
             area.Width);
         layout.Paint(buffer, area);
         return Fits(area) ? ContentRect(area) : area;

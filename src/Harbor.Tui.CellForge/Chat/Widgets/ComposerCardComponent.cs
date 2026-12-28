@@ -13,9 +13,11 @@ internal readonly record struct ComposerCardProps(
     bool Focused,
     string Title,
     string? Badge = null,
-    CellStyle? BadgeStyle = null,
+    bool HasBadgeStyle = false,
+    CellStyle BadgeStyle = default,
     string? QueuedText = null,
-    CellStyle? QueuedStyle = null);
+    bool HasQueuedStyle = false,
+    CellStyle QueuedStyle = default);
 
 internal readonly record struct ComposerCardSurfaceProps(bool Focused, int Height);
 
@@ -85,12 +87,13 @@ internal sealed class ComposerCardComponent
         }
 
         string? badge = props.Badge;
-        if (!string.IsNullOrEmpty(badge) && props.BadgeStyle is { } badgeStyle)
+        if (!string.IsNullOrEmpty(badge) && props.HasBadgeStyle)
         {
             int badgeX = titleX + title.Length + 1;
             int avail = x2 - badgeX;
             if (avail > 0)
             {
+                CellStyle badgeStyle = props.BadgeStyle;
                 card.TextAt(badge[..Math.Min(avail, badge.Length)], badgeStyle, badgeX, y1, truncate: false);
             }
         }
@@ -102,9 +105,10 @@ internal sealed class ComposerCardComponent
             int queuedX = Math.Max(x1 + 1, x2 - queuedWidth);
             if (queuedX > x1 + 1)
             {
+                CellStyle queuedStyle = props.HasQueuedStyle ? props.QueuedStyle : ChatPalette.ToolRunning;
                 card.TextAt(
                     queued,
-                    props.QueuedStyle ?? ChatPalette.ToolRunning,
+                    queuedStyle,
                     queuedX,
                     y1,
                     truncate: false);

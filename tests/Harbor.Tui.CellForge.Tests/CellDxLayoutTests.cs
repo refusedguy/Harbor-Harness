@@ -1183,7 +1183,7 @@ public class CellDxLayoutTests
         _ = component.Layout(in props, 30);
         await Assert.That(component.LayoutBuilds).IsEqualTo(2);
 
-        props = props with { Badge = "READY", BadgeStyle = ChatPalette.Dim };
+        props = props with { Badge = "READY", HasBadgeStyle = true, BadgeStyle = ChatPalette.Dim };
         _ = component.Layout(in props, 30);
         await Assert.That(component.LayoutBuilds).IsEqualTo(3);
 
@@ -1288,8 +1288,10 @@ public class CellDxLayoutTests
             Focused: true,
             Title: PanelChrome.ComposerTitle,
             Badge: "READY",
+            HasBadgeStyle: true,
             BadgeStyle: ChatPalette.Dim,
             QueuedText: "⏳ 1 queued",
+            HasQueuedStyle: true,
             QueuedStyle: ChatPalette.ToolRunning);
         var surfaceProps = new ComposerCardSurfaceProps(Focused: true, Height: 5);
 
