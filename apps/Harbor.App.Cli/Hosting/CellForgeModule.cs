@@ -5,6 +5,7 @@ using Harbor.Abstractions.Speech;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Terminal.Abstractions;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
@@ -265,7 +266,7 @@ internal static class CellForgeModule
             && sp.GetService<Repl.PlainPermissionAsker>() is not null;
         Func<PermissionRequest, CancellationToken, Task<PermissionResponse>> asker = mini
             ? sp.GetRequiredService<Repl.PlainPermissionAsker>().AskAsync
-            : sp.GetRequiredService<Repl.CellForgePermissionAsker>().AskAsync;
+            : sp.GetRequiredService<CellForgePermissionAsker>().AskAsync;
         return Harbor.Hosting.PermissionServiceFactory.Create(sp, asker);
     }
 

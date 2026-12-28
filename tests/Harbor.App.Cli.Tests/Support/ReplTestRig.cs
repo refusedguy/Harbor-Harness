@@ -7,6 +7,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Registries.Agents;
@@ -92,28 +93,37 @@ internal sealed class ReplTestRig : IDisposable
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
 
         var authStore = new AuthStore(configStore);
+        ISessionStore effectiveStore = SessionStore ?? new FakeSessionStore(sessionModel);
+        bool attach = clientHost is not null;
+        Harbor.Ui.App.Client.HarborClientHost host = clientHost
+            ?? TestHarborClientHost.Create(
+                agent, effectiveStore, bus, configStore, authStore, providerRegistry, agentRegistry);
+        host.Sessions.MarkReady();
+        host.Run.SetActiveSession(sessionModel, agentDef);
+        host.Sessions.SetActiveSession(sessionModel);
+        Harbor.Tui.CellForge.Host.ReplHostPorts ports = new CliReplHostPortsFactory(
+            host,
+            configStore,
+            authStore,
+            providerRegistry,
+            agentRegistry,
+            agent,
+            slashes,
+            NullLogger<CellForgeReplRunner>.Instance,
+            healthCheck,
+            null,
+            null,
+            null,
+            null,
+            panelRegistry,
+            panelData,
+            panelSessions,
+            host.Client,
+            diagnostics,
+            updateService,
+            isAttach: attach).Create();
         Runner = new CellForgeReplRunner(
-            new CellForgeCoreServices(
-                configStore,
-                providerRegistry,
-                agentRegistry,
-                authStore,
-                bus,
-                agent,
-                slashes,
-                NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(SessionStore, null, null, null, healthCheck, panelRegistry, null)
-            {
-                UpdateService = updateService,
-                PanelData = panelData,
-                Diagnostics = diagnostics,
-                PanelSessions = panelSessions,
-                ClientHost = clientHost,
-                SettingsClient = (Harbor.Ipc.IHarborSettingsClient?)clientHost?.Client
-                    ?? new StoreBackedSettingsClient(configStore, authStore, healthCheck),
-                CatalogClient = (Harbor.Ipc.IHarborCatalogClient?)clientHost?.Client
-                    ?? new ProviderRegistryCatalogClient(providerRegistry, agentRegistry),
-            },
+            ports,
             new CellForgeScreens(
                 screenSession,
                 screen,

@@ -267,10 +267,6 @@ public sealed class TokenTrackingRatchet
         new("apps/Harbor.App.Cli/Commands/CliInfrastructure.cs", [],
             "resolves it once out of the container and hands it to the REPL",
             true),
-        new("apps/Harbor.App.Cli/Repl/CellForgeServiceBundles.cs", [],
-            "carries it inside the core bundle the split introduced (#486 finding 3); "
-            + "calls nothing itself",
-            true),
         new("apps/Harbor.App.Cli/Repl/ReplRunner.cs", [],
             "holds it to pass down to the behaviours; calls nothing itself",
             true),

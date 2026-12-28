@@ -166,6 +166,9 @@ public class FullLayerMatrixTests
         "Harbor.Tui.AnsiPlain",
         "Harbor.Tui.CellForge.Engine",
         "Harbor.Tui.CellForge",
+        // ADR-088 H1-H2: non-packable TUI adapter host (loop, input, frame
+        // renderer, presenters, commands) over Ui.App and the renderer family.
+        "Harbor.Tui.CellForge.Host",
         // ADR-088 Phase 1: non-packable headless UI debug harness extracted out
         // of the shipping renderer.
         "Harbor.Tui.CellForge.UiDebug",
@@ -520,6 +523,30 @@ public class FullLayerMatrixTests
         // W15: Harbor.Tui.CellForge.Raster — software 2D raster and welcome scene
         // contracts. Presentation sibling over the BCL-only Engine leaf.
         ["Harbor.Tui.CellForge.Raster"] = new(Layer.Presentation, ["Harbor.Tui.CellForge.Engine"]),
+        // ADR-088 H1-H2: Harbor.Tui.CellForge.Host — the non-packable TUI
+        // adapter host. Presentation-layer host over the CellForge renderer
+        // family, Harbor.Ui.App and the role contracts; it never binds
+        // Application/Infrastructure or daemon clients directly.
+        ["Harbor.Tui.CellForge.Host"] = new(Layer.Presentation,
+            [
+                "Harbor.Abstractions",
+                "Harbor.DesignSystem",
+                "Harbor.Extensions",
+                "Harbor.Ipc.Abstractions",
+                "Harbor.Terminal.Abstractions",
+                "Harbor.Tui.CellForge",
+                "Harbor.Tui.CellForge.Engine",
+                "Harbor.Tui.CellForge.Effects",
+                "Harbor.Tui.CellForge.Primitives",
+                "Harbor.Tui.CellForge.Prompts",
+                "Harbor.Tui.CellForge.Raster",
+                "Harbor.Tui.CellForge.Syntax",
+                "Harbor.Ui.App",
+                "Harbor.Ui.Framework.Abstractions",
+                "Harbor.Ui.Framework.Rendering",
+                "Harbor.Ui.Framework.Services",
+                "Harbor.Ui.Framework.State",
+            ]),
         // ADR-088 Phase 1: Harbor.Tui.CellForge.UiDebug — the non-packable
         // headless UI debug harness. Presentation-layer dev harness over the
         // CellForge renderer family, the shared UI framework vocabulary, the

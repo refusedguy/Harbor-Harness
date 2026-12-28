@@ -172,15 +172,15 @@ public sealed class CfeValueBaselineTests
             "if (IsFailure) { log; continue; } loop continue"),
         new("apps/Harbor.App.Cli/Hosting/HostBuilder.CliConfig.cs", "CliConfig",
             "if/else where the failure branch assigns a default"),
-        new("apps/Harbor.App.Cli/Repl/Commands/NewSessionCommand.cs", "ExecuteAsync",
+        new("src/Harbor.Tui.CellForge.Host/Commands/NewSessionCommand.cs", "ExecuteAsync",
             "if (IsFailure) { print; return; } early return"),
-        new("apps/Harbor.App.Cli/Repl/Commands/SessionTreeCommand.cs", "ExecuteAsync",
+        new("src/Harbor.Tui.CellForge.Host/Commands/SessionTreeCommand.cs", "ExecuteAsync",
             "if (IsFailure || empty) { print; return; } early return"),
         new("apps/Harbor.App.Cli/Commands/SessionSearchRunner.cs", "RunAsync",
             "if (IsFailure) continue; loop continue"),
         new("apps/Harbor.App.Cli/Repl/ReplRunner.cs", "RunInteractiveAsync",
             "early-return guard, with the read inside a lambda"),
-        new("apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs", "SeedWelcomeChromeAsync",
+        new("src/Harbor.Tui.CellForge.Host/SessionSwitchManager.cs", "SeedWelcomeChromeAsync",
             "guarded by a recursive pattern: is { IsSuccess: true } listed"),
     ];
 

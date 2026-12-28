@@ -191,7 +191,7 @@ public sealed class UnobservedTaskRuleTests
     private static readonly (string Path, string Reason)[] GatedPaths =
     [
         ("src/Harbor.Ipc.Server", "the IPC accept loop — the site #1852 named"),
-        ("apps/Harbor.App.Cli/Repl/PromptPipeline.cs", "the REPL entry point — the site #1852 named"),
+        ("src/Harbor.Tui.CellForge.Host/PromptPipeline.cs", "the REPL entry point — the site #1852 named"),
     ];
 
     /// <summary>

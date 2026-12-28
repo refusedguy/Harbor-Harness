@@ -105,6 +105,8 @@
     <Folder Name="/src/TUI/">
         <Project Path="src/Harbor.Tui.AnsiPlain/Harbor.Tui.AnsiPlain.csproj"/>
         <Project Path="src/Harbor.Tui.CellForge/Harbor.Tui.CellForge.csproj"/>
+        <!-- ADR-088 H1-H2: non-packable TUI adapter host, excluded from shipping publish packaging. -->
+        <Project Path="src/Harbor.Tui.CellForge.Host/Harbor.Tui.CellForge.Host.csproj"/>
         <!-- ADR-088 Phase 1: non-packable headless UI debug harness, excluded from AOT/shipping publish. -->
         <Project Path="src/Harbor.Tui.CellForge.UiDebug/Harbor.Tui.CellForge.UiDebug.csproj"/>
         <Project Path="src/Harbor.Tui.CellForge.Engine/Harbor.Tui.CellForge.Engine.csproj"/>

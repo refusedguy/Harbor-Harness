@@ -5,6 +5,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Registries.Agents;

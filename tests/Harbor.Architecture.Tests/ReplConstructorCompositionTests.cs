@@ -240,7 +240,7 @@ public sealed class ReplConstructorCompositionTests
     ///     Primary constructor, so it needs its own walk (see
     ///     <see cref="ReadPrimaryConstructorParameters" />).
     /// </summary>
-    private const string CellForgeRunnerRelative = "apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs";
+    private const string CellForgeRunnerRelative = "src/Harbor.Tui.CellForge.Host/CellForgeReplRunner.cs";
 
     /// <summary>
     ///     The aggregate the root ALREADY builds for that runner and then hands over

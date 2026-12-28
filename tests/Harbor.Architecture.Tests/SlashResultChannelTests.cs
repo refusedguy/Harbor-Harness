@@ -155,15 +155,15 @@ public sealed class SlashResultChannelTests
         // read off the registered-agent list / the current session, so
         // `GetAgent` cannot fail. Rule 10 applies — a Result on a path that
         // cannot fail is a lie, and the honest form here is a plain call.
-        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "Commands", "AgentCommand.cs"), "agentDef",
+        (Path.Combine("src", "Harbor.Tui.CellForge.Host", "Commands", "AgentCommand.cs"), "agentDef",
             "IReplCommand returns Task (no Result channel); GetAgent on a name just listed as registered cannot fail"),
-        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "Commands", "TuiModelPalette.cs"), "agentDef",
+        (Path.Combine("src", "Harbor.Tui.CellForge.Host", "Commands", "TuiModelPalette.cs"), "agentDef",
             "IReplCommand returns Task (no Result channel); GetAgent on the current session's agent cannot fail"),
         // Boot-time theme palette load, not a command. A malformed theme.json
         // keeps the built-in palette on purpose — it must not take the boot
         // down — and at this point in the boot sequence there is no command
         // surface to report through.
-        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "ReplThemeController.cs"), "initial",
+        (Path.Combine("src", "Harbor.Tui.CellForge.Host", "ReplThemeController.cs"), "initial",
             "boot-time theme load: a malformed theme falls back to the built-in palette by design, no command surface"),
     ];
 

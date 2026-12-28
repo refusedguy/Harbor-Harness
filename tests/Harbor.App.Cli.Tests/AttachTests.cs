@@ -9,6 +9,7 @@ using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Ipc;
@@ -284,20 +285,28 @@ public class AttachTests
                 sessionStore,
                 new OnboardingWizard(configStore, authStore),
                 new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
-        var optional = new CellForgeOptionalServices(sessionStore, null, null, null, null, null, null)
-        {
-            ClientHost = eventBus,
-        };
+        var parts = TestReplHostParts.Build(
+            remoteAgent,
+            sessionStore,
+            eventBus,
+            configStore,
+            authStore,
+            providerRegistry,
+            agentRegistry,
+            slashes,
+            NullLogger<CellForgeReplRunner>.Instance,
+            clientHost: eventBus,
+            isAttach: true,
+            session: sessionModel,
+            agentDefinition: agentDef);
         var runner = new CellForgeReplRunner(
-            new CellForgeCoreServices(
-                configStore, providerRegistry, agentRegistry, authStore, eventBus, remoteAgent, slashes, NullLogger<CellForgeReplRunner>.Instance),
-            optional,
+            parts.Ports,
             new CellForgeScreens(
                 screenSession, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
             new NullModeController(),
-            eventBus.Store);
+            parts.Host.Store);
         runner.WelcomeController.SetTransitionEnabled(false);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));

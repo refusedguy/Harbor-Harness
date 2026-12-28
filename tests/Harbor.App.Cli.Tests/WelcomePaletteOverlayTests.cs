@@ -1,5 +1,6 @@
 using System.Text;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;

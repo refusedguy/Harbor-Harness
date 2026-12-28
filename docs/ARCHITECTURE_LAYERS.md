@@ -34,7 +34,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
 │    .Primitives) / Harbor.Tui.CellForge.Effects /                │
-│    Harbor.Tui.CellForge.Raster / Harbor.Tui.CellForge.UiDebug   │
+│    Harbor.Tui.CellForge.Raster / Harbor.Tui.CellForge.Host /    │
+│    Harbor.Tui.CellForge.UiDebug                                 │
 │  - Optional contrib/tui renderers: Spectre / .Fullscreen /      │
 │    SpectreTui / TerminalGui / Termina / RazorConsole / Sixel /  │
 │    Tui.NickConsoleEx (SharpConsoleUI — moved out of the         │

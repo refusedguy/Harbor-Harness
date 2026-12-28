@@ -1,5 +1,6 @@
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Ipc;
 using Harbor.Tui.CellForge.Widgets;
 using TUnit.Assertions;

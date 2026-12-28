@@ -173,9 +173,9 @@ public class MaybeAbsenceTests
     /// </summary>
     private static readonly Dictionary<string, string> NullableOutParameterExemptions = new(StringComparer.Ordinal)
     {
-        ["apps/Harbor.App.Cli/Repl/PromptPipeline.cs"] =
+        ["src/Harbor.Tui.CellForge.Host/PromptPipeline.cs"] =
             "ChannelReader.TryDequeue is a BCL signature — cannot take Maybe.",
-        ["apps/Harbor.App.Cli/Repl/Commands/ReplCommandCatalog.cs"] =
+        ["src/Harbor.Tui.CellForge.Host/Commands/ReplCommandCatalog.cs"] =
             "ReplCommandCatalog.TryResolve is a pure Maybe candidate, but 7 existing "
             + "assertions in tests/Harbor.App.Cli.Tests/SlashPanelsCatalogTests.cs call it; "
             + "rewriting another project's tests is out of scope for this wave.",

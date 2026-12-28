@@ -66,6 +66,7 @@
     <InternalsVisibleTo Include="Harbor.App.Cli.Tests"/>
     <InternalsVisibleTo Include="Harbor.Tui.CellForge.Tests"/>
     <InternalsVisibleTo Include="Harbor.Tui.CellForge.UiDebug"/>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge.Host"/>
   </ItemGroup>
 
 </Project>

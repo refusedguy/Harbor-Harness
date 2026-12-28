@@ -627,7 +627,7 @@ The concrete cost, all visible in the current tree:
    `_runHadError`, `_errorCardSeq`, `_toolRetryShown`, `_displayedMessageIds` and
    everything inside `_cards` / `_streams` / `_gates` survive the switch.
 2. The cleanup that does exist lives in a **caller**:
-   `apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs::SessionSwitchManager`
+   `src/Harbor.Tui.CellForge.Host/SessionSwitchManager.cs::SessionSwitchManager`
    (`host.Bridge.ResetMessageTracking(); host.Timeline.Clear(); host.Selection.Clear();`)
    — the contract is "whoever switches sessions must remember to poke three
    internals", enforced by nothing and documented nowhere in the interface. The

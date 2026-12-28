@@ -9,7 +9,7 @@
 //       Backs BOTH entry points: `SlashCommandDispatcher` registers it for
 //       `/config`, and `ConfigVerb.RunAsync` constructs the same class for
 //       `harbor config`. One class, two surfaces.
-//   apps/Harbor.App.Cli/Repl/Commands/ConfigCommand.cs     — the CellForge
+//   src/Harbor.Tui.CellForge.Host/Commands/ConfigCommand.cs     — the CellForge
 //       palette's `/config` menu, registered by `ReplCommandCatalog.CreateDefault`.
 //
 // Both assigned through `HarborConfig`'s property setters, which are
@@ -58,7 +58,7 @@ public sealed class ConfigSetSingleTableTests
     private const string SlashCommandFile = "apps/Harbor.App.Cli/Commands/ConfigCommand.cs";
 
     /// <summary>The CellForge palette's <c>/config</c> menu.</summary>
-    private const string PaletteCommandFile = "apps/Harbor.App.Cli/Repl/Commands/ConfigCommand.cs";
+    private const string PaletteCommandFile = "src/Harbor.Tui.CellForge.Host/Commands/ConfigCommand.cs";
 
     /// <summary>The one table both of them must reach.</summary>
     private const string TableFile = "apps/Harbor.App.Cli/Configuration/ConfigValueSetter.cs";

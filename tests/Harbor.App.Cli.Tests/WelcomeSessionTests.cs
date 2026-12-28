@@ -1,7 +1,8 @@
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;

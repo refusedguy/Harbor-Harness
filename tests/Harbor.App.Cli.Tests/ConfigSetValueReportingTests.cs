@@ -72,6 +72,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.TestKit;
 using FakePermissionServiceBase = Harbor.TestKit.Generated.FakePermissionService; // #1769: generated double

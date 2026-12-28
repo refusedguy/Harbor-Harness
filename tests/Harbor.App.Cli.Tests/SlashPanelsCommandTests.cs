@@ -5,7 +5,7 @@ using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Hosting.Rendering;
 using Harbor.TestKit;
@@ -21,6 +21,7 @@ using Harbor.Registries.Agents;
 using Harbor.Registries.Events;
 using Harbor.Registries.Providers;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Storage.Memory;
 using Harbor.Tui.CellForge.Panels;
 using FakeSessionStoreBase = Harbor.TestKit.Generated.FakeSessionStore; // #1769: generated double
@@ -45,6 +46,17 @@ public class SlashPanelsCommandTests
 
     private sealed class FakeHost : ITuiCommandSurface
     {
+        private readonly Harbor.Tui.CellForge.Host.ReplHostPorts _ports;
+
+        public Harbor.Tui.CellForge.Host.ReplHostPorts Ports => _ports;
+        public bool IsAgentRunning => false;
+        public void InitializeAgent(Harbor.Abstractions.Models.Session session, Harbor.Abstractions.Agents.AgentDefinition agent) { }
+        public Harbor.Tui.CellForge.Host.IReplConfigPort Config => null!;
+        public Harbor.Tui.CellForge.Host.IReplCatalogPort Catalog => null!;
+        public Harbor.Tui.CellForge.Host.IReplRendererPort? Renderer => null;
+        public Harbor.Tui.CellForge.Host.IReplPluginsPort Plugins => null!;
+        public Harbor.Tui.CellForge.Host.IReplUpdatePort Update => TestUpdatePort.Inert;
+
         private readonly ChatTimelinePanel _timelinePanel = new("fake.timeline", minWidth: 1, minHeight: 1);
 
         public FakeHost(Session session, ISessionStore store, AuthStore auth, HarborUiState? initialState = null)
@@ -53,12 +65,25 @@ public class SlashPanelsCommandTests
             SessionStore = store;
             AuthStore = auth;
             Store = HarborAppReducer.CreateStore(initialState);
-            Bridge = new ChatScreenBridge(new InMemoryEventBus(), _timelinePanel, Status, autoSubscribe: false);
+            var bus = new InMemoryEventBus();
+            Bridge = new ChatScreenBridge(bus, _timelinePanel, Status, autoSubscribe: false);
+            var config = new TestConfigStore();
+            _ports = TestReplHostParts.Build(
+                new TestReplAgent(),
+                store,
+                bus,
+                config,
+                auth,
+                new FakeProviderRegistry(new ScriptedLlmClient()),
+                new FakeAgentRegistry(TestAgents.AllowAll()),
+                null!,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+                session: session,
+                agentDefinition: TestAgents.AllowAll()).Ports;
         }
 
         public List<string> Switched { get; } = [];
 
-        public IAgent Agent => null!;
         public Session SessionModel { get; set; }
         public ChatScreenBridge Bridge { get; }
         public HarborUiStore Store { get; }
@@ -68,17 +93,9 @@ public class SlashPanelsCommandTests
         public SelectionEngine Selection => null!;
         public VirtualizedChatTimeline Timeline => null!;
         public ComposerController Composer => null!;
-        public IConfigStore ConfigStore => null!;
-        public IProviderRegistry ProviderRegistry => null!;
-        public IAgentRegistry AgentRegistry => null!;
-        public AuthStore AuthStore { get; }
-        public ISessionStore? SessionStore { get; }
-        public IRendererPipeline? RendererPipeline => null;
-        public Harbor.Hosting.PluginReloadService? PluginReload => null;
-        public IProviderHealthCheck? HealthCheck => null;
         public Harbor.Ipc.IHarborPanelDataClient? PanelData { get; set; }
         public Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry { get; set; }
-        public Harbor.App.Cli.Repl.ImageAttachmentStash? Attachments => null;
+        public Harbor.Tui.CellForge.Host.ImageAttachmentStash? Attachments => null;
         public void WakeUp() { }
         public void OpenSlashPalette() { }
         public void ToggleVimMode() { }
@@ -96,7 +113,6 @@ public class SlashPanelsCommandTests
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
         public string CurrentSessionId => SessionModel.Id;
         public Task<bool> TryOpenSessionPickerAsync(CancellationToken ct) => Task.FromResult(false);
-        public Harbor.App.Cli.Update.UpdateService Update => Harbor.App.Cli.Update.UpdateService.Inert;
         public bool HasProviderAuthModal => false;
         public Task OpenProviderAuthAsync(string? providerId, CancellationToken ct) => Task.CompletedTask;
         public bool HasSettingsOverlay => false;
@@ -116,7 +132,7 @@ public class SlashPanelsCommandTests
             },
             Reader: null,
             host.Store,
-            new Harbor.App.Cli.Repl.Commands.TuiCommandPorts(host),
+            new Harbor.Tui.CellForge.Host.Commands.TuiCommandPorts(host),
             "providers");
         return new ProvidersCommand().ExecuteAsync(context, CancellationToken.None);
     }

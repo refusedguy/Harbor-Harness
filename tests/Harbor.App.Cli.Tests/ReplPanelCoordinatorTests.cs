@@ -1,4 +1,5 @@
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;

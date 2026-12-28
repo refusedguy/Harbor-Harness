@@ -8,6 +8,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Application.Configuration;
 using Harbor.Ipc;
 using Harbor.Ipc.Protocol;
@@ -158,28 +159,6 @@ internal static class CliInfrastructure
             rendererPipeline,
             skillRefresh,
             skillUpdate);
-
-    /// <summary>
-    ///     Build the optional CellForge services bundle from the host container.
-    /// </summary>
-    internal static CellForgeOptionalServices CreateCellForgeOptionalServices(
-        IServiceProvider services, ISessionStore? sessionStore) => new(
-        sessionStore,
-        services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
-        services.GetService<ITokenTracker>(),
-        services.GetService<Harbor.Hosting.PluginReloadService>(),
-        services.GetService<IProviderHealthCheck>(),
-        services.GetService<Harbor.Ui.App.Panels.IPanelRegistry>(),
-        services.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>())
-    {
-        TurnChanges = services.GetService<Harbor.Application.Observability.TurnChangeOracle>(),
-        UpdateService = Harbor.App.Cli.Update.UpdateService.CreateDefault(),
-        SettingsClient = services.GetService<Harbor.Ipc.IHarborSettingsClient>()
-            ?? services.GetService<Harbor.Ipc.IHarborClient>(),
-        PanelData = services.GetService<Harbor.Ui.App.Panels.IPanelDataGateway>()
-            ?? services.GetService<Harbor.Ui.App.Client.HarborClientHost>()?.PanelData,
-        SessionClient = services.GetService<Harbor.Ipc.IHarborClient>(),
-    };
 
     /// <summary>
     ///     Start the IPC layer based on the active HARBOR_MODE:

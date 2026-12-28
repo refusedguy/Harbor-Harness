@@ -8,6 +8,7 @@
 // proving that Up/Down cannot surface a prompt from another session.
 
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 

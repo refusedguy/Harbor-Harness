@@ -9,7 +9,6 @@ using Harbor.Abstractions.Tools;
 using Harbor.Abstractions.Tui;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Hosting;
-using ReplCommands = Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Application.Skills;
 using Harbor.Hosting;

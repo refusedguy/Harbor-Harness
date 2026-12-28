@@ -1,4 +1,5 @@
 using Harbor.App.Cli.Repl;
+using Harbor.Tui.CellForge.Host;
 using Harbor.Ui.Framework.Rendering.Widgets;
 
 namespace Harbor.App.Cli.Tests;

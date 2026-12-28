@@ -9,7 +9,8 @@
 // helper the live naming request uses and observe the resulting prompt text.
 
 using Harbor.App.Cli.Repl;
-using Harbor.Tools.Builtin;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Ui.App.Sessions;
 
 namespace Harbor.App.Cli.Tests;
 

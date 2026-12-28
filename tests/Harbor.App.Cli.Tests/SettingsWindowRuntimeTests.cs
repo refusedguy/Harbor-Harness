@@ -5,7 +5,8 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Repl;
-using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Host;
+using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Application.Configuration;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
@@ -422,7 +423,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Runner._palette.State.Results.Count(i => i.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal)))
             .IsEqualTo(9);
         rig.Runner._palette.Controller.Hide();
-        await new Harbor.App.Cli.Repl.Commands.PanelsCommand().ExecuteAsync(
+        await new Harbor.Tui.CellForge.Host.Commands.PanelsCommand().ExecuteAsync(
             new TuiCommandContext(rig.Runner, "panels"), CancellationToken.None);
         await Assert.That(rig.Runner._palette.State.Results.Any(i => i.Id == "diagnostics")).IsFalse();
         rig.Runner._palette.Controller.Hide();
