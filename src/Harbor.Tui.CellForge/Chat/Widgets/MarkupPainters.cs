@@ -1,3 +1,4 @@
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Ui.App.State;
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -10,7 +11,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 internal sealed class MarkupPainter(
     CellStyle unselectedStyle,
-    Action<ScreenBuffer, Rect, NormalizedPoint, NormalizedPoint, string, CellStyle> paintOverlay,
+    Action<CellCanvas, Rect, NormalizedPoint, NormalizedPoint, string, CellStyle> paintOverlay,
     Action<MarkupPngBaker.RgbaImage, MarkupAnnotation> paintPng)
 {
     public CellStyle UnselectedStyle { get; } = unselectedStyle;
@@ -20,8 +21,8 @@ internal sealed class MarkupPainter(
     /// path: a draft passes an empty <c>text</c>, which the text primitive
     /// treats as a no-op.
     /// </summary>
-    public void PaintOverlay(ScreenBuffer buffer, Rect image, NormalizedPoint from, NormalizedPoint to, string text, CellStyle style) =>
-        paintOverlay(buffer, image, from, to, text, style);
+    public void PaintOverlay(CellCanvas canvas, Rect image, NormalizedPoint from, NormalizedPoint to, string text, CellStyle style) =>
+        paintOverlay(canvas, image, from, to, text, style);
 
     /// <summary>Paints the annotation onto decoded PNG pixels.</summary>
     public void PaintPng(MarkupPngBaker.RgbaImage image, MarkupAnnotation item) => paintPng(image, item);
@@ -41,15 +42,15 @@ internal static class MarkupPainters
         {
             [MarkupKind.Arrow] = new(
                 new(ChatPalette.Text),
-                (b, img, a, z, _, s) => MarkupOverlay.PaintArrow(b, img, a, z, s),
+                (b, img, a, z, _, s) => MarkupOverlayComponent.PaintArrow(b, img, a, z, s),
                 (img, item) => MarkupPngBaker.DrawArrow(img, item)),
             [MarkupKind.Rectangle] = new(
                 new(ChatPalette.Text),
-                (b, img, a, z, _, s) => MarkupOverlay.PaintRect(b, img, a, z, s),
+                (b, img, a, z, _, s) => MarkupOverlayComponent.PaintRect(b, img, a, z, s),
                 (img, item) => MarkupPngBaker.DrawRect(img, item)),
             [MarkupKind.Text] = new(
                 ChatPalette.ToolArgs,
-                (b, img, a, _, text, s) => MarkupOverlay.PaintText(b, img, a, text, s),
+                (b, img, a, _, text, s) => MarkupOverlayComponent.PaintText(b, img, a, text, s),
                 (img, item) => MarkupPngBaker.DrawLabel(img, item)),
         };
 
