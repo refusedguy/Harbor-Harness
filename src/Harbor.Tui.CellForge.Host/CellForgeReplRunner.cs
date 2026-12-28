@@ -676,7 +676,7 @@ internal sealed class CellForgeReplRunner(
         {
             Sessions.ResetPagedHistory();
             IReadOnlyList<AgentMessage> messages;
-            Result<Harbor.Ipc.Protocol.SessionMessagePage> page = await ClientHost.Sessions
+            Result<SessionMessagePage> page = await ClientHost.Sessions
                 .GetMessagesPageAsync(sessionModel.Id, SessionSwitchManager.HistoryPageSize, null, ct)
                 .ConfigureAwait(false);
             if (page.IsFailure)
