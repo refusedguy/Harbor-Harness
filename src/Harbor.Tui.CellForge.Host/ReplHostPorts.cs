@@ -219,6 +219,8 @@ internal interface IReplThemePort
 {
     IThemeStore CreateStore();
 
+    string ThemesDirectory { get; }
+
     bool FileExists(string path);
 
     bool DirectoryExists(string path);
@@ -262,6 +264,9 @@ internal interface IReplFileIoPort
 
     Task<Result<string>> RunRgFilesAsync(string directory, CancellationToken ct = default);
 
+    Task<Result<string>> RunShellCommandAsync(
+        string program, IReadOnlyList<string> arguments, CancellationToken ct = default);
+
     Result Move(string source, string target);
 
     string CurrentDirectory { get; }
@@ -301,7 +306,7 @@ internal interface IReplDiagnosticsSource
 {
     IReadOnlyList<Harbor.Abstractions.Models.DiagnosticIssue> Snapshot { get; }
 
-    event Action<IReadOnlyList<Harbor.Abstractions.Models.DiagnosticIssue>>? Changed;
+    event EventHandler<IReadOnlyList<Harbor.Abstractions.Models.DiagnosticIssue>>? Changed;
 }
 
 /// <summary>Slash-command dispatch over the legacy dispatcher.</summary>

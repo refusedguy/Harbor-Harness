@@ -84,13 +84,14 @@ internal sealed class ReplThemeController(CellForgeReplRunner host)
     private void ArmDirectory()
     {
         IThemeStore store = host.Ports.Theme.CreateStore();
-        if (!host.Ports.Theme.DirectoryExists(store.ThemesDirectory))
+        string directory = host.Ports.Theme.ThemesDirectory;
+        if (!host.Ports.Theme.DirectoryExists(directory))
         {
             return;
         }
 
         _themeDirectoryWatcher = host.Ports.Theme.WatchDirectory(
-            store.ThemesDirectory,
+            directory,
             store,
             onApplied: theme =>
             {
@@ -111,7 +112,7 @@ internal sealed class ReplThemeController(CellForgeReplRunner host)
         {
             _themeFileApplied = true;
             host.Bridge.AppendSystemLine(
-                $"theme: {applied.Name} ({store.ThemesDirectory})");
+                $"theme: {applied.Name} ({directory})");
         }
     }
 

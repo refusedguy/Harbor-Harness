@@ -210,12 +210,9 @@ internal sealed class PromptPipeline(
         }
 
         string header = "! " + command;
-        Result<string> result = await GhProcessRunner.RunAsync(
-            program,
-            arguments,
-            TimeSpan.FromSeconds(60),
-            ct,
-            allowEmptyStdout: true).ConfigureAwait(false);
+        Result<string> result = await host.Ports.Files
+            .RunShellCommandAsync(program, arguments, ct)
+            .ConfigureAwait(false);
         if (result is { IsSuccess: true, Value: var stdout })
         {
             string output = stdout.TrimEnd();

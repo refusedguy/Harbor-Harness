@@ -6,6 +6,8 @@ using Harbor.Tui.CellForge.Host.Commands;
 using Harbor.Ui.App.Sessions;
 using Microsoft.Extensions.Logging;
 
+using Harbor.Abstractions.Tools;
+
 namespace Harbor.Tui.CellForge.Host;
 
 /// <summary>

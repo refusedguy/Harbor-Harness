@@ -28,7 +28,7 @@ internal sealed class DiagnosticsSync : IDisposable
         }
 
         _source = source;
-        source.Changed += Push;
+        source.Changed += OnChanged;
         Push(source.Snapshot);
     }
 
@@ -43,9 +43,11 @@ internal sealed class DiagnosticsSync : IDisposable
         _disposed = true;
         if (_source is not null)
         {
-            _source.Changed -= Push;
+            _source.Changed -= OnChanged;
         }
     }
+
+    private void OnChanged(object? sender, IReadOnlyList<DiagnosticIssue> snapshot) => Push(snapshot);
 
     private void Push(IReadOnlyList<DiagnosticIssue> snapshot)
     {

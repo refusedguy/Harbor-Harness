@@ -462,6 +462,8 @@ internal sealed class CliReplHostPortsFactory(
     {
         public IThemeStore CreateStore() => new ThemeStore();
 
+        public string ThemesDirectory => new ThemeStore().ThemesDirectory;
+
         public bool FileExists(string path) => File.Exists(path);
 
         public bool DirectoryExists(string path) => Directory.Exists(path);
@@ -574,6 +576,15 @@ internal sealed class CliReplHostPortsFactory(
                 "rg",
                 ["--files", "--hidden", "--glob", "!.git/**", directory],
                 TimeSpan.FromSeconds(20),
+                ct,
+                allowEmptyStdout: true);
+
+        public Task<Result<string>> RunShellCommandAsync(
+            string program, IReadOnlyList<string> arguments, CancellationToken ct = default) =>
+            GhProcessRunner.RunAsync(
+                program,
+                [.. arguments],
+                TimeSpan.FromSeconds(60),
                 ct,
                 allowEmptyStdout: true);
 

@@ -60,7 +60,7 @@ internal sealed class UndoCommand : ITuiCommand
         }
 
         string anchorId = messages[lastUserIndex - 1].Id;
-        var rewound = await store.Client.RewindSessionAsync(sessionId, anchorId, ct).ConfigureAwait(false);
+        var rewound = await host.Ports.ClientHost.Client.RewindSessionAsync(sessionId, anchorId, ct).ConfigureAwait(false);
         if (rewound.IsFailure)
         {
             host.Bridge.AppendSystemLine($"! undo failed: {rewound.Error}");

@@ -39,14 +39,14 @@ internal sealed class NewSessionCommand : ITuiCommand
         // failed to load must not become a second home for the default model id.
         string provider = configResult.IsSuccess
             ? configResult.Value.Provider
-            : IdentityConfig.FallbackProvider;
+            : ReplHostConstants.FallbackProvider;
         // A session records the BARE model id (the provider travels beside it), so
         // this is the model half of the same single source. Config stores the
         // canonical provider/model reference, so strip a same-provider prefix
         // before handing the pair to the session store.
         string configuredModel = configResult.IsSuccess
             ? configResult.Value.Model
-            : IdentityConfig.FallbackModelRef.ToString();
+            : ReplHostConstants.FallbackModel;
         string model = configuredModel;
         Result<ModelRef> qualified = ModelRef.Qualify(provider, configuredModel);
         if (qualified is { IsSuccess: true, Value: var reference })

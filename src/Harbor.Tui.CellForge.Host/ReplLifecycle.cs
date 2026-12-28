@@ -148,7 +148,12 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 // config that cannot be read counts as "never completed",
                 // mirroring HasCompletedSetupAsync.
                 var firstRunConfig = await host.Config.LoadAsync(ct).ConfigureAwait(false);
-                bool onboarded = firstRunConfig.IsSuccess && firstRunConfig.Value.Onboarded;
+                bool onboarded = false;
+                if (firstRunConfig.IsSuccess)
+                {
+                    onboarded = firstRunConfig.Value.Onboarded;
+                }
+
                 if (!onboarded && !host.Onboarding.Active)
                 {
                     await host.Onboarding.OpenAsync(ct).ConfigureAwait(false);
