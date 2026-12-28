@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Brand;
+using Harbor.Ui.Framework.Projection;
 
 namespace Harbor.Tui.CellForge.Mascot;
 
