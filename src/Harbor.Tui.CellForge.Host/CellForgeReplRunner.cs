@@ -290,7 +290,6 @@ internal sealed class CellForgeReplRunner(
     }
     Task ITuiCommandSurface.SwitchToSessionAsync(string sessionId, CancellationToken ct) => Sessions.SwitchToSessionAsync(sessionId, ct);
     Task ITuiCommandSurface.ExecutePaletteItemAsync(Harbor.Ui.App.Palette.CommandItem item, CancellationToken ct) => Commands.ExecutePaletteItemAsync(item, ct);
-    Task ITuiCommandSurface.ExecuteInfoAsync(string text, CancellationToken ct) => Commands.ExecuteInfoCommandAsync(text, ct);
     Task ITuiCommandSurface.SyncSessionsToStoreAsync(CancellationToken ct) => Sessions.SyncSessionsToStoreAsync(ct);
     Task<int> ITuiCommandSurface.ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct)
         => ResolveContextWindowAsync(providerId, modelId, ct);
@@ -335,17 +334,16 @@ internal sealed class CellForgeReplRunner(
 
     internal readonly ReplCommandCatalog _catalog = ReplCommandCatalog.CreateDefault(
         ports.Images,
-        // #3109: one threshold store for the palette command, the legacy
-        // dispatcher and the stats observer in ReplLifecycle.
-        ports.Slashes.CostAlerts);
+        // #3109: one threshold store for the palette command and the stats
+        // observer in ReplLifecycle.
+        ports.ClientHost.CostAlerts);
 
     // ── Extracted collaborators (SRP: the runner owns the shared state and
     // the ITuiCommandSurface surface; sessions/titles/prompts/input/commands/lifecycle
     // live in focused classes that collaborate through it).
-    internal IReplSlashDispatchPort Slashes => ports.Slashes;
     private PromptPipeline? _pipeline;
     internal PromptPipeline Pipeline => _pipeline ??= new PromptPipeline(
-        this, _catalog, ports.Logger, ports.Slashes, Setup,
+        this, _catalog, ports.Logger, Setup,
         ports.TurnChanges);
     internal void DisposePipeline() => _pipeline?.Dispose();
     private SessionSwitchManager? _sessions;

@@ -23,6 +23,7 @@ using Harbor.Ui.App.ModelPicker;
 using Harbor.Ui.App.State;
 using Harbor.Ui.App.Settings;
 using Harbor.App.Cli.Configuration;
+using Harbor.Hosting.Configuration;
 using Harbor.Ui.App.Palette;
 namespace Harbor.App.Cli.Tests;
 

@@ -262,9 +262,6 @@ public class AttachTests
         var client = new RemoteFakeClient(sessionModel);
         using var eventBus = new HarborClientHost(client);
         eventBus.Sessions.SetActiveSession(sessionModel);
-        var remoteAgent = new HarborClientHostAgent(eventBus);
-        remoteAgent.Initialize(sessionModel, agentDef);
-        var sessionStore = new HarborClientHostSessionStore(eventBus);
 
         using var bridge = new ChatScreenBridge(
             eventBus, screen.Timeline, status, autoSubscribe: false);
@@ -279,21 +276,14 @@ public class AttachTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var slashes = new SlashCommandDispatcher(
-                NullLogger<SlashCommandDispatcher>.Instance,
-                new FakeToolRegistry(),
-                sessionStore,
-                new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var parts = TestReplHostParts.Build(
-            remoteAgent,
-            sessionStore,
+            new TestReplAgent(),
+            new FakeSessionStore(sessionModel),
             eventBus,
             configStore,
             authStore,
             providerRegistry,
             agentRegistry,
-            slashes,
             NullLogger<CellForgeReplRunner>.Instance,
             clientHost: eventBus,
             isAttach: true,

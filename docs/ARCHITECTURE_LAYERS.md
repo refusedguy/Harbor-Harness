@@ -342,9 +342,9 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `Harbor.Ipc.Abstractions`, so `Harbor.Ui.App` now takes that Domain contract edge
 > while still forbidding the concrete `Ipc.Client`/`Ipc.InProcess` implementations.
 > The old attach `RemoteAgent`, `RemoteSessionStore`, `ThinAttachAgent`,
-> `AttachSessionStore`, `IpcEventBus` and `DeferredEventBus` shims are deleted; the
-> CellForge runner uses minimal app-host adapters until the TUI host extraction
-> (H1-H2).
+> `AttachSessionStore`, `IpcEventBus` and `DeferredEventBus` shims are deleted;
+> the TUI host extraction (H1-H2) and Phase 4 B1-B2 moved the CellForge host to
+> explicit ports and deleted the remaining temporary adapters.
 
 > **ADR-088 F7 packaging note (2026-12-27).** `Harbor.Ui.Framework` is the generic
 > meta-package over `Abstractions`, `State`, `ViewModels` and `Services`;
@@ -375,6 +375,19 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > plain text without any CellForge, TUI or GUI assembly. `UiAppLayerBoundaryRules`
 > pins that project's csproj closure to `Harbor.Ui.App`, Domain contracts, generic
 > `Ui.Framework` modules and `Harbor.Ipc.Abstractions`.
+>
+> **ADR-088 Phase 4 B1-B2 shared client bootstrap (2026-12-28).**
+> `Registration.AddHarborClient` in `Harbor.Hosting/Registration.Client.cs` is the
+> one client composition used by the full local host and the thin attach host:
+> it registers `HarborClientHost`, the shared `HarborUiStore`, the event bridge,
+> approval coordinator and `ConfigSettingsStore` over the active `IHarborClient`.
+> Local mode keeps `InProcessHarborClient` (or `IpcHarborClient` wrapped in
+> `ReconnectingHarborClient` for `ipc-client`); the thin host registers the same
+> remote pair. `Harbor.Tui.CellForge.Host` dispatches the complete slash catalog
+> through explicit ports (`IReplSkillsPort`, `IReplPermissionsPort`, the
+> `IHarborSessionClient` fork role), and the temporary
+> `HarborClientHostAgent`/`HarborClientHostSessionStore` adapters and
+> `ProviderRegistryCatalogClient` are deleted.
 
 > **ADR-088 S1 command registry (2026-12-27).** `Harbor.Ui.App.Commands` owns the
 > single command metadata catalog (`SlashCommandCatalog` with title, scope, surface,
@@ -394,10 +407,11 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `ShellChromeLayout`, `PanelShortcuts` and the `MascotMode`/`MascotQuipMode`
 > preference enums. The CellForge `SettingsWindow` keeps paint, hit boxes and key
 > forwarding only; `SettingsEditorState` is deleted, and the renderer-neutral
-> `SettingsCommand` moved to `Harbor.Ui.App.Commands.Handlers`. The CLI
-> composition root keeps the `ConfigSettingsStore` adapter over `IConfigStore`
-> (moved to `apps/Harbor.App.Cli/Configuration/`) because `IConfigStore` and
-> `UserSettings` live in PolicyConfig/Application, outside `Harbor.Ui.App`.
+> `SettingsCommand` moved to `Harbor.Ui.App.Commands.Handlers`. The composition
+> root keeps the `ConfigSettingsStore` adapter over `IConfigStore`
+> (`src/Harbor.Hosting/Configuration/`, registered by `Registration.AddHarborClient`)
+> because `IConfigStore` and `UserSettings` live in PolicyConfig/Application,
+> outside `Harbor.Ui.App`.
 
 > **ADR-088 S4 session picker slice (2026-12-27).** `Harbor.Ui.App/SessionPicker/`
 > owns `SessionPickerUiState`, `SessionPickerController`, `ISessionPickerActions`,

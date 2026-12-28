@@ -86,13 +86,6 @@ internal sealed class ReplTestRig : IDisposable
         Bridge = bridge;
         Input = input;
 
-        var slashes = new SlashCommandDispatcher(
-                NullLogger<SlashCommandDispatcher>.Instance,
-                new FakeToolRegistry(),
-                SessionStore ?? new FakeSessionStore(sessionModel),
-                new OnboardingWizard(configStore, new AuthStore(configStore)),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
-
         var authStore = new AuthStore(configStore);
         ISessionStore effectiveStore = SessionStore ?? new FakeSessionStore(sessionModel);
         bool attach = clientHost is not null;
@@ -109,8 +102,6 @@ internal sealed class ReplTestRig : IDisposable
             authStore,
             providerRegistry,
             agentRegistry,
-            agent,
-            slashes,
             NullLogger<CellForgeReplRunner>.Instance,
             healthCheck,
             null,
@@ -124,8 +115,8 @@ internal sealed class ReplTestRig : IDisposable
             diagnostics,
             updateService,
             isAttach: attach,
-            agentRunningProbe: () => agent.IsRunning(),
-            legacyAgentBind: (session, definition) => agent.Initialize(session, definition)).Create();
+            agentRunningProbe: attach ? null : () => agent.IsRunning(),
+            legacyAgentBind: attach ? null : (session, definition) => agent.Initialize(session, definition)).Create();
         Runner = new CellForgeReplRunner(
             ports,
             new CellForgeScreens(

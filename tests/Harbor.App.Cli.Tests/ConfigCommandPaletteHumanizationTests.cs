@@ -67,7 +67,6 @@ public class ConfigCommandPaletteHumanizationTests
         public void RequestQuit(int exitCode) { }
         public Task SwitchToSessionAsync(string sessionId, CancellationToken ct) => Task.CompletedTask;
         public Task ExecutePaletteItemAsync(CommandItem item, CancellationToken ct) => Task.CompletedTask;
-        public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
         public bool HasProviderAuthModal => false;

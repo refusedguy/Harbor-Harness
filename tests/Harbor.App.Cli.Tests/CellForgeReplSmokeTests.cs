@@ -73,12 +73,6 @@ public class CellForgeReplSmokeTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var slashes = new SlashCommandDispatcher(
-                NullLogger<SlashCommandDispatcher>.Instance,
-                new FakeToolRegistry(),
-                new FakeSessionStore(),
-                new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var healthCheck = new CountingHealthCheck();
         var parts = TestReplHostParts.Build(
             agent,
@@ -88,7 +82,6 @@ public class CellForgeReplSmokeTests
             authStore,
             providerRegistry,
             agentRegistry,
-            slashes,
             NullLogger<CellForgeReplRunner>.Instance,
             healthCheck: healthCheck,
             session: sessionModel,
@@ -172,12 +165,6 @@ public class CellForgeReplSmokeTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var slashes = new SlashCommandDispatcher(
-                NullLogger<SlashCommandDispatcher>.Instance,
-                new FakeToolRegistry(),
-                store,
-                new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var parts = TestReplHostParts.Build(
             agent,
             store,
@@ -186,7 +173,6 @@ public class CellForgeReplSmokeTests
             authStore,
             providerRegistry,
             agentRegistry,
-            slashes,
             NullLogger<CellForgeReplRunner>.Instance,
             session: sessionModel,
             agentDefinition: agentDef);
@@ -260,12 +246,6 @@ public class CellForgeReplSmokeTests
         var agentRegistry = new FakeAgentRegistry(agentDef);
         var authStore = new AuthStore(configStore);
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
-        var slashes = new SlashCommandDispatcher(
-                NullLogger<SlashCommandDispatcher>.Instance,
-                new FakeToolRegistry(),
-                new FakeSessionStore(),
-                new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
         var parts = TestReplHostParts.Build(
             agent,
             new FakeSessionStore(sessionModel),
@@ -274,7 +254,6 @@ public class CellForgeReplSmokeTests
             authStore,
             providerRegistry,
             agentRegistry,
-            slashes,
             NullLogger<CellForgeReplRunner>.Instance,
             session: sessionModel,
             agentDefinition: agentDef);

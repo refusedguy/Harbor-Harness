@@ -393,13 +393,6 @@ public sealed class GateGlowAgingTests
             new MemoryStream(Encoding.UTF8.GetBytes(string.Empty)),
             new TerminalInputSourceOptions { SizeProvider = () => (Cols, Rows) });
 
-        var slashes = new SlashCommandDispatcher(
-                NullLogger<SlashCommandDispatcher>.Instance,
-                new FakeToolRegistry(),
-                new FakeSessionStore(),
-                new OnboardingWizard(configStore, authStore),
-                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance));
-
         var parts = TestReplHostParts.Build(
             agent,
             new FakeSessionStore(sessionModel),
@@ -408,7 +401,6 @@ public sealed class GateGlowAgingTests
             authStore,
             providerRegistry,
             agentRegistry,
-            slashes,
             NullLogger<CellForgeReplRunner>.Instance,
             session: sessionModel,
             agentDefinition: agentDef);

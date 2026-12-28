@@ -18,4 +18,5 @@ update/diagnostics ports.
 
 `Harbor.App.Cli` references this project from its composition root. The host's
 ports are implemented in `apps/Harbor.App.Cli/Repl/CliReplHostPorts.cs`; local
-and thin-attach modes share the same `HarborClientHost` and role contracts.
+and thin-attach modes share the same `HarborClientHost`, `Registration.AddHarborClient`
+composition and role contracts.

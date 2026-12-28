@@ -22,6 +22,7 @@ using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.App.Settings;
 using Harbor.App.Cli.Configuration;
+using Harbor.Hosting.Configuration;
 using Harbor.Ui.App.Shell;
 namespace Harbor.App.Cli.Tests;
 

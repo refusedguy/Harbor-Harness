@@ -90,8 +90,7 @@ public sealed class PromptPipelineObservationTests
         using var pipeline = new PromptPipeline(
             host,
             new ReplCommandCatalog(),
-            logger,
-            null!);
+            logger);
 
         host.Composer.Buffer.InsertText("hello");
 
@@ -197,7 +196,6 @@ public sealed class PromptPipelineObservationTests
                 auth,
                 new FakeProviderRegistry(new ScriptedLlmClient()),
                 new FakeAgentRegistry(agentDef),
-                null!,
                 Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance).Ports;
         }
 
@@ -251,8 +249,6 @@ public sealed class PromptPipelineObservationTests
         public Task SwitchToSessionAsync(string sessionId, CancellationToken ct) => Task.CompletedTask;
 
         public Task ExecutePaletteItemAsync(CommandItem item, CancellationToken ct) => Task.CompletedTask;
-
-        public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
 
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
 

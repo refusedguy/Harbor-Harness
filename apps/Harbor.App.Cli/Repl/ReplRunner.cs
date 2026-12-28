@@ -393,8 +393,6 @@ internal sealed class ReplRunner
             _authStore,
             _providers,
             _agentRegistry,
-            _agent,
-            _slashes,
             _cellForgeLogger,
             _healthCheck,
             _rendererPipeline,
@@ -407,7 +405,10 @@ internal sealed class ReplRunner
             _rendererHost.GetService<Harbor.Ipc.IHarborClient>(),
             _rendererHost.GetService<Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel>(),
             Harbor.App.Cli.Update.UpdateService.CreateDefault(),
-            isAttach: false).Create();
+            isAttach: false,
+            permissions: _rendererHost.GetService<Harbor.Abstractions.Permissions.IPermissionService>(),
+            skillRefresh: SkillFreshnessStartup.RefreshCommand(_rendererHost),
+            skillUpdate: SkillFreshnessStartup.UpdateCommand(_rendererHost)).Create();
 
         var runner = new CellForgeReplRunner(
             ports,

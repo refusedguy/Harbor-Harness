@@ -310,7 +310,6 @@ internal static class TestReplHostParts
         AuthStore auth,
         IProviderRegistry providers,
         IAgentRegistry agents,
-        SlashCommandDispatcher slashes,
         Microsoft.Extensions.Logging.ILogger logger,
         Harbor.Abstractions.Providers.IProviderHealthCheck? healthCheck = null,
         Harbor.Ui.App.Panels.IPanelDataGateway? panelData = null,
@@ -340,8 +339,6 @@ internal static class TestReplHostParts
             auth,
             providers,
             agents,
-            agent,
-            slashes,
             logger,
             healthCheck,
             null,
@@ -355,8 +352,8 @@ internal static class TestReplHostParts
             diagnostics,
             updateService,
             isAttach: attach,
-            agentRunningProbe: () => agent.IsRunning(),
-            legacyAgentBind: (session, agentDef) => agent.Initialize(session, agentDef)).Create();
+            agentRunningProbe: attach ? null : () => agent.IsRunning(),
+            legacyAgentBind: attach ? null : (session, agentDef) => agent.Initialize(session, agentDef)).Create();
         return new Parts(host, ports);
     }
 }

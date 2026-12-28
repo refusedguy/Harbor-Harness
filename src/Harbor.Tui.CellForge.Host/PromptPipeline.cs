@@ -32,7 +32,6 @@ internal sealed class PromptPipeline(
     ITuiCommandSurface host,
     ReplCommandCatalog catalog,
     ILogger logger,
-    IReplSlashDispatchPort dispatcher,
     SetupChecklistController? setupChecklist = null,
     IReplTurnChangeSource? turnChanges = null) : IDisposable
 {
@@ -260,22 +259,9 @@ internal sealed class PromptPipeline(
             return;
         }
 
-        // Uncatalogued slash text falls through to the shared slash dispatcher.
-        var outcome = await dispatcher.DispatchAsync(
-            text,
-            line => { host.Bridge.AppendSystemLine(line); host.WakeUp(); },
-            prompt =>
-            {
-                host.Bridge.AppendSystemLine($"{prompt} — интерактивный ввод недоступен в consoleex, используйте legacy TUI (/exit)");
-                host.WakeUp();
-                return Task.FromResult(string.Empty);
-            },
-            host.SessionModel).ConfigureAwait(false);
-
-        if (outcome.ShouldQuit)
-        {
-            host.RequestQuit(outcome.ExitCode);
-        }
+        // Unknown slash text: report it exactly like the plain line REPL.
+        host.Bridge.AppendSystemLine($"Unknown: /{cmd}. /help for commands.");
+        host.WakeUp();
     }
 
     /// <summary>Begin a model turn for already-extracted text (submit + queue drain share it).</summary>

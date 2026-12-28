@@ -40,7 +40,7 @@ internal static partial class HostBuilder
         // One logger factory serves both composition and the built host. It is
         // registered in the container below, so host disposal drains and
         // disposes the console provider without a temporary bootstrap provider.
-        _loggerFactory = ConfigureLogging(builder, args);
+        _loggerFactory = ConfigureLogging(builder.Services, args);
         StartupProbe.Checkpoint("configure-logging");
         StartupDebug.Mark("configure-logging");
         _logger = _loggerFactory.CreateLogger(typeof(HostBuilder).FullName ?? "HostBuilder");
@@ -109,6 +109,18 @@ internal static partial class HostBuilder
         TraceRecorder traceRecorder = TraceRecorder.Start(harborDir);
         StartupProbe.Checkpoint("host-ready");
         return new BootstrappedHost(host, traceRecorder);
+    }
+
+    /// <summary>
+    ///     Default <c>HARBOR_MODE</c> for remote attach verbs: use
+    ///     <c>ipc-client</c> when the caller did not select a mode.
+    /// </summary>
+    internal static void EnsureIpcClientMode()
+    {
+        if (string.IsNullOrEmpty(HarborEnv.Get(HarborEnv.Mode)))
+        {
+            Environment.SetEnvironmentVariable(HarborEnv.Mode, "ipc-client");
+        }
     }
 
     /// <summary>
@@ -194,12 +206,11 @@ internal static partial class HostBuilder
     }
 
     /// <summary>
-    ///     Best-effort read of the <c>consoleEx</c> section from
+    ///     Best-effort read of the <c>ui.consoleEx</c> section from
     ///     <c>~/.harbor/config.json</c> for DI registration. Runs before DI /
     ///     <see cref="Harbor.Application.Configuration.IConfigStore" /> exists,
-    ///     so it mirrors <see cref="TuiMode" />'s pre-host readers: missing or
-    ///     unreadable file ⇒ defaults, never a throw. Manual field extraction —
-    ///     no JsonSerializer reflection on the AOT path.
+    ///     so it reuses the one config parser in best-effort mode:
+    ///     missing or unreadable file ⇒ defaults, never a throw.
     /// </summary>
     private static CellForgeUiConfig TryReadCellForgeUi()
     {
@@ -207,21 +218,9 @@ internal static partial class HostBuilder
         {
             string harborDir = Harbor.Abstractions.Filesystem.HarborPaths.GetHarborHome();
             string path = Path.Combine(harborDir, "config.json");
-            if (!File.Exists(path))
-                return CellForgeUiConfig.Default;
-            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
-            if (!doc.RootElement.TryGetProperty("consoleEx", out var el)
-                || el.ValueKind != System.Text.Json.JsonValueKind.Object)
-            {
-                return CellForgeUiConfig.Default;
-            }
-
-            bool enabled = !el.TryGetProperty("enabled", out var enabledEl)
-                           || enabledEl.ValueKind != System.Text.Json.JsonValueKind.False;
-            bool syncUpdates = el.TryGetProperty("syncUpdates", out var syncEl)
-                ? syncEl.ValueKind != System.Text.Json.JsonValueKind.False
-                : CellForgeUiConfig.Default.SyncUpdates;
-            return new CellForgeUiConfig(enabled, syncUpdates);
+            var store = new JsonConfigStore(path);
+            var loaded = store.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+            return loaded.IsSuccess ? loaded.Value.Ui.CellForge : CellForgeUiConfig.Default;
         }
         catch
         {

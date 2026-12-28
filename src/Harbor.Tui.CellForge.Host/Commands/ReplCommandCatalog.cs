@@ -96,6 +96,7 @@ internal sealed class ReplCommandCatalog
         catalog.Register("agent", new AgentCommand());
         catalog.Register("sessions", new Harbor.Ui.App.Commands.Handlers.SessionsCommand());
         catalog.Register("tree", new SessionTreeCommand());
+        catalog.Register("fork", new ForkCommand());
         catalog.Register("jump", new JumpCommand());
         catalog.Register("providers", new ProvidersCommand());
         catalog.Register("plugins", new PluginsPanelCommand());
@@ -125,6 +126,8 @@ internal sealed class ReplCommandCatalog
         catalog.Register("editor", new EditorCommand());
         catalog.Register("undo", new UndoCommand());
         catalog.Register("boop", new BoopCommand());
+        catalog.Register("skills", new SkillsCommand());
+        catalog.Register("permissions", new PermissionsCommand());
         return catalog;
     }
 

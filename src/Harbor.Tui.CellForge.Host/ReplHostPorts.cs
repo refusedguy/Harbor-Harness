@@ -329,17 +329,37 @@ internal interface IReplDiagnosticsSource
     event EventHandler<ReplDiagnosticsSnapshotEventArgs>? Changed;
 }
 
-/// <summary>Slash-command dispatch over the legacy dispatcher.</summary>
-internal interface IReplSlashDispatchPort
-{
-    CostAlertMonitor CostAlerts { get; }
+/// <summary>Skill freshness entry projected for the TUI host.</summary>
+internal sealed record ReplSkillFreshnessEntry(string Name, bool IsStale);
 
-    Task<SlashCommandOutcome> DispatchAsync(
-        string input,
-        Action<string> writer,
-        Func<string, Task<string>> reader,
+/// <summary>Outcome of one <c>/skills update</c> attempt.</summary>
+internal enum ReplSkillUpdateOutcome
+{
+    Updated,
+    NoOp,
+    Failed,
+}
+
+/// <summary>Result of one <c>/skills update</c> attempt.</summary>
+internal sealed record ReplSkillUpdateResult(ReplSkillUpdateOutcome Outcome, string Message);
+
+/// <summary>Skill freshness refresh and update operations behind <c>/skills</c>.</summary>
+internal interface IReplSkillsPort
+{
+    IReadOnlyList<ReplSkillFreshnessEntry>? Refresh();
+
+    Task<ReplSkillUpdateResult?> UpdateAsync(IReadOnlyList<string> names, CancellationToken ct = default);
+}
+
+/// <summary>Permission rule listing and editing behind <c>/permissions</c>.</summary>
+internal interface IReplPermissionsPort
+{
+    Task<Result> ExecuteAsync(
+        string? activeAgentName,
         Session session,
-        Action<string>? onAgentSwitched = null);
+        IReadOnlyList<string> args,
+        Action<string> writer,
+        CancellationToken ct = default);
 }
 
 /// <summary>Everything the TUI host needs from the composition root.</summary>
@@ -362,7 +382,6 @@ internal sealed record ReplHostPorts(
     IReplStartupProbePort StartupProbe,
     IReplTurnChangeSource TurnChanges,
     IReplDiagnosticsSource? DiagnosticsSource,
-    IReplSlashDispatchPort Slashes,
     IPromptHistoryStore PromptHistory,
     IUrlLauncher UrlLauncher,
     Harbor.Ui.App.Panels.IPanelRegistry? PanelRegistry,
@@ -372,5 +391,7 @@ internal sealed record ReplHostPorts(
     Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? DiagnosticsPanel,
     bool IsAttach = false,
     Func<Harbor.Tui.CellForge.StarNag.StarNagCard?>? StarNagCardFactory = null,
+    IReplSkillsPort? Skills = null,
+    IReplPermissionsPort? Permissions = null,
     Func<bool>? AgentRunningProbe = null,
     Action<Harbor.Abstractions.Models.Session, Harbor.Abstractions.Agents.AgentDefinition>? LegacyAgentBind = null);

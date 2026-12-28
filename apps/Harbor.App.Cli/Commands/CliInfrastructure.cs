@@ -105,8 +105,8 @@ internal static class CliInfrastructure
     }
 
     /// <summary>
-    ///     Build the slash dispatcher once, in the composition root, for the given
-    ///     session store. Reused by the in-process REPL and by <c>harbor attach</c>.
+    ///     Thin client composition: the legacy slash dispatcher is only used by
+    ///     the line REPL; CellForge dispatches through the host catalog.
     /// </summary>
     internal static SlashCommandDispatcher CreateHostSlashDispatcher(
         IServiceProvider services, ISessionStore sessionStore)
@@ -121,22 +121,6 @@ internal static class CliInfrastructure
             services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
             SkillFreshnessStartup.RefreshCommand(services),
             SkillFreshnessStartup.UpdateCommand(services));
-    }
-
-    /// <summary>
-    ///     Thin attach composition: the same slash layer over client-side
-    ///     adapters, without registering daemon registries in the container.
-    /// </summary>
-    internal static SlashCommandDispatcher CreateThinClientSlashDispatcher(
-        ILogger<SlashCommandDispatcher> logger,
-        IToolRegistry tools,
-        ISessionStore sessionStore,
-        OnboardingWizard wizard,
-        IPermissionService permissions)
-    {
-        return CreateSlashDispatcher(
-            logger, tools, sessionStore, wizard, permissions,
-            pluginReload: null, rendererPipeline: null, skillRefresh: null, skillUpdate: null);
     }
 
     private static SlashCommandDispatcher CreateSlashDispatcher(

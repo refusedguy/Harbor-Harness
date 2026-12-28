@@ -87,6 +87,16 @@ public class AttachUxTests
         await Assert.That(rig.Runner._replStore.State.Chat.Lines.Count(
             l => l.Text.Contains("HISTORY-USER-MARKER", StringComparison.Ordinal))).IsEqualTo(1);
 
+        // The fake AgentStarted left a run open in the shared store; the frame
+        // loop's EOF exit waits for an in-flight run to end, so close it as the
+        // daemon would before releasing stdin.
+        client.Publish(new HarborEvent.AgentEnded(session.Id));
+        await AsyncWaits.WaitForAsync(
+            () => !rig.Runner.Pipeline.IsBusy,
+            "later AgentEnded closed the fake run before EOF",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+
         stream.ReleaseEof();
         await Assert.That(await run.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
     }
@@ -211,10 +221,8 @@ public class AttachUxTests
         clientHost.Sessions.MarkReady();
         Session placeholder = ReplTestRig.MakeSession("placeholder", "Connecting");
         using var rig = ReplTestRig.Create(
-            sessionStore: new HarborClientHostSessionStore(clientHost),
             session: placeholder,
             eventBus: clientHost,
-            agent: new HarborClientHostAgent(clientHost),
             clientHost: clientHost);
 
         await rig.Runner.Sessions.SwitchToSessionAsync(target.Id, CancellationToken.None);
@@ -278,10 +286,8 @@ public class AttachUxTests
         clientHost.Sessions.SetActiveSession(session);
         return ReplTestRig.Create(
             inputStream: stream,
-            sessionStore: new HarborClientHostSessionStore(clientHost),
             session: session,
             eventBus: clientHost,
-            agent: new HarborClientHostAgent(clientHost),
             clientHost: clientHost);
     }
 
