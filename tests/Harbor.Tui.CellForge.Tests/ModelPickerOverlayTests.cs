@@ -327,6 +327,26 @@ public sealed class ModelPickerOverlayTests
     }
 
     [Test]
+    public async Task Repaint_ReusesLayout_UntilSelectionChanges()
+    {
+        PickerHarness h = NewPicker();
+        ModelPickerOverlay picker = h.Picker;
+        h.Controller.Show(Catalog(), Providers);
+        var buffer = TestRender.Buffer(108, 34);
+        var viewport = new Rect(0, 0, 108, 34);
+
+        picker.Paint(buffer, viewport);
+        picker.Paint(buffer, viewport);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(1);
+
+        _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        picker.Paint(buffer, viewport);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(2);
+        picker.Paint(buffer, viewport);
+        await Assert.That(picker.LayoutBuildsForTests).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task LoadingAndErrorStates_ExposeHintsAndRetry()
     {
         PickerHarness h = NewPicker();

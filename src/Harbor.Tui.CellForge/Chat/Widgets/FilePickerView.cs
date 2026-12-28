@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Generic.Widgets;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Overlays;
@@ -20,9 +21,16 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
     /// <summary>Max preview body lines kept per item (host may supply more; extras are clipped).</summary>
     public const int MaxPreviewLines = FilePickerUiState.MaxPreviewLines;
 
+    private static readonly IReadOnlyList<string> NoPreview = [];
+
     private readonly FilePickerController _controller;
+    private readonly FilePickerComponent _component = new();
     private int _lastRows = 8;
     private readonly GenericNavState _navState = new();
+    private FilePickerItem? _previewItem;
+    private IReadOnlyList<string> _previewLines = NoPreview;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     public FilePickerView()
         : this(new FilePickerController(filter: FilterWithEngine))
@@ -183,11 +191,6 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         PanelChrome.PaintBorderBox(buffer, rect);
         int innerW = rect.Width - 2;
 
-        var queryStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        string queryText = "> " + Query;
-        buffer.SetText(rect.X + 1, rect.Y + 1, PanelChrome.FitOverlayText(queryText, innerW), queryStyle);
-
-        int listTop = rect.Y + 2;
         int availableRows = rect.Height - 3 - 1; // query row + hint footer
         int selIdx;
         int visOff;
@@ -205,79 +208,40 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
             visOff = Controller.State.ScrollOffset;
         }
 
-        // Wide box → list | preview split; narrow box → list only.
         bool split = innerW >= 40 && availableRows >= 2;
-        int listW = innerW;
-        int previewX = -1;
-        int previewW = 0;
-        if (split)
+        FilePickerItem? previewItem = null;
+        IReadOnlyList<string> previewLines = NoPreview;
+        if (split && selIdx >= 0 && selIdx < Results.Count)
         {
-            listW = Math.Max(15, (innerW * 55) / 100);
-            previewX = rect.X + 1 + listW + 1;
-            previewW = innerW - listW - 1;
-        }
-
-        var selectedStyle = PanelChrome.FocusRingStyle;
-        var titleStyle = ChatPalette.ToolArgs;
-        var detailStyle = ChatPalette.Dim;
-        // Item priority (ordinary title → picked) lives in StylePriority.
-        var itemCatalog = new StyleCatalog(titleStyle, Selected: selectedStyle);
-
-        int painted = 0;
-        for (int i = 0; i < Results.Count && painted < availableRows; i++)
-        {
-            if (i < visOff)
+            previewItem = Results[selIdx];
+            if (availableRows >= 3)
             {
-                continue;
+                previewLines = PreviewFor(previewItem);
             }
-
-            var item = Results[i];
-            int y = listTop + painted;
-            bool isPicked = i == selIdx;
-            string glyph = item.IsDirectory ? "▸ " : "· ";
-            string text = glyph + item.Path;
-            string titleText = PanelChrome.FitOverlayText(text, listW);
-            int titleCells = UnicodeWidth.Width(titleText);
-            bool titleCut = !string.Equals(titleText, text, StringComparison.Ordinal);
-            buffer.SetText(rect.X + 1, y, titleText,
-                StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
-
-            if (!string.IsNullOrEmpty(item.Detail) && !titleCut && titleCells < listW)
-            {
-                string suffix = PanelChrome.FitOverlayText("  " + item.Detail, listW - titleCells);
-                buffer.SetText(rect.X + 1 + titleCells, y, suffix, detailStyle);
-            }
-
-            painted++;
         }
 
-        if (Results.Count == 0 && availableRows > 0)
+        int innerRows = rect.Height - 2;
+        var props = new FilePickerProps(
+            Query,
+            _controller.State.Results,
+            selIdx,
+            visOff,
+            previewItem,
+            previewLines,
+            innerRows);
+        CellLayout<FilePickerAction> layout = _component.Layout(props, innerW);
+        layout.Paint(buffer, new Rect(rect.X + 1, rect.Y + 1, innerW, innerRows));
+    }
+
+    private IReadOnlyList<string> PreviewFor(FilePickerItem item)
+    {
+        if (!ReferenceEquals(_previewItem, item))
         {
-            // Empty filter result: say so instead of a dead blank box.
-            const string empty = "(no matches)";
-            buffer.SetText(rect.X + 1, listTop, PanelChrome.FitOverlayText(empty, listW), ChatPalette.Dim);
-        }
-        else if (Results.Count - visOff > availableRows)
-        {
-            var more = $"… +{Results.Count - visOff - availableRows}";
-            buffer.SetText(rect.X + 1, rect.Bottom - 2, PanelChrome.FitOverlayText(more, listW), detailStyle);
+            _previewItem = item;
+            _previewLines = _controller.ResolvePreview(Maybe.From(item));
         }
 
-        if (split)
-        {
-            Maybe<FilePickerItem> previewSel = selIdx >= 0 && selIdx < Results.Count
-                ? Maybe<FilePickerItem>.From(Results[selIdx])
-                : Maybe<FilePickerItem>.None;
-            PaintPreview(buffer, previewX, listTop, previewW, availableRows, previewSel);
-        }
-
-        const string hints = "↑↓ move · enter pick · esc close";
-        int hintCells = UnicodeWidth.Width(hints);
-        if (innerW >= hintCells)
-        {
-            int hintX = (rect.X + 1 + innerW) - hintCells;
-            buffer.SetText(hintX, rect.Bottom - 2, hints, ChatPalette.Dim);
-        }
+        return _previewLines;
     }
 
     private void Move(int delta)
@@ -294,78 +258,5 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
     {
         _navState.SetContent(Results.Count);
         _controller.EnsureVisible(_lastRows);
-    }
-
-    private void PaintPreview(ScreenBuffer buffer, int x, int top, int width, int rows, Maybe<FilePickerItem> previewSel)
-    {
-        if (width < 8 || rows < 2)
-        {
-            return;
-        }
-
-        string header = previewSel.HasNoValue ? "(no preview)" : TruncateMiddle(previewSel.Value.Path, width);
-        buffer.SetText(x, top, PanelChrome.FitOverlayText(header, width, ellipsis: false), ChatPalette.Dim);
-
-        if (rows < 3)
-        {
-            return;
-        }
-
-        string rule = new string('─', Math.Min(width, 64));
-        buffer.SetText(x, top + 1, rule.AsSpan(0, Math.Min(rule.Length, width)), new CellStyle(ChatPalette.Border));
-
-        var lines = ResolvePreview(previewSel);
-        if (lines.Count == 0)
-        {
-            const string empty = "(no preview)";
-            if (rows > 2)
-            {
-                buffer.SetText(x, top + 2, PanelChrome.FitOverlayText(empty, width), ChatPalette.Dim);
-            }
-
-            return;
-        }
-
-        int bodyRows = rows - 2;
-        for (int i = 0; i < lines.Count && i < bodyRows; i++)
-        {
-            string line = PanelChrome.FitOverlayText(lines[i] ?? string.Empty, width);
-            if (line.Length > 0)
-            {
-                buffer.SetText(x, top + 2 + i, line, ChatPalette.ToolArgs);
-            }
-        }
-    }
-
-    private IReadOnlyList<string> ResolvePreview(Maybe<FilePickerItem> selected) =>
-        _controller.ResolvePreview(selected);
-
-    private static string TruncateMiddle(string path, int max)
-    {
-        if (string.IsNullOrEmpty(path) || path.Length <= max)
-        {
-            return path;
-        }
-
-        int slash = path.LastIndexOfAny(['/', '\\']);
-        if (slash < 0 || path.Length - slash > max - 3)
-        {
-            return "…" + path[^(max - 1)..];
-        }
-
-        string file = path[slash..];
-        string dir = path[..slash];
-
-        // #482: same clamping rationale as PanelRows.ShortenPath — the directory budget
-        // can reach 0, driving the from-end slice length to -1, and
-        // Index.FromEnd(-1) throws ArgumentOutOfRangeException.
-        int budget = max - file.Length - 3;
-        if (dir.Length > budget)
-        {
-            int keep = Math.Max(0, budget - 1);
-            dir = keep == 0 ? "…" : "…" + dir[^keep..];
-        }
-
-        return dir + file;
     }
 }
