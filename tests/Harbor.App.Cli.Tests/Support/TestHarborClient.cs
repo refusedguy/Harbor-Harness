@@ -357,8 +357,8 @@ internal static class TestReplHostParts
             diagnostics,
             updateService,
             isAttach: attach,
-            AgentRunningProbe: () => agent.IsRunning(),
-            LegacyAgentBind: (session, agentDef) => agent.Initialize(session, agentDef)).Create();
+            agentRunningProbe: () => agent.IsRunning(),
+            legacyAgentBind: (session, agentDef) => agent.Initialize(session, agentDef)).Create();
         return new Parts(host, ports);
     }
 }

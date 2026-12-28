@@ -124,8 +124,8 @@ internal sealed class ReplTestRig : IDisposable
             diagnostics,
             updateService,
             isAttach: attach,
-            AgentRunningProbe: () => agent.IsRunning(),
-            LegacyAgentBind: (session, definition) => agent.Initialize(session, definition)).Create();
+            agentRunningProbe: () => agent.IsRunning(),
+            legacyAgentBind: (session, definition) => agent.Initialize(session, definition)).Create();
         Runner = new CellForgeReplRunner(
             ports,
             new CellForgeScreens(
