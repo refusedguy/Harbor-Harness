@@ -184,8 +184,15 @@ public sealed class SessionPickerOverlay
 
         PaintHeader(buffer, x, y, innerW);
         buffer.SetText(x, y + 1, new string('─', innerW), PanelChrome.BorderStyle);
+        buffer.SetText(
+            x,
+            y + 2,
+            PanelChrome.FitOverlayText(
+                "▌ selected · ● active · ◐ running · ! permission · • unread · * pinned · ~ dirty",
+                innerW),
+            ChatPalette.Dim);
 
-        int listTop = y + 2;
+        int listTop = y + 3;
         int footerRuleY = box.Bottom - 3;
         int hintsY = box.Bottom - 2;
         int available = Math.Max(1, footerRuleY - listTop);

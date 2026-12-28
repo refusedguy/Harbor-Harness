@@ -364,6 +364,10 @@ public class SettingsAndOverlayTests
         picker.Paint(buffer, new Rect(0, 0, 100, 24));
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("SESSIONS");
+        await Assert.That(art).Contains("selected");
+        await Assert.That(art).Contains("running");
+        await Assert.That(art).Contains("pinned");
+        await Assert.That(art).Contains("dirty");
         await Assert.That(art).Contains("Search sessions");
         await Assert.That(art).Contains("Current project");
         await Assert.That(art).Contains("All projects");

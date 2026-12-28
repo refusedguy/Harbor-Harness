@@ -76,6 +76,23 @@ public sealed class ProviderAuthOverlayTests
     }
 
     [Test]
+    public async Task AddProviderGuide_ShowsCustomConfigPath_AndEscReturnsToProviderForm()
+    {
+        var overlay = NewOverlay(out _);
+        overlay.Show([Ollama(), Kilocode()], "ollama");
+
+        _ = overlay.HandleKey(KeyEvent.Char(new Rune('a'), KeyModifiers.Ctrl));
+        string guide = Art(overlay);
+        await Assert.That(guide).Contains("Add a custom provider");
+        await Assert.That(guide).Contains("~/.harbor/providers/<id>.json");
+        await Assert.That(guide).Contains("baseUrl");
+
+        _ = overlay.HandleKey(Esc());
+        await Assert.That(overlay.Visible).IsTrue();
+        await Assert.That(Art(overlay)).Contains("Ollama (local)");
+    }
+
+    [Test]
     public async Task Entry_MaskedField_SavesToSaved_WithFingerprintAndStoragePath()
     {
         var overlay = NewOverlay(out var controller);

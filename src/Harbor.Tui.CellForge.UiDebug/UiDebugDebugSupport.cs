@@ -327,7 +327,8 @@ internal static class UiDebugFixtures
             KeyPageUrl: "https://platform.openai.com/api-keys"),
         new("kilocode", "Kilocode", "Free models available without a credit card.", RequiresApiKey: true, HasKey: true,
             KeyPageUrl: "https://kilocode.ai/keys", Fingerprint: new ProviderKeyFingerprint(24, "7c1d")),
-        new("ollama", "Ollama", "Run models locally without an API key.", RequiresApiKey: false, HasKey: true),
+        new("ollama", "Ollama", "Run models locally without an API key.", RequiresApiKey: false, HasKey: true,
+            SetupHint: "Endpoint host:port, default http://127.0.0.1:11434 (set OLLAMA_HOST or baseUrl)"),
         new("cerebras", "Cerebras", "Fast hosted inference.", RequiresApiKey: true, HasKey: false, IsAvailable: false),
     ];
 

@@ -289,12 +289,13 @@ public static class SideBarView
                 0,
                 ContextBarCells * 8);
             var barStyle = new CellStyle(ContextGaugeColor(pct));
+            var trackStyle = new CellStyle(ChatPalette.Border);
             Span<char> glyph = stackalloc char[1];
             for (int i = 0; i < cells; i++)
             {
                 int part = Math.Clamp(eighths - (i * 8), 0, 8);
-                glyph[0] = part == 0 ? ' ' : FractionBlocks[part - 1];
-                buffer.SetText(barX + i, Y, glyph, barStyle);
+                glyph[0] = part == 0 ? '░' : FractionBlocks[part - 1];
+                buffer.SetText(barX + i, Y, glyph, part == 0 ? trackStyle : barStyle);
             }
 
             Y++;

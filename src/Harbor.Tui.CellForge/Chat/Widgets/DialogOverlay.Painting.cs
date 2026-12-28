@@ -66,6 +66,16 @@ public sealed partial class DialogOverlay
             buffer.SetText(textX, textY + drawn, wrapped[i].AsSpan(0, Math.Min(wrapped[i].Length, innerW)), ChatPalette.Dim);
             drawn++;
         }
+
+        if (_kind == DialogKind.Select && drawn < messageRows && _select.Count > 0)
+        {
+            int selected = Math.Clamp(_select.SelectedIndex, 0, _select.Count - 1);
+            string summary = PanelChrome.FitOverlayText(
+                $"selected: {_select.Items[selected]} ({selected + 1}/{_select.Count}) · ↑↓ choose · Enter confirm",
+                innerW);
+            buffer.SetText(textX, textY + drawn, summary, ChatPalette.Dim);
+        }
+
         textY += messageRows;
 
         if (_kind == DialogKind.Prompt)
