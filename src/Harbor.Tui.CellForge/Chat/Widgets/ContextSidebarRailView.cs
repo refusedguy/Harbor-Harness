@@ -1,4 +1,4 @@
-using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Layout;
 
 using Harbor.Ui.App.Shell;
 namespace Harbor.Tui.CellForge.Widgets;
@@ -9,11 +9,8 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public static class ContextSidebarRailView
 {
-    private static CellStyle HandleStyle => new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
-    private static CellStyle LabelStyle => new(ChatPalette.Muted, ChatPalette.Panel, StyleAttr.Bold);
-    private static CellStyle ValueStyle => new(ChatPalette.Text, ChatPalette.Panel);
-    private static CellStyle WarnStyle => new(ChatPalette.Warning, ChatPalette.Panel);
-    private static CellStyle BorderStyle => new(ChatPalette.Border, ChatPalette.Panel);
+    internal static ContextSidebarRailProps PropsOf(SideBarState state, int height) =>
+        new(state.ContextWindow, state.ContextPercent, height);
 
     /// <summary>Paints the compact rail into <paramref name="rect"/>.</summary>
     public static void Paint(ScreenBuffer buffer, Rect rect, SideBarState state)
@@ -23,48 +20,9 @@ public static class ContextSidebarRailView
             return;
         }
 
-        buffer.Fill(rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
-        for (int y = rect.Y; y < rect.Bottom; y++)
-        {
-            buffer.SetRune(rect.X, y, new System.Text.Rune('│'), BorderStyle);
-        }
-
-        int innerX = rect.X + 1;
-        int innerW = rect.Width - 1;
-        if (innerW <= 0)
-        {
-            return;
-        }
-
-        int row = rect.Y;
-        if (row < rect.Bottom)
-        {
-            buffer.SetRune(innerX + Math.Max(0, (innerW - 1) / 2), row, new System.Text.Rune('‹'), HandleStyle);
-            row++;
-        }
-
-        if (row >= rect.Bottom)
-        {
-            return;
-        }
-
-        string label = PanelChrome.FitOverlayText("CTX", innerW);
-        buffer.SetText(innerX + Math.Max(0, (innerW - UnicodeWidth.Width(label)) / 2), row, label, LabelStyle);
-        row++;
-
-        if (row >= rect.Bottom)
-        {
-            return;
-        }
-
-        int pct = state.ContextWindow > 0 ? state.ContextPercent : -1;
-        string value = pct >= 0 ? pct.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%" : "--";
-        value = PanelChrome.FitOverlayText(value, innerW);
-        CellStyle valueStyle = pct >= 80 ? WarnStyle : ValueStyle;
-        buffer.SetText(innerX + Math.Max(0, (innerW - UnicodeWidth.Width(value)) / 2), row, value, valueStyle);
-
-        // The whole rail is the expand affordance; no secondary hit target
-        // competes with the handle glyph.
+        var component = new ContextSidebarRailComponent();
+        CellLayout<ContextSidebarRailAction> layout = component.Layout(PropsOf(state, rect.Height), rect.Width);
+        layout.Paint(buffer, rect);
     }
 
     /// <summary>True when the click lands on the collapsed rail expand affordance.</summary>

@@ -7,6 +7,7 @@ using Harbor.Ui.App.Auth;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.App.Projection;
 using Harbor.Ui.App.SessionPicker;
+using Harbor.Ui.App.Shell;
 using Harbor.Ui.App.State;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
@@ -769,5 +770,98 @@ public class CellDxLayoutTests
 
         dialog.Paint(buffer, new Rect(0, 0, 40, 12));
         await Assert.That(dialog.LayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task ContextSidebarRail_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var panel = new SideBarPanel("rail")
+        {
+            DisplayMode = ShellSidebarDisplayMode.ContextRail,
+            State = new SideBarState(ContextWindow: 1000, ContextTokens: 500),
+        };
+        panel.Rect = new Rect(75, 0, 5, 24);
+        var buffer = TestRender.Buffer(80, 24);
+
+        panel.Paint(buffer);
+        panel.Paint(buffer);
+        await Assert.That(panel.RailLayoutBuildsForTests).IsEqualTo(1);
+
+        panel.State = new SideBarState(ContextWindow: 1000, ContextTokens: 900);
+        panel.Paint(buffer);
+        await Assert.That(panel.RailLayoutBuildsForTests).IsEqualTo(2);
+        panel.Paint(buffer);
+        await Assert.That(panel.RailLayoutBuildsForTests).IsEqualTo(2);
+
+        panel.Rect = new Rect(75, 0, 5, 10);
+        panel.Paint(buffer);
+        await Assert.That(panel.RailLayoutBuildsForTests).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task ContextSidebarRail_HitRegion_ResolvesExpandFromCachedLayout()
+    {
+        var component = new ContextSidebarRailComponent();
+        CellLayout<ContextSidebarRailAction> layout = component.Layout(
+            new ContextSidebarRailProps(1000, 50, 20),
+            5);
+
+        await Assert.That(layout.TryHit(0, 0, out ContextSidebarRailAction top)).IsTrue();
+        await Assert.That(top).IsEqualTo(ContextSidebarRailAction.Expand);
+        await Assert.That(layout.TryHit(4, 19, out ContextSidebarRailAction bottom)).IsTrue();
+        await Assert.That(bottom).IsEqualTo(ContextSidebarRailAction.Expand);
+        await Assert.That(layout.TryHit(5, 0, out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task DialogSelectList_RepaintReusesLayout_UntilStateOrWidthChanges()
+    {
+        var list = new DialogSelectList();
+        list.SetItems(["alpha", "bravo", "charlie"]);
+        var buffer = TestRender.Buffer(40, 8);
+        var rect = new Rect(0, 0, 40, 8);
+
+        list.Paint(buffer, rect);
+        list.Paint(buffer, rect);
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(1);
+
+        list.Move(1);
+        list.Paint(buffer, rect);
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(2);
+        list.Paint(buffer, rect);
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(2);
+
+        list.Paint(buffer, new Rect(0, 0, 30, 8));
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(3);
+
+        list.SetItems(["alpha", "bravo", "charlie"]);
+        list.Paint(buffer, new Rect(0, 0, 30, 8));
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task DialogSelectList_ExternalState_ReusesLayoutUntilSelectionChanges()
+    {
+        string[] items = new string[12];
+        for (int i = 0; i < items.Length; i++)
+        {
+            items[i] = "Option " + i.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var list = new DialogSelectList();
+        list.SetItems(items);
+        list.State.MoveTo(5);
+        var buffer = TestRender.Buffer(40, 3);
+        var rect = new Rect(0, 0, 40, 3);
+
+        list.Paint(buffer, rect, list.State);
+        list.Paint(buffer, rect, list.State);
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(1);
+
+        list.State.MoveBy(1);
+        list.Paint(buffer, rect, list.State);
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(2);
+        list.Paint(buffer, rect, list.State);
+        await Assert.That(list.LayoutBuildsForTests).IsEqualTo(2);
     }
 }
