@@ -40,9 +40,10 @@
       pinned by `tests/Harbor.Architecture.Tests/TestKitCompositionRules.cs`.
 
       ADR-088 F4 moved `ChatViewModelBase` / `DiffViewModelBase` into
-      `Harbor.Ui.App.ViewModels`; the Harbor view-models live there and the
-      generic `StoreSubscriberViewModel<TState>` / `IStateSource<TState>` stay
-      in `Harbor.Ui.Framework.ViewModels`.
+      `Harbor.Ui.App.ViewModels`; the Harbor view-models live there, the
+      generic `StoreSubscriberViewModel<TState>` stays in
+      `Harbor.Ui.Framework.ViewModels`, and `IStateSource<TState>` lives in
+      `Harbor.Ui.Framework.State`.
     -->
     <RootNamespace>Harbor.TestKit</RootNamespace>
     <!--
@@ -65,9 +66,9 @@
     <!--
       #1889: the four references the UI doubles cost the core kit.
       `Harbor.Ui.Framework.Services` holds `IDispatcherAdapter`,
-      `Harbor.Ui.Framework.State` holds `UiState`/`UiStore`/`IPanelProvider`,
-      `Harbor.Ui.Framework.ViewModels` holds `StoreSubscriberViewModel<TState>` /
-      `IStateSource<TState>`, and `Harbor.Ui.App.ViewModels` holds `ChatViewModelBase` /
+      `Harbor.Ui.Framework.State` holds `UiState`/`UiStore`/`IStateSource<TState>`/`IPanelProvider`,
+      `Harbor.Ui.Framework.ViewModels` holds `StoreSubscriberViewModel<TState>`, and
+      `Harbor.Ui.App.ViewModels` holds `ChatViewModelBase` /
       `DiffViewModelBase` (ADR-088 F4 moved them out of Harbor.Ui.Framework.ViewModels).
     -->
     <ProjectReference Include="../../src/Harbor.Ui.Framework.Services/Harbor.Ui.Framework.Services.csproj" />

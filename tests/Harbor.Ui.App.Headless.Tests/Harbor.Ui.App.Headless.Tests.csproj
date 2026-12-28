@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      ADR-088 Phase 5 headless replacement proof. This project references only
+      Harbor.Ui.App plus generic framework/Domain/Ipc.Abstractions contracts;
+      the architecture suite pins its csproj closure as renderer-free (no
+      CellForge, Terminal, TUI or GUI project).
+    -->
+    <ProjectReference Include="../../src/Harbor.Ui.App/Harbor.Ui.App.csproj"/>
+    <ProjectReference Include="../../src/Harbor.Abstractions/Harbor.Abstractions.csproj"/>
+    <ProjectReference Include="../../src/Harbor.Ipc.Abstractions/Harbor.Ipc.Abstractions.csproj"/>
+    <ProjectReference Include="../../src/Harbor.Ui.Framework/Harbor.Ui.Framework.csproj"/>
+    <ProjectReference Include="../../src/Harbor.Ui.Framework.State/Harbor.Ui.Framework.State.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
+  </ItemGroup>
+
+</Project>

@@ -335,12 +335,12 @@ public class FullLayerMatrixTests
         ["Harbor.Ui.Framework"] = new(Layer.Presentation, []),
         ["Harbor.Ui.Framework.State"] = new(Layer.Presentation,
             [
-                // Adr-088 F5a/F5b: the generic store still keeps the damage
-                // rect primitive from Rendering and implements IStateSource<TState>
-                // from ViewModels; Harbor state/effects and the panel provider/
-                // plugin contracts moved to Ui.App. F5c keeps the generic
-                // TuiPanel layout vocabulary (Harbor.Ui.Framework.Panels) here.
-                "Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.ViewModels"]),
+                // Adr-088 F5a/F5b: the generic store keeps the damage rect
+                // primitive from Rendering; IStateSource<TState> lives here and
+                // ViewModels depends on State, so this module no longer reaches
+                // ViewModels. F5c keeps the generic TuiPanel layout vocabulary
+                // (Harbor.Ui.Framework.Panels) here.
+                "Harbor.Ui.Framework.Rendering"]),
         // #594 removed the `Harbor.Ui.Framework.Reducers` row outright. It was
         // the second home for the AgentEvent → UI-state fold, and nothing ever
         // built a renderer on it: no composition root constructed its AppStore,
@@ -358,9 +358,7 @@ public class FullLayerMatrixTests
         // so Services now binds only the generic Ui.Framework.State dispatcher
         // contract (IDispatcherAdapter<HarborUiState>); it is a Presentation leaf over State.
         ["Harbor.Ui.Framework.Services"] = new(Layer.Presentation,
-            ["Harbor.Ui.Framework.State",
-                // ADR-088 F5a: IDispatcherAdapter<HarborUiState> implements IStateSource<HarborUiState>.
-                "Harbor.Ui.Framework.ViewModels"]),
+            ["Harbor.Ui.Framework.State"]),
         // ADR-088 F4 moved the Harbor-specific view-models (chat, tool, session,
         // token, diff base, status mappers, cost animator) to Harbor.Ui.App.
         // What remains is generic: StoreSubscriberViewModel<TState>, QueryHistory,
@@ -369,7 +367,7 @@ public class FullLayerMatrixTests
         // (Rendering.Widgets.LineDiff) instead of comparing left[i]/right[i],
         // so the one remaining edge is Rendering (Presentation → Presentation).
         ["Harbor.Ui.Framework.ViewModels"] = new(Layer.Presentation,
-            ["Harbor.Ui.Framework.Rendering"]),
+            ["Harbor.Ui.Framework.Rendering", "Harbor.Ui.Framework.State"]),
         // Renderer-agnostic shared layer: cell/screen primitives, input
         // vocabulary and chat widgets consumed by every renderer backend.
         // Leaf Presentation library over the HDS token catalog (DesignSystem)

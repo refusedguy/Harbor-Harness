@@ -4,18 +4,17 @@ Generic view-model base and tooling for the Harbor UI Framework. Renderer-agnost
 
 ## Layer
 
-**Presentation (framework view models).** Depends on `Harbor.Ui.Framework.Rendering` for the shared line-diff engine. Harbor-specific view-models live in `Harbor.Ui.App/ViewModels` after ADR-088 F4.
+**Presentation (framework view models).** Depends on `Harbor.Ui.Framework.Rendering` for the shared line-diff engine and on `Harbor.Ui.Framework.State` for `IStateSource<TState>`. Harbor-specific view-models live in `Harbor.Ui.App/ViewModels` after ADR-088 F4.
 
 ## What's in it
 
 | Subfolder | Contents |
 |-----------|----------|
-| `ViewModels/` | `StoreSubscriberViewModel<TState>` + `IStateSource<TState>`, `DiffViewModel`, `SideBySideDiffViewModel`, `QueryHistory`, `CommandPalettePolicies`. |
+| `ViewModels/` | `StoreSubscriberViewModel<TState>`, `DiffViewModel`, `SideBySideDiffViewModel`, `QueryHistory`, `CommandPalettePolicies`. |
 
 ## Public API summary
 
-- **`StoreSubscriberViewModel<TState>`**: base class that subscribes to an `IStateSource<TState>` stream, selects slices of `TState`, and applies changed values to properties. `OnStoreChanged`/`OnAfterSelectorsApplied` are the subscription hooks; `Select`/`ApplySelectors`/`ResetSelectors` are the protected selector API.
-- **`IStateSource<TState>`**: generic `StateChanged` event seam implemented by `UiStore<TState, TMsg, TEffect>` and inherited by `IDispatcherAdapter<TState>`.
+- **`StoreSubscriberViewModel<TState>`**: base class that subscribes to an `IStateSource<TState>` stream (the contract lives in `Harbor.Ui.Framework.State`), selects slices of `TState`, and applies changed values to properties. `OnStoreChanged`/`OnAfterSelectorsApplied` are the subscription hooks; `Select`/`ApplySelectors`/`ResetSelectors` are the protected selector API.
 - **`DiffViewModel`**: unified diff view-model with `Before`, `After`, `ComputeDiff()`, `CopyAsync(copyToClipboard)`.
 - **`SideBySideDiffViewModel`**: `ObservableCollection<DiffRowViewModel>` with per-row `BrushKey`. Named for its projection since #570 — the desktop `Harbor.Desktop.Abstractions.ViewModels.DiffViewModel` is a different surface, and both compute their diff with the shared `LineDiff` engine.
 - **`QueryHistory`** and **`CommandPalettePolicies`**: prefix-scoped query history, invocation ranking, exact-query aliases and weighted scoring shared by desktop and terminal palettes.
@@ -32,6 +31,7 @@ Harbor chat/session/status/tool/cost view-models (`ChatLineViewModel`, `ChatView
 | Project | Purpose |
 |---------|---------|
 | `Harbor.Ui.Framework.Rendering` | `LineDiff` and `UnifiedDiffParser` for the diff view-models |
+| `Harbor.Ui.Framework.State` | `IStateSource<TState>` contract consumed by `StoreSubscriberViewModel<TState>` |
 
 ## Tests
 

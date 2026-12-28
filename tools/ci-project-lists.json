@@ -87,6 +87,7 @@
         "Harbor.Tui.PerfTests",
         "Harbor.Ui.Framework.Tests",
         "Harbor.Ui.App.Tests",
+        "Harbor.Ui.App.Headless.Tests",
         "Harbor.Tui.Tests",
         "Harbor.Tui.RendererTests",
         "Harbor.Terminal.Abstractions.Tests"

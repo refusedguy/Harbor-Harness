@@ -2740,6 +2740,10 @@ jobs:
             tests/Harbor.Ui.App.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Ui.App.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
             tests/Harbor.Ui.App.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Ui.App.Headless.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Ui.App.Headless.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Ui.App.Headless.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Ui.App.Headless.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             tests/Harbor.Tui.Tests/bin/Release/net11.0/*.*
             tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
@@ -3355,6 +3359,7 @@ jobs:
               Harbor.Tui.PerfTests
               Harbor.Ui.Framework.Tests
               Harbor.Ui.App.Tests
+              Harbor.Ui.App.Headless.Tests
               Harbor.Tui.Tests
               Harbor.Tui.RendererTests
               Harbor.Terminal.Abstractions.Tests

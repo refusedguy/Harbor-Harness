@@ -77,8 +77,6 @@ public sealed class EnforcerIntegrityTests
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         new("Harbor.Tui.CellForge.Engine", "Harbor.Abstractions",
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
-        new("Harbor.Tui.CellForge", "Harbor.Ui.Framework.ViewModels",
-            "#450/ADR-088 S11: CommandPalettePolicies (the last IL use of ViewModels in CellForge) moved to Ui.App.Palette, so the compiled assembly emits no AssemblyRef for ViewModels; the declared reference stays because the compiler still needs IStateSource<TState> on HarborUiStore through ComposerController until the TUI host extraction (H1-H2)."),
         new("Harbor.Ui.Framework", "Harbor.Ui.Framework.Services",
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         new("Harbor.Ui.Framework", "Harbor.Ui.Framework.State",

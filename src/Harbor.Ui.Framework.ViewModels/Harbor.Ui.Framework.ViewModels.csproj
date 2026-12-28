@@ -17,6 +17,8 @@
          conforms. ADR-088 F4 moved the Harbor-specific view-models to
          Harbor.Ui.App, leaving this project generic and on this edge alone. -->
     <ProjectReference Include="..\Harbor.Ui.Framework.Rendering\Harbor.Ui.Framework.Rendering.csproj"/>
+    <!-- IStateSource<TState> moved into the generic state module; ViewModels depends on State, not the reverse. -->
+    <ProjectReference Include="..\Harbor.Ui.Framework.State\Harbor.Ui.Framework.State.csproj"/>
   </ItemGroup>
 
   <ItemGroup>

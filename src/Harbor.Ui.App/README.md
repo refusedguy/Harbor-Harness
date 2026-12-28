@@ -180,7 +180,7 @@ string title = UiStrings.Get("Settings_Title", "en");
 | `Harbor.Ui.Framework.Abstractions` | `IUiStrings` and locale contracts |
 | `Harbor.Ui.Framework.Services` | `PanelFuzzy` and `PaletteSelectController` used by the palette models |
 | `Harbor.Ui.Framework.State` | Generic `UiStore<TState, TMsg, TEffect>`, reducer/effect contracts and `FrameworkUiState` |
-| `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>`/`IStateSource<TState>` base used by the Harbor view-models; `IDispatcherAdapter<TState>` inherits the source seam |
+| `Harbor.Ui.Framework.ViewModels` | Generic `StoreSubscriberViewModel<TState>` base used by the Harbor view-models (the `IStateSource<TState>` seam lives in `Harbor.Ui.Framework.State`) |
 | `Harbor.Ui.Framework.Rendering` | `LineDiff` and `UnifiedDiffParser` used by `DiffViewModelBase` |
 
 | Package | Why |
