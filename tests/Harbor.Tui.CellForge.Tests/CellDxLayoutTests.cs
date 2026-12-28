@@ -509,14 +509,18 @@ public class CellDxLayoutTests
 
         int allColumn = header.IndexOf("All projects", StringComparison.Ordinal);
         await Assert.That(allColumn > 0).IsTrue();
-        await Assert.That(picker.TryHandleMouse(allColumn, box.Y + 1)).IsTrue();
+        await Assert.That(picker.TryHandleMouse(
+            UnicodeWidth.Width(header.AsSpan(0, allColumn)),
+            box.Y + 1)).IsTrue();
         await Assert.That(state.Scope).IsEqualTo(SessionListScope.AllProjects);
 
         picker.Paint(buffer, viewport);
         header = TestRender.Art(buffer).Split('\n')[box.Y + 1];
         int currentColumn = header.IndexOf("Current project", StringComparison.Ordinal);
         await Assert.That(currentColumn > 0).IsTrue();
-        await Assert.That(picker.TryHandleMouse(currentColumn, box.Y + 1)).IsTrue();
+        await Assert.That(picker.TryHandleMouse(
+            UnicodeWidth.Width(header.AsSpan(0, currentColumn)),
+            box.Y + 1)).IsTrue();
         await Assert.That(state.Scope).IsEqualTo(SessionListScope.Cwd);
     }
 
