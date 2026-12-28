@@ -1,6 +1,4 @@
-using System.Globalization;
-using System.Text;
-using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge.Layout;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.App.Overlays;
 using Harbor.Ui.App.State;
@@ -24,7 +22,10 @@ public sealed class ContextBreakdownOverlay
     private const int Padding = 1;
 
     private readonly HarborUiStore? _store;
+    private readonly ContextBreakdownComponent _component = new();
     private ContextBreakdownUiState _state = ContextBreakdownUiState.Empty;
+
+    internal int LayoutBuildsForTests => _component.LayoutBuilds;
 
     public ContextBreakdownOverlay()
     {
@@ -119,57 +120,11 @@ public sealed class ContextBreakdownOverlay
             return;
         }
 
-        buffer.SetText(x, y, PanelChrome.FitOverlayText("CONTEXT WINDOW", innerW), PanelChrome.TitleStyle);
-        int pct = Data.ContextWindow > 0
-            ? ContextUsage.PercentUsed(Data.ContextTokensUsed, Data.ContextWindow)
-            : 0;
-        int shown = Data.ContextTokensUsed;
-        int window = Math.Max(1, Data.ContextWindow);
-        string usedText = $"ctx {pct.ToString(CultureInfo.InvariantCulture)}% · {shown.ToString(CultureInfo.InvariantCulture)} / {window.ToString(CultureInfo.InvariantCulture)} tokens";
-        buffer.SetText(x, y + 2, PanelChrome.FitOverlayText(usedText, innerW), new CellStyle(ChatPalette.Text));
-
-        int barCells = Math.Max(0, innerW - 2);
-        int filled = Math.Clamp((pct * barCells + 50) / 100, 0, barCells);
-        if (barCells > 0)
-        {
-            var filledStyle = new CellStyle(ChatPalette.Accent);
-            var emptyStyle = new CellStyle(ChatPalette.Border);
-            for (int i = 0; i < barCells; i++)
-            {
-                buffer.SetRune(x + 1 + i, y + 3, new Rune(i < filled ? '█' : '░'),
-                    i < filled ? filledStyle : emptyStyle);
-            }
-        }
-
         int footerRow = box.Bottom - 2;
-        int row = y + 4;
-        string free = Math.Max(0, window - shown).ToString(CultureInfo.InvariantCulture);
-        row = Line(buffer, x, row, footerRow, innerW, "free", free + " tokens");
-        row = Line(buffer, x, row, footerRow, innerW, "messages", Data.MessageCount.ToString(CultureInfo.InvariantCulture));
-        row = Line(buffer, x, row, footerRow, innerW, "session input", Data.TokensIn.ToString(CultureInfo.InvariantCulture) + " tokens");
-        row = Line(buffer, x, row, footerRow, innerW, "session output", Data.TokensOut.ToString(CultureInfo.InvariantCulture) + " tokens");
-        row = Line(buffer, x, row, footerRow, innerW, "cache read", Data.CacheRead.ToString(CultureInfo.InvariantCulture) + " tokens");
-        row = Line(buffer, x, row, footerRow, innerW, "cache write", Data.CacheWrite.ToString(CultureInfo.InvariantCulture) + " tokens");
-        if (row < footerRow)
-        {
-            _ = Line(buffer, x, row, footerRow, innerW, "session cost",
-                Data.IsCostUnpriced ? UsdCell.Unpriced : UsdCell.ToUsd(Data.CostUsd));
-        }
-
-        buffer.SetText(x, footerRow, PanelChrome.FitOverlayText("esc close", innerW), ChatPalette.Dim);
-    }
-
-    private static int Line(
-        ScreenBuffer buffer, int x, int y, int limitRow, int width, string label, string value)
-    {
-        if (y >= limitRow)
-        {
-            return limitRow;
-        }
-
-        string text = label + ": " + value;
-        buffer.SetText(x, y, PanelChrome.FitOverlayText(text, width), ChatPalette.ToolArgs);
-        return y + 1;
+        CellLayout<ContextBreakdownAction> layout = _component.Layout(
+            new ContextBreakdownProps(Data, footerRow - y),
+            innerW);
+        layout.Paint(buffer, new Rect(x, y, innerW, footerRow - y + 1));
     }
 }
 

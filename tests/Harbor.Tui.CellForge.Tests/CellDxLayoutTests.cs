@@ -262,6 +262,17 @@ public class CellDxLayoutTests
     }
 
     [Test]
+    public async Task ContextBreakdownOverlay_RepaintReusesContentLayout()
+    {
+        var overlay = new ContextBreakdownOverlay();
+        overlay.Show(new ContextBreakdownData(ContextTokensUsed: 2_500, ContextWindow: 10_000));
+        var buffer = TestRender.Buffer(80, 24);
+        overlay.Paint(buffer, new Rect(0, 0, 80, 24));
+        overlay.Paint(buffer, new Rect(0, 0, 80, 24));
+        await Assert.That(overlay.LayoutBuildsForTests).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task ApprovalGateView_RepaintReusesLayout_UntilStateChanges()
     {
         var gate = new ApprovalGateView("bash", "rm -rf build/");
