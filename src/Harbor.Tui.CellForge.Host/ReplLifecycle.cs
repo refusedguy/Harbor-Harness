@@ -563,7 +563,10 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             host.Ports.StartupProbe.NotifyFrameRendered();
             host.Renderer.ArmSpinner(spinnerTimer, animationClock);
 
-            if (inputClosed && !host.Pipeline.IsBusy)
+            // A detached prompt can finish (event pump wrote the last events
+            // while this iteration awaited its paced frame) between the drain
+            // above and this check; keep looping until the queue is empty.
+            if (inputClosed && !host.Pipeline.IsBusy && !host._events.Reader.TryPeek(out _))
             {
                 ReplLifecycleLog.StdinEofExiting(host.Log);
                 break;
